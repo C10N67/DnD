@@ -21,13 +21,12 @@ import { store, op, uploadImage, DEMO } from "./net.js";
 import { CATALOG_BY_ID } from "./catalog.js";
 import { bestiaryOf } from "./schema.js";
 import { icon } from "./icons.js";
+import { nameIndex as namesOf, matchName } from "./nombres.js";
 
 const SIDE = 512;            // lado de la foto guardada
 const VIEW = 280;            // lado del recortador en pantalla
 
 const doc = () => store.doc;
-const plain = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-  .replace(/\.[a-z0-9]{2,5}$/, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 /* ---------- Imágenes ---------- */
 function loadImage(src) {
@@ -237,23 +236,9 @@ export function openPortrait(b) {
 /* ---------- Muchas fotos de golpe ---------- */
 /* Para cada criatura, los nombres por los que se la puede reconocer en un
    archivo: el de Mesa, el antiguo, el inglés y su id. */
-function nameIndex() {
-  const index = new Map();
-  for (const b of bestiaryOf(doc())) {
-    const base = CATALOG_BY_ID.get(b.id);
-    const keys = [b.name, b.aka, b.srd, base && base.en && base.en.name, b.id.replace(/^cat-/, "")];
-    for (const k of keys.map(plain).filter(Boolean)) if (!index.has(k)) index.set(k, b);
-  }
-  return index;
-}
-/* «Goblin.jpg», «goblin 2.png» o «Dragón rojo adulto (1).webp»: el nombre
-   entero o el nombre seguido de un número */
-export function matchFile(name, index = nameIndex()) {
-  const key = plain(name);
-  if (index.has(key)) return index.get(key);
-  const trimmed = key.replace(/\s+\d+$/, "").replace(/\s+(foto|photo|art|portrait|token|retrato)$/, "");
-  return index.get(trimmed) || null;
-}
+const nameIndex = () => namesOf(bestiaryOf(doc()));
+/* «Goblin.jpg», «goblin 2.png» o «Dragón rojo adulto (1).webp» */
+export const matchFile = (name, index = nameIndex()) => matchName(name, index);
 
 export function openPhotoBatch() {
   let files = [];

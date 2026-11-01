@@ -549,6 +549,22 @@ muerto viviente de un infernal) y en las pantallas de los jugadores y de la
 tele. El tamaño también viaja, así que un ogro guardado como «Grande» ocupa
 2×2 en cuanto lo pones en el tablero.
 
+**Fotos de serie, para todas las partidas**: crea una carpeta `fotos` junto a
+`server.js` y pon dentro una imagen por criatura con su nombre, en castellano
+o en inglés («Goblin.png», «Dragón rojo adulto.webp», «owlbear.jpg»; la
+columna «Nombre de archivo» del listado del bestiario trae el nombre exacto).
+Al arrancar, Mesa dice cuántas ha reconocido, y desde entonces esas fotos son
+la cara de serie de cada criatura en todas las partidas, para el DM y para los
+jugadores. Las que no tengan foto siguen con su icono. Basta con soltar fotos
+nuevas y recargar la página. Lo que pongas en una partida concreta (abajo)
+manda sobre la foto de serie. Otra carpeta se elige con `--fotos ruta` o la
+variable `MESA_FOTOS`. La carpeta **no se sube a git** (está en `.gitignore`):
+las imágenes son tuyas y no se publican con la aplicación. La versión de
+prueba de GitHub Pages no tiene servidor y sigue con los iconos.
+
+Para que todas peguen, conviene que sean cuadradas y con la cara en el centro,
+que es lo que se ve dentro del círculo de la ficha; Mesa recorta el resto.
+
 - **Una a una**: pulsa el retrato de la criatura en el bestiario. Puedes subir
   un archivo, **pegar** una imagen copiada en el navegador (Ctrl+V), pegar la
   **dirección web** de una imagen (la descarga el servidor de Mesa) o pulsar
@@ -1356,6 +1372,7 @@ public/
     bestiario-homebrew.js las 22 criaturas de la casa del folclore de la península
     bestiario-mundo.js las 40 criaturas de la casa del folclore del mundo
     retratos.js        fotos de las criaturas: encuadre, carga en bloque, pegar y traer de internet
+    nombres.js         reconocer la criatura por el nombre de un archivo (fotos de serie y carga en bloque)
     chars-io.js        exportar e importar personajes entre campañas
     forja.js           la forja de mapas: el editor a pantalla completa
     forja-core.js      la forja: geometría del plano, paredes, puertas y generador

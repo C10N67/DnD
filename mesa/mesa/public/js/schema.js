@@ -509,12 +509,31 @@ export function normalizeBeast(raw = {}) {
    de serie que ha retocado (con el mismo id). Las de serie viven en
    catalog.js y no viajan con cada cambio: son más de cien fichas. */
 const BASE = CATALOG.map(normalizeBeast);
+
+/* Caras de serie: las fotos de la carpeta «fotos» del ordenador donde corre
+   Mesa (id de la criatura -> archivo). El servidor la lee al arrancar y el
+   navegador la pide al entrar; sin carpeta, todas llevan su icono. Valen para
+   todas las partidas y no viajan con ninguna. */
+let FACES = {};
+export function setBaseFaces(map) {
+  FACES = {};
+  for (const [id, file] of Object.entries(map || {})) {
+    if (typeof id === "string" && typeof file === "string" && /^[^/\\]{1,120}\.(png|jpe?g|webp|gif)$/i.test(file)) FACES[id] = file;
+  }
+}
+export const baseFace = id => FACES[id] ? "fotos/" + encodeURIComponent(FACES[id]) : "";
+
 export function bestiaryOf(doc) {
   const own = new Map((doc && doc.bestiary || []).map(b => [b.id, b]));
   const list = [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
-  /* Las fotos que pone el DM tapan el icono de serie, sin tocar la ficha */
+  /* Las fotos que pone el DM en la partida mandan; si no, la cara de serie
+     tapa el icono (no una imagen que el DM haya puesto al editar la ficha) */
   const photos = (doc && doc.portraits) || {};
-  return list.map(b => photos[b.id] ? { ...b, avatarId: photos[b.id], photo: true } : b);
+  return list.map(b => {
+    if (photos[b.id]) return { ...b, avatarId: photos[b.id], photo: true };
+    const face = baseFace(b.id);
+    return face && (!b.avatarId || String(b.avatarId).startsWith("bestiario/")) ? { ...b, avatarId: face, photo: true } : b;
+  });
 }
 
 /* Fotos de las criaturas: id de la criatura -> imagen subida. Viven en la

@@ -2,7 +2,7 @@
    Node 18+, sin dependencias. Sirve la aplicación, guarda el estado en disco
    y mantiene al día a todos los dispositivos conectados.
 
-   node server.js [--port 8080] [--pin 123456] [--data ./data] [--cert cert.pem --key key.pem] [--internet]
+   node server.js [--port 8080] [--pin 123456] [--data ./data] [--fotos ./fotos] [--cert cert.pem --key key.pem] [--internet]
 
    Con --internet (o MESA_INTERNET=1) abre además un túnel de Cloudflare: una
    dirección https pública que sirve desde cualquier sitio, sin VPN y sin
@@ -17,7 +17,7 @@
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
-import { existsSync, createReadStream, statSync, readFileSync } from "node:fs";
+import { existsSync, createReadStream, statSync, readFileSync, readdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { networkInterfaces } from "node:os";
@@ -26,7 +26,9 @@ import { promises as dns } from "node:dns";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { migrate } from "./public/js/schema.js";
+import { migrate, setBaseFaces } from "./public/js/schema.js";
+import { CATALOG } from "./public/js/catalog.js";
+import { nameIndex, matchName } from "./public/js/nombres.js";
 import "./public/js/spells.js";   // antes de migrar: los conjuros escritos a mano se buscan ahí
 import { createEngine } from "./public/js/engine.js";
 
@@ -47,6 +49,29 @@ const WALL_MODEL_FILE = path.join(DATA, "wallmodel.json");   // lo aprendido de 
 const CERT = process.env.MESA_CERT || arg("cert", "");
 const KEY = process.env.MESA_KEY || arg("key", "");
 const INTERNET = argv.includes("--internet") || process.env.MESA_INTERNET === "1";
+/* Fotos de serie de las criaturas: una carpeta con una imagen por criatura,
+   con su nombre («Goblin.png», «Dragón rojo adulto.jpg»). No se sube a git:
+   cada DM pone las suyas. */
+const FOTOS = path.resolve(HERE, process.env.MESA_FOTOS || arg("fotos", "fotos"));
+const FACE_EXT = /\.(png|jpe?g|webp|gif)$/i;
+
+/* Qué foto lleva cada criatura. Se mira de nuevo cada vez que un navegador
+   entra, así que basta con soltar fotos en la carpeta y recargar. */
+let faces = { fotos: {}, sinCriatura: [] };
+function scanFaces() {
+  const fotos = {}, sinCriatura = [];
+  let files = [];
+  try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta: iconos */ }
+  const index = nameIndex(CATALOG);
+  for (const f of files.sort()) {
+    const b = matchName(f, index);
+    if (b && !fotos[b.id]) fotos[b.id] = f; else if (!b) sinCriatura.push(f);
+  }
+  faces = { fotos, sinCriatura };
+  setBaseFaces(fotos);
+  return faces;
+}
+scanFaces();
 
 /* ---------- Estado ----------
    Las reglas viven en public/js/engine.js; aquí solo hay red y disco. */
@@ -141,7 +166,7 @@ async function absorbLegacyImages(d) {
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
-  ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
   ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
   ".mjs": "text/javascript; charset=utf-8", ".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
   ".gif": "image/gif", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".webm": "audio/webm", ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac"
@@ -375,6 +400,19 @@ const handler = async (req, res) => {
       } finally { clearTimeout(timer); }
     }
 
+    if (p === "/fotos/indice.json") return json(res, 200, scanFaces());
+    if (p.startsWith("/fotos/")) {
+      const name = path.basename(decodeURIComponent(p.slice(7)));
+      const file = path.join(FOTOS, name);
+      if (!FACE_EXT.test(name) || !existsSync(file)) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, {
+        "Content-Type": MIME[path.extname(name).toLowerCase()] || "application/octet-stream",
+        "Content-Length": statSync(file).size,
+        "Cache-Control": "no-cache"
+      });
+      return createReadStream(file).pipe(res);
+    }
+
     if (p.startsWith("/img/")) {
       const name = path.basename(p.slice(5));
       const file = path.join(IMAGES, name);
@@ -586,6 +624,7 @@ server.listen(PORT, "0.0.0.0", () => {
   Código del DM  ${engine.pin}
 
   Los datos se guardan en ${DATA}
+  Fotos de las criaturas: ${Object.keys(faces.fotos).length ? `${Object.keys(faces.fotos).length} en ${FOTOS}` : `ninguna (ponlas en ${FOTOS})`}
   Para parar: Ctrl+C
 `);
   if (INTERNET) openTunnel();
