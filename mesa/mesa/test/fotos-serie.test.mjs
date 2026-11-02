@@ -17,15 +17,19 @@ test("el archivo se reconoce por el nombre de la criatura antes que por su alias
   assert.equal(matchName("Wendigo token.png", idx).name, "Wendigo");
 });
 
-test("la cara de serie tapa el icono, y la foto de la partida a la cara", () => {
+test("todas las criaturas traen su foto de serie", () => {
+  assert.ok(CATALOG.every(b => b.avatarId === "caras/" + b.id + ".webp" && b.photo));
+});
+
+test("la carpeta local tapa la foto de serie, y la foto de la partida a las dos", () => {
   setBaseFaces({ "cat-lobo": "Lobo.webp", "cat-goblin": "../fuera.png" });
   const list = bestiaryOf({ portraits: { "cat-oso": "abc.webp" } });
   const by = id => list.find(b => b.id === id);
   assert.equal(by("cat-lobo").avatarId, "fotos/Lobo.webp");
-  assert.ok(by("cat-goblin").avatarId.startsWith("bestiario/"));   // nombre raro: se ignora
+  assert.equal(by("cat-goblin").avatarId, "caras/cat-goblin.webp");   // nombre raro: se ignora
   assert.equal(by("cat-oso").avatarId, "abc.webp");
   const edited = bestiaryOf({ bestiary: [{ ...by("cat-lobo"), avatarId: "propia.webp" }] });
   assert.equal(edited.find(b => b.id === "cat-lobo").avatarId, "propia.webp");
   setBaseFaces({});
-  assert.ok(bestiaryOf({}).find(b => b.id === "cat-lobo").avatarId.startsWith("bestiario/"));
+  assert.equal(bestiaryOf({}).find(b => b.id === "cat-lobo").avatarId, "caras/cat-lobo.webp");
 });

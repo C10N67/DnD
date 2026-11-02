@@ -624,8 +624,7 @@ server.listen(PORT, "0.0.0.0", () => {
   Código del DM  ${engine.pin}
 
   Los datos se guardan en ${DATA}
-  Fotos de las criaturas: ${Object.keys(faces.fotos).length ? `${Object.keys(faces.fotos).length} en ${FOTOS}` : `ninguna (ponlas en ${FOTOS})`}
-  Para parar: Ctrl+C
+${Object.keys(faces.fotos).length ? `  Fotos propias de las criaturas: ${Object.keys(faces.fotos).length} en ${FOTOS}\n` : ""}  Para parar: Ctrl+C
 `);
   if (INTERNET) openTunnel();
 });

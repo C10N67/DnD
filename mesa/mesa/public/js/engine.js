@@ -16,6 +16,7 @@ import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
 import { critDamage } from "./attacks-core.js";
+import { isStockAvatar } from "./catalog.js";
 import { soundsHeard, listenersFor } from "./sound-core.js";
 import "./spells.js";   // la biblioteca, para pasar a la lista los conjuros escritos a mano
 
@@ -864,7 +865,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           for (const c of doc.chars) {
             if (c.kind !== "monster" || c.monsterKey !== id) continue;
             const old = String(c.avatarId || "");
-            if (!old || old.startsWith("bestiario/") || old === before[id] || (base && old === base.avatarId)) c.avatarId = fresh;
+            if (isStockAvatar(old) || old === before[id] || (base && old === base.avatarId)) c.avatarId = fresh;
           }
         }
         break;

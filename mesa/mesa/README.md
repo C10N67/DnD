@@ -532,7 +532,7 @@ Las salvaciones que no hacen daño (un aliento que duerme, una mirada que
 asusta) se tiran igual desde «Atacar»: Mesa tira la salvación del objetivo y
 apunta si la supera o la falla, sin inventarse daño.
 
-**Todas tienen retrato y todas del mismo estilo**: una silueta en tinta sobre
+**Las que no tienen foto llevan un icono, todos del mismo estilo**: una silueta en tinta sobre
 el color de su tipo, de modo que en el tablero se distingue de un vistazo un
 muerto viviente (hueso) de un infernal (carmesí) o un cieno (verde ácido), y
 la silueta dice cuál es. Dragones y elementales llevan el color de su
@@ -549,21 +549,20 @@ muerto viviente de un infernal) y en las pantallas de los jugadores y de la
 tele. El tamaño también viaja, así que un ogro guardado como «Grande» ocupa
 2×2 en cuanto lo pones en el tablero.
 
-**Fotos de serie, para todas las partidas**: crea una carpeta `fotos` junto a
-`server.js` y pon dentro una imagen por criatura con su nombre, en castellano
-o en inglés («Goblin.png», «Dragón rojo adulto.webp», «owlbear.jpg»; la
-columna «Nombre de archivo» del listado del bestiario trae el nombre exacto).
-Al arrancar, Mesa dice cuántas ha reconocido, y desde entonces esas fotos son
-la cara de serie de cada criatura en todas las partidas, para el DM y para los
-jugadores. Las que no tengan foto siguen con su icono. Basta con soltar fotos
-nuevas y recargar la página. Lo que pongas en una partida concreta (abajo)
-manda sobre la foto de serie. Otra carpeta se elige con `--fotos ruta` o la
-variable `MESA_FOTOS`. La carpeta **no se sube a git** (está en `.gitignore`):
-las imágenes son tuyas y no se publican con la aplicación. La versión de
-prueba de GitHub Pages no tiene servidor y sigue con los iconos.
+**Fotos de serie**: las 396 criaturas traen su foto en la aplicación
+(`public/caras/<id>.webp`, 512×512, con la cara en el centro del círculo), y
+el icono queda para las que no tengan. Son las caras de nuestra mesa: el
+repositorio es privado y las imágenes no tienen licencia libre, así que **no
+hay que hacerlo público ni publicarlo en GitHub Pages con ellas dentro**. Para
+cambiar una, sustituye su archivo (o suelta la foto nueva con el nombre de la
+criatura, «Dragón rojo adulto.webp») y lanza `node tools/caras.mjs`, que la
+renombra y rehace la lista `public/js/caras.js`.
 
-Para que todas peguen, conviene que sean cuadradas y con la cara en el centro,
-que es lo que se ve dentro del círculo de la ficha; Mesa recorta el resto.
+Además, en cada ordenador se puede tapar cualquiera sin tocar la aplicación:
+una carpeta `fotos` junto a `server.js` (o la que digas con `--fotos ruta` o
+`MESA_FOTOS`) con imágenes que se llamen como la criatura, en castellano o en
+inglés. Al arrancar, Mesa dice cuántas ha reconocido. Esa carpeta no se sube
+a git. Lo que pongas en una partida concreta (abajo) manda sobre las dos.
 
 - **Una a una**: pulsa el retrato de la criatura en el bestiario. Puedes subir
   un archivo, **pegar** una imagen copiada en el navegador (Ctrl+V), pegar la
@@ -1373,6 +1372,7 @@ public/
     bestiario-mundo.js las 40 criaturas de la casa del folclore del mundo
     retratos.js        fotos de las criaturas: encuadre, carga en bloque, pegar y traer de internet
     nombres.js         reconocer la criatura por el nombre de un archivo (fotos de serie y carga en bloque)
+    caras.js           qué criaturas traen foto de serie (la escribe tools/caras.mjs)
     chars-io.js        exportar e importar personajes entre campañas
     forja.js           la forja de mapas: el editor a pantalla completa
     forja-core.js      la forja: geometría del plano, paredes, puertas y generador

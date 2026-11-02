@@ -1,7 +1,7 @@
 /* Forma de los datos. Lo usan el servidor y el navegador, así que aquí no
    puede haber nada que dependa del DOM. */
 
-import { CATALOG, CATALOG_BY_ID } from "./catalog.js";
+import { CATALOG, CATALOG_BY_ID, isStockAvatar } from "./catalog.js";
 
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -532,7 +532,7 @@ export function bestiaryOf(doc) {
   return list.map(b => {
     if (photos[b.id]) return { ...b, avatarId: photos[b.id], photo: true };
     const face = baseFace(b.id);
-    return face && (!b.avatarId || String(b.avatarId).startsWith("bestiario/")) ? { ...b, avatarId: face, photo: true } : b;
+    return face && isStockAvatar(b.avatarId) ? { ...b, avatarId: face, photo: true } : b;
   });
 }
 
@@ -838,7 +838,7 @@ export function migrate(raw) {
     if (old && old.resourceName) c.resources = [{ name: old.resourceName, uses: num(old.resourceUses), max: num(old.resourceMax || old.resourceUses) }];
     /* Los monstruos de serie ya en la mesa estrenan retrato */
     const base = old && old.kind === "monster" && CATALOG_BY_ID.get(old.monsterKey);
-    if (base && !c.avatarId) c.avatarId = base.avatarId;
+    if (base && isStockAvatar(c.avatarId)) c.avatarId = base.avatarId;
     return normalizeChar(c);
   });
 

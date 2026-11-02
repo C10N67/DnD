@@ -37,6 +37,7 @@ export function typeOf(sizeType) {
 import { BEASTS } from "./bestiario-datos.js";
 import { HOMEBREW } from "./bestiario-homebrew.js";
 import { WORLD } from "./bestiario-mundo.js";
+import { CARAS } from "./caras.js";
 
 const art = icon => "bestiario/" + icon + ".svg";
 
@@ -55,14 +56,19 @@ export const crValue = cr => {
 };
 
 /* Lo que no viene escrito en cada ficha se completa aquí: los PX salen del
-   VD, el color del tipo y el retrato del icono. */
+   VD, el color del tipo y el retrato de su foto de serie (public/caras) o,
+   si no tiene, del icono. */
 export const CATALOG = [...BEASTS, ...HOMEBREW, ...WORLD].map(({ icon, ...b }) => ({
   senses: "", languages: "", resistances: "", traits: "",
   ...b,
   xp: b.xp ?? XP[b.cr] ?? 0,
   color: b.color || TYPE_COLORS[typeOf(b.sizeType)] || "#8a5a3b",
-  avatarId: icon ? art(icon) : ""
+  avatarId: CARAS.has(b.id) ? "caras/" + b.id + ".webp" : icon ? art(icon) : "",
+  ...(CARAS.has(b.id) ? { photo: true } : {})
 }));
+/* El retrato de serie (la foto o el icono): lo que se puede sustituir sin
+   pisar una imagen que el DM haya puesto a mano */
+export const isStockAvatar = a => !a || /^(bestiario|caras)\//.test(String(a));
 
 /* Para quien busca «owlbear» con la interfaz en español, y para i18n.js */
 export const CATALOG_BY_ID = new Map(CATALOG.map(b => [b.id, b]));
