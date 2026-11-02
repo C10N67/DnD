@@ -33,7 +33,7 @@ const SHELL = [
   "js/main.js", "js/net.js", "js/util.js", "js/i18n.js", "js/icons.js",
   "js/schema.js", "js/catalog.js", "js/bestiario-datos.js", "js/los.js", "js/map.js", "js/dice.js",
   "js/dice-panel.js", "js/attacks.js", "js/attacks-core.js", "js/char-editor.js", "js/hoja.js", "js/chips.js", "js/dice3d.js", "js/dice3d-core.js",
-  "js/dm.js", "js/player.js", "js/screen.js",
+  "js/dm.js", "js/player.js", "js/screen.js", "js/efectos.js",
   "js/engine.js", "js/local.js", "js/local-host.js", "js/local-worker.js",
   "js/spells.js", "js/spellbook.js", "js/statblock.js", "js/sheet.js", "js/list-editor.js", "js/rollable.js", "js/sound-core.js", "js/ambient.js", "js/sound-library.js", "js/creador.js", "js/creador-datos.js", "js/creador-arte.js", "js/voice.js", "js/portals.js", "js/forja.js", "js/forja-core.js", "js/forja-draw.js", "js/chars-io.js",
   "js/library.js", "js/library-core.js", "js/tour.js", "js/tour-content.js", "js/tour-example.js", "js/estilos.js", "js/estilos-galeria.js", "js/libros/reglas.js", "js/libros/jugador.js", "js/libros/conjuros.js", "js/libros/conjuros-lista.js", "js/libros/conjuros-mec.js", "js/libros/conjuros-en.js", "js/libros/jugador-en.js", "js/libros/bestiario.js",
