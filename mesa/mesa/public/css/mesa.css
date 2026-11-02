@@ -649,7 +649,13 @@ button .ico { pointer-events: none; }
 }
 
 /* --- Sacar a alguien de la iniciativa --- */
-.turn-slot { position: relative; display: inline-flex; }
+/* Cada turno ocupa lo que mide: si no caben todos, la barra se desplaza en
+   vez de estrecharlos (al estrecharse, la etiqueta se salía y la siguiente
+   se le montaba encima). Un nombre muy largo se corta con puntos
+   suspensivos; entero, en el title. */
+.turn-slot { position: relative; display: inline-flex; flex: none; }
+.rail .turn b { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail .turn small { white-space: nowrap; }
 .turn-drop {
   position: absolute; top: -6px; right: -6px; width: 20px; height: 20px;
   display: none; align-items: center; justify-content: center;
