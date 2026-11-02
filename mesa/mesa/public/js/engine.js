@@ -11,7 +11,7 @@
      absorbImages(d) saca las imágenes incrustadas de una copia antigua
      onPresence()    avisa de que ha cambiado quién está conectado */
 
-import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, normalizeChar, normalizeBeast, normalizePortraits, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
+import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
 import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
@@ -851,6 +851,24 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (!dm) return "Solo el DM";
         doc.bestiary = (Array.isArray(op.list) ? op.list : []).map(normalizeBeast);
         break;
+      case "face.set": {
+        /* { mode: "photo" | "icon" } para todo el bestiario y/o
+           { set: { idCriatura: "photo" | "icon" | "" } } para alguna. Los
+           monstruos ya en la mesa cambian de cara con su criatura. */
+        if (!dm) return "Solo el DM";
+        const before = new Map(bestiaryOf(doc).map(b => [b.id, b.avatarId]));
+        if (op.mode === "photo" || op.mode === "icon") doc.faceMode = op.mode;
+        const choice = { ...(doc.faceChoice || {}) };
+        for (const [id, v] of Object.entries(op.set || {})) { if (v === "photo" || v === "icon") choice[id] = v; else delete choice[id]; }
+        doc.faceChoice = normalizeFaceChoice(choice);
+        const after = new Map(bestiaryOf(doc).map(b => [b.id, b.avatarId]));
+        for (const c of doc.chars) {
+          if (c.kind !== "monster" || !c.monsterKey || !after.has(c.monsterKey)) continue;
+          const was = before.get(c.monsterKey), now = after.get(c.monsterKey);
+          if (was !== now && (c.avatarId === was || isStockAvatar(c.avatarId))) c.avatarId = now;
+        }
+        break;
+      }
       case "portrait.set": {
         /* { set: { idCriatura: imagen | "" } }. Los monstruos que ya están en la
            mesa con la cara de antes estrenan la nueva. */
@@ -859,9 +877,13 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const next = { ...before };
         for (const [id, img] of Object.entries(op.set || {})) { if (img) next[id] = img; else delete next[id]; }
         doc.portraits = normalizePortraits(next);
+        /* La cara que toca ahora (la foto nueva, o el icono si el DM los
+           prefiere); «stock» es la de serie, para reconocer la de antes */
+        const nowAll = new Map(bestiaryOf(doc).map(b => [b.id, b]));
+        const stockAll = new Map(bestiaryOf({ bestiary: doc.bestiary }).map(b => [b.id, b]));
         for (const id of Object.keys(op.set || {})) {
-          const base = bestiaryOf({ bestiary: doc.bestiary }).find(b => b.id === id);
-          const fresh = doc.portraits[id] || (base ? base.avatarId : "");
+          const now = nowAll.get(id), base = stockAll.get(id);
+          const fresh = now ? now.avatarId : doc.portraits[id] || (base ? base.avatarId : "");
           for (const c of doc.chars) {
             if (c.kind !== "monster" || c.monsterKey !== id) continue;
             const old = String(c.avatarId || "");

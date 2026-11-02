@@ -814,6 +814,9 @@ const EN = {
   "Cada foto se encuadra sola en el círculo de la ficha. Si alguna queda mal, ábrela desde su criatura y muévela. Las fotos se guardan en tu partida, en tu ordenador.":
     "Each photo is framed in the token circle automatically. If one looks off, open it from its creature and move it. Photos are saved in your game, on your computer.",
   "No hay ninguna foto con el nombre de una criatura": "No photo is named after a creature",
+  "Caras": "Faces", "Iconos": "Icons", "Caras de las criaturas": "Creature faces", "Cara de esta criatura": "This creature's face",
+  "En la mesa sale con": "On the table it shows", "Su foto": "Its photo", "Su icono": "Its icon",
+  "Las criaturas salen con su icono": "Creatures show their icon", "Las criaturas salen con su foto": "Creatures show their photo",
   "Quitar todas las fotos": "Remove all photos", "Quitar las fotos": "Remove the photos", "Todas las criaturas vuelven a su icono": "Every creature is back to its icon",
   "¿Quitar la foto de 1 criatura? Vuelve a su icono.": "Remove the photo of 1 creature? It goes back to its icon.",
   "La dirección tiene que empezar por http:// o https://": "The address must start with http:// or https://",
@@ -1363,6 +1366,7 @@ const nm = w => {
 const PATTERNS = [
   [/^Foto de (.+)$/, (m, b) => `Photo of ${nm(b)}`],
   [/^(.+) ya tiene cara$/, (m, b) => `${nm(b)} has a face now`],
+  [/^(.+) sale con su icono$/, (m, b) => `${nm(b)} shows its icon`], [/^(.+) sale con su foto$/, (m, b) => `${nm(b)} shows its photo`],
   [/^¿Quitar las fotos de (\d+) criaturas\? Todas vuelven a su icono\.$/, "Remove the photos of $1 creatures? They all go back to their icons."],
   [/^(.+) vuelve a su icono$/, (m, b) => `${nm(b)} is back to its icon`],
   [/^1 foto reconocida$/, "1 photo recognised"], [/^(\d+) fotos reconocidas$/, "$1 photos recognised"],

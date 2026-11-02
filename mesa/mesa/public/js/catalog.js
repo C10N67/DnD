@@ -64,11 +64,12 @@ export const CATALOG = [...BEASTS, ...HOMEBREW, ...WORLD].map(({ icon, ...b }) =
   xp: b.xp ?? XP[b.cr] ?? 0,
   color: b.color || TYPE_COLORS[typeOf(b.sizeType)] || "#8a5a3b",
   avatarId: CARAS.has(b.id) ? "caras/" + b.id + ".webp" : icon ? art(icon) : "",
+  iconId: icon ? art(icon) : "",
   ...(CARAS.has(b.id) ? { photo: true } : {})
 }));
 /* El retrato de serie (la foto o el icono): lo que se puede sustituir sin
    pisar una imagen que el DM haya puesto a mano */
-export const isStockAvatar = a => !a || /^(bestiario|caras)\//.test(String(a));
+export const isStockAvatar = a => !a || /^(bestiario|caras|fotos)\//.test(String(a));
 
 /* Para quien busca «owlbear» con la interfaz en español, y para i18n.js */
 export const CATALOG_BY_ID = new Map(CATALOG.map(b => [b.id, b]));

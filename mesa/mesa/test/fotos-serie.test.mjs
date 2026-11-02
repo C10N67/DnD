@@ -33,3 +33,31 @@ test("la carpeta local tapa la foto de serie, y la foto de la partida a las dos"
   setBaseFaces({});
   assert.equal(bestiaryOf({}).find(b => b.id === "cat-lobo").avatarId, "caras/cat-lobo.webp");
 });
+
+test("foto o icono: para todo el bestiario, para una criatura y en la mesa", async () => {
+  const { createEngine } = await import("../public/js/engine.js");
+  const { normalizeChar } = await import("../public/js/schema.js");
+  let n = 0;
+  const eng = createEngine({ rid: () => "id" + n++ });
+  const dm = { id: "dm1", name: "DM", role: "dm", charId: null };
+  eng.doc = { ...eng.doc, chars: [
+    normalizeChar({ id: "w1", name: "Lobo 1", kind: "monster", monsterKey: "cat-lobo", avatarId: "caras/cat-lobo.webp" }),
+    normalizeChar({ id: "w2", name: "Lobo 2", kind: "monster", monsterKey: "cat-lobo", avatarId: "img/propia.webp" })
+  ] };
+  await eng.run(dm, [{ type: "face.set", mode: "icon" }]);
+  const lobo = () => bestiaryOf(eng.doc).find(b => b.id === "cat-lobo");
+  assert.ok(lobo().avatarId.startsWith("bestiario/"));
+  assert.equal(lobo().hasPhoto, true);
+  assert.ok(eng.doc.chars[0].avatarId.startsWith("bestiario/"));   // el de serie cambia
+  assert.equal(eng.doc.chars[1].avatarId, "img/propia.webp");       // el retocado a mano, no
+  await eng.run(dm, [{ type: "face.set", set: { "cat-lobo": "photo" } }]);
+  assert.equal(lobo().avatarId, "caras/cat-lobo.webp");
+  assert.equal(eng.doc.chars[0].avatarId, "caras/cat-lobo.webp");
+  assert.ok(bestiaryOf(eng.doc).find(b => b.id === "cat-goblin").avatarId.startsWith("bestiario/"));
+  await eng.run(dm, [{ type: "face.set", mode: "photo", set: { "cat-lobo": "" } }]);
+  assert.deepEqual(eng.doc.faceChoice, {});
+  assert.equal(bestiaryOf(eng.doc).find(b => b.id === "cat-goblin").avatarId, "caras/cat-goblin.webp");
+  const pl = { id: "p1", name: "Lu", role: "player", charId: null };
+  assert.ok(await eng.run(pl, [{ type: "face.set", mode: "icon" }]).then(r => JSON.stringify(r)).catch(e => e.message));
+  assert.equal(eng.doc.faceMode, "photo");
+});

@@ -523,16 +523,36 @@ export function setBaseFaces(map) {
 }
 export const baseFace = id => FACES[id] ? "fotos/" + encodeURIComponent(FACES[id]) : "";
 
+/* Foto o icono: el DM elige para todo el bestiario («faceMode») y, si
+   quiere, distinto para alguna criatura («faceChoice»). Las fotos no se
+   borran: el icono solo las tapa. */
+export const FACE_MODES = ["photo", "icon"];
+export function normalizeFaceChoice(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, v] of Object.entries(raw).slice(0, 2000)) if (typeof id === "string" && id.length <= 80 && FACE_MODES.includes(v)) out[id] = v;
+  return out;
+}
+export const faceWanted = (doc, id) => ((doc && doc.faceChoice) || {})[id] || (doc && doc.faceMode === "icon" ? "icon" : "photo");
+
 export function bestiaryOf(doc) {
   const own = new Map((doc && doc.bestiary || []).map(b => [b.id, b]));
   const list = [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
-  /* Las fotos que pone el DM en la partida mandan; si no, la cara de serie
-     tapa el icono (no una imagen que el DM haya puesto al editar la ficha) */
+  /* Las fotos que pone el DM en la partida mandan; si no, la de la carpeta
+     local y luego la de serie (no una imagen que el DM haya puesto al editar
+     la ficha). «hasPhoto» dice si hay foto aunque se enseñe el icono. */
   const photos = (doc && doc.portraits) || {};
   return list.map(b => {
-    if (photos[b.id]) return { ...b, avatarId: photos[b.id], photo: true };
+    const base = CATALOG_BY_ID.get(b.id);
     const face = baseFace(b.id);
-    return face && isStockAvatar(b.avatarId) ? { ...b, avatarId: face, photo: true } : b;
+    const stock = isStockAvatar(b.avatarId);
+    const shown = photos[b.id] ? { ...b, avatarId: photos[b.id], photo: true }
+      : face && stock ? { ...b, avatarId: face, photo: true } : b;
+    const hasPhoto = !!(shown.photo || (shown.avatarId && !String(shown.avatarId).startsWith("bestiario/")));
+    if (hasPhoto && faceWanted(doc, b.id) === "icon" && base && base.iconId && (photos[b.id] || stock)) {
+      return { ...shown, avatarId: base.iconId, photo: false, hasPhoto: true };
+    }
+    return { ...shown, hasPhoto };
   });
 }
 
@@ -782,6 +802,8 @@ export function emptyDoc() {
     chars: [],
     bestiary: [],
     portraits: {},
+    faceMode: "photo",
+    faceChoice: {},
     maps: [map],
     session: { ...SESSION_DEFAULTS, combat: { ...SESSION_DEFAULTS.combat, order: [] }, activeMapId: map.id },
     log: [],
@@ -862,6 +884,8 @@ export function migrate(raw) {
     chars,
     bestiary: ownBeasts(src.bestiary),
     portraits: normalizePortraits(src.portraits),
+    faceMode: src.faceMode === "icon" ? "icon" : "photo",
+    faceChoice: normalizeFaceChoice(src.faceChoice),
     maps,
     session,
     log: Array.isArray(src.log) ? src.log.slice(-150) : [],

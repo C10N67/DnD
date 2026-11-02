@@ -1045,6 +1045,11 @@ function toggleDrawer(force) {
             ${BEAST_SHOW.map(([v, l]) => `<option value="${v}" ${v === beastShow ? "selected" : ""}>${l}</option>`).join("")}
           </select>
         </div>
+        <div class="face-mode" role="group" aria-label="Caras de las criaturas">
+          <span>Caras</span>
+          <button type="button" data-face="photo" aria-pressed="false">${withIcon("image", "Fotos", 14)}</button>
+          <button type="button" data-face="icon" aria-pressed="false">${withIcon("sparkle", "Iconos", 14)}</button>
+        </div>
       </div>
       <div class="body" id="beastList"></div>
     </aside>`);
@@ -1090,6 +1095,13 @@ function toggleDrawer(force) {
       if (beast) slot.innerHTML = statBlockHTML(beast);
     }
   }, true);
+  /* Fotos o iconos para todo el bestiario (y los monstruos ya en la mesa) */
+  on(node, "click", "[data-face]", (e, b) => {
+    const mode = b.dataset.face;
+    if (mode === (doc().faceMode || "photo")) return;
+    op("face.set", { mode });
+    toast(mode === "icon" ? "Las criaturas salen con su icono" : "Las criaturas salen con su foto", "good");
+  });
   on(node, "click", "[data-beast]", (e, b) => {
     const action = b.dataset.beast;
     if (action === "close") return toggleDrawer(false);
@@ -1112,6 +1124,8 @@ const CR_BANDS = [["", "Cualquier VD"], ["0-0.5", "VD 0 a 1/2"], ["1-2", "VD 1 a
 function renderBestiary() {
   const host = $("#beastList");
   if (!host) return;
+  const mode = doc().faceMode || "photo";
+  document.querySelectorAll("#drawer [data-face]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.face === mode)));
   /* Sin tildes: «dragon» encuentra «dragón» */
   const q = beastQuery.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const [lo, hi] = beastBand ? beastBand.split("-").map(Number) : [0, Infinity];

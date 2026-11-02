@@ -19,7 +19,7 @@
 import { el, esc, toast, modal, imgURL, confirmBox } from "./util.js";
 import { store, op, uploadImage, DEMO } from "./net.js";
 import { CATALOG_BY_ID } from "./catalog.js";
-import { bestiaryOf } from "./schema.js";
+import { bestiaryOf, faceWanted } from "./schema.js";
 import { icon } from "./icons.js";
 import { nameIndex as namesOf, matchName } from "./nombres.js";
 
@@ -125,7 +125,17 @@ export async function quickPortrait(b, file) {
 export function openPortrait(b) {
   const has = !!(doc().portraits || {})[b.id];
   let img = null, frame = { zoom: 1, dx: 0, dy: 0 };
+  /* Foto o icono para esta criatura: lo que diga el bestiario entero, salvo
+     que se elija otra cosa aquí */
+  const base = CATALOG_BY_ID.get(b.id);
+  const canIcon = !!(b.hasPhoto && base && base.iconId);
+  const wanted = faceWanted(doc(), b.id);
   const body = el(`<div class="pt-box">
+    ${canIcon ? `<div class="face-mode pt-face" role="group" aria-label="Cara de esta criatura">
+      <span>En la mesa sale con</span>
+      <button type="button" data-face="photo" aria-pressed="${wanted === "photo"}">${icon("image", 14)}<span>Su foto</span></button>
+      <button type="button" data-face="icon" aria-pressed="${wanted === "icon"}"><img src="${imgURL(base.iconId)}" alt=""><span>Su icono</span></button>
+    </div>` : ""}
     <div class="pt-stage">
       <canvas width="${VIEW * 2}" height="${VIEW * 2}" style="width:${VIEW}px;height:${VIEW}px" aria-label="Encuadre de la foto"></canvas>
       <div class="pt-ring" aria-hidden="true"></div>
@@ -171,6 +181,14 @@ export function openPortrait(b) {
     if (what === "search") window.open(searchURL(b), "_blank", "noopener");
     if (what === "url") use({ url: body.querySelector(".pt-url input").value });
     if (what === "clear") { clearPortrait(b.id); toast(`${b.name} vuelve a su icono`, "good"); m.close(); }
+  });
+  body.addEventListener("click", e => {
+    const f = e.target.closest("[data-face]");
+    if (!f) return;
+    const mode = f.dataset.face, global = doc().faceMode === "icon" ? "icon" : "photo";
+    op("face.set", { set: { [b.id]: mode === global ? "" : mode } });
+    body.querySelectorAll("[data-face]").forEach(x => x.setAttribute("aria-pressed", String(x === f)));
+    toast(mode === "icon" ? `${b.name} sale con su icono` : `${b.name} sale con su foto`, "good");
   });
   body.querySelector(".pt-url input").addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); use({ url: e.target.value }); }
