@@ -15,4 +15,10 @@ También se pueden subir desde la propia aplicación: el DM, en la ficha de
 detalle de cada una, «Cambiar la imagen». Lo que se sube desde la app manda
 sobre lo que hay en esta carpeta.
 
-Usa solo imágenes que tengas derecho a usar.
+Si la imagen tiene el fondo transparente (PNG o WebP recortado), el creador
+la enseña entera como una carta, sobre un aura del color de la clase.
+
+Las de clase/ las aportó el dueño del repositorio y son arte de terceros:
+valen para uso personal en un repositorio privado. Quítalas antes de publicar
+el repositorio o repartir la aplicación. Usa solo imágenes que tengas derecho
+a usar.

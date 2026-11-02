@@ -392,10 +392,21 @@ nombre, **Crear personaje** completa el resto con lo más sensato
 en la mesa; **Personalizar paso a paso** abre el creador entero, que empieza
 con lo ya elegido.
 
-**Las imágenes.** Mesa no trae el arte oficial de D&D Beyond ni de Wizards of
-the Coast: es material con derechos de autor (un repositorio privado no
-cambia eso) y descargarlo de su web incumple sus condiciones de uso. Cada
-opción lleva su ilustración propia hasta que pongas la tuya, de dos maneras:
+**Las imágenes.** Las doce clases llevan las cartas que aportó el dueño del
+repositorio (en `public/art/creador/fotos/clase/`); son arte de terceros con
+derechos de autor, aceptable en este repositorio privado y de uso personal,
+pero hay que quitarlas antes de publicarlo o repartir la aplicación. Las
+especies y los trasfondos llevan la ilustración de Mesa hasta que pongas las
+tuyas.
+
+Las imágenes **recortadas** (PNG o WebP con el fondo transparente, como esas
+cartas con la figura saliéndose del marco) se enseñan como **cartas de
+héroe**: enteras, sobre un aura del color de la clase y con su sombra; al
+pasar el ratón brilla un reflejo holográfico que sigue la silueta, y en la
+ficha de detalle la carta se inclina hacia el puntero. Una foto normal
+(rectangular) llena la tarjeta como siempre. Mesa lo distingue sola.
+
+Hay dos maneras de poner imágenes:
 
 - **Desde la aplicación (DM):** en la ficha de una clase, especie o trasfondo,
   **Cambiar la imagen**. Se guarda en la partida y la ve toda la mesa;
@@ -1369,9 +1380,11 @@ data/                  la partida y las imágenes (se crea al arrancar)
   que no son del SRD solo va el nombre y la idea.
 - Un PDF escaneado (páginas que son fotos) no tiene texto que buscar: se lee
   con «Ver original», pero el buscador no lo encuentra.
-- El creador no trae las imágenes oficiales de clases, especies y trasfondos
-  (tienen derechos de autor): pones las tuyas desde la aplicación o en
-  `public/art/creador/fotos/`. Las especies y trasfondos son los del SRD y los
+- Las cartas de clase del creador son arte de terceros aportado por el dueño
+  del repositorio: valen mientras sea privado y de uso personal; antes de
+  publicarlo, hay que quitarlas de `public/art/creador/fotos/clase/`. Las
+  especies y trasfondos no traen imagen propia: las pones desde la aplicación
+  o en `public/art/creador/fotos/`. Las especies y trasfondos son los del SRD y los
   de siempre de Mesa, no los del catálogo completo de D&D Beyond.
 
 - Los dados en 3D se ven en la tele y en la pantalla del DM, no en el móvil

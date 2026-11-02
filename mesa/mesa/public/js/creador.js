@@ -10,7 +10,7 @@ import { op, uploadImage, store } from "./net.js";
 import { reachableCells, fits } from "./los.js";
 import { icon, withIcon } from "./icons.js";
 import { spellChips, chipsHTML } from "./chips.js";
-import { loadCreatorArt, artSrc, uploadedArt } from "./creador-arte.js";
+import { loadCreatorArt, artSrc, uploadedArt, isCutout, probeCutout } from "./creador-arte.js";
 import { translateLine } from "./i18n.js";
 import { CLASSES, SPECIES, BACKGROUNDS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
   ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName,
@@ -39,7 +39,11 @@ const SOURCE = "Manual del Jugador";
 const photo = (kind, x, extra = "") => {
   const src = artSrc(KIND[kind], x.id);
   const art = kind === "bg" ? `<span class="bd-art-icon">${icon((BG_LOOK[x.id] || [])[1] || "scroll", 56)}</span>` : glyph(x.id);
-  return `<span class="bd-art bd-photo ${src ? "has-img" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : ""}</span>`;
+  if (!src) return `<span class="bd-art bd-photo ${extra}" style="--tone:${toneOf(kind, x)}">${art}</span>`;
+  /* El brillo va recortado con la propia imagen: en una figura sin fondo,
+     solo reluce la figura. La ruta, absoluta (va dentro de una variable CSS) */
+  const abs = new URL(src, location.href).href.replace(/['"()\\\s]/g, encodeURIComponent);
+  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
 };
 const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -222,7 +226,7 @@ export function openBuilder({ onManual, place = false } = {}) {
     const has = (txt, needle) => fold(txt).includes(needle) || fold(translateLine(txt)).includes(needle);
     const list = LISTS[kind].filter(x => !q || has(x.name, fold(q)) || has(x.pitch, fold(q)));
     const now = chosen(kind);
-    return list.map(x => `<button type="button" class="bd-card bd-pick-card" data-preview="${x.id}" aria-pressed="${!!now && now.id === x.id}" style="--tone:${toneOf(kind, x)}">
+    return list.map((x, i) => `<button type="button" class="bd-card bd-pick-card" data-preview="${x.id}" aria-pressed="${!!now && now.id === x.id}" style="--tone:${toneOf(kind, x)};--i:${i}">
         ${photo(kind, x)}<span class="bd-card-text"><b>${esc(x.name)}</b><em class="bd-source">${SOURCE}</em><small>${esc(x.pitch)}</small></span></button>`).join("")
       || `<p class="bd-note">Nada con ese nombre.</p>`;
   };
@@ -626,6 +630,27 @@ export function openBuilder({ onManual, place = false } = {}) {
         paint(true);
       } catch (err) { toast(err.message, "bad"); }
     }
+  });
+  /* Al cargar una foto, mirar si es una figura recortada (fondo transparente) */
+  back.addEventListener("load", e => {
+    const img = e.target, box = img && img.parentElement;
+    if (img.tagName === "IMG" && box && box.classList.contains("bd-photo") && probeCutout(img)) box.classList.add("cut");
+  }, true);
+  /* En la ficha de detalle, la carta recortada se inclina hacia el puntero */
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  back.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || calm.matches) return;
+    const card = e.target.closest && e.target.closest(".bd-detail-art .bd-photo.cut");
+    if (!card) return;
+    const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    card.style.setProperty("--ry", (x * 14).toFixed(2) + "deg");
+    card.style.setProperty("--rx", (-y * 10).toFixed(2) + "deg");
+    card.style.setProperty("--fx", (50 - x * 120).toFixed(1) + "%");
+    card.classList.add("tilt");
+  });
+  back.addEventListener("pointerout", e => {
+    const card = e.target.closest && e.target.closest(".bd-detail-art .bd-photo.tilt");
+    if (card && !card.contains(e.relatedTarget)) { card.classList.remove("tilt"); ["--rx", "--ry", "--fx"].forEach(k => card.style.removeProperty(k)); }
   });
   back.addEventListener("input", e => {
     const d = e.target.dataset;
