@@ -959,6 +959,19 @@ const EN = {
   "Subir un retrato": "Upload a portrait", "Cambiar retrato": "Change portrait", "Sin nombre": "Unnamed",
   "Ponle nombre a tu personaje": "Give your character a name", "Cómo se llama tu personaje": "Your character's name", "Quién lo lleva": "Who plays it",
   "¿Salir sin crear el personaje? Se pierde lo elegido.": "Leave without creating the character? Your choices will be lost.",
+  /* Ronda 11: la portada y el selector del creador */
+  "Inicio": "Home", "Prepárate. Empieza tu historia.": "Get ready. Start your story.",
+  "Tu personaje es una combinación de una clase, un trasfondo y una especie.": "Your character is a combination of a class, a background and a species.",
+  "Elegir clase": "Choose a class", "Elegir especie": "Choose a species", "Elegir trasfondo": "Choose a background",
+  "¿Cuál es tu vocación? ¿Qué talentos tienes y cómo luchas?": "What's your calling? What are your talents and how do you fight?",
+  "¿Quiénes son tus antepasados? ¿Qué idiomas hablan?": "Who are your ancestors? What languages do they speak?",
+  "¿Cómo pasaste los años antes de lanzarte a la aventura?": "How did you spend the years before you set out on adventure?",
+  "Cambiar": "Change", "Del 1 al 20.": "1 to 20.", "Elegir retrato": "Choose portrait", "Elige un nombre": "Choose a name",
+  "Nombres sugeridos": "Suggested names", "Personalizar paso a paso": "Customize step by step",
+  "Buscar clase": "Search classes", "Buscar especie": "Search species", "Buscar trasfondo": "Search backgrounds",
+  "Volver": "Back", "Volver a la lista": "Back to the list", "Manual del Jugador": "Player's Handbook",
+  "Cambiar la imagen": "Change the image", "Imagen guardada para toda la mesa": "Image saved for the whole table",
+  "clase": "class", "especie": "species", "trasfondo": "background",
   "Sí, adelante": "Yes, go ahead",
   "Rellenar la ficha a mano": "Fill in the sheet by hand",
   /* Sonido ambiente */
@@ -1337,6 +1350,8 @@ const nm = w => {
   return EN[k] || (m && EN[m[1]] ? `${EN[m[1]]} ${m[2]}` : w);
 };
 const PATTERNS = [
+  /* «Elegir Mago» en la ficha de detalle del creador */
+  [/^Elegir (.+)$/, (m, n) => `Choose ${nm(n)}`],
   /* La ficha de criatura de 2024 */
   [/^(\S+) \(([\d.,]+) PX; BC ([+−-]\d+)\)$/, "$1 (XP $2; PB $3)"],
   [/^Ficha de las reglas de 2024 \(SRD 5\.2\.1\)(?: · (.+))?$/, (m, n) => "2024 rules stat block (SRD 5.2.1)" + (n ? " · " + n : "")],

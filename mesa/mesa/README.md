@@ -380,8 +380,33 @@ apilan en el mismo orden y las tablas pasan a tarjetas.
 
 ### Crear un personaje
 
-**Añadir personaje** abre el creador paso a paso, que hace personajes de
-**cualquier nivel, del 1 al 20**: en el paso de clase se elige el nivel inicial
+**Añadir personaje** abre el creador por una **portada** con el mismo esquema
+que el de D&D Beyond: tres huecos (**Clase**, **Especie** y **Trasfondo**),
+el retrato, el nombre (con **Nombres sugeridos** a juego con la especie) y el
+nivel inicial. Cada hueco abre una rejilla con una imagen por opción y un
+buscador (en español y en inglés: «Wiz» encuentra al mago); al tocar una se ve
+su ficha (dado de golpe, característica principal, salvaciones, armaduras,
+habilidades y rasgos) y se elige con **Elegir**. Con los tres huecos y el
+nombre, **Crear personaje** completa el resto con lo más sensato
+(características según la clase, habilidades, conjuros y equipo) y lo sienta
+en la mesa; **Personalizar paso a paso** abre el creador entero, que empieza
+con lo ya elegido.
+
+**Las imágenes.** Mesa no trae el arte oficial de D&D Beyond ni de Wizards of
+the Coast: es material con derechos de autor (un repositorio privado no
+cambia eso) y descargarlo de su web incumple sus condiciones de uso. Cada
+opción lleva su ilustración propia hasta que pongas la tuya, de dos maneras:
+
+- **Desde la aplicación (DM):** en la ficha de una clase, especie o trasfondo,
+  **Cambiar la imagen**. Se guarda en la partida y la ve toda la mesa;
+  **Quitar** vuelve a la ilustración.
+- **En una carpeta:** deja los archivos en `public/art/creador/fotos/clase/`,
+  `.../especie/` o `.../trasfondo/` con el id como nombre (`mago.webp`,
+  `elfo.jpg`, `sabio.png`; la lista de ids está en el `LEEME.txt` de esa
+  carpeta). Mejor en vertical, unos 600×750. Lo subido desde la aplicación
+  manda sobre la carpeta.
+
+El creador paso a paso hace personajes de **cualquier nivel, del 1 al 20**: en el paso de clase se elige el nivel inicial
 y Mesa calcula la vida (el dado entero a nivel 1 y la media en cada nivel
 siguiente, más la Constitución), la competencia, los dados de golpe, los
 **rasgos de clase** de cada nivel con su explicación, la **subclase** del SRD
@@ -1279,6 +1304,9 @@ public/
     chips.js           indicadores con icono de ataques y conjuros (alcance, área, estado…)
     bestiario-datos.js las 115 fichas del bestiario (reglas de 2024), con su inglés
     chars-io.js        exportar e importar personajes entre campañas
+    creador.js         el creador de personajes: portada, selector con imágenes y paso a paso
+    creador-datos.js   el creador: clases, especies, trasfondos, niveles y el personaje al azar
+    creador-arte.js    el creador: de dónde sale la imagen de cada opción (partida, carpeta o ilustración)
     forja.js           la forja de mapas: el editor a pantalla completa
     forja-core.js      la forja: geometría del plano, paredes, puertas y generador
     forja-draw.js      la forja: estilos, objetos y cómo se pinta el plano
@@ -1304,6 +1332,8 @@ public/
                        conjuros-lista.js (los 391), conjuros-mec.js (cómo se
                        resuelve cada uno y su nombre en inglés), conjuros-en.js y
                        jugador-en.js (los textos en inglés, que solo se cargan en inglés)
+  art/creador/         las ilustraciones del creador; en fotos/ van las imágenes que
+                       pongas tú (el servidor las lista en /api/creator-art)
   vendor/pdfjs/        pdf.js de Mozilla, para leer los PDF de la biblioteca
   vendor/three/        three.js (MIT), para los dados en 3D
 data/                  la partida y las imágenes (se crea al arrancar)
@@ -1339,6 +1369,10 @@ data/                  la partida y las imágenes (se crea al arrancar)
   que no son del SRD solo va el nombre y la idea.
 - Un PDF escaneado (páginas que son fotos) no tiene texto que buscar: se lee
   con «Ver original», pero el buscador no lo encuentra.
+- El creador no trae las imágenes oficiales de clases, especies y trasfondos
+  (tienen derechos de autor): pones las tuyas desde la aplicación o en
+  `public/art/creador/fotos/`. Las especies y trasfondos son los del SRD y los
+  de siempre de Mesa, no los del catálogo completo de D&D Beyond.
 
 - Los dados en 3D se ven en la tele y en la pantalla del DM, no en el móvil
   de los jugadores (en el suyo se lee la tirada en el registro).

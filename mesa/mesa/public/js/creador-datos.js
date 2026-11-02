@@ -444,8 +444,11 @@ export function randomName(speciesId, R = Math.random) {
 }
 
 /* Devuelve lo mismo que elegiría alguien en el creador, paso por paso */
-export function randomChoice(R = Math.random) {
-  const cls = pickOne(R, CLASSES), sp = pickOne(R, SPECIES);
+/* Con «fixed» se respeta lo ya elegido (clase, especie o trasfondo) y se
+   completa el resto: así crea el botón rápido de la portada del creador */
+export function randomChoice(R = Math.random, fixed = {}) {
+  const cls = CLASSES.find(c => c.id === fixed.classId) || pickOne(R, CLASSES);
+  const sp = SPECIES.find(s => s.id === fixed.speciesId) || pickOne(R, SPECIES);
   const spSkills = sp.skills || [];
   const classSkills = sample(R, cls.from.filter(k => !spSkills.includes(k)), cls.choose);
   const extraSkills = sp.extraSkills ? sample(R, ALL_SKILLS.filter(k => !classSkills.includes(k) && !spSkills.includes(k)), sp.extraSkills) : [];
@@ -454,7 +457,7 @@ export function randomChoice(R = Math.random) {
   const assign = Object.fromEntries(order.map((k, i) => [k, i]));
   const base = Object.fromEntries(ABIL_KEYS.map(k => [k, STANDARD_ARRAY[assign[k]]]));
   const free = sp.freeBonus ? order.filter(k => !(sp.bonus || {})[k]).slice(0, sp.freeBonus) : [];
-  const bg = R() < 0.85 ? pickOne(R, BACKGROUNDS.filter(b => !b.free)) : BACKGROUNDS.find(b => b.free);
+  const bg = BACKGROUNDS.find(b => b.id === fixed.bgId) || (R() < 0.85 ? pickOne(R, BACKGROUNDS.filter(b => !b.free)) : BACKGROUNDS.find(b => b.free));
   const owned = [...classSkills, ...extraSkills, ...spSkills];
   const repeats = bg.skills.filter(k => owned.includes(k)).length;
   const bgSkills = sample(R, ALL_SKILLS.filter(k => !owned.includes(k) && !bg.skills.includes(k)), (bg.free || 0) + repeats);

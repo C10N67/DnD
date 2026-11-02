@@ -10,8 +10,10 @@ import { op, uploadImage, store } from "./net.js";
 import { reachableCells, fits } from "./los.js";
 import { icon, withIcon } from "./icons.js";
 import { spellChips, chipsHTML } from "./chips.js";
+import { loadCreatorArt, artSrc, uploadedArt } from "./creador-arte.js";
+import { translateLine } from "./i18n.js";
 import { CLASSES, SPECIES, BACKGROUNDS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
-  ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice,
+  ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName,
   MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, spellPicks, spellOptions, maxSpellLevel } from "./creador-datos.js";
 
 const ABIL = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
@@ -19,11 +21,27 @@ const ABBR = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: 
 const skillName = id => (SKILLS.find(s => s[0] === id) || [id, id])[1];
 const sign = n => (n >= 0 ? "+" : "") + n;
 const listJoin = l => l.length > 1 ? l.slice(0, -1).join(", ") + " <span>y</span> " + l[l.length - 1] : l.join("");
-const STEP_NAMES = { clase: "Clase", especie: "Especie", caracteristicas: "Características", trasfondo: "Trasfondo", conjuros: "Conjuros", equipo: "Equipo", ficha: "Resumen" };
+const STEP_NAMES = { inicio: "Inicio", clase: "Clase", especie: "Especie", caracteristicas: "Características", trasfondo: "Trasfondo", conjuros: "Conjuros", equipo: "Equipo", ficha: "Resumen" };
 const METHODS = [["estandar", "Serie estándar"], ["puntos", "Compra de puntos"], ["dados", "Tirar dados"], ["mano", "A mano"]];
 /* La silueta va de máscara sobre un color vivo. La ruta, absoluta: dentro de una
    variable CSS, una relativa se resolvería desde la hoja de estilos */
-const glyph = id => `<span class="bd-art"><span class="bd-glyph" style="--glyph:url('${new URL(`art/creador/${id}.svg`, location.href).href}')"></span></span>`;
+const glyph = id => `<span class="bd-glyph" style="--glyph:url('${new URL(`art/creador/${id}.svg`, location.href).href}')"></span>`;
+/* Clase, especie o trasfondo: en el código, «class», «species» y «bg»; sus
+   imágenes van en carpetas con el nombre en castellano */
+const KIND = { class: "clase", species: "especie", bg: "trasfondo" };
+const LISTS = { class: CLASSES, species: SPECIES, bg: BACKGROUNDS };
+/* Los trasfondos no traen color ni silueta: un tono y un icono para cada uno */
+const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], criminal: ["#6f7a8c", "key"], sabio: ["#5a7ec0", "book"], soldado: ["#a0563c", "swords"], propio: ["#8a7a5a", "pencil"] };
+const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
+const SOURCE = "Manual del Jugador";
+/* La imagen de una tarjeta: la foto si la hay; debajo, siempre, la
+   ilustración de serie (sale si no hay foto o si no carga) */
+const photo = (kind, x, extra = "") => {
+  const src = artSrc(KIND[kind], x.id);
+  const art = kind === "bg" ? `<span class="bd-art-icon">${icon((BG_LOOK[x.id] || [])[1] || "scroll", 56)}</span>` : glyph(x.id);
+  return `<span class="bd-art bd-photo ${src ? "has-img" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : ""}</span>`;
+};
+const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /* Un hueco libre junto a la party en el mapa activo, para que el DM vea al
    personaje nuevo en la mesa nada más crearlo */
@@ -52,7 +70,7 @@ export function quickRandom({ place = false } = {}) {
 
 export function openBuilder({ onManual, place = false } = {}) {
   const st = {
-    step: "clase", seen: new Set(["clase"]),
+    step: "inicio", seen: new Set(["inicio", "clase"]), pick: null, suggest: [],
     classId: "", classSkills: [], speciesId: "", free: [], extraSkills: [],
     method: "estandar", assign: {}, points: Object.fromEntries(ABIL_KEYS.map(k => [k, 8])), rolls: [], manual: Object.fromEntries(ABIL_KEYS.map(k => [k, 10])),
     bgId: "", bgSkills: [], spells: [], spellsFor: "",
@@ -70,7 +88,7 @@ export function openBuilder({ onManual, place = false } = {}) {
     return [...spSkills.filter(k => st.classSkills.includes(k)), ...(b ? b.skills.filter(k => owned().includes(k)) : [])];
   };
   const bgPicks = () => { const b = bg(); return b ? (b.free || 0) + repeated().length : 0; };
-  const steps = () => ["clase", "especie", "caracteristicas", "trasfondo", ...(cls() && cls().caster ? ["conjuros"] : []), "equipo", "ficha"];
+  const steps = () => ["inicio", "clase", "especie", "caracteristicas", "trasfondo", ...(cls() && cls().caster ? ["conjuros"] : []), "equipo", "ficha"];
 
   /* Puntuaciones base según el método elegido */
   const base = () => {
@@ -132,23 +150,134 @@ export function openBuilder({ onManual, place = false } = {}) {
   }).join("")}</div>`;
 
   const cards = (list, picked, attr) => `<div class="bd-cards">${list.map(x => `
-    <button type="button" class="bd-card" data-${attr}="${x.id}" aria-pressed="${x.id === picked}" style="--tone:${x.tone}">
-      ${glyph(x.id)}
+    <button type="button" class="bd-card" data-${attr}="${x.id}" aria-pressed="${x.id === picked}" style="--tone:${toneOf(attr, x)}">
+      ${photo(attr, x)}
       <span class="bd-card-text"><b>${esc(x.name)}</b><small>${esc(x.pitch)}</small></span>
     </button>`).join("")}</div>`;
 
-  const hero = (x, sub) => `<div class="bd-hero" style="--tone:${x.tone}">${glyph(x.id)}
+  const hero = (kind, x, sub) => `<div class="bd-hero" style="--tone:${toneOf(kind, x)}">${photo(kind, x)}
       <div><h3>${esc(x.name)}</h3><p>${esc(x.pitch)}</p>${sub ? `<p class="bd-hero-sub">${sub}</p>` : ""}</div></div>`;
+
+  /* ---------- La portada, como el creador rápido de D&D Beyond ----------
+     Tres huecos (clase, especie y trasfondo) que se eligen de una rejilla con
+     imágenes, el retrato y el nombre; «Crear personaje» completa el resto con
+     lo más sensato, y «Personalizar paso a paso» abre el creador entero. */
+  const chosen = kind => kind === "class" ? cls() : kind === "species" ? sp() : bg();
+  const ready = () => !!(cls() && sp() && bg() && st.name.trim());
+  const hubWhy = () => !cls() ? "Elige una clase" : !sp() ? "Elige una especie" : !bg() ? "Elige un trasfondo" : !st.name.trim() ? "Ponle nombre a tu personaje" : "";
+  const SLOT = {
+    class: ["Clase", "Elegir clase", "¿Cuál es tu vocación? ¿Qué talentos tienes y cómo luchas?"],
+    species: ["Especie", "Elegir especie", "¿Quiénes son tus antepasados? ¿Qué idiomas hablan?"],
+    bg: ["Trasfondo", "Elegir trasfondo", "¿Cómo pasaste los años antes de lanzarte a la aventura?"]
+  };
+  const slot = kind => {
+    const x = chosen(kind), [label, empty, q] = SLOT[kind];
+    return x ? `<button type="button" class="bd-slot filled" data-pick="${kind}" style="--tone:${toneOf(kind, x)}" aria-label="${esc(label)}: ${esc(x.name)}. Cambiar">
+        ${photo(kind, x)}<span class="bd-slot-text"><small>${label}</small><b>${esc(x.name)}</b><em class="bd-source">${SOURCE}</em></span>
+        <span class="bd-slot-change">${icon("pencil", 14)}<span>Cambiar</span></span></button>`
+      : `<button type="button" class="bd-slot" data-pick="${kind}"><span class="bd-slot-plus">${icon("plus", 30)}</span>
+        <span class="bd-slot-text"><b>${empty}</b><small>${q}</small></span></button>`;
+  };
+  const levelBox = () => `<div class="bd-level bd-hub-level">
+      <span class="bd-level-label"><b>Nivel inicial</b><small>Del 1 al 20.</small></span>
+      <div class="bd-stepper"><button type="button" data-lv="-1" aria-label="Bajar de nivel" ${st.level <= 1 ? "disabled" : ""}>−</button>
+        <b class="tnum">${st.level}</b><button type="button" data-lv="1" aria-label="Subir de nivel" ${st.level >= MAX_LEVEL ? "disabled" : ""}>+</button></div></div>`;
+  const hub = () => `<div class="bd-hub">
+      <div class="bd-hub-head"><h3>Prepárate. Empieza tu historia.</h3><p>Tu personaje es una combinación de una clase, un trasfondo y una especie.</p></div>
+      <div class="bd-slots">${slot("class")}${slot("species")}${slot("bg")}</div>
+      <div class="bd-hub-row">
+        <div class="bd-hub-portrait">
+          <button type="button" class="bd-portrait" data-portrait aria-label="${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}">
+            ${st.avatarId ? `<img src="${imgURL(st.avatarId)}" alt="">` : cls() && artSrc("clase", cls().id) ? `<img src="${esc(artSrc("clase", cls().id))}" alt="" class="from-class">` : `<span class="bd-portrait-empty">${icon("image", 28)}</span>`}
+            <span>${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}</span></button>
+          <input type="file" accept="image/*" hidden data-portrait-file>
+        </div>
+        <div class="bd-hub-name">
+          <label class="field"><span>Elige un nombre</span><input data-f="name" value="${esc(st.name)}" placeholder="Cómo se llama tu personaje" maxlength="40"></label>
+          <div class="bd-name-tools"><button type="button" class="btn sm" data-suggest>${withIcon("sparkle", "Nombres sugeridos", 15)}</button>
+            ${st.suggest.map(n => `<button type="button" class="bd-chip" data-name="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+          ${levelBox()}
+        </div>
+      </div>
+      <div class="bd-hub-go">
+        <button type="button" class="btn primary bd-create" data-quick ${ready() ? "" : "disabled"}>${withIcon("check", "Crear personaje", 16)}</button>
+        <button type="button" class="btn" data-go="clase">${withIcon("next", "Personalizar paso a paso", 15)}</button>
+        <span class="bd-hub-why" role="status">${esc(hubWhy())}</span>
+      </div>
+    </div>`;
+
+  /* El selector: la rejilla con buscador y, al tocar una, su ficha de detalle */
+  const FACTS = {
+    class: c => [["Dado de golpe", "d" + c.die], ["Característica principal", c.primary.map(k => `<span>${ABIL[k]}</span>`).join(" <span>o</span> ")],
+      ["Salvaciones", c.saves.map(k => `<span>${ABIL[k]}</span>`).join(" <span>y</span> ")], ["Armaduras", esc(c.armor)],
+      ["Habilidades", `Elige ${c.choose}: ${c.from.map(k => `<span>${esc(skillName(k))}</span>`).join(", ")}`]],
+    species: s => [["Mejora de características", Object.entries(s.bonus).map(([k, v]) => `<span>${ABBR[k]} +${v}</span>`).join(", ") + (s.freeBonus ? ` <span>y +1 a otras ${s.freeBonus}</span>` : "")],
+      ["Velocidad", s.speed + " pies"], ["Tamaño", esc(s.size)], ["Visión en la oscuridad", s.vision ? "60 pies" : "No"]],
+    bg: b => [["Habilidades", b.skills.length ? b.skills.map(k => `<span>${esc(skillName(k))}</span>`).join(" <span>y</span> ") : `Eliges ${b.free}`]]
+  };
+  const NOUN = { class: ["clase", "Elige una clase", "Buscar clase"], species: ["especie", "Elige una especie", "Buscar especie"], bg: ["trasfondo", "Elige un trasfondo", "Buscar trasfondo"] };
+  const grid = () => {
+    const { kind, q } = st.pick;
+    /* Busca en español y en el idioma que se vea: «Wiz» encuentra al mago */
+    const has = (txt, needle) => fold(txt).includes(needle) || fold(translateLine(txt)).includes(needle);
+    const list = LISTS[kind].filter(x => !q || has(x.name, fold(q)) || has(x.pitch, fold(q)));
+    const now = chosen(kind);
+    return list.map(x => `<button type="button" class="bd-card bd-pick-card" data-preview="${x.id}" aria-pressed="${!!now && now.id === x.id}" style="--tone:${toneOf(kind, x)}">
+        ${photo(kind, x)}<span class="bd-card-text"><b>${esc(x.name)}</b><em class="bd-source">${SOURCE}</em><small>${esc(x.pitch)}</small></span></button>`).join("")
+      || `<p class="bd-note">Nada con ese nombre.</p>`;
+  };
+  const detail = (kind, x) => {
+    const isDM = store.session && store.session.role === "dm";
+    const list = kind === "class" ? x.features : kind === "species" ? x.traits : [];
+    return `<div class="bd-detail-page" style="--tone:${toneOf(kind, x)}">
+      <div class="bd-detail-art">${photo(kind, x, "big")}
+        ${isDM ? `<div class="bd-art-tools"><button type="button" class="btn sm" data-art>${withIcon("image", "Cambiar la imagen", 14)}</button>
+          ${uploadedArt(KIND[kind], x.id) ? `<button type="button" class="btn sm ghost" data-art-clear>Quitar</button>` : ""}
+          <input type="file" accept="image/*" hidden data-art-file></div>` : ""}</div>
+      <div class="bd-detail-text">
+        <p class="bd-kicker"><span>${esc(NOUN[kind][0])}</span> · <em class="bd-source">${SOURCE}</em></p>
+        <h3>${esc(x.name)}</h3><p class="bd-lead">${esc(x.pitch)}</p>
+        ${facts(FACTS[kind](x))}
+        ${list.length ? `<h4 class="bd-sub">${kind === "class" ? "Rasgos de nivel 1" : "Rasgos"}</h4>${traitList(list)}` : ""}
+        <div class="bd-detail-go">
+          <button type="button" class="btn primary" data-choose>${withIcon("check", `Elegir ${x.name}`, 16)}</button>
+          <button type="button" class="btn" data-preview="">${withIcon("prev", "Volver a la lista", 15)}</button>
+        </div>
+      </div></div>`;
+  };
+  const picker = () => {
+    const { kind, id } = st.pick;
+    const x = id && LISTS[kind].find(y => y.id === id);
+    return `<div class="bd-picker">
+      <div class="bd-picker-head">
+        <button type="button" class="btn sm" data-unpick>${withIcon("prev", "Volver", 15)}</button>
+        <h3>${NOUN[kind][1]}</h3>
+        ${x ? "" : `<label class="bd-pick-search">${icon("search", 16)}<input type="search" data-pickq value="${esc(st.pick.q || "")}" placeholder="${NOUN[kind][2]}" aria-label="${NOUN[kind][2]}"></label>`}
+      </div>
+      ${x ? detail(kind, x) : `<div class="bd-cards bd-pick-grid">${grid()}</div>`}
+    </div>`;
+  };
+  /* Elegir desde la portada hace lo mismo que en el paso a paso */
+  const choose = (kind, id) => {
+    if (kind === "class" && id !== st.classId) {
+      st.classId = id; st.classSkills = []; st.asi = []; st.subclass = "";
+      if (st.spellsFor !== id) { fitSpells(true); st.spellsFor = id; }
+    }
+    if (kind === "species" && id !== st.speciesId) { st.speciesId = id; st.free = []; st.extraSkills = []; st.bgSkills = []; }
+    if (kind === "bg" && id !== st.bgId) { st.bgId = id; st.bgSkills = []; }
+    if (!st.color && kind === "class") st.color = "";
+  };
   const facts = rows => `<dl class="bd-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
   const traitList = list => `<ul class="bd-traits">${list.map(([n, t]) => `<li><b>${esc(n)}</b><span>${esc(t)}</span></li>`).join("")}</ul>`;
 
   const views = {
+    inicio() { return st.pick ? picker() : hub(); },
     clase() {
       const c = cls();
       return `<div class="bd-split">
         ${cards(CLASSES, st.classId, "class")}
         <aside class="bd-detail">${c ? `
-          ${hero(c)}
+          ${hero("class", c)}
           ${facts([["Dado de golpe", "d" + c.die], ["Característica principal", c.primary.map(k => `<span>${ABIL[k]}</span>`).join(" <span>o</span> ")],
             ["Salvaciones", c.saves.map(k => `<span>${ABIL[k]}</span>`).join(" <span>y</span> ")], ["Armaduras", esc(c.armor)]])}
           <div class="bd-level">
@@ -178,7 +307,7 @@ export function openBuilder({ onManual, place = false } = {}) {
       return `<div class="bd-split">
         ${cards(SPECIES, st.speciesId, "species")}
         <aside class="bd-detail">${s ? `
-          ${hero(s)}
+          ${hero("species", s)}
           ${facts([["Mejora de características", bonus], ["Velocidad", s.speed + " pies"], ["Tamaño", s.size], ["Visión en la oscuridad", s.vision ? "60 pies" : "No"]])}
           <h4 class="bd-sub">Rasgos</h4>${traitList(s.traits)}
           ${s.freeBonus ? `<h4 class="bd-sub">+1 a dos características <span class="bd-count">${st.free.length}/${s.freeBonus}</span></h4>
@@ -242,9 +371,7 @@ export function openBuilder({ onManual, place = false } = {}) {
       const dup = repeated();
       const all = [...new Set([...mine, ...(b ? b.skills : []), ...st.bgSkills])];
       return `<div class="bd-col">
-        <div class="bd-bgs">${BACKGROUNDS.map(x => `<button type="button" class="bd-bg" data-bg="${x.id}" aria-pressed="${x.id === st.bgId}">
-          <b>${esc(x.name)}</b><small>${esc(x.pitch)}</small>
-          ${x.skills.length ? `<span class="bd-bg-skills">${x.skills.map(skillName).map(esc).join(" · ")}</span>` : ""}</button>`).join("")}</div>
+        ${cards(BACKGROUNDS, st.bgId, "bg")}
         ${dup.length ? `<p class="bd-note">${icon("info", 14)} ${listJoin(dup.map(k => `<b>${esc(skillName(k))}</b>`))}
           <span>${dup.length > 1 ? "ya las tenías: elige otras a cambio." : "ya la tenías: elige otra a cambio."}</span></p>` : ""}
         ${picks ? `<h4 class="bd-sub">${b.free ? "Habilidades de tu trasfondo" : "Habilidades a cambio"} <span class="bd-count">${st.bgSkills.length}/${picks}</span></h4>
@@ -358,7 +485,12 @@ export function openBuilder({ onManual, place = false } = {}) {
     const next = back.querySelector("[data-next]");
     next.innerHTML = at === list.length - 1 ? withIcon("check", "Crear personaje", 16) : withIcon("next", "Siguiente", 16);
     next.disabled = !!why;
+    /* En la portada manda su propio botón de crear: el pie solo deja el paso a paso */
+    next.classList.toggle("hidden", st.step === "inicio");
+    back.querySelector(".bd-why").classList.toggle("hidden", st.step === "inicio");
     back.querySelector("[data-prev]").disabled = at === 0;
+    const nowStep = back.querySelector(".bd-step.now");
+    if (nowStep && nowStep.scrollIntoView) nowStep.scrollIntoView({ block: "nearest", inline: "nearest" });
     back.querySelector("[data-manual]").classList.toggle("hidden", at !== 0 || !onManual);
   };
   const go = k => { st.step = k; st.seen.add(k); paint(); body.scrollTop = 0; };
@@ -374,7 +506,12 @@ export function openBuilder({ onManual, place = false } = {}) {
     asking = false;
     if (ok) close();
   };
-  const onKey = e => { if (e.key === "Escape" && !document.querySelector(".modal-back")) askClose(); };
+  const onKey = e => {
+    if (e.key !== "Escape" || document.querySelector(".modal-back")) return;
+    /* En el selector, Esc vuelve atrás (de la ficha a la rejilla, de la rejilla a la portada) */
+    if (st.pick) { if (st.pick.id) st.pick.id = ""; else st.pick = null; return paint(); }
+    askClose();
+  };
   document.addEventListener("keydown", onKey);
 
   const toggle = (arr, id, max) => arr.includes(id) ? arr.filter(x => x !== id) : arr.length < max ? [...arr, id] : arr;
@@ -392,7 +529,32 @@ export function openBuilder({ onManual, place = false } = {}) {
       for (const k of steps()) st.seen.add(k);
       return go("ficha");
     }
-    if (d.go) return go(d.go);
+    if (d.go) { st.pick = null; return go(d.go); }
+    /* La portada y su selector */
+    if (d.pick) { st.pick = { kind: d.pick, id: "", q: "" }; paint(); body.scrollTop = 0; return; }
+    if ("unpick" in d) { if (st.pick && st.pick.id) st.pick.id = ""; else st.pick = null; paint(); body.scrollTop = 0; return; }
+    if (d.preview !== undefined && st.pick) { st.pick.id = d.preview; paint(); body.scrollTop = 0; return; }
+    if ("choose" in d && st.pick) { choose(st.pick.kind, st.pick.id); st.pick = null; paint(); body.scrollTop = 0; return; }
+    if ("suggest" in d) { st.suggest = Array.from({ length: 4 }, () => randomName(st.speciesId || (SPECIES[0] && SPECIES[0].id))); return paint(true); }
+    if (d.name !== undefined && t.classList.contains("bd-chip")) { st.name = d.name; return paint(true); }
+    if ("quick" in d) {
+      /* Lo que falte, con lo más sensato para lo elegido; si aun así queda
+         algo por decidir, se va a ese paso */
+      const keep = { name: st.name, avatarId: st.avatarId, player: st.player, level: st.level, color: st.color, alignment: st.alignment };
+      Object.assign(st, randomChoice(Math.random, { classId: st.classId, speciesId: st.speciesId, bgId: st.bgId }).state, keep, { asi: [], subclass: "" });
+      if (st.level > 1) { const pool = options().map(x => x.id).sort(() => Math.random() - .5); st.spells = pool.slice(0, picks()); }
+      for (const k of steps()) st.seen.add(k);
+      const left = steps().find(k => missing(k));
+      return left ? go(left) : create();
+    }
+    if ("art" in d) return back.querySelector("[data-art-file]").click();
+    if ("artClear" in d && st.pick) {
+      const key = `${KIND[st.pick.kind]}/${st.pick.id}`, next = { ...((store.doc.session || {}).creatorArt || {}) };
+      delete next[key];
+      op("session.patch", { fields: { creatorArt: next } });
+      setTimeout(() => paint(true), 300);
+      return;
+    }
     if ("prev" in d) { const l = steps(); return go(l[Math.max(0, l.indexOf(st.step) - 1)]); }
     if ("manual" in d) { close(); return onManual(); }
     if ("next" in d) {
@@ -446,6 +608,17 @@ export function openBuilder({ onManual, place = false } = {}) {
       return paint(true);
     }
     if (d.f === "alignment" || d.f === "color") { st[d.f] = t.value; return paint(true); }
+    if ("artFile" in d && t.files[0] && st.pick) {
+      try {
+        const { blob } = await shrinkImage(t.files[0], 900);
+        const fileId = await uploadImage(blob);
+        const key = `${KIND[st.pick.kind]}/${st.pick.id}`;
+        op("session.patch", { fields: { creatorArt: { ...((store.doc.session || {}).creatorArt || {}), [key]: fileId } } });
+        toast("Imagen guardada para toda la mesa", "good");
+        setTimeout(() => paint(true), 300);
+      } catch (err) { toast(err.message, "bad"); }
+      return;
+    }
     if ("portraitFile" in d && t.files[0]) {
       try {
         const { blob } = await shrinkImage(t.files[0], 192);
@@ -456,6 +629,8 @@ export function openBuilder({ onManual, place = false } = {}) {
   });
   back.addEventListener("input", e => {
     const d = e.target.dataset;
+    /* Buscar en el selector: solo se repinta la rejilla, el campo no pierde el foco */
+    if ("pickq" in d && st.pick) { st.pick.q = e.target.value; const g = back.querySelector(".bd-pick-grid"); if (g) g.innerHTML = grid(); return; }
     if ("sub" in d) { const sub = cls() && subclassOf(cls()); st.subclass = e.target.value.trim() === (sub && sub.name) ? "" : e.target.value.trim(); return; }
     if (d.f === "name" || d.f === "player") {
       st[d.f] = e.target.value;
@@ -464,6 +639,9 @@ export function openBuilder({ onManual, place = false } = {}) {
       back.querySelector("[data-next]").disabled = !!why;
       const sum = back.querySelector(".bd-sum-head b");
       if (sum && d.f === "name") sum.textContent = st.name || "Sin nombre";
+      /* En la portada, el botón de crear y lo que falta */
+      const quick = back.querySelector("[data-quick]");
+      if (quick) { quick.disabled = !ready(); back.querySelector(".bd-hub-why").textContent = hubWhy(); }
     }
   });
 
@@ -476,5 +654,7 @@ export function openBuilder({ onManual, place = false } = {}) {
   }
 
   paint();
+  /* La lista de imágenes del servidor llega enseguida; con ella, se repinta */
+  loadCreatorArt().then(list => { if (Object.keys(list).length && document.body.contains(back)) paint(true); });
   return { close };
 }

@@ -731,7 +731,9 @@ const SESSION_DEFAULTS = {
   autoSkipDown: true,   // saltar en la iniciativa a los que están fuera de combate
   /* Nuevo en 2.20 */
   aims: [],             // quién apunta a quién (efímero): { from, to, src, secret }
-  showAims: true        // ¿la party y la tele ven a quién se apunta?
+  showAims: true,       // ¿la party y la tele ven a quién se apunta?
+  /* Nuevo en 2.21 */
+  creatorArt: {}        // imágenes del creador subidas por el DM: { "clase/barbaro": idDeImagen }
 };
 
 export function emptyDoc() {
@@ -811,6 +813,8 @@ export function migrate(raw) {
   session.requests = Array.isArray(session.requests) ? session.requests : [];
   session.ping = null;
   session.aims = [];
+  session.creatorArt = Object.fromEntries(Object.entries(session.creatorArt && typeof session.creatorArt === "object" ? session.creatorArt : {})
+    .filter(([k, v]) => /^(clase|especie|trasfondo)\/[a-z0-9_-]{1,40}$/.test(k) && typeof v === "string" && v.length < 200));
   if (!maps.some(m => m.id === session.activeMapId)) session.activeMapId = maps[0].id;
   if (src.activeMapId && maps.some(m => m.id === src.activeMapId)) session.activeMapId = src.activeMapId;
   chars.forEach(c => { if (c.mx !== null && !maps.some(m => m.id === c.mapId)) c.mapId = session.activeMapId; });

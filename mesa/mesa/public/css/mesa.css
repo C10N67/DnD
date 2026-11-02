@@ -2043,7 +2043,9 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   transition: border-color .15s, transform .15s var(--ease-out), box-shadow .2s;
 }
 @supports (corner-shape: bevel) { .bd-card, .bd-detail, .bd-summary, .bd-bg { corner-shape: bevel; } }
-.bd-card:hover { border-color: color-mix(in srgb, var(--tone) 70%, var(--edge)); transform: translateY(-2px); }
+/* Sin elevar la tarjeta al pasar el ratón: un transform dentro del panel con scroll
+   hace que Chromium recoloque el scroll y el clic caiga en otra tarjeta. */
+.bd-card:hover { border-color: color-mix(in srgb, var(--tone) 70%, var(--edge)); box-shadow: 0 8px 22px color-mix(in srgb, var(--tone) 22%, transparent); }
 .bd-card[aria-pressed=true] { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone), 0 10px 28px color-mix(in srgb, var(--tone) 30%, transparent); }
 .bd-card-text { display: grid; gap: 3px; padding: 10px 12px 12px; }
 .bd-card-text b { font-size: 15px; }
@@ -3483,3 +3485,111 @@ body.screen .dice3d-result small { font-size: 16px; }
    (los filtros en el móvil) la ensanchaba, porque en flex el mínimo es el
    contenido. Lo que no cabe se desplaza dentro de su fila. */
 .modal, .modal-body, .lib { min-width: 0; }
+
+/* ---------- Creador: imágenes, portada y selector (al estilo de D&D Beyond) ---------- */
+/* La imagen de una tarjeta: la foto cubre la ilustración de serie, que se
+   queda debajo por si la foto no está o no carga */
+.bd-photo { position: relative; }
+.bd-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; z-index: 1; }
+.bd-photo.has-img::after { z-index: 2; }
+.bd-photo.has-img::before {     /* un velo abajo para que el texto que vaya encima se lea */
+  content: ""; position: absolute; inset: 55% 0 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(8, 9, 12, .55));
+}
+.bd-art-icon { color: color-mix(in srgb, var(--tone) 55%, #fff); opacity: .92; display: grid; place-items: center; animation: breathe 5s ease-in-out infinite; }
+
+/* Las rejillas de elegir: tarjetas verticales, imagen grande arriba */
+.builder .bd-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.builder .bd-card .bd-art { height: auto; aspect-ratio: 4 / 5; }
+.builder .bd-card .bd-glyph { width: 46%; height: 46%; }
+.bd-source { font-style: normal; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--tone) 60%, var(--dim)); }
+.bd-pick-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important; }
+.bd-pick-card .bd-card-text small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* La portada */
+.bd-hub { display: grid; gap: 22px; max-width: 1040px; margin: 0 auto; padding: 4px 2px 8px; }
+.bd-hub-head h3 { margin: 0; font-family: var(--serif); font-size: clamp(22px, 3vw, 30px); letter-spacing: .01em; }
+.bd-hub-head p { margin: 6px 0 0; color: var(--dim); }
+.bd-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.bd-slot {
+  --tone: var(--accent);
+  position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 300px; overflow: hidden; text-align: left;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--edge)); border-radius: var(--cut); background: color-mix(in srgb, var(--stone) 70%, transparent);
+  transition: border-color .15s, transform .18s var(--ease-out), box-shadow .2s, background-color .15s;
+}
+.bd-slot:hover { border-color: var(--accent); background: var(--stone); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.bd-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bd-slot-plus { display: grid; place-items: center; color: var(--accent-soft); }
+.bd-slot-plus svg { width: 54px; height: 54px; padding: 12px; border-radius: 50%; border: 1px solid var(--accent-line); background: var(--accent-wash); }
+.bd-slot-text { display: grid; gap: 4px; padding: 14px 16px 16px; }
+.bd-slot-text b { font-size: 17px; }
+.bd-slot-text small { color: var(--dim); font-size: 13px; line-height: 1.4; }
+.bd-slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, var(--edge)); background: var(--stone); grid-template-rows: 1fr; }
+.bd-slot.filled .bd-art { position: absolute; inset: 0; height: auto; }
+.bd-slot.filled .bd-glyph { width: 40%; height: 40%; margin-top: -18%; }
+.bd-slot.filled .bd-art-icon { margin-top: -18%; }
+.bd-slot.filled .bd-slot-text { position: relative; z-index: 3; align-self: end; background: linear-gradient(180deg, transparent, rgba(6, 7, 10, .88) 38%); padding-top: 42px; }
+.bd-slot.filled .bd-slot-text small { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; color: color-mix(in srgb, var(--tone) 55%, #fff); }
+.bd-slot.filled .bd-slot-text b { font-size: 22px; font-family: var(--serif); }
+.bd-slot-change {
+  position: absolute; top: 10px; right: 10px; z-index: 3; display: inline-flex; gap: 5px; align-items: center;
+  padding: 4px 9px; border-radius: 999px; font-size: 12px; background: rgba(8, 9, 12, .72); color: var(--vellum); border: 1px solid var(--edge-2);
+  opacity: 0; transform: translateY(-3px); transition: opacity .15s, transform .15s;
+}
+.bd-slot.filled:hover .bd-slot-change, .bd-slot.filled:focus-visible .bd-slot-change { opacity: 1; transform: none; }
+@media (hover: none) { .bd-slot-change { opacity: 1; transform: none; } }
+
+.bd-hub-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 18px; align-items: start; }
+.bd-portrait {
+  width: 100%; aspect-ratio: 4 / 5; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; padding: 0;
+  border: 1px dashed var(--accent-line); border-radius: var(--cut); background: var(--stone); color: var(--dim);
+}
+.bd-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.bd-portrait img.from-class { opacity: .45; filter: grayscale(.4); }
+.bd-portrait-empty { display: grid; place-items: center; color: var(--accent-soft); }
+.bd-portrait > span:last-child { padding: 8px; font-size: 12px; font-weight: 600; text-align: center; border-top: 1px solid var(--edge); }
+.bd-portrait:hover { border-color: var(--accent); color: var(--vellum); }
+.bd-hub-name { display: grid; gap: 10px; align-content: start; }
+.bd-hub-name input[data-f="name"] { font-size: 18px; }
+.bd-name-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bd-hub-level { margin-top: 6px; }
+.bd-hub-go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 6px; border-top: 1px solid var(--edge); }
+.bd-hub-go .bd-create { min-width: 200px; justify-content: center; }
+.bd-hub-why { color: var(--dim); font-size: 13px; }
+
+/* El selector y la ficha de detalle */
+.bd-picker { display: grid; gap: 14px; }
+.bd-picker-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.bd-picker-head h3 { margin: 0; font-family: var(--serif); font-size: 22px; flex: 1; }
+.bd-pick-search { display: flex; align-items: center; gap: 6px; min-width: min(280px, 100%); padding: 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--stone); color: var(--dim); }
+.bd-pick-search input { border: 0; background: transparent; padding: 8px 0; min-width: 0; flex: 1; }
+.bd-detail-page { display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); gap: 22px; align-items: start; animation: riseIn .22s var(--ease-out) both; }
+.bd-detail-art { position: sticky; top: 0; display: grid; gap: 8px; }
+.bd-detail-art .bd-art { height: auto; aspect-ratio: 4 / 5; border-radius: var(--cut); border: 1px solid color-mix(in srgb, var(--tone) 50%, var(--edge)); }
+.bd-detail-art .bd-glyph { width: 46%; height: 46%; }
+.bd-art-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.bd-detail-text { display: grid; gap: 12px; }
+.bd-kicker { margin: 0; text-transform: uppercase; letter-spacing: .1em; font-size: 11px; color: color-mix(in srgb, var(--tone) 60%, var(--dim)); }
+.bd-detail-text h3 { margin: -6px 0 0; font-family: var(--serif); font-size: clamp(26px, 3.4vw, 36px); }
+.bd-lead { margin: 0; font-size: 15px; color: var(--vellum); }
+.bd-detail-go { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+
+@media (max-width: 760px) {
+  .bd-slots { grid-template-columns: minmax(0, 1fr); }
+  .bd-slot { min-height: 0; grid-template-rows: auto; grid-template-columns: 96px minmax(0, 1fr); }
+  .bd-slot-plus { padding: 14px; }
+  .bd-slot.filled { grid-template-columns: 96px minmax(0, 1fr); min-height: 120px; }
+  .bd-slot.filled .bd-art { position: relative; inset: auto; height: 100%; }
+  .bd-slot.filled .bd-slot-text { background: none; padding-top: 14px; align-self: center; }
+  .bd-slot.filled .bd-glyph, .bd-slot.filled .bd-art-icon { margin-top: 0; }
+  .bd-hub-row { grid-template-columns: 112px minmax(0, 1fr); }
+  .bd-detail-page { grid-template-columns: minmax(0, 1fr); }
+  .bd-detail-art { position: static; }
+  .bd-detail-art .bd-art { aspect-ratio: 16 / 10; }   /* en el móvil, la imagen como cabecera a todo lo ancho */
+  .builder .bd-cards, .bd-pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (prefers-reduced-motion: reduce) { .bd-slot, .bd-slot-change { transition: none; } .bd-detail-page { animation: none; } }
+/* Con la portada son ocho pasos: más juntos, y un fundido en el borde avisa de
+   que la barra sigue (se desplaza sola hasta el paso actual) */
+.bd-steps { gap: 2px; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 22px; }
+.bd-step { padding: 6px 8px 6px 5px; letter-spacing: .02em; }

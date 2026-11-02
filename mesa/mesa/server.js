@@ -17,7 +17,7 @@
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
-import { existsSync, createReadStream, statSync, readFileSync } from "node:fs";
+import { existsSync, createReadStream, statSync, readFileSync, readdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { networkInterfaces } from "node:os";
@@ -211,6 +211,20 @@ function clientKey(req) {
   return String(h["cf-connecting-ip"] || String(h["x-forwarded-for"] || "").split(",")[0] || req.socket.remoteAddress || "?").trim();
 }
 
+function creatorArt() {
+  const out = {};
+  const root = path.join(PUBLIC, "art", "creador", "fotos");
+  for (const kind of ["clase", "especie", "trasfondo"]) {
+    const dir = path.join(root, kind);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir)) {
+      const m = /^([a-z0-9_-]+)\.(webp|jpe?g|png|avif)$/i.exec(f);
+      if (m && !out[`${kind}/${m[1]}`]) out[`${kind}/${m[1]}`] = `art/creador/fotos/${kind}/${f}`;
+    }
+  }
+  return out;
+}
+
 const handler = async (req, res) => {
   const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
   const p = url.pathname;
@@ -218,6 +232,10 @@ const handler = async (req, res) => {
   try {
     /* Con las direcciones de red del DM: «localhost» no le sirve a nadie más */
     if (p === "/api/hello") return json(res, 200, { ...engine.hello(), addresses: lanAddresses(), publicUrl, tunnel });
+
+    /* Las imágenes del creador que haya en public/art/creador/fotos/<clase|especie|trasfondo>/<id>.<webp|jpg|png>:
+       la lista, para no pedir a ciegas las que no existen */
+    if (p === "/api/creator-art") return json(res, 200, creatorArt());
 
     if (p === "/api/ping") {
       const ok = clients.has(url.searchParams.get("token") || "");

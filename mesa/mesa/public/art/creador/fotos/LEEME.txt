@@ -1,0 +1,18 @@
+Imágenes del creador de personajes
+==================================
+
+Pon aquí una imagen por clase, especie o trasfondo y el creador la usa en su
+tarjeta y en su ficha de detalle. El nombre del archivo es el identificador:
+
+  clase/<id>.webp|jpg|png       barbaro, bardo, brujo, clerigo, druida, explorador,
+                                guerrero, hechicero, mago, monje, paladin, picaro
+  especie/<id>.webp|jpg|png     humano, elfo, enano, mediano, draconido, gnomo,
+                                semielfo, semiorco, tiefling
+  trasfondo/<id>.webp|jpg|png   acolito, criminal, sabio, soldado, propio
+
+Por ejemplo: clase/barbaro.jpg. Mejor en vertical (unos 600 × 750 px).
+También se pueden subir desde la propia aplicación: el DM, en la ficha de
+detalle de cada una, «Cambiar la imagen». Lo que se sube desde la app manda
+sobre lo que hay en esta carpeta.
+
+Usa solo imágenes que tengas derecho a usar.
