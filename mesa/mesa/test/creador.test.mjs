@@ -48,7 +48,7 @@ test("la ficha sale completa: competencias, equipo, rasgos, recursos y conjuros"
   assert.deepEqual(ch.saves, ["dex", "cha"]);
   assert.ok(ch.skills.includes("interpretacion") && ch.skills.includes("atletismo"));   // atletismo: soldado
   assert.ok(ch.items.some(i => i.name === "Armadura de cuero" && i.equipped));
-  assert.deepEqual(ch.features.map(f => f.source).filter((v, i, a) => a.indexOf(v) === i), ["Clase", "Especie", "Trasfondo"]);
+  assert.deepEqual(ch.features.map(f => f.source).filter((v, i, a) => a.indexOf(v) === i), ["Clase", "Especie", "Trasfondo", "Dote"]);
   assert.equal(ch.resources[0].name, "Inspiración bárdica");
   assert.equal(ch.resources[0].max, 1);                  // CAR 8 + 2 = 10 → +0, pero al menos 1
   assert.deepEqual(ch.spellbook.map(s => s.name), ["Burla dañina", "Dormir"]);

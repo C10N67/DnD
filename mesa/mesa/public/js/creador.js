@@ -12,7 +12,7 @@ import { icon, withIcon } from "./icons.js";
 import { spellChips, chipsHTML } from "./chips.js";
 import { loadCreatorArt, artSrc, uploadedArt, isCutout, probeCutout } from "./creador-arte.js";
 import { translateLine } from "./i18n.js";
-import { CLASSES, SPECIES, BACKGROUNDS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
+import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
   ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName,
   MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, spellPicks, spellOptions, maxSpellLevel } from "./creador-datos.js";
 
@@ -31,14 +31,19 @@ const glyph = id => `<span class="bd-glyph" style="--glyph:url('${new URL(`art/c
 const KIND = { class: "clase", species: "especie", bg: "trasfondo" };
 const LISTS = { class: CLASSES, species: SPECIES, bg: BACKGROUNDS };
 /* Los trasfondos no traen color ni silueta: un tono y un icono para cada uno */
-const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], criminal: ["#6f7a8c", "key"], sabio: ["#5a7ec0", "book"], soldado: ["#a0563c", "swords"], propio: ["#8a7a5a", "pencil"] };
+const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"], charlatan: ["#a04a7a", "wand"], criminal: ["#6f7a8c", "key"],
+  animador: ["#c0603a", "music"], granjero: ["#7a9a4a", "drop"], guardia: ["#5a7a9a", "shield"], guia: ["#4f8a6a", "route"],
+  ermitano: ["#8a7a4a", "moon"], mercader: ["#b0903a", "star"], noble: ["#a08a3a", "crown"], sabio: ["#5a7ec0", "book"],
+  marinero: ["#3a7aa0", "globe"], escriba: ["#8a6a4a", "note"], soldado: ["#a0563c", "swords"], vagabundo: ["#7a6a8a", "boot"], propio: ["#8a7a5a", "pencil"] };
+/* Especies sin silueta propia: la de una parecida, por si la foto no carga */
+const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
 /* La imagen de una tarjeta: la foto si la hay; debajo, siempre, la
    ilustración de serie (sale si no hay foto o si no carga) */
 const photo = (kind, x, extra = "") => {
   const src = artSrc(KIND[kind], x.id);
-  const art = kind === "bg" ? `<span class="bd-art-icon">${icon((BG_LOOK[x.id] || [])[1] || "scroll", 56)}</span>` : glyph(x.id);
+  const art = kind === "bg" ? `<span class="bd-art-icon">${icon((BG_LOOK[x.id] || [])[1] || "scroll", 56)}</span>` : glyph(GLYPH_ALIAS[x.id] || x.id);
   if (!src) return `<span class="bd-art bd-photo ${extra}" style="--tone:${toneOf(kind, x)}">${art}</span>`;
   /* El brillo va recortado con la propia imagen: en una figura sin fondo,
      solo reluce la figura. La ruta, absoluta (va dentro de una variable CSS) */
@@ -153,7 +158,7 @@ export function openBuilder({ onManual, place = false } = {}) {
       title="${lock ? "Ya la tienes por otro lado" : ""}">${esc(skillName(id))}</button>`;
   }).join("")}</div>`;
 
-  const cards = (list, picked, attr) => `<div class="bd-cards">${list.map(x => `
+  const cards = (list, picked, attr) => `<div class="bd-cards" data-kind="${attr}">${list.map(x => `
     <button type="button" class="bd-card" data-${attr}="${x.id}" aria-pressed="${x.id === picked}" style="--tone:${toneOf(attr, x)}">
       ${photo(attr, x)}
       <span class="bd-card-text"><b>${esc(x.name)}</b><small>${esc(x.pitch)}</small></span>
@@ -216,8 +221,9 @@ export function openBuilder({ onManual, place = false } = {}) {
       ["Salvaciones", c.saves.map(k => `<span>${ABIL[k]}</span>`).join(" <span>y</span> ")], ["Armaduras", esc(c.armor)],
       ["Habilidades", `Elige ${c.choose}: ${c.from.map(k => `<span>${esc(skillName(k))}</span>`).join(", ")}`]],
     species: s => [["Mejora de características", Object.entries(s.bonus).map(([k, v]) => `<span>${ABBR[k]} +${v}</span>`).join(", ") + (s.freeBonus ? ` <span>y +1 a otras ${s.freeBonus}</span>` : "")],
-      ["Velocidad", s.speed + " pies"], ["Tamaño", esc(s.size)], ["Visión en la oscuridad", s.vision ? "60 pies" : "No"]],
-    bg: b => [["Habilidades", b.skills.length ? b.skills.map(k => `<span>${esc(skillName(k))}</span>`).join(" <span>y</span> ") : `Eliges ${b.free}`]]
+      ["Velocidad", s.speed + " pies"], ["Tamaño", esc(s.size)], ["Visión en la oscuridad", s.vision ? `${s.vision * 5} pies` : "No"]],
+    bg: b => [["Habilidades", b.skills.length ? b.skills.map(k => `<span>${esc(skillName(k))}</span>`).join(" <span>y</span> ") : `Eliges ${b.free}`],
+      ...(b.feat ? [["Dote de origen", `<span>${esc(b.feat)}</span>`]] : []), ...(b.tool ? [["Herramienta", `<span>${esc(b.tool)}</span>`]] : [])]
   };
   const NOUN = { class: ["clase", "Elige una clase", "Buscar clase"], species: ["especie", "Elige una especie", "Buscar especie"], bg: ["trasfondo", "Elige un trasfondo", "Buscar trasfondo"] };
   const grid = () => {
@@ -232,8 +238,8 @@ export function openBuilder({ onManual, place = false } = {}) {
   };
   const detail = (kind, x) => {
     const isDM = store.session && store.session.role === "dm";
-    const list = kind === "class" ? x.features : kind === "species" ? x.traits : [];
-    return `<div class="bd-detail-page" style="--tone:${toneOf(kind, x)}">
+    const list = kind === "class" ? x.features : kind === "species" ? x.traits : x.feat ? [[x.feat, ORIGIN_FEATS[x.feat] || ""]] : [];
+    return `<div class="bd-detail-page${kind === "class" ? "" : " wide"}" style="--tone:${toneOf(kind, x)}">
       <div class="bd-detail-art">${photo(kind, x, "big")}
         ${isDM ? `<div class="bd-art-tools"><button type="button" class="btn sm" data-art>${withIcon("image", "Cambiar la imagen", 14)}</button>
           ${uploadedArt(KIND[kind], x.id) ? `<button type="button" class="btn sm ghost" data-art-clear>Quitar</button>` : ""}
@@ -242,7 +248,7 @@ export function openBuilder({ onManual, place = false } = {}) {
         <p class="bd-kicker"><span>${esc(NOUN[kind][0])}</span> · <em class="bd-source">${SOURCE}</em></p>
         <h3>${esc(x.name)}</h3><p class="bd-lead">${esc(x.pitch)}</p>
         ${facts(FACTS[kind](x))}
-        ${list.length ? `<h4 class="bd-sub">${kind === "class" ? "Rasgos de nivel 1" : "Rasgos"}</h4>${traitList(list)}` : ""}
+        ${list.length ? `<h4 class="bd-sub">${kind === "class" ? "Rasgos de nivel 1" : kind === "bg" ? "Dote de origen" : "Rasgos"}</h4>${traitList(list)}` : ""}
         <div class="bd-detail-go">
           <button type="button" class="btn primary" data-choose>${withIcon("check", `Elegir ${x.name}`, 16)}</button>
           <button type="button" class="btn" data-preview="">${withIcon("prev", "Volver a la lista", 15)}</button>
@@ -258,7 +264,7 @@ export function openBuilder({ onManual, place = false } = {}) {
         <h3>${NOUN[kind][1]}</h3>
         ${x ? "" : `<label class="bd-pick-search">${icon("search", 16)}<input type="search" data-pickq value="${esc(st.pick.q || "")}" placeholder="${NOUN[kind][2]}" aria-label="${NOUN[kind][2]}"></label>`}
       </div>
-      ${x ? detail(kind, x) : `<div class="bd-cards bd-pick-grid">${grid()}</div>`}
+      ${x ? detail(kind, x) : `<div class="bd-cards bd-pick-grid" data-kind="${kind}">${grid()}</div>`}
     </div>`;
   };
   /* Elegir desde la portada hace lo mismo que en el paso a paso */
@@ -312,7 +318,7 @@ export function openBuilder({ onManual, place = false } = {}) {
         ${cards(SPECIES, st.speciesId, "species")}
         <aside class="bd-detail">${s ? `
           ${hero("species", s)}
-          ${facts([["Mejora de características", bonus], ["Velocidad", s.speed + " pies"], ["Tamaño", s.size], ["Visión en la oscuridad", s.vision ? "60 pies" : "No"]])}
+          ${facts([["Mejora de características", bonus], ["Velocidad", s.speed + " pies"], ["Tamaño", s.size], ["Visión en la oscuridad", s.vision ? `${s.vision * 5} pies` : "No"]])}
           <h4 class="bd-sub">Rasgos</h4>${traitList(s.traits)}
           ${s.freeBonus ? `<h4 class="bd-sub">+1 a dos características <span class="bd-count">${st.free.length}/${s.freeBonus}</span></h4>
             <div class="bd-chips">${ABIL_KEYS.filter(k => !s.bonus[k]).map(k => `<button type="button" class="bd-chip ${st.free.includes(k) ? "on" : ""}" data-free="${k}"
@@ -376,6 +382,9 @@ export function openBuilder({ onManual, place = false } = {}) {
       const all = [...new Set([...mine, ...(b ? b.skills : []), ...st.bgSkills])];
       return `<div class="bd-col">
         ${cards(BACKGROUNDS, st.bgId, "bg")}
+        ${b && b.feat ? `<div class="bd-bg-gift" style="--tone:${toneOf("bg", b)}">
+          <p><span class="bd-kicker">Dote de origen</span><b>${esc(b.feat)}</b><span>${esc(ORIGIN_FEATS[b.feat] || "")}</span></p>
+          ${b.tool ? `<p><span class="bd-kicker">Herramienta</span><b>${esc(b.tool)}</b></p>` : ""}</div>` : ""}
         ${dup.length ? `<p class="bd-note">${icon("info", 14)} ${listJoin(dup.map(k => `<b>${esc(skillName(k))}</b>`))}
           <span>${dup.length > 1 ? "ya las tenías: elige otras a cambio." : "ya la tenías: elige otra a cambio."}</span></p>` : ""}
         ${picks ? `<h4 class="bd-sub">${b.free ? "Habilidades de tu trasfondo" : "Habilidades a cambio"} <span class="bd-count">${st.bgSkills.length}/${picks}</span></h4>

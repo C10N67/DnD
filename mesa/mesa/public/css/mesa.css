@@ -3696,6 +3696,59 @@ body.screen .dice3d-result small { font-size: 16px; }
   .bd-foil, .bd-photo.cut img { transition: none; }
 }
 
+/* ---------- Creador: especies y trasfondos, en apaisado ----------
+   Las especies son viñetas de grupo (recortadas: van sobre su aura, como las
+   cartas de clase) y los trasfondos, paisajes panorámicos: tarjetas anchas y,
+   al pasar el ratón, el paisaje se recorre de lado (object-position, sin
+   transform, para no mover el scroll del panel). */
+.builder .bd-cards[data-kind=species], .builder .bd-cards[data-kind=bg] { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important; }
+.builder .bd-cards[data-kind=species] .bd-art, .builder .bd-cards[data-kind=bg] .bd-art { aspect-ratio: 16 / 9; }
+.bd-cards[data-kind=species] .bd-photo.cut img, .bd-cards[data-kind=species] .bd-photo.cut .bd-foil { top: 5%; left: 4%; width: 92%; height: 93%; }
+.bd-cards[data-kind=bg] .bd-photo:not(.cut) img { object-position: 28% 50%; transition: object-position 6s ease-in-out; }
+.bd-cards[data-kind=bg] .bd-card:hover .bd-photo:not(.cut) img,
+.bd-cards[data-kind=bg] .bd-card:focus-visible .bd-photo:not(.cut) img { object-position: 72% 50%; }
+.bd-cards[data-kind=bg] .bd-photo.has-img:not(.cut)::before { inset: 45% 0 0; background: linear-gradient(180deg, transparent, rgba(8, 9, 12, .7)); }
+.bd-cards[data-kind=bg] .bd-card { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .02); }
+
+/* La ficha de detalle de especie y trasfondo: la imagen de cabecera, a lo ancho */
+.bd-detail-page.wide { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.bd-detail-page.wide .bd-detail-art { position: static; }
+.bd-detail-page.wide .bd-detail-art .bd-art { aspect-ratio: 21 / 8; }
+.bd-detail-page.wide .bd-detail-art .bd-photo:not(.cut) img { object-position: 50% 50%; }
+.bd-detail-page.wide .bd-detail-art .bd-photo.cut { aspect-ratio: 21 / 9; max-height: 420px; width: 100%; }
+.bd-detail-page.wide .bd-detail-art .bd-photo.cut img, .bd-detail-page.wide .bd-detail-art .bd-photo.cut .bd-foil { top: 3%; left: 3%; width: 94%; height: 95%; }
+.bd-detail-page.wide .bd-detail-text { max-width: 900px; }
+
+/* Lo que da el trasfondo, bajo las tarjetas del paso a paso */
+.bd-bg-gift {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--edge)); border-radius: var(--cut);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 14%, var(--stone)), var(--stone) 60%);
+}
+.bd-bg-gift p { margin: 0; display: grid; gap: 3px; }
+.bd-bg-gift b { font-size: 15px; }
+.bd-bg-gift p > span:last-child:not(.bd-kicker) { color: var(--dim); font-size: 13px; line-height: 1.4; }
+
+@media (max-width: 760px) {
+  .builder .bd-cards[data-kind=species], .builder .bd-cards[data-kind=bg] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .builder .bd-cards[data-kind=species] .bd-art, .builder .bd-cards[data-kind=bg] .bd-art { aspect-ratio: 4 / 3; }
+  .bd-detail-page.wide .bd-detail-art .bd-art { aspect-ratio: 16 / 9; }
+  .bd-detail-page.wide .bd-detail-art .bd-photo.cut { height: auto; aspect-ratio: 16 / 10; }
+  .bd-bg-gift { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .bd-cards[data-kind=bg] .bd-photo img { transition: none; } }
+/* La cabecera del trasfondo: más baja, con el nombre encima y un barrido
+   lento del paisaje (object-position: no mueve nada más) */
+.bd-detail-page.wide .bd-detail-art { position: relative; }
+.bd-detail-page.wide .bd-art-tools { position: absolute; top: 10px; right: 10px; z-index: 4; }
+.bd-detail-page.wide .bd-detail-art .bd-photo:not(.cut) { aspect-ratio: auto; height: clamp(190px, 26vw, 300px); }
+.bd-detail-page.wide .bd-detail-art .bd-photo.has-img:not(.cut) img { animation: bd-pan 22s ease-in-out infinite alternate; }
+.bd-detail-page.wide .bd-detail-art .bd-photo.has-img:not(.cut)::before { inset: 25% 0 0; background: linear-gradient(180deg, transparent, rgba(12, 14, 17, .94)); }
+.bd-detail-page.wide:has(.bd-photo.has-img:not(.cut)) .bd-detail-text { margin-top: -92px; position: relative; z-index: 3; padding: 0 22px; }
+.bd-detail-page.wide .bd-detail-art .bd-photo.cut { max-height: 360px; }
+@keyframes bd-pan { from { object-position: 50% 22%; } to { object-position: 50% 78%; } }
+@media (prefers-reduced-motion: reduce) { .bd-detail-page.wide .bd-detail-art .bd-photo img { animation: none; } }
+
 /* ---------- Estilos de personaje ----------
    Cada personaje lleva la piel de su clase, matizada por su especie y su
    subclase (los colores y motivos salen de js/estilos.js). Aquí, el marco,

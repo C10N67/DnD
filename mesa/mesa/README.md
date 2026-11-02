@@ -433,12 +433,27 @@ nombre, **Crear personaje** completa el resto con lo más sensato
 en la mesa; **Personalizar paso a paso** abre el creador entero, que empieza
 con lo ya elegido.
 
-**Las imágenes.** Las doce clases llevan las cartas que aportó el dueño del
-repositorio (en `public/art/creador/fotos/clase/`); son arte de terceros con
-derechos de autor, aceptable en este repositorio privado y de uso personal,
-pero hay que quitarlas antes de publicarlo o repartir la aplicación. Las
-especies y los trasfondos llevan la ilustración de Mesa hasta que pongas las
-tuyas.
+**Las imágenes.** Las clases, las especies y los trasfondos llevan las
+imágenes que aportó el dueño del repositorio (en `public/art/creador/fotos/`);
+son arte de terceros con derechos de autor, aceptable en este repositorio
+privado y de uso personal, pero hay que quitarlas antes de publicarlo o
+repartir la aplicación. El semielfo, el semiorco y «A tu medida» llevan la
+ilustración de Mesa.
+
+- **Clases:** cartas verticales con la figura saliéndose del marco.
+- **Especies:** viñetas de grupo; se les quitó el fondo blanco, así que van
+  recortadas sobre su aura, en tarjetas apaisadas.
+- **Trasfondos:** paisajes panorámicos en tarjetas anchas; al pasar el ratón
+  el paisaje se recorre de lado, y en su ficha hacen de cabecera con el nombre
+  encima.
+
+**Trasfondos y especies de 2024.** Están los dieciséis trasfondos del Manual
+del jugador de 2024 (Acólito, Artesano, Charlatán, Criminal, Animador,
+Granjero, Guardia, Guía de caminos, Ermitaño, Mercader, Noble, Sabio,
+Marinero, Escriba, Soldado y Vagabundo), cada uno con sus dos habilidades, su
+**dote de origen** (que se anota en la ficha con su explicación; la de Duro ya
+suma su vida) y su **herramienta** (en «Competencias con herramientas»).
+Entre las especies se suman el **goliat** y el **orco**.
 
 Las imágenes **recortadas** (PNG o WebP con el fondo transparente, como esas
 cartas con la figura saliéndose del marco) se enseñan como **cartas de
@@ -1523,12 +1538,14 @@ data/                  la partida y las imágenes (se crea al arrancar)
   que no son del SRD solo va el nombre y la idea.
 - Un PDF escaneado (páginas que son fotos) no tiene texto que buscar: se lee
   con «Ver original», pero el buscador no lo encuentra.
-- Las cartas de clase del creador son arte de terceros aportado por el dueño
-  del repositorio: valen mientras sea privado y de uso personal; antes de
-  publicarlo, hay que quitarlas de `public/art/creador/fotos/clase/`. Las
-  especies y trasfondos no traen imagen propia: las pones desde la aplicación
-  o en `public/art/creador/fotos/`. Las especies y trasfondos son los del SRD y los
-  de siempre de Mesa, no los del catálogo completo de D&D Beyond.
+- Las imágenes del creador (clases, especies y trasfondos) son arte de
+  terceros aportado por el dueño del repositorio: valen mientras sea privado
+  y de uso personal; antes de publicarlo, hay que quitar
+  `public/art/creador/fotos/clase/`, `.../especie/` y `.../trasfondo/`.
+- Las especies siguen el reparto de características de 2014 (la mejora va
+  con la especie, no con el trasfondo como en 2024); falta el aasimar. De las
+  dotes de origen se anota el texto, pero solo Duro se aplica sola (los
+  trucos de Iniciado en la magia, por ejemplo, se añaden a mano).
 
 - Los dados en 3D se ven en la tele y en la pantalla del DM, no en el móvil
   de los jugadores (en el suyo se lee la tirada en el registro).

@@ -7,10 +7,13 @@ tarjeta y en su ficha de detalle. El nombre del archivo es el identificador:
   clase/<id>.webp|jpg|png       barbaro, bardo, brujo, clerigo, druida, explorador,
                                 guerrero, hechicero, mago, monje, paladin, picaro
   especie/<id>.webp|jpg|png     humano, elfo, enano, mediano, draconido, gnomo,
-                                semielfo, semiorco, tiefling
-  trasfondo/<id>.webp|jpg|png   acolito, criminal, sabio, soldado, propio
+                                goliat, orco, semielfo, semiorco, tiefling
+  trasfondo/<id>.webp|jpg|png   acolito, artesano, charlatan, criminal, animador,
+                                granjero, guardia, guia, ermitano, mercader, noble,
+                                sabio, marinero, escriba, soldado, vagabundo, propio
 
-Por ejemplo: clase/barbaro.jpg. Mejor en vertical (unos 600 × 750 px).
+Por ejemplo: clase/barbaro.jpg. Las clases, mejor en vertical (unos 600 × 750
+px); las especies y los trasfondos, apaisados (unos 1200 × 500).
 También se pueden subir desde la propia aplicación: el DM, en la ficha de
 detalle de cada una, «Cambiar la imagen». Lo que se sube desde la app manda
 sobre lo que hay en esta carpeta.
@@ -18,7 +21,7 @@ sobre lo que hay en esta carpeta.
 Si la imagen tiene el fondo transparente (PNG o WebP recortado), el creador
 la enseña entera como una carta, sobre un aura del color de la clase.
 
-Las de clase/ las aportó el dueño del repositorio y son arte de terceros:
+Las de clase/, especie/ y trasfondo/ las aportó el dueño del repositorio y son arte de terceros:
 valen para uso personal en un repositorio privado. Quítalas antes de publicar
 el repositorio o repartir la aplicación. Usa solo imágenes que tengas derecho
 a usar.
