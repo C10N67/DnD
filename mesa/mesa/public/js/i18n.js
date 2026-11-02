@@ -1148,6 +1148,7 @@ const EN = {
   "Constructos": "Constructs", "Dragones": "Dragons", "Elementales": "Elementals", "Gigantes": "Giants", "Hadas": "Fey", "Humanoides": "Humanoids",
   "Infernales": "Fiends", "Monstruosidades": "Monstrosities", "Muertos vivientes": "Undead", "Plantas": "Plants",
   "Un recorrido guiado por cada pantalla, por secciones": "A guided tour of every screen, in sections",
+  "Estilos de personaje": "Character styles", "Cada clase con su piel; la especie y la subclase la matizan": "Each class has its own look; species and subclass add nuances",
   "Ejemplo del tutorial · solo lo ves tú": "Tutorial example · only you can see it",
   "Combate de ejemplo del tutorial · solo lo ves tú": "Tutorial example combat · only you can see it",
   "Es un ejemplo del tutorial: no cambia la partida": "This is a tutorial example: it does not change the game",

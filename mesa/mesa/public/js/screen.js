@@ -11,6 +11,7 @@ import { MapView } from "./map.js";
 import { icon } from "./icons.js";
 import { langPicker } from "./i18n.js";
 import { tourButton } from "./tour.js";
+import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
 
 let mapView = null;
 let lastRollId = null;
@@ -18,6 +19,7 @@ let lastRollId = null;
 const doc = () => store.doc;
 
 export function mountScreen(root) {
+  ensureStyles();
   document.body.classList.add("screen");
   /* Una sola rejilla para toda la tele. Fuera de combate: el mapa y la party
      debajo. En combate: la party pegada a la izquierda, los enemigos pegados a
@@ -262,11 +264,14 @@ function whoCard(c, session, { inTurn = false, fighting = true } = {}) {
   const p = c.hpPct !== undefined ? c.hpPct : monster ? null : pct(c);
   const exact = monster ? false : session.showPartyHP;
   const sub = monster ? (c.memory ? "donde le visteis" : c.sizeType || "criatura") : [c.className, c.race].filter(Boolean).join(" · ");
-  return `<div class="who-card ${c.hp <= 0 ? "down" : ""} ${inTurn ? "is-turn" : ""} ${fighting ? "" : "aside"} ${c.memory ? "memory" : ""}"
+  const st = styleOf(c);
+  const portrait = c.avatarId ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="--tone:${esc(c.color)}">`
+    : `<div class="avatar" style="--tone:${esc(c.color)}">${initials(c.name)}</div>`;
+  return `<div class="who-card ${c.hp <= 0 ? "down" : ""} ${inTurn ? "is-turn" : ""} ${fighting ? "" : "aside"} ${c.memory ? "memory" : ""} ${st ? st.classes + " st-surface" : ""}"
       style="--tone:${esc(c.color)}" data-flash data-id="${esc(c.id)}">
+    ${fxHTML(st)}
     <div class="who-top">
-      ${c.avatarId ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="--tone:${esc(c.color)}">`
-        : `<div class="avatar" style="--tone:${esc(c.color)}">${initials(c.name)}</div>`}
+      ${st ? `<span class="st-av">${portrait}${sigilHTML(st)}</span>` : portrait}
       <div class="who-id">
         <b>${esc(c.name)}</b>
         <span class="state">${esc(sub)}</span>

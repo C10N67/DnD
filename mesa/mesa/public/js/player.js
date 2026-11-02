@@ -18,6 +18,8 @@ import { ambientToggle } from "./ambient.js";
 import { langPicker } from "./i18n.js";
 import { icon, withIcon } from "./icons.js";
 import { tourButton, inviteTour } from "./tour.js";
+import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
+import { currentLang } from "./i18n.js";
 
 let tab = "ficha";
 let lastArea = null;      // la última área de conjuro colocada en el mapa
@@ -57,6 +59,7 @@ const doc = () => store.doc;
 const me = () => doc().chars.find(c => c.id === store.session.charId) || null;
 
 export function mountPlayer(root) {
+  ensureStyles();
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden" id="offline">Se ha perdido la conexión. Reintentando…</div>
@@ -240,20 +243,27 @@ let sheetTab = "acciones";
 function renderSheet(pane, c, opts = {}) {
   const tabNow = opts.tab || sheetTab;
   const p = pct(c);
-  const avatar = c.avatarId
+  const portrait = c.avatarId
     ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="--tone:${esc(c.color)}">`
     : `<div class="avatar" style="--tone:${esc(c.color)}">${initials(c.name)}</div>`;
+  /* El estilo de su clase, especie y subclase: la cabecera y la página entera */
+  const st = styleOf(c);
+  const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
+  pane.className = pane.className.replace(/\s*\bst[\w-]*\b/g, "").trim();
+  if (st) pane.className += " st-page " + st.classes;
   const abbr = k => ABILITIES.find(a => a[0] === k)[1];
   /* Una fila que se toca para tirar: el punto dice si tiene competencia */
   const rollRow = (name, mod, prof, extra = "", kind = "check") => `<button class="roll-row" data-act="rollMod" data-mod="${mod}" data-kind="${kind}" data-label="${esc(name)}">
       <i class="prof ${prof ? "on" : ""}"></i>${extra}<span class="roll-name">${esc(name)}</span><b class="roll-mod tnum">${sign(mod)}</b></button>`;
 
   pane.innerHTML = `
-    <div class="sheet-head" style="--tone:${esc(c.color)}">
+    <div class="sheet-head ${st ? "st-surface" : ""}" style="--tone:${esc(c.color)}">
+      ${fxHTML(st)}
       ${avatar}
       <div class="sheet-id">
         <h2>${esc(c.name)}</h2>
-        <small>${esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" · "))}</small>
+        <small>${esc([c.className, c.subclass, c.race, "nivel " + c.level].filter(Boolean).join(" · "))}</small>
+        ${st ? `<small class="st-label">${icon("sparkle", 12)}<span>${esc(styleLabel(st, currentLang()))}</span></small>` : ""}
       </div>
       <button class="btn sm" data-act="edit" title="Editar ficha">${withIcon("pencil", "Editar", 16)}</button>
       <button class="icon-btn" data-act="exportMe" title="Guardar mi ficha en un archivo, para otra campaña" aria-label="Exportar mi ficha">${icon("download", 16)}</button>
