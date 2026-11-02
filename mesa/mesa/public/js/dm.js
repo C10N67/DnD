@@ -20,14 +20,18 @@ import { icon, withIcon } from "./icons.js";
 import { rollHitPoints } from "./dice.js";
 import { TYPE_NAMES, typeOf, crValue, CATALOG_BY_ID } from "./catalog.js";
 import { statBlockHTML } from "./statblock.js";
+import { openPortrait, openPhotoBatch, quickPortrait } from "./retratos.js";
 import { sheetTabsHTML, attackTableHTML, spellTableHTML, handleSheetAct } from "./sheet.js";
 import { listEditor, linesToEntries, entriesToLines } from "./list-editor.js";
 import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
 import { mountLibrary } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
+import { watchCombat } from "./efectos.js";
 import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-example.js";
 import { currentLang } from "./i18n.js";
+import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
+import { openStyleGallery } from "./estilos-galeria.js";
 
 let tab = "mesa";
 let shownTab = null;
@@ -38,6 +42,7 @@ let mapTool = "token";
 let beastQuery = "";
 let beastType = "";         // filtro por tipo de criatura
 let beastBand = "";         // filtro por franja de VD
+let beastShow = "";         // todas, con foto, sin foto, homebrew o las del DM
 const beastOpen = new Set();   // fichas desplegadas en el bestiario
 const beastDraft = new Map();  // cantidad y «PV al azar» de cada fila, para que no se pierdan al repintar
 let drawerOpen = false;
@@ -142,6 +147,7 @@ const session = () => doc().session;
 const activeMap = () => doc().maps.find(m => m.id === session().activeMapId) || doc().maps[0];
 
 export function mountDM(root) {
+  ensureStyles();
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
@@ -209,7 +215,12 @@ export function mountDM(root) {
   onState(render);
   bindTable(root);
   bindKeys();
+  /* La primera vez, las cartas entran escalonadas; después ya no, que la
+     mesa se repinta a cada cambio */
+  root.classList.add("vfx-arrive");
+  setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
   render();
+  watchCombat({ compact: true });
 }
 
 /* Personaje nuevo: el creador paso a paso, o la ficha a mano para un PNJ rápido */
@@ -449,20 +460,24 @@ function cardHTML(c) {
   const p = pct(c);
   const open = openCards.has(c.id);
   const monster = c.kind === "monster";
-  const avatar = c.avatarId
+  const portrait = c.avatarId
     ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="--tone:${esc(c.color)}">`
     : `<div class="avatar" style="--tone:${esc(c.color)}">${initials(c.name)}</div>`;
+  /* El estilo de su clase, especie y subclase (los monstruos no llevan) */
+  const st = styleOf(c);
+  const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
 
   return `
-  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
+  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : ""} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
     ${isExample(c.id) ? `<span class="ex-ribbon">${icon("help", 12)}<span>Ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
-    <div class="head">
+    <div class="head ${st ? "st-surface" : ""}">
+      ${fxHTML(st)}
       ${avatar}
       <div class="id">
         <b>${esc(c.name)}</b>
         <small>${monster
           ? esc([c.sizeType, c.cr ? "VD " + c.cr : ""].filter(Boolean).join(" · "))
-          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}</small>
+          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}${!monster && c.subclass ? ` · <span class="st-name">${esc(c.subclass)}</span>` : ""}</small>
       </div>
       <div class="acts">
         ${monster ? `<button class="icon-btn" data-act="hide" title="${c.hidden ? "Oculto para la party" : "Visible para la party"}">${icon(c.hidden ? "eyeOff" : "eye")}</button>
@@ -476,7 +491,7 @@ function cardHTML(c) {
 
     <div class="hp">
       <div class="nums">
-        <b class="tnum">${c.hp}</b><span>/ ${c.maxHp}</span>
+        <b class="tnum" data-num="${esc(c.id)}">${c.hp}</b><span>/ ${c.maxHp}</span>
         ${c.tempHp ? `<span class="temp"><i class="hp-extra">+${c.tempHp}</i> temporales</span>` : ""}
         <span class="spacer"></span>
         ${acShield(c, { act: "tempAc" })}
@@ -1025,6 +1040,7 @@ function toggleDrawer(force) {
       <header>
         <h2>${icon("book", 20)}<span>Bestiario</span></h2>
         <span class="spacer"></span>
+        <button class="btn sm" data-beast="photos" title="Poner fotos a muchas criaturas de golpe">${withIcon("image", "Fotos", 16)}</button>
         <button class="btn sm" data-beast="new" title="Crear criatura">${withIcon("plus", "Crear", 16)}</button>
         <button class="icon-btn" data-beast="close" title="Cerrar" aria-label="Cerrar">${icon("close")}</button>
       </header>
@@ -1038,6 +1054,14 @@ function toggleDrawer(force) {
           <select id="beastBand" aria-label="Valor de desafío">
             ${CR_BANDS.map(([v, l]) => `<option value="${v}" ${v === beastBand ? "selected" : ""}>${l}</option>`).join("")}
           </select>
+          <select id="beastShow" aria-label="Qué criaturas mostrar">
+            ${BEAST_SHOW.map(([v, l]) => `<option value="${v}" ${v === beastShow ? "selected" : ""}>${l}</option>`).join("")}
+          </select>
+        </div>
+        <div class="face-mode" role="group" aria-label="Caras de las criaturas">
+          <span>Caras</span>
+          <button type="button" data-face="photo" aria-pressed="false">${withIcon("image", "Fotos", 14)}</button>
+          <button type="button" data-face="icon" aria-pressed="false">${withIcon("sparkle", "Iconos", 14)}</button>
         </div>
       </div>
       <div class="body" id="beastList"></div>
@@ -1048,6 +1072,25 @@ function toggleDrawer(force) {
   node.querySelector("#beastSearch").addEventListener("input", e => { beastQuery = e.target.value; renderBestiary(); });
   node.querySelector("#beastType").addEventListener("change", e => { beastType = e.target.value; renderBestiary(); });
   node.querySelector("#beastBand").addEventListener("change", e => { beastBand = e.target.value; renderBestiary(); });
+  node.querySelector("#beastShow").addEventListener("change", e => { beastShow = e.target.value; renderBestiary(); });
+  /* Soltar una foto encima de una criatura le pone cara */
+  node.addEventListener("dragover", e => {
+    const row = e.target.closest(".beast[data-id]");
+    if (!row || ![...(e.dataTransfer.types || [])].includes("Files")) return;
+    e.preventDefault();
+    node.querySelectorAll(".beast.drop-over").forEach(r => r !== row && r.classList.remove("drop-over"));
+    row.classList.add("drop-over");
+  });
+  node.addEventListener("dragleave", e => { const row = e.target.closest(".beast"); if (row && !row.contains(e.relatedTarget)) row.classList.remove("drop-over"); });
+  node.addEventListener("drop", e => {
+    const row = e.target.closest(".beast[data-id]");
+    if (!row) return;
+    e.preventDefault();
+    row.classList.remove("drop-over");
+    const file = [...(e.dataTransfer.files || [])].find(f => f.type.startsWith("image/"));
+    const beast = bestiaryOf(doc()).find(x => x.id === row.dataset.id);
+    if (file && beast) quickPortrait(beast, file);
+  });
   node.addEventListener("input", e => {
     const row = e.target.closest(".beast[data-id]");
     if (!row || !e.target.matches("[data-qty], [data-rollhp]")) return;
@@ -1057,36 +1100,59 @@ function toggleDrawer(force) {
     const row = e.target.closest && e.target.closest(".beast[data-id]");
     if (!row || e.target.tagName !== "DETAILS") return;
     if (e.target.open) beastOpen.add(row.dataset.id); else beastOpen.delete(row.dataset.id);
+    /* La ficha se pinta al abrirla: con más de trescientas criaturas, pintarlas
+       todas en cada repintado hacía el bestiario lento */
+    const slot = e.target.querySelector("[data-sheet]");
+    if (e.target.open && slot && !slot.childElementCount) {
+      const beast = bestiaryOf(doc()).find(x => x.id === row.dataset.id);
+      if (beast) slot.innerHTML = statBlockHTML(beast);
+    }
   }, true);
+  /* Fotos o iconos para todo el bestiario (y los monstruos ya en la mesa) */
+  on(node, "click", "[data-face]", (e, b) => {
+    const mode = b.dataset.face;
+    if (mode === (doc().faceMode || "photo")) return;
+    op("face.set", { mode });
+    toast(mode === "icon" ? "Las criaturas salen con su icono" : "Las criaturas salen con su foto", "good");
+  });
   on(node, "click", "[data-beast]", (e, b) => {
     const action = b.dataset.beast;
     if (action === "close") return toggleDrawer(false);
     if (action === "new") return openBeastEditor(null);
+    if (action === "photos") return openPhotoBatch();
     const beast = bestiaryOf(doc()).find(x => x.id === b.dataset.id);
     if (action === "spawn") return spawn(beast, b.closest(".beast"));
     if (action === "edit") return openBeastEditor(beast);
+    if (action === "photo") return openPortrait(beast);
     if (action === "drop") return dropBeast(beast);
   });
   renderBestiary();
 }
 
 /* Franjas de VD: lo que se busca al preparar un encuentro para un nivel */
+const BEAST_SHOW = [["", "Todas"], ["photo", "Con foto"], ["nophoto", "Sin foto"], ["homebrew", "Homebrew"], ["mine", "Las mías"]];
 const CR_BANDS = [["", "Cualquier VD"], ["0-0.5", "VD 0 a 1/2"], ["1-2", "VD 1 a 2"], ["3-4", "VD 3 a 4"],
   ["5-8", "VD 5 a 8"], ["9-16", "VD 9 a 16"], ["17-30", "VD 17 o más"]];
 
 function renderBestiary() {
   const host = $("#beastList");
   if (!host) return;
-  const q = beastQuery.trim().toLowerCase();
+  const mode = doc().faceMode || "photo";
+  document.querySelectorAll("#drawer [data-face]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.face === mode)));
+  /* Sin tildes: «dragon» encuentra «dragón» */
+  const q = beastQuery.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const [lo, hi] = beastBand ? beastBand.split("-").map(Number) : [0, Infinity];
   /* Se busca también por el nombre en inglés: «owlbear» encuentra al oso lechuza */
   const words = b => {
     const en = CATALOG_BY_ID.get(b.id);
-    return (b.name + " " + b.sizeType + (en && !b.custom ? " " + en.en.name + " " + en.en.sizeType : "")).toLowerCase();
+    return (b.name + " " + b.sizeType + (b.aka ? " " + b.aka : "") + (en && !b.custom ? " " + en.en.name + " " + en.en.sizeType : ""))
+      .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   };
   const list = bestiaryOf(doc())
     .filter(b => !q || words(b).includes(q))
     .filter(b => !beastType || typeOf(b.sizeType) === beastType)
+    .filter(b => !beastShow || (beastShow === "photo" ? b.photo : beastShow === "nophoto" ? !b.photo
+      : beastShow === "homebrew" ? b.edition === "homebrew" : b.custom))
     .filter(b => { const v = crValue(b.cr); return v >= lo && v <= hi; })
     .sort((a, b) => crValue(a.cr) - crValue(b.cr) || a.name.localeCompare(b.name, "es"));
   const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
@@ -1096,16 +1162,20 @@ function renderBestiary() {
     return `
     <div class="beast" data-id="${esc(b.id)}" style="--tone:${esc(b.color)}">
       <div class="top">
-        ${b.avatarId
-          ? `<img class="avatar" src="${imgURL(b.avatarId)}" alt="" loading="lazy" style="--tone:${esc(b.color)};width:40px;height:40px">`
-          : `<div class="avatar" style="--tone:${esc(b.color)};width:40px;height:40px;font-size:13px">${initials(b.name)}</div>`}
+        <button type="button" class="beast-face ${b.photo ? "photo" : ""}" data-beast="photo" data-id="${esc(b.id)}" style="--tone:${esc(b.color)}"
+          title="${b.photo ? "Cambiar la foto" : "Ponerle una foto"}" aria-label="${b.photo ? "Cambiar la foto" : "Ponerle una foto"}">
+          ${b.avatarId
+            ? `<img class="avatar" src="${imgURL(b.avatarId)}" alt="" loading="lazy" style="--tone:${esc(b.color)};width:40px;height:40px">`
+            : `<div class="avatar" style="--tone:${esc(b.color)};width:40px;height:40px;font-size:13px">${initials(b.name)}</div>`}
+          <span class="beast-cam" aria-hidden="true">${icon("image", 12)}</span>
+        </button>
         <div class="beast-id"><b>${esc(b.name)}</b><small>${esc(b.sizeType)} · CA ${b.ac} · ${b.hpAvg} PV${b.hpDice ? " (" + esc(b.hpDice) + ")" : ""}</small></div>
         <span class="spacer"></span>
         <small class="cr">VD ${esc(b.cr)} · ${b.xp} PX</small>
       </div>
       <details ${beastOpen.has(b.id) ? "open" : ""}>
         <summary>Ficha</summary>
-        ${statBlockHTML(b)}
+        <div data-sheet>${beastOpen.has(b.id) ? statBlockHTML(b) : ""}</div>
       </details>
       <div class="go">
         <input type="number" min="1" max="20" value="${esc(draft.qty)}" data-qty aria-label="Cantidad">
@@ -2199,6 +2269,7 @@ function openMenu() {
     ${item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")}
     ${item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato")}
     ${item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")}
+    ${item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")}
     ${item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")}
     <h4 class="menu-sec">Partida</h4>
     ${item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")}
@@ -2258,6 +2329,7 @@ function openMenu() {
     }
     if (what === "ask") { m.close(); askForRoll(); }
     if (what === "tour") { m.close(); setTimeout(() => openTourIndex(), 160); }
+    if (what === "styles") { m.close(); setTimeout(() => openStyleGallery(), 160); }
     if (what === "screen") { m.close(); openScreenPanel(); }
     if (what === "link") {
       m.close();

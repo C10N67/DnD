@@ -1,7 +1,7 @@
 /* Forma de los datos. Lo usan el servidor y el navegador, así que aquí no
    puede haber nada que dependa del DOM. */
 
-import { CATALOG, CATALOG_BY_ID } from "./catalog.js";
+import { CATALOG, CATALOG_BY_ID, isStockAvatar } from "./catalog.js";
 
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -345,10 +345,16 @@ const ABILITY_WORDS = {
 export function parseAttackLine(line) {
   const text = String(line || "").trim();
   if (!text) return null;
-  const dice = text.match(/(\d*d\d+(?:\s*[+-]\s*\d+)?)/i);
+  /* «1d6+2» o «d8»; no «D20», que en el texto es «prueba de D20» y no una tirada */
+  const save = text.match(/CD\s*(\d+)\s*(?:de\s+)?(fuerza|destreza|constituci[oó]n|inteligencia|sabidur[ií]a|carisma)/i);
+  /* En una salvación, el daño es la fórmula que lleva su tipo detrás («Fallo:
+     13d10 fuego»); «resta 1d10 a sus tiradas de daño» es un penalizador */
+  const typed = save && text.match(new RegExp(`(\\d+[dD]\\d+(?:\\s*[+-]\\s*\\d+)?)\\s+(?:de\\s+)?(?:${DAMAGE_WORDS.join("|")})\\b`, "i"));
+  const anyDice = text.match(/(\d+[dD]\d+(?:\s*[+-]\s*\d+)?|\bd\d+(?:\s*[+-]\s*\d+)?)/);
+  /* Lo que escribe la gente a mano («CD 13 Destreza, 3d6») no siempre lleva el tipo */
+  const dice = save ? (typed || (/\s—\s/.test(text) ? null : anyDice)) : anyDice;
   const hit = text.match(/([+-]\s*\d+)\s*(?:al ataque|to hit)/i)
     || text.match(/^[^.:]{2,40}[.:]\s*([+-]\s*\d+)/);
-  const save = text.match(/CD\s*(\d+)\s*(?:de\s+)?(fuerza|destreza|constituci[oó]n|inteligencia|sabidur[ií]a|carisma)/i);
   if (!dice && !save) return null;
   /* En el formato del bestiario («Tragar — … 3d6 de ácido por turno») una línea
      sin bonificador ni CD describe un efecto, no un ataque que tirar. */
@@ -365,8 +371,9 @@ export function parseAttackLine(line) {
   return normalizeAttack({
     name,
     atk: hit ? Number(hit[1].replace(/\s+/g, "")) : 0,
-    damage: dice ? dice[1].replace(/\s+/g, "") : "",
-    type,
+    /* Una salvación sin daño (dormir, ralentizar) no tira daño: «0», no el 1d6 por defecto */
+    damage: dice ? dice[1].replace(/\s+/g, "") : save ? "0" : "",
+    type: dice ? type : "",   // sin daño no hay tipo (la «Fuerza» de la CD no es daño de fuerza)
     range: range.slice(0, 40),
     save: save ? `${ABILITY_WORDS[save[2].toLowerCase()] || "dex"} ${save[1]}` : "",
     cond: cond ? COND_STEMS[cond[1].toLowerCase()] : "",
@@ -502,9 +509,63 @@ export function normalizeBeast(raw = {}) {
    de serie que ha retocado (con el mismo id). Las de serie viven en
    catalog.js y no viajan con cada cambio: son más de cien fichas. */
 const BASE = CATALOG.map(normalizeBeast);
+
+/* Caras de serie: las fotos de la carpeta «fotos» del ordenador donde corre
+   Mesa (id de la criatura -> archivo). El servidor la lee al arrancar y el
+   navegador la pide al entrar; sin carpeta, todas llevan su icono. Valen para
+   todas las partidas y no viajan con ninguna. */
+let FACES = {};
+export function setBaseFaces(map) {
+  FACES = {};
+  for (const [id, file] of Object.entries(map || {})) {
+    if (typeof id === "string" && typeof file === "string" && /^[^/\\]{1,120}\.(png|jpe?g|webp|gif)$/i.test(file)) FACES[id] = file;
+  }
+}
+export const baseFace = id => FACES[id] ? "fotos/" + encodeURIComponent(FACES[id]) : "";
+
+/* Foto o icono: el DM elige para todo el bestiario («faceMode») y, si
+   quiere, distinto para alguna criatura («faceChoice»). Las fotos no se
+   borran: el icono solo las tapa. */
+export const FACE_MODES = ["photo", "icon"];
+export function normalizeFaceChoice(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, v] of Object.entries(raw).slice(0, 2000)) if (typeof id === "string" && id.length <= 80 && FACE_MODES.includes(v)) out[id] = v;
+  return out;
+}
+export const faceWanted = (doc, id) => ((doc && doc.faceChoice) || {})[id] || (doc && doc.faceMode === "icon" ? "icon" : "photo");
+
 export function bestiaryOf(doc) {
   const own = new Map((doc && doc.bestiary || []).map(b => [b.id, b]));
-  return [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
+  const list = [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
+  /* Las fotos que pone el DM en la partida mandan; si no, la de la carpeta
+     local y luego la de serie (no una imagen que el DM haya puesto al editar
+     la ficha). «hasPhoto» dice si hay foto aunque se enseñe el icono. */
+  const photos = (doc && doc.portraits) || {};
+  return list.map(b => {
+    const base = CATALOG_BY_ID.get(b.id);
+    const face = baseFace(b.id);
+    const stock = isStockAvatar(b.avatarId);
+    const shown = photos[b.id] ? { ...b, avatarId: photos[b.id], photo: true }
+      : face && stock ? { ...b, avatarId: face, photo: true } : b;
+    const hasPhoto = !!(shown.photo || (shown.avatarId && !String(shown.avatarId).startsWith("bestiario/")));
+    if (hasPhoto && faceWanted(doc, b.id) === "icon" && base && base.iconId && (photos[b.id] || stock)) {
+      return { ...shown, avatarId: base.iconId, photo: false, hasPhoto: true };
+    }
+    return { ...shown, hasPhoto };
+  });
+}
+
+/* Fotos de las criaturas: id de la criatura -> imagen subida. Viven en la
+   partida (las imágenes, en la carpeta de datos del DM) y nunca viajan a los
+   jugadores: ven la cara del monstruo en el mapa, no el bestiario. */
+export function normalizePortraits(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, img] of Object.entries(raw).slice(0, 2000)) {
+    if (typeof id === "string" && id.length <= 80 && typeof img === "string" && /^[\w.-]{1,80}$/.test(img)) out[id] = img;
+  }
+  return out;
 }
 export const isBaseBeast = id => CATALOG_BY_ID.has(id);
 
@@ -742,6 +803,9 @@ export function emptyDoc() {
     version: 7,
     chars: [],
     bestiary: [],
+    portraits: {},
+    faceMode: "photo",
+    faceChoice: {},
     maps: [map],
     session: { ...SESSION_DEFAULTS, combat: { ...SESSION_DEFAULTS.combat, order: [] }, activeMapId: map.id },
     log: [],
@@ -798,7 +862,8 @@ export function migrate(raw) {
     if (old && old.resourceName) c.resources = [{ name: old.resourceName, uses: num(old.resourceUses), max: num(old.resourceMax || old.resourceUses) }];
     /* Los monstruos de serie ya en la mesa estrenan retrato */
     const base = old && old.kind === "monster" && CATALOG_BY_ID.get(old.monsterKey);
-    if (base && !c.avatarId) c.avatarId = base.avatarId;
+    /* …con la cara que el DM haya elegido para esa criatura: foto o icono */
+    if (base && isStockAvatar(c.avatarId)) c.avatarId = faceWanted(src, base.id) === "icon" && base.iconId ? base.iconId : base.avatarId;
     return normalizeChar(c);
   });
 
@@ -823,6 +888,9 @@ export function migrate(raw) {
     version: 7,
     chars,
     bestiary: ownBeasts(src.bestiary),
+    portraits: normalizePortraits(src.portraits),
+    faceMode: src.faceMode === "icon" ? "icon" : "photo",
+    faceChoice: normalizeFaceChoice(src.faceChoice),
     maps,
     session,
     log: Array.isArray(src.log) ? src.log.slice(-150) : [],

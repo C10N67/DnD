@@ -18,6 +18,9 @@ import { ambientToggle } from "./ambient.js";
 import { langPicker } from "./i18n.js";
 import { icon, withIcon } from "./icons.js";
 import { tourButton, inviteTour } from "./tour.js";
+import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
+import { currentLang } from "./i18n.js";
+import { watchCombat, edgeFlash, burstFrom } from "./efectos.js";
 
 let tab = "ficha";
 let lastArea = null;      // la última área de conjuro colocada en el mapa
@@ -57,6 +60,7 @@ const doc = () => store.doc;
 const me = () => doc().chars.find(c => c.id === store.session.charId) || null;
 
 export function mountPlayer(root) {
+  ensureStyles();
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden" id="offline">Se ha perdido la conexión. Reintentando…</div>
@@ -102,7 +106,10 @@ export function mountPlayer(root) {
   onState(render);
   onPresence(() => { if (doc() && !me()) render(); });
   bindActions(root);
+  root.classList.add("vfx-arrive");
+  setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
   render();
+  watchCombat();
 }
 
 let hadChar = null;
@@ -116,6 +123,7 @@ function render() {
   $("#whoami").textContent = store.session.name;
   const pane = $("#pane");
   const mine = me();
+  noticeHurt(mine);
   noticeTurn(mine);
   noticeChat();
   noticeHandout();
@@ -158,8 +166,26 @@ function noticeTurn(mine) {
   if (mineTurn && nowId !== lastTurnId) {
     if (navigator.vibrate) navigator.vibrate([90, 60, 90]);
     toast("Te toca", "good");
+    edgeFlash("gold");
+    requestAnimationFrame(() => burstFrom(flash, { count: 18, power: 0.7 }));
   }
   lastTurnId = nowId;
+}
+
+/* Tu vida, en los bordes de la pantalla: un destello rojo con cada golpe y
+   verde con cada cura; por debajo de un cuarto, un pulso rojo que no se va
+   hasta que te curen, y gris si caes. Se ve aunque estés en otra pestaña. */
+let lastHp = null;
+function noticeHurt(mine) {
+  const hp = mine ? mine.hp + (mine.tempHp || 0) : null;
+  if (mine && lastHp !== null && lastHp.id === mine.id && hp !== lastHp.hp) {
+    edgeFlash(hp < lastHp.hp ? "blood" : "heal");
+    if (hp < lastHp.hp && navigator.vibrate) navigator.vibrate(60);
+  }
+  lastHp = mine ? { id: mine.id, hp } : null;
+  const p = mine ? pct(mine) : 100;
+  document.body.classList.toggle("vfx-low", !!mine && mine.hp > 0 && p < 25);
+  document.body.classList.toggle("vfx-out", !!mine && mine.hp <= 0);
 }
 
 /* Un puntito en la pestaña cuando hay mensajes o tiradas sin leer */
@@ -240,20 +266,27 @@ let sheetTab = "acciones";
 function renderSheet(pane, c, opts = {}) {
   const tabNow = opts.tab || sheetTab;
   const p = pct(c);
-  const avatar = c.avatarId
+  const portrait = c.avatarId
     ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="--tone:${esc(c.color)}">`
     : `<div class="avatar" style="--tone:${esc(c.color)}">${initials(c.name)}</div>`;
+  /* El estilo de su clase, especie y subclase: la cabecera y la página entera */
+  const st = styleOf(c);
+  const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
+  pane.className = pane.className.replace(/\s*\bst[\w-]*\b/g, "").trim();
+  if (st) pane.className += " st-page " + st.classes;
   const abbr = k => ABILITIES.find(a => a[0] === k)[1];
   /* Una fila que se toca para tirar: el punto dice si tiene competencia */
   const rollRow = (name, mod, prof, extra = "", kind = "check") => `<button class="roll-row" data-act="rollMod" data-mod="${mod}" data-kind="${kind}" data-label="${esc(name)}">
       <i class="prof ${prof ? "on" : ""}"></i>${extra}<span class="roll-name">${esc(name)}</span><b class="roll-mod tnum">${sign(mod)}</b></button>`;
 
   pane.innerHTML = `
-    <div class="sheet-head" style="--tone:${esc(c.color)}">
+    <div class="sheet-head ${st ? "st-surface" : ""}" style="--tone:${esc(c.color)}">
+      ${fxHTML(st)}
       ${avatar}
       <div class="sheet-id">
         <h2>${esc(c.name)}</h2>
-        <small>${esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" · "))}</small>
+        <small>${esc([c.className, c.subclass, c.race, "nivel " + c.level].filter(Boolean).join(" · "))}</small>
+        ${st ? `<small class="st-label">${icon("sparkle", 12)}<span>${esc(styleLabel(st, currentLang()))}</span></small>` : ""}
       </div>
       <button class="btn sm" data-act="edit" title="Editar ficha">${withIcon("pencil", "Editar", 16)}</button>
       <button class="icon-btn" data-act="exportMe" title="Guardar mi ficha en un archivo, para otra campaña" aria-label="Exportar mi ficha">${icon("download", 16)}</button>
@@ -275,7 +308,7 @@ function renderSheet(pane, c, opts = {}) {
             <button class="hp-btn hurt" data-act="damage">Daño</button>
           </div>
           <div class="hp-cols">
-            <div class="hp-col"><span>Actuales</span><b class="tnum">${c.hp}</b></div>
+            <div class="hp-col"><span>Actuales</span><b class="tnum" data-num="${esc(c.id)}">${c.hp}</b></div>
             <i class="hp-sep">/</i>
             <div class="hp-col"><span>Máximos</span><b class="tnum">${c.maxHp}</b></div>
             <div class="hp-col temp"><span>Temp.</span><b class="tnum">${c.tempHp || "—"}</b></div>
@@ -441,7 +474,7 @@ function pickArea(pane) {
       const left = slotsLeft(c, a);
       return `<button class="atk" data-area="${i}">
         <b>${esc(a.name)}</b>
-        <small>${esc(shapeLabel(a))}${a.damage ? " · " + esc(a.damage) : ""}${a.type ? " " + esc(a.type) : ""}</small>
+        <small>${esc(shapeLabel(a))}${a.damage && a.damage !== "0" ? " · " + esc(a.damage) : ""}${a.type ? " " + esc(a.type) : ""}</small>
         ${left !== null ? `<span class="slots-left">${left} de nivel ${a.level}</span>` : ""}
       </button>`;
     }).join("")}

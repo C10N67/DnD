@@ -11,11 +11,12 @@
      absorbImages(d) saca las imágenes incrustadas de una copia antigua
      onPresence()    avisa de que ha cambiado quién está conectado */
 
-import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, normalizeChar, normalizeBeast, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
+import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
 import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
 import { critDamage } from "./attacks-core.js";
+import { isStockAvatar } from "./catalog.js";
 import { soundsHeard, listenersFor } from "./sound-core.js";
 import "./spells.js";   // la biblioteca, para pasar a la lista los conjuros escritos a mano
 
@@ -551,7 +552,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     if (a.save) {
       const [ability, dcText] = a.save.split(" ");
       const dc = Number(dcText) || 10;
-      const dmg = a.damage ? rollT(a.damage) : null;
+      const dmg = a.damage && a.damage !== "0" ? rollT(a.damage) : null;
       push({
         kind: "attack", secret, label: `${attacker.name} · ${a.name}`,
         text: `${a.name}: salvación de ${ABILITY_ES[ability] || ability.toUpperCase()} CD ${dc}${target ? " para " + target.name : ""}` +
@@ -559,6 +560,12 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         total: dmg ? dmg.total : 0, detail: dmg ? detail(dmg) : ""
       });
       /* El objetivo tira su salvación: si la supera, la mitad del daño */
+      /* Sin daño (un aliento que duerme, una mirada que asusta) se tira igual la
+         salvación, para que la mesa sepa si el efecto entra */
+      if (target && !dmg) {
+        const sv = rollSave(target, ability);
+        push({ kind: "event", secret, text: `${target.name}: salvación ${sv.total} (${sv.total >= dc ? "la supera" : "falla"})` });
+      }
       if (target && dmg) {
         const sv = rollSave(target, ability);
         const passed = sv.total >= dc;
@@ -844,6 +851,47 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (!dm) return "Solo el DM";
         doc.bestiary = (Array.isArray(op.list) ? op.list : []).map(normalizeBeast);
         break;
+      case "face.set": {
+        /* { mode: "photo" | "icon" } para todo el bestiario y/o
+           { set: { idCriatura: "photo" | "icon" | "" } } para alguna. Los
+           monstruos ya en la mesa cambian de cara con su criatura. */
+        if (!dm) return "Solo el DM";
+        const before = new Map(bestiaryOf(doc).map(b => [b.id, b.avatarId]));
+        if (op.mode === "photo" || op.mode === "icon") doc.faceMode = op.mode;
+        const choice = { ...(doc.faceChoice || {}) };
+        for (const [id, v] of Object.entries(op.set || {})) { if (v === "photo" || v === "icon") choice[id] = v; else delete choice[id]; }
+        doc.faceChoice = normalizeFaceChoice(choice);
+        const after = new Map(bestiaryOf(doc).map(b => [b.id, b.avatarId]));
+        for (const c of doc.chars) {
+          if (c.kind !== "monster" || !c.monsterKey || !after.has(c.monsterKey)) continue;
+          const was = before.get(c.monsterKey), now = after.get(c.monsterKey);
+          if (was !== now && (c.avatarId === was || isStockAvatar(c.avatarId))) c.avatarId = now;
+        }
+        break;
+      }
+      case "portrait.set": {
+        /* { set: { idCriatura: imagen | "" } }. Los monstruos que ya están en la
+           mesa con la cara de antes estrenan la nueva. */
+        if (!dm) return "Solo el DM";
+        const before = { ...(doc.portraits || {}) };
+        const next = { ...before };
+        for (const [id, img] of Object.entries(op.set || {})) { if (img) next[id] = img; else delete next[id]; }
+        doc.portraits = normalizePortraits(next);
+        /* La cara que toca ahora (la foto nueva, o el icono si el DM los
+           prefiere); «stock» es la de serie, para reconocer la de antes */
+        const nowAll = new Map(bestiaryOf(doc).map(b => [b.id, b]));
+        const stockAll = new Map(bestiaryOf({ bestiary: doc.bestiary }).map(b => [b.id, b]));
+        for (const id of Object.keys(op.set || {})) {
+          const now = nowAll.get(id), base = stockAll.get(id);
+          const fresh = now ? now.avatarId : doc.portraits[id] || (base ? base.avatarId : "");
+          for (const c of doc.chars) {
+            if (c.kind !== "monster" || c.monsterKey !== id) continue;
+            const old = String(c.avatarId || "");
+            if (isStockAvatar(old) || old === before[id] || (base && old === base.avatarId)) c.avatarId = fresh;
+          }
+        }
+        break;
+      }
       case "log.add": {
         const entry = { ...op.entry, id: rid(6), ts: Date.now(), actor: client.name, by: client.role };
         if ("dice" in entry) entry.dice = cleanDice(entry.dice);
