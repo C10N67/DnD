@@ -134,7 +134,7 @@ export const CLASSES = [
     kit: { armor: "ninguna", weapons: ["baston", "daga"], items: [["Libro de conjuros", 3], ["Bolsa de componentes", 2], ["Paquete de erudito", 10]] } }
 ];
 
-/* Las especies del SRD 5.1 con sus mejoras de característica */
+/* Las especies del SRD 5.1 con sus mejoras de característica, más el goliat y el orco del Manual de 2024 */
 export const SPECIES = [
   { id: "humano", name: "Humano", tone: "#b08a5a", speed: 30, size: "Mediano", vision: 0,
     pitch: "Ambiciosos y adaptables: no hay rincón al que no lleguen.", bonus: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 },
@@ -160,17 +160,56 @@ export const SPECIES = [
   { id: "semiorco", name: "Semiorco", tone: "#5a7a4a", speed: 30, size: "Mediano", vision: 12,
     pitch: "Fuerza feroz y una resistencia que no se rinde.", bonus: { str: 2, con: 1 }, skills: ["intimidacion"],
     traits: [["Visión en la oscuridad", "Ves en la penumbra a 60 pies."], ["Aguante implacable", "Una vez por descanso, si caes a 0 de vida, te quedas a 1."], ["Ataques salvajes", "En un crítico, un dado de daño más."]] },
+  { id: "goliat", name: "Goliat", tone: "#7d8a9a", speed: 35, size: "Mediano", vision: 0,
+    pitch: "Hijos de los gigantes, hechos para las cumbres y las hazañas.", bonus: { str: 2, con: 1 },
+    traits: [["Resistencia de piedra", "Con tu reacción, al recibir daño, tiras 1d12 + CON y lo restas. Tantas veces como tu competencia por descanso largo."],
+      ["Constitución poderosa", "Cuentas como un tamaño mayor para cargar y empujar; ventaja para librarte de un agarre."],
+      ["Zancada", "Tu velocidad es de 35 pies."]] },
+  { id: "orco", name: "Orco", tone: "#5f7a46", speed: 30, size: "Mediano", vision: 24,
+    pitch: "Incansables y feroces, con la fuerza de su dios Gruumsh.", bonus: { str: 2, con: 1 },
+    traits: [["Visión en la oscuridad", "Ves en la penumbra a 120 pies."],
+      ["Subidón de adrenalina", "Correr como acción adicional y ganas vida temporal igual a tu competencia. Tantas veces como tu competencia por descanso corto o largo."],
+      ["Aguante implacable", "Una vez por descanso largo, si caes a 0 de vida, te quedas a 1."]] },
   { id: "tiefling", name: "Tiefling", tone: "#a0405a", speed: 30, size: "Mediano", vision: 12,
     pitch: "Herederos de un pacto infernal que llevan con orgullo.", bonus: { cha: 2, int: 1 },
     traits: [["Visión en la oscuridad", "Ves en la penumbra a 60 pies."], ["Resistencia infernal", "Resistencia al daño de fuego."]] }
 ];
 
-/* Trasfondos del SRD 5.2, más uno a medida */
+/* Las dotes de origen que dan los trasfondos de 2024, en corto */
+export const ORIGIN_FEATS = {
+  "Iniciado en la magia (clérigo)": "Aprendes dos trucos y un conjuro de nivel 1 de la lista del clérigo; ese conjuro lo lanzas una vez por descanso largo sin gastar espacio.",
+  "Iniciado en la magia (druida)": "Aprendes dos trucos y un conjuro de nivel 1 de la lista del druida; ese conjuro lo lanzas una vez por descanso largo sin gastar espacio.",
+  "Iniciado en la magia (mago)": "Aprendes dos trucos y un conjuro de nivel 1 de la lista del mago; ese conjuro lo lanzas una vez por descanso largo sin gastar espacio.",
+  "Artesano": "Competencia con tres herramientas de artesano, un 20 % de descuento en objetos no mágicos y fabricas deprisa durante un descanso largo.",
+  "Habilidoso": "Competencia en tres habilidades o herramientas a tu elección.",
+  "Alerta": "Sumas tu competencia a la iniciativa y, al tirarla, puedes cambiarla con un aliado dispuesto.",
+  "Músico": "Competencia con tres instrumentos; al terminar un descanso, das inspiración heroica a tantos aliados como tu competencia.",
+  "Duro": "Tu vida máxima sube 2 por cada nivel (ya está sumada).",
+  "Sanador": "Con un botiquín, curas a alguien con uno de sus dados de golpe más tu competencia; al curar, repites los 1.",
+  "Afortunado": "Tantos puntos de suerte como tu competencia por descanso largo: ventaja en una tirada tuya o desventaja a quien te ataca.",
+  "Peleón de taberna": "Puñetazo de 1d4 + FUE, repites los 1 de daño desarmado, sabes usar armas improvisadas y empujas 5 pies una vez por turno.",
+  "Atacante salvaje": "Una vez por turno, tiras dos veces el daño de un arma y te quedas con el mayor."
+};
+
+/* Los trasfondos del Manual del jugador de 2024 (habilidades, dote de origen y
+   herramienta), más uno a medida */
 export const BACKGROUNDS = [
-  { id: "acolito", name: "Acólito", skills: ["perspicacia", "religion"], pitch: "Creciste al servicio de un templo." },
-  { id: "criminal", name: "Criminal", skills: ["juego_de_manos", "sigilo"], pitch: "Sobreviviste al margen de la ley." },
-  { id: "sabio", name: "Sabio", skills: ["arcanos", "historia"], pitch: "Pasaste años entre libros y maestros." },
-  { id: "soldado", name: "Soldado", skills: ["atletismo", "intimidacion"], pitch: "Serviste en un ejército o una mesnada." },
+  { id: "acolito", name: "Acólito", skills: ["perspicacia", "religion"], feat: "Iniciado en la magia (clérigo)", tool: "Útiles de calígrafo", pitch: "Creciste al servicio de un templo." },
+  { id: "artesano", name: "Artesano", skills: ["investigacion", "persuasion"], feat: "Artesano", tool: "Herramientas de artesano", pitch: "Aprendiste un oficio en el taller de un maestro." },
+  { id: "charlatan", name: "Charlatán", skills: ["enganio", "juego_de_manos"], feat: "Habilidoso", tool: "Útiles de falsificador", pitch: "Vivías de vender humo con una sonrisa." },
+  { id: "criminal", name: "Criminal", skills: ["juego_de_manos", "sigilo"], feat: "Alerta", tool: "Herramientas de ladrón", pitch: "Sobreviviste al margen de la ley." },
+  { id: "animador", name: "Animador", skills: ["acrobacias", "interpretacion"], feat: "Músico", tool: "Instrumento musical", pitch: "Te ganabas el pan sobre un escenario." },
+  { id: "granjero", name: "Granjero", skills: ["trato_con_animales", "naturaleza"], feat: "Duro", tool: "Herramientas de carpintero", hpPerLevel: 2, pitch: "Creciste entre surcos, animales y cosechas." },
+  { id: "guardia", name: "Guardia", skills: ["atletismo", "percepcion"], feat: "Alerta", tool: "Un juego de mesa", pitch: "Vigilaste murallas y puertas de una ciudad." },
+  { id: "guia", name: "Guía de caminos", skills: ["sigilo", "supervivencia"], feat: "Iniciado en la magia (druida)", tool: "Útiles de cartógrafo", pitch: "Abrías camino a otros por tierras salvajes." },
+  { id: "ermitano", name: "Ermitaño", skills: ["medicina", "religion"], feat: "Sanador", tool: "Útiles de herborista", pitch: "Viviste apartado, buscando respuestas en la soledad." },
+  { id: "mercader", name: "Mercader", skills: ["trato_con_animales", "persuasion"], feat: "Afortunado", tool: "Instrumentos de navegante", pitch: "Compraste, vendiste y regateaste en mil mercados." },
+  { id: "noble", name: "Noble", skills: ["historia", "persuasion"], feat: "Habilidoso", tool: "Un juego de mesa", pitch: "Naciste entre privilegios y deberes de linaje." },
+  { id: "sabio", name: "Sabio", skills: ["arcanos", "historia"], feat: "Iniciado en la magia (mago)", tool: "Útiles de calígrafo", pitch: "Pasaste años entre libros y maestros." },
+  { id: "marinero", name: "Marinero", skills: ["acrobacias", "percepcion"], feat: "Peleón de taberna", tool: "Instrumentos de navegante", pitch: "Tu hogar fue la cubierta de un barco." },
+  { id: "escriba", name: "Escriba", skills: ["investigacion", "percepcion"], feat: "Habilidoso", tool: "Útiles de calígrafo", pitch: "Copiabas y archivabas textos con mano firme." },
+  { id: "soldado", name: "Soldado", skills: ["atletismo", "intimidacion"], feat: "Atacante salvaje", tool: "Un juego de mesa", pitch: "Serviste en un ejército o una mesnada." },
+  { id: "vagabundo", name: "Vagabundo", skills: ["perspicacia", "sigilo"], feat: "Afortunado", tool: "Herramientas de ladrón", pitch: "Creciste en la calle, sin más techo que el cielo." },
   { id: "propio", name: "A tu medida", skills: [], free: 2, pitch: "Inventas tu pasado y eliges dos habilidades." }
 ];
 
@@ -347,7 +386,7 @@ export function buildCharacter(choice) {
   const mod = k => modOf(scores[k]);
 
   /* Nivel 1: el dado entero; cada nivel más, la media redondeada hacia arriba */
-  const perLevel = (sp.hpPerLevel || 0) + (cls.unarmored === "draconic" ? 1 : 0);
+  const perLevel = (sp.hpPerLevel || 0) + (bg.hpPerLevel || 0) + (cls.unarmored === "draconic" ? 1 : 0);
   const hp = Math.max(1, cls.die + mod("con") + perLevel + (level - 1) * (Math.floor(cls.die / 2) + 1 + mod("con") + perLevel));
   const skills = [...new Set([...(choice.skills || []), ...bg.skills, ...(sp.skills || [])])];
 
@@ -372,7 +411,8 @@ export function buildCharacter(choice) {
     ...cls.features.map(([name, text]) => ({ name, text, source: "Clase" })),
     ...classFeaturesUpTo(cls, level, { subclass: !choice.subclass || choice.subclass === (sub && sub.name) }).map(({ name, text }) => ({ name, text, source: "Clase" })),
     ...sp.traits.map(([name, text]) => ({ name, text, source: "Especie" })),
-    { name: bg.name, text: bg.pitch, source: "Trasfondo" },
+    { name: bg.name, text: bg.pitch + (bg.tool ? ` Herramienta: ${bg.tool}.` : ""), source: "Trasfondo" },
+    ...(bg.feat ? [{ name: bg.feat, text: ORIGIN_FEATS[bg.feat] || "", source: "Dote" }] : []),
     ...asiLevels(cls, level).map((L, i) => {
       const pair = (choice.asi || [])[i] || [];
       const txt = pair[0] && pair[0] === pair[1] ? `+2 a ${ABIL_NAME[pair[0]]}` : pair.filter(Boolean).map(k => `+1 a ${ABIL_NAME[k]}`).join(" y ");
@@ -386,7 +426,7 @@ export function buildCharacter(choice) {
   return {
     kind: "pc", name: (choice.name || "").trim() || "Sin nombre",
     className: cls.name, race: sp.name, background: bg.name, level, subclass: subName,
-    alignment: choice.alignment || "", player: choice.player || "",
+    alignment: choice.alignment || "", player: choice.player || "", toolProf: bg.tool || "",
     color: choice.color || cls.tone, avatarId: choice.avatarId || "",
     ...scores, proficiency: prof,
     hp, maxHp: hp, tempHp: 0, ac: armorClass(cls, scores), speed: sp.speed, size: sp.size, vision: sp.vision,
@@ -427,6 +467,10 @@ const SYLLABLES = {
     f: [["Ak", "Bry", "Kal", "Ne", "Or", "Ri", "Ma", "Ve"], ["ta", "seis", "lista", "mia", "ianna", "eta", "kara", "xa"]],
     s: ["Esperanza", "Ruina", "Ceniza", "Canción", "Penitencia", "Promesa"] }
 };
+SYLLABLES.goliat = { m: [["Au", "Ea", "Gae", "Ka", "Lo", "Pa", "Tha", "Vau"], ["kan", "glath", "ane", "vak", "kath", "al", "lai", "nan"]],
+  f: [["Gau", "Il", "Ke", "Ma", "Na", "Or", "Pa", "Vau"], ["thak", "ikan", "thra", "liga", "lla", "ilka", "aavi", "nea"]],
+  s: ["Escalacumbres", "Piedrafirme", "Lanzarrocas", "Hijo del Trueno", "Pasolargo"] };
+SYLLABLES.orco = { m: SYLLABLES.semiorco.m, f: SYLLABLES.semiorco.f, s: [...SYLLABLES.semiorco.s, "Hachasangre", "Ojoferoz"] };
 SYLLABLES.semielfo = { m: [SYLLABLES.humano.m[0], SYLLABLES.elfo.m[1]], f: [SYLLABLES.elfo.f[0], SYLLABLES.humano.f[1]], s: [...SYLLABLES.humano.s, ...SYLLABLES.elfo.s] };
 
 const pickOne = (R, list) => list[Math.floor(R() * list.length)];
