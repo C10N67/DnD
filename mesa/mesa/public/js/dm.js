@@ -374,7 +374,7 @@ function renderRail() {
         ${order.map((x, i) => `
           <span class="turn-slot">
             <button class="turn ${i === c.index ? "now" : ""} ${x.hp <= 0 ? "down" : ""}"
-                    data-goto="${i}" data-turn-id="${x.id}" draggable="true">
+                    data-goto="${i}" data-turn-id="${x.id}" draggable="true" title="${esc(x.name)}">
               <span class="pip" style="background:${esc(x.color)}">${x.initiative}</span>
               <b>${esc(x.name)}</b>
               <small>${x.kind === "pc" ? "CA " + x.ac : x.hp <= 0 ? "fuera" : x.hp + "/" + x.maxHp}${
@@ -856,7 +856,7 @@ function openCombatRoster() {
   const rest = chars().filter(c => !inside.has(c.id));
   const row = c => `<label class="pick-row init">
     <input type="checkbox" value="${c.id}" ${inside.has(c.id) ? "checked" : ""}>
-    <span class="avatar" style="--tone:${esc(c.color)};width:26px;height:26px;font-size:10px">${initials(c.name)}</span>
+    ${miniFace(c, 26)}
     <span><b>${esc(c.name)}</b><small>${esc(whyOut(c, inside))}</small></span>
     <input type="number" class="tnum" data-init="${c.id}" value="${c.initiative}" min="-10" max="99"
       aria-label="Iniciativa de ${esc(c.name)}" title="Iniciativa. Escríbela a mano o tírala.">
@@ -1603,6 +1603,16 @@ function renderMap() {
   mapView.set({ map, chars: chars(), session: session(), you: null });
 }
 
+/* La cara pequeña de alguien en una lista para elegir: la misma imagen que su
+   tarjeta y su ficha del mapa (su retrato o la foto de serie de la criatura),
+   y sus iniciales si no tiene */
+function miniFace(c, size) {
+  const box = `--tone:${esc(c.color)};width:${size}px;height:${size}px`;
+  return c.avatarId
+    ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="${box}">`
+    : `<span class="avatar" style="${box};font-size:${Math.round(size * 0.38)}px">${initials(c.name)}</span>`;
+}
+
 /* Poner una ficha en el tablero: al pulsar en una casilla vacía se ofrece a
    quien todavía no esté puesto en este mapa. */
 function placeHere(x, y) {
@@ -1611,7 +1621,7 @@ function placeHere(x, y) {
   if (!out.length) return toast("Ya están todos colocados en este mapa");
   const body = el(`<div class="pick-list">
     ${out.map(c => `<button class="pick" data-place="${c.id}">
-      <span class="avatar" style="--tone:${esc(c.color)};width:30px;height:30px;font-size:11px">${initials(c.name)}</span>
+      ${miniFace(c, 30)}
       <span><b>${esc(c.name)}</b><br><small>${esc(c.kind === "pc" ? [c.className, "nivel " + c.level].filter(Boolean).join(" · ") : c.sizeType || "criatura")}</small></span>
     </button>`).join("")}
     ${out.length > 1 ? '<button class="btn sm" data-place-all>Colocar aquí a todos los que faltan</button>' : ""}
