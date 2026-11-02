@@ -3539,13 +3539,6 @@ body.screen .dice3d-result small { font-size: 16px; }
 .pt-clear-all { display: flex; justify-content: flex-end; }
 .pt-clear-all .btn { display: inline-flex; gap: 6px; align-items: center; }
 
-/* Las caras van siempre en círculo, como la ficha del mapa: las fotos de
-   las criaturas vienen encuadradas para un círculo y en un cuadrado se ven
-   las esquinas de más */
-.avatar, .avatar.sm, .sheet-head .avatar, .tb-who .avatar, .mate .avatar, .who-card .avatar, .tk-head .avatar,
-.stage.fighting .who-card .avatar, .stage:not(.fighting) .who-card .avatar, .side-list.tiny .who-card .avatar { border-radius: 50%; }
-@supports (corner-shape: bevel) { .sheet-head .avatar { corner-shape: round; } }
-.showing img { border-radius: 50%; }
 
 /* Fotos o iconos: en el bestiario, para todas; en la ventana de la foto, para una */
 .face-mode { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--dim); }
