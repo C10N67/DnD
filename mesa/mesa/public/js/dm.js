@@ -28,6 +28,8 @@ import { mountLibrary } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
 import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-example.js";
 import { currentLang } from "./i18n.js";
+import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
+import { openStyleGallery } from "./estilos-galeria.js";
 
 let tab = "mesa";
 let shownTab = null;
@@ -142,6 +144,7 @@ const session = () => doc().session;
 const activeMap = () => doc().maps.find(m => m.id === session().activeMapId) || doc().maps[0];
 
 export function mountDM(root) {
+  ensureStyles();
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
@@ -449,20 +452,24 @@ function cardHTML(c) {
   const p = pct(c);
   const open = openCards.has(c.id);
   const monster = c.kind === "monster";
-  const avatar = c.avatarId
+  const portrait = c.avatarId
     ? `<img class="avatar" src="${imgURL(c.avatarId)}" alt="" style="--tone:${esc(c.color)}">`
     : `<div class="avatar" style="--tone:${esc(c.color)}">${initials(c.name)}</div>`;
+  /* El estilo de su clase, especie y subclase (los monstruos no llevan) */
+  const st = styleOf(c);
+  const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
 
   return `
-  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
+  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : ""} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
     ${isExample(c.id) ? `<span class="ex-ribbon">${icon("help", 12)}<span>Ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
-    <div class="head">
+    <div class="head ${st ? "st-surface" : ""}">
+      ${fxHTML(st)}
       ${avatar}
       <div class="id">
         <b>${esc(c.name)}</b>
         <small>${monster
           ? esc([c.sizeType, c.cr ? "VD " + c.cr : ""].filter(Boolean).join(" · "))
-          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}</small>
+          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}${!monster && c.subclass ? ` · <span class="st-name">${esc(c.subclass)}</span>` : ""}</small>
       </div>
       <div class="acts">
         ${monster ? `<button class="icon-btn" data-act="hide" title="${c.hidden ? "Oculto para la party" : "Visible para la party"}">${icon(c.hidden ? "eyeOff" : "eye")}</button>
@@ -2199,6 +2206,7 @@ function openMenu() {
     ${item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")}
     ${item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato")}
     ${item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")}
+    ${item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")}
     ${item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")}
     <h4 class="menu-sec">Partida</h4>
     ${item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")}
@@ -2258,6 +2266,7 @@ function openMenu() {
     }
     if (what === "ask") { m.close(); askForRoll(); }
     if (what === "tour") { m.close(); setTimeout(() => openTourIndex(), 160); }
+    if (what === "styles") { m.close(); setTimeout(() => openStyleGallery(), 160); }
     if (what === "screen") { m.close(); openScreenPanel(); }
     if (what === "link") {
       m.close();

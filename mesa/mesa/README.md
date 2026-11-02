@@ -285,6 +285,47 @@ nada que señalar, la tarjeta sale en el centro.
 
 Está en español y en inglés, según el idioma elegido.
 
+## Estilos de personaje
+
+Cada personaje lleva el **estilo de su clase**: colores, marco, un sello con
+su motivo junto al retrato y efectos animados. Se ve en su tarjeta de la mesa
+del DM, en la ficha de su móvil (la cabecera y el tono de la página) y en la
+tele. Sale solo de la ficha (clase, especie y subclase, en español o en
+inglés y con o sin género: «Clériga», «Rogue»…); no hay nada que elegir.
+
+| Clase | Estilo | Efectos |
+|---|---|---|
+| Paladín | Juramento de luz: peltre claro y oro viejo, alas | halo de rayos y motas de luz |
+| Clérigo | Santuario: marfil, cielo y oro, un sol | halo que respira y motas de luz |
+| Pícaro | Sombra: negro azulado, acero y un hilo de sangre | humo y destello de daga |
+| Guerrero | Acero: acero pavonado y remaches | destello de filo y chispas de forja |
+| Bárbaro | Furia: rojo de brasa, zarpazos | latido y brasas que suben |
+| Bardo | Sinfonía: noche azul con tracería de plata | notas que caen y estrellas |
+| Druida | Raíz: bosque profundo y musgo dorado | hojas que caen y aliento verde |
+| Explorador | Sendero: cuero, bronce y viento | rachas de viento y hojas al aire |
+| Monje | Equilibrio: tinta y arena, un enso | ondas de ki y enso que gira |
+| Hechicero | Sangre arcana: fuego y violeta | parpadeo inestable y chispas |
+| Brujo | Pacto: violeta abisal y verde enfermizo, un ojo | humo y ojo que gira |
+| Mago | Arcano: azul real y plata | círculo de runas y cielo estrellado |
+
+Paladines y clérigos llevan la cabecera **clara**, pura y luminosa; pícaros,
+guerreros y brujos, **oscura**. Sobre esa base:
+
+- la **especie** pone el color del anillo del retrato y de la gema del sello,
+  y una textura: filigrana élfica, piedra enana, escamas dracónidas, ascuas
+  del tiefling, engranajes gnomos…;
+- la **subclase** cambia el acento y a veces el ánimo entero: un paladín de
+  venganza se vuelve oscuro y carmesí, con humo y brasas; un clérigo de la
+  tempestad parpadea como una tormenta; un mago nigromante se envuelve en
+  humo verde. Se reconocen las del manual del jugador, en los dos idiomas;
+  una subclase inventada recibe una de cuatro variantes según su nombre,
+  siempre la misma.
+
+Así, cualquier combinación de clase, especie y subclase tiene su estilo. Los
+monstruos no llevan. En **⋯ → Estilos de personaje** está la galería con las
+doce, para probar cada especie y subclase. Las animaciones solo mueven capas
+ligeras y se apagan si el sistema pide reducir el movimiento.
+
 ## Las tres vistas
 
 | | DM | Jugador | Pantalla |
@@ -1328,6 +1369,8 @@ public/
     tour.js            el tutorial guiado: foco, tarjeta, índice y buscador
     tour-content.js    los recorridos de cada pantalla, por secciones (español e inglés)
     tour-example.js    las fichas de ejemplo del tutorial (solo en la pantalla del DM)
+    estilos.js         los estilos de personaje: clase, especie, subclase y su CSS
+    estilos-galeria.js la galería de estilos del menú ⋯
     libros/            los cuatro libros de serie (reglas, jugador, conjuros, bestiario);
                        conjuros-lista.js (los 391), conjuros-mec.js (cómo se
                        resuelve cada uno y su nombre en inglés), conjuros-en.js y
