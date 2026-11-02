@@ -860,7 +860,8 @@ export function migrate(raw) {
     if (old && old.resourceName) c.resources = [{ name: old.resourceName, uses: num(old.resourceUses), max: num(old.resourceMax || old.resourceUses) }];
     /* Los monstruos de serie ya en la mesa estrenan retrato */
     const base = old && old.kind === "monster" && CATALOG_BY_ID.get(old.monsterKey);
-    if (base && isStockAvatar(c.avatarId)) c.avatarId = base.avatarId;
+    /* …con la cara que el DM haya elegido para esa criatura: foto o icono */
+    if (base && isStockAvatar(c.avatarId)) c.avatarId = faceWanted(src, base.id) === "icon" && base.iconId ? base.iconId : base.avatarId;
     return normalizeChar(c);
   });
 

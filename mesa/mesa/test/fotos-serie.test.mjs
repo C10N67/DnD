@@ -61,3 +61,15 @@ test("foto o icono: para todo el bestiario, para una criatura y en la mesa", asy
   assert.ok(await eng.run(pl, [{ type: "face.set", mode: "icon" }]).then(r => JSON.stringify(r)).catch(e => e.message));
   assert.equal(eng.doc.faceMode, "photo");
 });
+
+test("al abrir una partida, los monstruos de la mesa conservan foto o icono", async () => {
+  const { migrate } = await import("../public/js/schema.js");
+  const mon = (id, key, av) => ({ id, name: id, kind: "monster", monsterKey: key, avatarId: av });
+  const d = migrate({ faceMode: "icon", faceChoice: { "cat-lobo": "photo" }, chars: [
+    mon("a", "cat-goblin", "bestiario/goblin-head.svg"), mon("b", "cat-lobo", "bestiario/wolf-head.svg"), mon("c", "cat-ogro", "img/mio.webp")
+  ] });
+  const av = id => d.chars.find(c => c.id === id).avatarId;
+  assert.ok(av("a").startsWith("bestiario/"));
+  assert.equal(av("b"), "caras/cat-lobo.webp");
+  assert.equal(av("c"), "img/mio.webp");
+});

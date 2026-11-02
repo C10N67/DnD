@@ -549,9 +549,14 @@ muerto viviente de un infernal) y en las pantallas de los jugadores y de la
 tele. El tamaño también viaja, así que un ogro guardado como «Grande» ocupa
 2×2 en cuanto lo pones en el tablero.
 
-**Fotos de serie**: las 396 criaturas traen su foto en la aplicación
-(`public/caras/<id>.webp`, 512×512, con la cara en el centro del círculo), y
-el icono queda para las que no tengan. Son las caras de nuestra mesa: el
+**Fotos de serie**: las 396 criaturas traen su retrato en la aplicación
+(`public/caras/<id>.webp`, 512×512, cuadrado para el marco de la mesa; el
+mapa y el bestiario lo recortan en círculo), y el icono queda para las que no
+tengan. Las del SRD son el arte del Manual de Monstruos de D&D Beyond (o el de
+2014 cuando el recorte de 2024 no servía); las de la casa, ilustraciones
+elegidas a mano. En **Bestiario → Caras** se elige **Fotos** o **Iconos** para
+todas, y en la ventana de la foto de cada criatura, su foto o su icono solo
+para ella; los monstruos ya en la mesa cambian con su criatura. Son las caras de nuestra mesa: el
 repositorio es privado y las imágenes no tienen licencia libre, así que **no
 hay que hacerlo público ni publicarlo en GitHub Pages con ellas dentro**. Para
 cambiar una, sustituye su archivo (o suelta la foto nueva con el nombre de la
