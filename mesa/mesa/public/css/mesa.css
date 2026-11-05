@@ -2860,6 +2860,23 @@ html.forja-open { overflow: hidden; }
 .fj-presets button i { width: 100%; height: 30px; border-radius: 4px; background: linear-gradient(135deg, var(--bg) 0 34%, var(--fl) 34% 70%, var(--wl) 70%); border: 1px solid rgba(255, 255, 255, .12); }
 .fj-presets button[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .fj-gen-prev { width: 100%; height: auto; margin-top: 8px; border-radius: 8px; border: 1px solid var(--edge); }
+/* Escenarios de la forja: tarjetas con su miniatura y una vista previa grande que se mueve */
+.modal.fj-scenes-modal { width: min(1180px, 100%); }
+.fj-scenes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 16px; align-items: start; }
+.fj-scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: min(64vh, 620px); overflow-y: auto; padding: 2px; }
+.fj-scene-grid button { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; border-radius: 10px; border: 1px solid var(--edge); background: var(--stone-2); color: var(--vellum); text-align: left; }
+.fj-scene-grid button:hover { border-color: rgba(200, 155, 74, .5); }
+.fj-scene-grid button[aria-selected="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); background: linear-gradient(rgba(200, 155, 74, .1), rgba(200, 155, 74, .1)), var(--stone-2); }
+.fj-scene-grid canvas { width: 100%; height: auto; aspect-ratio: 160 / 104; border-radius: 6px; background: #0d0f14; }
+.fj-scene-grid b { font-family: var(--serif); font-size: 14px; font-weight: 600; }
+.fj-scene-grid small { font-size: 11px; color: var(--dim); line-height: 1.3; }
+.fj-scene-side { display: flex; flex-direction: column; gap: 10px; }
+.fj-scene-prev { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--edge); background: #0d0f14; }
+@media (max-width: 760px) {
+  .fj-scenes { grid-template-columns: 1fr; }
+  .fj-scene-side { order: -1; }
+  .fj-scene-grid { max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .fj-help p { margin: 0 0 8px; line-height: 1.9; }
 .fj-help kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--edge); background: var(--stone-2); font-size: 11px; text-align: center; }
 @media (max-width: 900px) {

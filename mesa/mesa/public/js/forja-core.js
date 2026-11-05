@@ -42,29 +42,75 @@ export function noise2(x, y, seed = 1) {
 }
 const fbm = (x, y, seed) => noise2(x, y, seed) * 0.65 + noise2(x * 2.3, y * 2.3, seed + 7) * 0.35;
 
-/* ---------- Estilos ---------- */
+/* ---------- Estilos ----------
+   Además de colores, cada estilo dice de qué está hecho el plano:
+   ground    el terreno de fondo, fuera de las salas ("" liso, o un material)
+   floorMat  el suelo de las salas ("" liso con motas, o un material)
+   pathMat   de qué son los caminos nuevos
+   waterMotion  cómo se mueve el agua: quieta, mar (con marea) o pantano
+   wallInner    segundo color de las paredes (piedra o madera a dos tonos) */
+const FLAT = { ground: "", floorMat: "", pathMat: "", waterMotion: "still", wallInner: "" };
 export const STYLES = {
-  pergamino: { name: "Pergamino", bg: "#efe6d0", floor: "#fbf6ea", wall: "#2b2116", wallWidth: 0.16, hatch: true, hatchColor: "#2b2116", hatchWidth: 0.9,
+  pergamino: { ...FLAT, name: "Pergamino", bg: "#efe6d0", floor: "#fbf6ea", wall: "#2b2116", wallWidth: 0.16, hatch: true, hatchColor: "#2b2116", hatchWidth: 0.9,
     shadow: true, grid: "floor", gridColor: "#2b2116", gridAlpha: 0.18, texture: 0.05, water: "#a9c7d6", text: "#2b2116", font: "Georgia, serif" },
-  mazmorra: { name: "Mazmorra", bg: "#15161a", floor: "#5a5751", wall: "#0d0d0f", wallWidth: 0.2, hatch: false, hatchColor: "#000000", hatchWidth: 0.8,
+  mazmorra: { ...FLAT, floorMat: "flagstone", pathMat: "cobble", wallInner: "#4a4842", name: "Mazmorra", bg: "#15161a", floor: "#5a5751", wall: "#0d0d0f", wallWidth: 0.22, hatch: false, hatchColor: "#000000", hatchWidth: 0.8,
     shadow: true, grid: "floor", gridColor: "#000000", gridAlpha: 0.28, texture: 0.12, water: "#2f5566", text: "#e8dcc0", font: "Georgia, serif" },
-  cueva: { name: "Cueva", bg: "#2a2119", floor: "#8a7457", wall: "#1a120b", wallWidth: 0.18, hatch: true, hatchColor: "#120c07", hatchWidth: 1.1,
+  cueva: { ...FLAT, ground: "rock", floorMat: "cave", pathMat: "dirt", name: "Cueva", bg: "#2a2119", floor: "#8a7457", wall: "#1a120b", wallWidth: 0.18, hatch: true, hatchColor: "#120c07", hatchWidth: 1.1,
     shadow: true, grid: "floor", gridColor: "#1a120b", gridAlpha: 0.2, texture: 0.14, water: "#3d6a78", text: "#f1e3c4", font: "Georgia, serif" },
-  tinta: { name: "Tinta", bg: "#ffffff", floor: "#ffffff", wall: "#000000", wallWidth: 0.14, hatch: true, hatchColor: "#000000", hatchWidth: 1.2,
+  tinta: { ...FLAT, name: "Tinta", bg: "#ffffff", floor: "#ffffff", wall: "#000000", wallWidth: 0.14, hatch: true, hatchColor: "#000000", hatchWidth: 1.2,
     shadow: false, grid: "floor", gridColor: "#000000", gridAlpha: 0.22, texture: 0, water: "#cfe3ee", text: "#000000", font: "Georgia, serif" },
-  plano: { name: "Plano azul", bg: "#1b3a63", floor: "#24497a", wall: "#e9f2ff", wallWidth: 0.1, hatch: false, hatchColor: "#e9f2ff", hatchWidth: 0.8,
+  plano: { ...FLAT, name: "Plano azul", bg: "#1b3a63", floor: "#24497a", wall: "#e9f2ff", wallWidth: 0.1, hatch: false, hatchColor: "#e9f2ff", hatchWidth: 0.8,
     shadow: false, grid: "all", gridColor: "#e9f2ff", gridAlpha: 0.22, texture: 0, water: "#3a6ea8", text: "#e9f2ff", font: "Courier New, monospace" },
-  bosque: { name: "Bosque", bg: "#3f5a31", floor: "#b39b72", wall: "#3a2a18", wallWidth: 0.14, hatch: false, hatchColor: "#24361d", hatchWidth: 0.8,
-    shadow: true, grid: "all", gridColor: "#1d2a16", gridAlpha: 0.18, texture: 0.16, water: "#4a7f95", text: "#f5ecd6", font: "Georgia, serif" }
+  bosque: { ...FLAT, ground: "forest", floorMat: "planks", pathMat: "dirt", wallInner: "#7a5a3a", name: "Bosque", bg: "#3f5a31", floor: "#b39b72", wall: "#3a2a18", wallWidth: 0.16, hatch: false, hatchColor: "#24361d", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#1d2a16", gridAlpha: 0.14, texture: 0.16, water: "#4a7f95", text: "#f5ecd6", font: "Georgia, serif" },
+  casa: { ...FLAT, ground: "grass", floorMat: "planks", pathMat: "dirt", wallInner: "#8a6a48", name: "Casa y taberna", bg: "#5f8a3c", floor: "#a77b4c", wall: "#2b1d12", wallWidth: 0.24, hatch: false, hatchColor: "#2b1d12", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#1d1409", gridAlpha: 0.12, texture: 0.1, water: "#4a7f95", text: "#f5ecd6", font: "Georgia, serif" },
+  castillo: { ...FLAT, ground: "grass", floorMat: "tiles", pathMat: "cobble", wallInner: "#7c776e", name: "Castillo", bg: "#5f8a3c", floor: "#b8b1a3", wall: "#262422", wallWidth: 0.34, hatch: false, hatchColor: "#262422", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#1a1917", gridAlpha: 0.14, texture: 0.08, water: "#3f6f84", text: "#f5ecd6", font: "Georgia, serif" },
+  barco: { ...FLAT, ground: "water", floorMat: "deck", pathMat: "planks", waterMotion: "sea", wallInner: "#8a5a32", name: "Barco y mar", bg: "#2f6680", floor: "#9c8466", wall: "#3a2414", wallWidth: 0.16, hatch: false, hatchColor: "#1d3a4a", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#0f2a38", gridAlpha: 0.12, texture: 0.06, water: "#2f6f8c", text: "#f5ecd6", font: "Georgia, serif" },
+  costa: { ...FLAT, ground: "grass", floorMat: "planks", pathMat: "sand", waterMotion: "sea", wallInner: "#8a6a48", name: "Costa", bg: "#5f8a3c", floor: "#a77b4c", wall: "#2b1d12", wallWidth: 0.2, hatch: false, hatchColor: "#2b1d12", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#1d2a16", gridAlpha: 0.12, texture: 0.08, water: "#3a86a3", text: "#f5ecd6", font: "Georgia, serif" },
+  pradera: { ...FLAT, ground: "grass", floorMat: "planks", pathMat: "dirt", wallInner: "#8a6a48", name: "Pradera", bg: "#6a9440", floor: "#a77b4c", wall: "#2b1d12", wallWidth: 0.2, hatch: false, hatchColor: "#2b1d12", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#1d2a16", gridAlpha: 0.12, texture: 0.08, water: "#4a8aa6", text: "#f5ecd6", font: "Georgia, serif" },
+  pantano: { ...FLAT, ground: "mud", floorMat: "planks", pathMat: "planks", waterMotion: "swamp", wallInner: "#5a4a32", name: "Pantano", bg: "#4a4630", floor: "#7d6a4a", wall: "#1f1a10", wallWidth: 0.18, hatch: false, hatchColor: "#1f1a10", hatchWidth: 0.8,
+    shadow: true, grid: "all", gridColor: "#14120a", gridAlpha: 0.14, texture: 0.1, water: "#4d5f3c", text: "#efe6c8", font: "Georgia, serif" }
 };
+/* Materiales: de qué está hecho un suelo, un terreno o un camino. Los dibuja
+   forja-draw.js; aquí solo están los nombres y para qué sirve cada uno. */
+export const MATERIALS = {
+  planks: { name: "Tablones", for: ["floor", "area", "path"] },
+  deck: { name: "Cubierta de barco", for: ["floor", "area"] },
+  flagstone: { name: "Losas de piedra", for: ["floor", "area"] },
+  tiles: { name: "Baldosas", for: ["floor", "area"] },
+  cobble: { name: "Adoquines", for: ["floor", "area", "path", "ground"] },
+  carpet: { name: "Alfombra", for: ["floor", "area"] },
+  cave: { name: "Roca de cueva", for: ["floor", "area"] },
+  dirt: { name: "Tierra", for: ["floor", "area", "path", "ground"] },
+  grass: { name: "Hierba", for: ["area", "ground", "path"] },
+  forest: { name: "Sotobosque", for: ["area", "ground"] },
+  sand: { name: "Arena", for: ["floor", "area", "path", "ground"] },
+  rock: { name: "Roca", for: ["area", "ground"] },
+  snow: { name: "Nieve", for: ["floor", "area", "ground", "path"] },
+  mud: { name: "Barro", for: ["area", "ground", "path"] },
+  water: { name: "Agua (mar)", for: ["ground"] },
+  river: { name: "Río (agua que corre)", for: ["path"] }
+};
+export const matsFor = use => Object.entries(MATERIALS).filter(([, m]) => m.for.includes(use)).map(([k, m]) => [k, m.name]);
+const matOk = (v, use) => (MATERIALS[v] && MATERIALS[v].for.includes(use) ? v : "");
+export const FX_AREAS = { fog: "Niebla", mist: "Bruma", smoke: "Humo" };
+export const LIGHT_ANIMS = { steady: "Fija", fire: "Fuego (titila)", pulse: "Magia (late)" };
 export const styleOf = d => ({ ...STYLES.pergamino, ...(STYLES[d.style && d.style.preset] || {}), ...((d.style && d.style.custom) || {}) });
+/* El material que de verdad lleva una pieza: el suyo o el del estilo */
+export const floorMatOf = (it, st) => it.mat || st.floorMat;
+export const pathMatOf = (it, st) => it.mat || "";
 
 /* ---------- El plano ---------- */
 export const uidF = () => Math.random().toString(36).slice(2, 10);
 
-export function newDesign({ cols = 28, rows = 18, preset = "pergamino" } = {}) {
+export function newDesign({ cols = 28, rows = 18, preset = "pergamino", scene = "" } = {}) {
   return {
-    v: DESIGN_VERSION, cols, rows,
+    v: DESIGN_VERSION, cols, rows, scene,
     style: { preset, custom: {} },
     layers: [
       { id: uidF(), name: "Suelo y paredes", visible: true, locked: false, opacity: 1, items: [] },
@@ -87,9 +133,10 @@ export const DOOR_KINDS = ["door", "open", "double", "secret", "portcullis", "ar
 export function normalizeItem(raw = {}) {
   const base = { id: String(raw.id || uidF()).slice(0, 20), type: raw.type };
   switch (raw.type) {
-    case "floor": case "water":
+    case "floor": case "water": case "area":
       return {
         ...base, shape: SHAPES.includes(raw.shape) ? raw.shape : "rect", op: raw.op === "cut" ? "cut" : "add",
+        ...(raw.type === "water" ? {} : { mat: matOk(raw.mat, raw.type === "area" ? "area" : "floor") || (raw.type === "area" ? "grass" : "") }),
         x: num(raw.x), y: num(raw.y), w: Math.max(0.1, num(raw.w, 1)), h: Math.max(0.1, num(raw.h, 1)),
         r: Math.max(0, num(raw.r)), rough: clampN(num(raw.rough), 0, 1), seed: Math.trunc(num(raw.seed, 1)) || 1,
         smooth: !!raw.smooth, radius: clampN(num(raw.radius, 1), 0.2, 12),
@@ -111,16 +158,22 @@ export function normalizeItem(raw = {}) {
         rot: num(raw.rot) % 360, bold: !!raw.bold, shadow: raw.shadow !== false, font: ["serif", "sans", "mono", "hand"].includes(raw.font) ? raw.font : "serif" };
     case "light":
       return { ...base, x: num(raw.x), y: num(raw.y), radius: clampN(num(raw.radius, 4), 0.5, 30), dim: clampN(num(raw.dim, 0), 0, 30),
-        color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#ffcf7a" };
+        color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#ffcf7a", anim: LIGHT_ANIMS[raw.anim] ? raw.anim : "steady" };
     case "path":
       return { ...base, points: pts(raw.points), width: clampN(num(raw.width, 1), 0.1, 6), color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#8a6d45",
-        dashed: !!raw.dashed, smooth: raw.smooth !== false };
+        dashed: !!raw.dashed, smooth: raw.smooth !== false, mat: matOk(raw.mat, "path") };
+    case "fx":
+      return { ...base, kind: FX_AREAS[raw.kind] ? raw.kind : "fog", shape: raw.shape === "rect" ? "rect" : "ellipse",
+        x: num(raw.x), y: num(raw.y), w: Math.max(0.5, num(raw.w, 4)), h: Math.max(0.5, num(raw.h, 4)),
+        density: clampN(num(raw.density, 0.6), 0.05, 1), speed: clampN(num(raw.speed, 1), 0, 4),
+        color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "" };
   }
   return null;
 }
 
 export function normalizeDesign(raw = {}) {
   const d = newDesign({ cols: clampN(Math.trunc(num(raw.cols, 28)), 5, 150), rows: clampN(Math.trunc(num(raw.rows, 18)), 5, 150) });
+  d.scene = typeof raw.scene === "string" ? raw.scene.slice(0, 20) : "";
   d.style = { preset: STYLES[raw.style && raw.style.preset] ? raw.style.preset : "pergamino",
     custom: raw.style && typeof raw.style.custom === "object" && raw.style.custom ? { ...raw.style.custom } : {} };
   if (Array.isArray(raw.layers) && raw.layers.length) {
@@ -208,7 +261,7 @@ export function boundsOf(it) {
   if (it.type === "light") return { x: it.x - 0.4, y: it.y - 0.4, w: 0.8, h: 0.8 };
   if (it.type === "text") { const w = Math.max(1, it.text.length * it.size * 0.55); return { x: it.x - (it.align === "center" ? w / 2 : it.align === "right" ? w : 0), y: it.y - it.size * 0.8, w, h: it.size * 1.1 }; }
   if (it.type === "wall" || it.type === "path" || (it.points && it.points.length && it.shape !== "cells" && it.shape !== "rect" && it.shape !== "ellipse")) {
-    const p = it.type === "floor" || it.type === "water" ? (it.shape === "cave" ? it.points : polyOf(it)) : it.points;
+    const p = it.type === "floor" || it.type === "water" || it.type === "area" ? (it.shape === "cave" ? it.points : polyOf(it)) : it.points;
     if (!p.length) return { x: 0, y: 0, w: 0, h: 0 };
     const pad = (it.shape === "cave" ? it.radius : 0) + (it.rough || 0) * 0.6 + (it.width || 0) / 2;
     const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
@@ -227,6 +280,8 @@ export function boundsOf(it) {
 /* ¿Este punto (en casillas) está dentro de la pieza de suelo o agua? */
 export function insideItem(it, x, y) {
   if (it.shape === "cells") return it.cells.includes(Math.floor(x) + "," + Math.floor(y));
+  /* Sin rugosidad basta con saber si está dentro: mucho más rápido en polígonos largos */
+  if (!it.rough && it.shape === "poly") { const p = polyOf(it); return p.length > 2 && insidePoly(p, x, y); }
   const d = sdf(it, x, y);
   if (!it.rough) return d <= 0;
   return d <= it.rough * 0.45 * fbm(x * 1.1, y * 1.1, it.seed);
@@ -235,12 +290,12 @@ export function insideItem(it, x, y) {
 /* ---------- Rasterizar: qué es suelo y qué es agua ---------- */
 export function rasterize(design) {
   const W = design.cols * SUB, H = design.rows * SUB;
-  const floor = new Uint8Array(W * H), water = new Uint8Array(W * H);
+  const floor = new Uint8Array(W * H), water = new Uint8Array(W * H), land = new Uint8Array(W * H);
   for (const layer of design.layers) {
     if (!layer.visible) continue;
     for (const it of layer.items) {
-      if (it.type !== "floor" && it.type !== "water") continue;
-      const mask = it.type === "floor" ? floor : water;
+      if (it.type !== "floor" && it.type !== "water" && it.type !== "area") continue;
+      const mask = it.type === "floor" ? floor : it.type === "water" ? water : land;
       const v = it.op === "cut" ? 0 : 1;
       if (it.shape === "cells") {
         for (const k of it.cells) {
@@ -261,7 +316,20 @@ export function rasterize(design) {
       }
     }
   }
-  return { W, H, floor, water };
+  return { W, H, floor, water, land };
+}
+
+/* Los contornos de una sola pieza (con su rugosidad), para pintarla con su
+   material. Se guardan mientras la pieza no cambie. */
+const loopsCache = new WeakMap();
+export function itemLoops(it, cols, rows) {
+  const hit = loopsCache.get(it);
+  if (hit && hit.cols === cols && hit.rows === rows) return hit.loops;
+  const one = { cols, rows, layers: [{ visible: true, items: [{ ...it, type: "floor", op: "add" }] }] };
+  const r = rasterize(one);
+  const loops = contours(r.floor, r.W, r.H).map(l => simplifyLoop(l, 0.03)).filter(l => l.length > 2);
+  loopsCache.set(it, { cols, rows, loops });
+  return loops;
 }
 
 /* ---------- Contornos (marching squares) ----------
@@ -379,6 +447,16 @@ export function solve(design) {
   const floorLoops = contours(r.floor, r.W, r.H).map(l => simplifyLoop(l)).filter(l => l.length > 2);
   const waterLoops = contours(r.water, r.W, r.H).map(l => simplifyLoop(l)).filter(l => l.length > 2);
   s = { ...r, floorLoops, waterLoops };
+  /* La tierra firme (terreno y salas), solo si hace falta: sobre un mar de
+     fondo, su contorno es la orilla */
+  if (styleOf(design).ground === "water") {
+    const both = new Uint8Array(r.W * r.H);
+    for (let i = 0; i < both.length; i++) both[i] = (r.floor[i] || r.land[i]) && !r.water[i] ? 1 : 0;
+    s.landLoops = contours(both, r.W, r.H).map(l => simplifyLoop(l, 0.05)).filter(l => l.length > 2);
+    /* La orilla de verdad (playa, isla) y el casco de un barco, que solo chapotea */
+    for (let i = 0; i < both.length; i++) both[i] = r.land[i] && !r.water[i] && !r.floor[i] ? 1 : 0;
+    s.shoreLoops = contours(both, r.W, r.H).map(l => simplifyLoop(l, 0.05)).filter(l => l.length > 2);
+  } else { s.landLoops = []; s.shoreLoops = []; }
   solved.set(design, s);
   return s;
 }
@@ -461,6 +539,100 @@ export function toMesa(design, { lights = false } = {}) {
     }
   }
   return { walls, cells };
+}
+
+/* ---------- Efectos animados ----------
+   Lo que se mueve en el plano, en el formato de mapfx.js: el agua y la
+   marea, los ríos, el fuego de los objetos que arden y de las luces que
+   titilan, y las zonas de niebla, bruma o humo. */
+const FIRE_PROPS = { torch: [0.5, 1.4, -0.14], brazier: [0.8, 1.8, 0], campfire: [1, 2.2, 0], chandelier: [0, 1.6, 0], fireplace: [0.7, 2.4, 0.12], lantern: [0, 1.2, 0] };
+
+/* Un contorno, sin los tramos que van por el borde del plano: allí no hay
+   orilla, se acaba el dibujo */
+export function shoreLines(loops, cols, rows, tol = 0.2) {
+  const onEdge = (a, b) => (Math.abs(a[0]) < tol && Math.abs(b[0]) < tol) || (Math.abs(a[1]) < tol && Math.abs(b[1]) < tol)
+    || (Math.abs(a[0] - cols) < tol && Math.abs(b[0] - cols) < tol) || (Math.abs(a[1] - rows) < tol && Math.abs(b[1] - rows) < tol);
+  const out = [];
+  for (const loop of loops) {
+    const n = loop.length;
+    const cut = [];
+    for (let i = 0; i < n; i++) if (onEdge(loop[i], loop[(i + 1) % n])) cut.push(i);
+    if (!cut.length) { out.push([...loop, loop[0]]); continue; }
+    /* Se empieza justo después de un tramo de borde y se va cortando */
+    let cur = [];
+    for (let s = 1; s <= n; s++) {
+      const i = (cut[0] + s) % n;
+      cur.push(loop[i]);
+      if (onEdge(loop[i], loop[(i + 1) % n])) { if (cur.length > 1) out.push(cur); cur = []; }
+    }
+    if (cur.length > 1) out.push(cur);
+  }
+  return out;
+}
+
+export function fxOf(design) {
+  const st = styleOf(design), s = solve(design), out = [];
+  const items = design.layers.filter(l => l.visible).flatMap(l => l.items);
+  const rect = [[0, 0], [design.cols, 0], [design.cols, design.rows], [0, design.rows]];
+  const mode = st.waterMotion || "still";
+  if (st.ground === "water") {
+    out.push({ k: "water", loops: [rect, ...s.landLoops], mode: mode === "still" ? "sea" : mode, color: st.water });
+    if (mode !== "swamp") {
+      const shore = shoreLines(s.shoreLoops, design.cols, design.rows), hull = shoreLines(s.floorLoops, design.cols, design.rows);
+      if (shore.length) out.push({ k: "tide", loops: shore, color: "#ffffff", a: 1 });
+      if (hull.length) out.push({ k: "tide", loops: hull, color: "#ffffff", a: 0.3 });
+    }
+  }
+  if (s.waterLoops.length) {
+    out.push({ k: "water", loops: s.waterLoops, mode, color: st.water });
+    if (mode === "sea") {
+      const lines = shoreLines(s.waterLoops, design.cols, design.rows);
+      if (lines.length) out.push({ k: "tide", loops: lines, color: "#ffffff", a: 1 });
+    }
+  }
+  /* Puentes y embarcaderos tapan el agua que pasa por debajo */
+  for (const it of items) {
+    if (it.type !== "path" || it.mat !== "planks" || it.points.length < 2) continue;
+    const line = it.smooth ? smoothPath(it.points, false, 6) : it.points, h = it.width / 2 + 0.05;
+    const side = d => line.map((p, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [Math.round((p[0] - (b[1] - a[1]) / L * d) * 100) / 100, Math.round((p[1] + (b[0] - a[0]) / L * d) * 100) / 100];
+    });
+    out.push({ k: "cover", loops: [[...side(h), ...side(-h).reverse()]] });
+  }
+  for (const it of items) {
+    if (it.type === "path" && it.mat === "river" && it.points.length > 1) out.push({ k: "river", points: it.points, w: it.width, color: st.water });
+    if (it.type === "prop" && FIRE_PROPS[it.kind] && FIRE_PROPS[it.kind][1]) {
+      const [flame, glow, dy] = FIRE_PROPS[it.kind], a = (it.rot || 0) * Math.PI / 180, oy = dy * it.scale;
+      out.push({ k: "fire", x: it.x - Math.sin(a) * oy, y: it.y + Math.cos(a) * oy, r: glow * Math.sqrt(it.scale), s: flame * it.scale, color: "#ffb057" });
+    }
+    if (it.type === "light" && it.anim === "fire") out.push({ k: "fire", x: it.x, y: it.y, r: it.radius, s: 0, color: it.color });
+    if (it.type === "light" && it.anim === "pulse") out.push({ k: "pulse", x: it.x, y: it.y, r: it.radius, color: it.color });
+    if (it.type === "fx") out.push({ k: it.kind, shape: it.shape, x: it.x, y: it.y, w: it.w, h: it.h, d: it.density, v: it.speed,
+      color: it.color || (it.kind === "smoke" ? "#6f6a66" : it.kind === "mist" ? "#c9d6e3" : "#dfe4ea") });
+  }
+  /* La luz de lo que está dentro de una sala no sale de ella */
+  if (s.floorLoops.length) {
+    let any = false;
+    for (const f of out) if ((f.k === "fire" || f.k === "pulse") && floorAt(design, f.x, f.y)) { f.m = 1; any = true; }
+    if (any) out.push({ k: "mask", loops: s.floorLoops });
+  }
+  return out;
+}
+
+/* Las casillas que tapa una zona de niebla o de humo, por si se quiere que
+   además estorbe la vista en Mesa */
+export function fxCells(design) {
+  const cells = {};
+  for (const it of design.layers.filter(l => l.visible).flatMap(l => l.items)) {
+    if (it.type !== "fx") continue;
+    for (let y = Math.floor(it.y); y < Math.ceil(it.y + it.h); y++) for (let x = Math.floor(it.x); x < Math.ceil(it.x + it.w); x++) {
+      if (x < 0 || y < 0 || x >= design.cols || y >= design.rows) continue;
+      if (it.shape === "ellipse" && Math.hypot((x + 0.5 - it.x - it.w / 2) / (it.w / 2), (y + 0.5 - it.y - it.h / 2) / (it.h / 2)) > 1) continue;
+      cells[x + "," + y] = "fog";
+    }
+  }
+  return cells;
 }
 
 /* ---------- Generador de mazmorras ----------
@@ -597,7 +769,7 @@ export function hitTest(design, x, y, { tol = 0.25 } = {}) {
 }
 export function hitItem(it, x, y, tol = 0.25) {
   switch (it.type) {
-    case "floor": case "water":
+    case "floor": case "water": case "area":
       if (it.shape === "cells") return it.cells.includes(Math.floor(x) + "," + Math.floor(y));
       return sdf(it, x, y) <= tol;
     case "wall": case "path": {

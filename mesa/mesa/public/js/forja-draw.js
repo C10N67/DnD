@@ -5,10 +5,17 @@
    el suelo, el agua, las paredes, las puertas, los objetos, la luz y los
    textos. Todo con Canvas 2D y formas dibujadas aquí: sin imágenes. */
 
-import { solve, styleOf, rng, smoothPath, polyOf } from "./forja-core.js";
+import { solve, styleOf, rng, smoothPath, polyOf, itemLoops, fxOf, floorAt } from "./forja-core.js";
+import { matPattern, hasMat } from "./forja-mats.js";
+import { drawFx, offsetLine } from "./mapfx.js";
 
 /* ---------- Objetos: cada uno se dibuja en una casilla de -0.5 a 0.5 ---------- */
 const P = (ctx, f) => { ctx.beginPath(); f(); };
+/* Un color más claro (k > 0) o más oscuro (k < 0) */
+function shadeHex(hex, k) {
+  const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
 function outline(ctx, ink, w = 0.05) { ctx.lineWidth = w; ctx.strokeStyle = ink; ctx.stroke(); }
 
 export const PROPS = {
@@ -153,13 +160,22 @@ export const PROPS = {
     outline(ctx, "#d8d8d8", 0.02);
   } },
   tree: { name: "Árbol", draw(ctx, ink, c, seed) {
-    const R = rng(seed || 9);
-    P(ctx, () => { for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 0.38 + R() * 0.1; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); });
-    ctx.fillStyle = c || "#4f7a3a"; ctx.fill(); outline(ctx, ink);
-    P(ctx, () => ctx.arc(0.04, 0.04, 0.12, 0, Math.PI * 2)); ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill();
+    const R = rng(seed || 9), col = c || "#4f7a3a";
+    const blob = (cx, cy, r, n = 12) => P(ctx, () => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, rr = r * (0.82 + R() * 0.22); ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.closePath(); });
+    /* Sombra en el suelo, copa con su volumen y la luz por arriba a la izquierda */
+    blob(0.06, 0.08, 0.46); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
+    blob(0, 0, 0.44, 14); ctx.fillStyle = shadeHex(col, -0.18); ctx.fill(); outline(ctx, ink, 0.035);
+    for (let i = 0; i < 5; i++) { const a = R() * Math.PI * 2, d = 0.12 + R() * 0.12; blob(Math.cos(a) * d, Math.sin(a) * d, 0.18 + R() * 0.06, 9); ctx.fillStyle = col; ctx.fill(); }
+    blob(-0.1, -0.1, 0.2, 9); ctx.fillStyle = shadeHex(col, 0.18); ctx.fill();
+    blob(-0.14, -0.15, 0.09, 7); ctx.fillStyle = shadeHex(col, 0.32); ctx.fill();
   } },
   bush: { name: "Arbusto", draw(ctx, ink, c) {
-    for (const [x, y, r] of [[-0.14, 0, 0.2], [0.14, -0.06, 0.2], [0.04, 0.14, 0.18]]) { P(ctx, () => ctx.arc(x, y, r, 0, Math.PI * 2)); ctx.fillStyle = c || "#5f8a45"; ctx.fill(); outline(ctx, ink, 0.03); }
+    const col = c || "#5f8a45";
+    for (const [x, y, r] of [[-0.14, 0, 0.2], [0.14, -0.06, 0.2], [0.04, 0.14, 0.18]]) { P(ctx, () => ctx.arc(x + 0.04, y + 0.05, r, 0, Math.PI * 2)); ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.fill(); }
+    for (const [x, y, r] of [[-0.14, 0, 0.2], [0.14, -0.06, 0.2], [0.04, 0.14, 0.18]]) {
+      P(ctx, () => ctx.arc(x, y, r, 0, Math.PI * 2)); ctx.fillStyle = col; ctx.fill(); outline(ctx, ink, 0.025);
+      P(ctx, () => ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.45, 0, Math.PI * 2)); ctx.fillStyle = shadeHex(col, 0.2); ctx.fill();
+    }
   } },
   anvil: { name: "Yunque", draw(ctx, ink, c) {
     P(ctx, () => { ctx.moveTo(-0.4, -0.12); ctx.lineTo(0.3, -0.12); ctx.lineTo(0.44, -0.04); ctx.lineTo(0.3, 0.12); ctx.lineTo(-0.4, 0.12); ctx.closePath(); });
@@ -193,16 +209,73 @@ export const PROPS = {
     P(ctx, () => { ctx.moveTo(-0.24, 0.4); ctx.lineTo(-0.24, -0.2); ctx.arc(0, -0.2, 0.24, Math.PI, 0); ctx.lineTo(0.24, 0.4); ctx.closePath(); });
     ctx.fillStyle = c || "#b9b4aa"; ctx.fill(); outline(ctx, ink);
   } },
+  fireplace: { name: "Chimenea", draw(ctx, ink, c) {
+    P(ctx, () => ctx.rect(-0.48, -0.3, 0.96, 0.6)); ctx.fillStyle = c || "#6f6a62"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.3, -0.12, 0.6, 0.42)); ctx.fillStyle = "#1c1612"; ctx.fill(); outline(ctx, ink, 0.03);
+    for (let i = -1; i <= 1; i++) { P(ctx, () => ctx.rect(-0.46 + (i + 1) * 0.31, -0.3, 0.3, 0.1)); outline(ctx, ink, 0.02); }
+    P(ctx, () => { ctx.moveTo(-0.16, 0.24); ctx.quadraticCurveTo(-0.1, 0.02, 0, -0.04); ctx.quadraticCurveTo(0.1, 0.02, 0.16, 0.24); ctx.closePath(); }); ctx.fillStyle = "#f08a2b"; ctx.fill();
+  } },
+  counter: { name: "Barra", draw(ctx, ink, c) {
+    P(ctx, () => ctx.rect(-0.5, -0.22, 1, 0.44)); ctx.fillStyle = c || "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => { ctx.moveTo(-0.5, -0.08); ctx.lineTo(0.5, -0.08); }); outline(ctx, ink, 0.02);
+    for (const x of [-0.3, 0.05, 0.32]) { P(ctx, () => ctx.arc(x, 0.06, 0.06, 0, Math.PI * 2)); ctx.fillStyle = "#d8c08a"; ctx.fill(); outline(ctx, ink, 0.02); }
+  } },
+  cannon: { name: "Cañón", draw(ctx, ink, c) {
+    P(ctx, () => ctx.rect(-0.3, -0.24, 0.42, 0.48)); ctx.fillStyle = "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => { ctx.moveTo(-0.22, -0.12); ctx.lineTo(0.48, -0.08); ctx.lineTo(0.48, 0.08); ctx.lineTo(-0.22, 0.12); ctx.closePath(); }); ctx.fillStyle = c || "#2f3236"; ctx.fill(); outline(ctx, ink, 0.03);
+  } },
+  helm: { name: "Timón", draw(ctx, ink, c) {
+    P(ctx, () => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 0.44, Math.sin(a) * 0.44); } }); outline(ctx, c || "#6b4a2b", 0.07);
+    P(ctx, () => ctx.arc(0, 0, 0.32, 0, Math.PI * 2)); outline(ctx, c || "#6b4a2b", 0.08);
+    P(ctx, () => ctx.arc(0, 0, 0.08, 0, Math.PI * 2)); ctx.fillStyle = "#c79a5e"; ctx.fill(); outline(ctx, ink, 0.02);
+  } },
+  mast: { name: "Mástil", draw(ctx, ink, c) {
+    P(ctx, () => { ctx.moveTo(-0.5, 0); ctx.lineTo(0.5, 0); }); outline(ctx, "#5a3b22", 0.1);
+    P(ctx, () => ctx.arc(0, 0, 0.2, 0, Math.PI * 2)); ctx.fillStyle = c || "#8a5a32"; ctx.fill(); outline(ctx, ink, 0.04);
+    P(ctx, () => ctx.arc(0, 0, 0.1, 0, Math.PI * 2)); outline(ctx, ink, 0.02);
+  } },
+  palm: { name: "Palmera", draw(ctx, ink, c) {
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; P(ctx, () => { ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + 0.4) * 0.3, Math.sin(a + 0.4) * 0.3, Math.cos(a) * 0.5, Math.sin(a) * 0.5); ctx.quadraticCurveTo(Math.cos(a - 0.3) * 0.25, Math.sin(a - 0.3) * 0.25, 0, 0); }); ctx.fillStyle = c || "#5f9a3a"; ctx.fill(); outline(ctx, ink, 0.02); }
+    P(ctx, () => ctx.arc(0, 0, 0.08, 0, Math.PI * 2)); ctx.fillStyle = "#7a5a32"; ctx.fill();
+  } },
+  deadTree: { name: "Árbol seco", draw(ctx, ink, c, seed) {
+    const R = rng(seed || 4);
+    P(ctx, () => { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + R(); ctx.moveTo(0, 0); const mx = Math.cos(a) * 0.25, my = Math.sin(a) * 0.25; ctx.lineTo(mx, my); ctx.lineTo(mx + Math.cos(a + 0.5) * 0.2, my + Math.sin(a + 0.5) * 0.2); ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a - 0.5) * 0.18, my + Math.sin(a - 0.5) * 0.18); } });
+    outline(ctx, c || "#4a3a28", 0.06);
+    P(ctx, () => ctx.arc(0, 0, 0.1, 0, Math.PI * 2)); ctx.fillStyle = c || "#4a3a28"; ctx.fill();
+  } },
+  reeds: { name: "Juncos", draw(ctx, ink, c, seed) {
+    const R = rng(seed || 6);
+    for (let i = 0; i < 12; i++) { const x = (R() - 0.5) * 0.7, y = (R() - 0.5) * 0.7, a = R() * 6; P(ctx, () => { ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 0.18, y + Math.sin(a) * 0.18); }); outline(ctx, c || "#7a8a3a", 0.04); P(ctx, () => ctx.ellipse(x + Math.cos(a) * 0.18, y + Math.sin(a) * 0.18, 0.04, 0.02, a, 0, Math.PI * 2)); ctx.fillStyle = "#5a3b22"; ctx.fill(); }
+  } },
+  flowers: { name: "Flores", draw(ctx, ink, c, seed) {
+    const R = rng(seed || 8);
+    for (let i = 0; i < 9; i++) { const x = (R() - 0.5) * 0.7, y = (R() - 0.5) * 0.7; P(ctx, () => ctx.arc(x, y, 0.06, 0, Math.PI * 2)); ctx.fillStyle = c || ["#f2e27a", "#e86a8a", "#ffffff", "#b07ae8"][i % 4]; ctx.fill(); }
+  } },
+  log: { name: "Tronco caído", draw(ctx, ink, c) {
+    P(ctx, () => ctx.rect(-0.46, -0.13, 0.92, 0.26)); ctx.fillStyle = c || "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.ellipse(0.46, 0, 0.05, 0.13, 0, 0, Math.PI * 2)); ctx.fillStyle = "#c79a5e"; ctx.fill(); outline(ctx, ink, 0.02);
+  } },
+  stalagmite: { name: "Estalagmita", draw(ctx, ink, c) {
+    P(ctx, () => ctx.arc(0, 0, 0.3, 0, Math.PI * 2)); ctx.fillStyle = c || "#8a7a62"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.arc(-0.04, -0.04, 0.16, 0, Math.PI * 2)); ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fill();
+    P(ctx, () => ctx.arc(-0.06, -0.06, 0.05, 0, Math.PI * 2)); ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fill();
+  } },
+  lantern: { name: "Farol", draw(ctx, ink, c) {
+    P(ctx, () => ctx.rect(-0.14, -0.14, 0.28, 0.28)); ctx.fillStyle = "#2b2b2f"; ctx.fill(); outline(ctx, ink, 0.03);
+    P(ctx, () => ctx.arc(0, 0, 0.08, 0, Math.PI * 2)); ctx.fillStyle = c || "#ffd27a"; ctx.fill();
+  } },
   x: { name: "Marca (X)", draw(ctx, ink, c) {
     P(ctx, () => { ctx.moveTo(-0.3, -0.3); ctx.lineTo(0.3, 0.3); ctx.moveTo(0.3, -0.3); ctx.lineTo(-0.3, 0.3); }); outline(ctx, c || "#a32020", 0.1);
   } }
 };
 export const PROP_GROUPS = [
-  ["Mobiliario", ["table", "roundTable", "chair", "bed", "bookshelf", "chest", "crate", "barrel", "rug", "throne", "weaponRack", "anvil", "cauldron", "banner", "cage"]],
+  ["Mobiliario", ["table", "roundTable", "chair", "bed", "bookshelf", "chest", "crate", "barrel", "rug", "throne", "counter", "fireplace", "weaponRack", "anvil", "cauldron", "banner", "cage"]],
   ["Templo y cripta", ["altar", "statue", "pillar", "squarePillar", "coffin", "sarcophagus", "grave", "bones", "fountain", "well"]],
   ["Paso", ["stairsDown", "stairsUp", "spiralStairs", "ladder", "trapdoor", "pit"]],
-  ["Luz y fuego", ["brazier", "campfire", "torch", "chandelier"]],
-  ["Naturaleza", ["tree", "bush", "rock", "rubble", "web", "boat"]],
+  ["Luz y fuego", ["brazier", "campfire", "torch", "lantern", "chandelier", "fireplace"]],
+  ["Naturaleza", ["tree", "palm", "deadTree", "bush", "flowers", "reeds", "log", "rock", "stalagmite", "rubble", "web"]],
+  ["Barco y puerto", ["mast", "helm", "cannon", "boat", "barrel", "crate"]],
   ["Marcas", ["x"]]
 ];
 
@@ -277,16 +350,42 @@ function texture(ctx, W, H, ppc, amount, seed = 3) {
   }
 }
 
-/* opts: ppc (píxeles por casilla), grid (forzar o quitar), hideLayer (id) */
+/* opts: ppc (píxeles por casilla), grid (forzar o quitar), hideLayer (id),
+   live (los efectos animados los pinta otro encima: aquí no van la niebla
+   ni el humo, que en una imagen quieta se dibujan parados) */
 export function renderDesign(ctx, design, opts = {}) {
   const ppc = opts.ppc || 70;
   const st = styleOf(design);
   const W = design.cols * ppc, H = design.rows * ppc;
   const s = solve(design);
   const floorP = loopsPath(s.floorLoops, ppc);
+  const floorFill = hasMat(st.floorMat) ? matPattern(ctx, st.floorMat, ppc) : st.floor;
+
+  const items = [];
+  for (const layer of design.layers) {
+    if (!layer.visible || layer.id === opts.hideLayer) continue;
+    for (const it of layer.items) items.push([layer, it]);
+  }
 
   ctx.save();
+  /* El terreno de fondo: liso, un material o el mar */
   ctx.fillStyle = st.bg; ctx.fillRect(0, 0, W, H);
+  if (st.ground === "water") drawWater(ctx, [[[0, 0], [design.cols, 0], [design.cols, design.rows], [0, design.rows]]], ppc, st, false);
+  else if (hasMat(st.ground)) { ctx.fillStyle = matPattern(ctx, st.ground, ppc); ctx.fillRect(0, 0, W, H); }
+
+  /* Terreno: zonas de hierba, arena, tierra… sin paredes */
+  for (const [layer, it] of items) {
+    if (it.type !== "area" || it.op === "cut") continue;
+    withAlpha(ctx, layer.opacity, () => {
+      const p = loopsPath(itemLoops(it, design.cols, design.rows), ppc);
+      const fill = hasMat(it.mat) ? matPattern(ctx, it.mat, ppc) : st.floor;
+      ctx.save();
+      /* Un borde difuso, para que la hierba no acabe a tijera */
+      ctx.globalAlpha *= 0.45; ctx.strokeStyle = fill; ctx.lineWidth = ppc * 0.22; ctx.lineJoin = "round"; ctx.stroke(p);
+      ctx.restore();
+      ctx.fillStyle = fill; ctx.fill(p, "evenodd");
+    });
+  }
 
   /* Rayado alrededor de las paredes */
   if (st.hatch && s.floorLoops.length) {
@@ -309,17 +408,21 @@ export function renderDesign(ctx, design, opts = {}) {
     ctx.fillStyle = st.floor; ctx.fill(floorP, "evenodd");
     ctx.restore();
   }
-  ctx.fillStyle = st.floor; ctx.fill(floorP, "evenodd");
+  ctx.fillStyle = floorFill; ctx.fill(floorP, "evenodd");
   ctx.save();
   ctx.clip(floorP, "evenodd");
-  texture(ctx, W, H, ppc, st.texture);
+  /* Salas con su propio material (una cocina de baldosas en una casa de madera) */
+  for (const [layer, it] of items) {
+    if (it.type !== "floor" || it.op === "cut" || !it.mat || it.mat === st.floorMat || !hasMat(it.mat)) continue;
+    withAlpha(ctx, layer.opacity, () => { ctx.fillStyle = matPattern(ctx, it.mat, ppc); ctx.fill(loopsPath(itemLoops(it, design.cols, design.rows), ppc), "evenodd"); });
+  }
+  if (!hasMat(st.floorMat)) texture(ctx, W, H, ppc, st.texture);
   /* Agua, solo sobre el suelo… */
   if (s.waterLoops.length) drawWater(ctx, s.waterLoops, ppc, st);
   /* …y la cuadrícula */
   const gridMode = opts.grid === false ? "none" : st.grid;
   if (gridMode === "floor") drawGrid(ctx, design, ppc, st);
   ctx.restore();
-  if (gridMode === "all") drawGrid(ctx, design, ppc, st);
   /* El agua fuera del suelo (un lago al aire libre) también se ve */
   if (s.waterLoops.length) {
     ctx.save();
@@ -330,18 +433,17 @@ export function renderDesign(ctx, design, opts = {}) {
     ctx.restore();
   }
 
-  const items = [];
-  for (const layer of design.layers) {
-    if (!layer.visible || layer.id === opts.hideLayer) continue;
-    for (const it of layer.items) items.push([layer, it]);
-  }
-  /* Caminos (por debajo de las paredes) */
-  for (const [layer, it] of items) if (it.type === "path") withAlpha(ctx, layer.opacity, () => drawPath(ctx, it, ppc));
+  /* Caminos y ríos (por debajo de las paredes) */
+  for (const [layer, it] of items) if (it.type === "path") withAlpha(ctx, layer.opacity, () => drawPath(ctx, it, ppc, st));
+  if (gridMode === "all") drawGrid(ctx, design, ppc, st);
 
   /* Paredes: el borde del suelo y los muros sueltos */
   ctx.lineJoin = "round"; ctx.lineCap = "round";
-  ctx.strokeStyle = st.wall; ctx.lineWidth = Math.max(1.5, st.wallWidth * ppc);
-  ctx.stroke(floorP);
+  const wallLine = p => {
+    ctx.strokeStyle = st.wall; ctx.lineWidth = Math.max(1.5, st.wallWidth * ppc); ctx.stroke(p);
+    if (st.wallInner && st.wallWidth * ppc > 5) { ctx.strokeStyle = st.wallInner; ctx.lineWidth = st.wallWidth * ppc * 0.42; ctx.stroke(p); }
+  };
+  wallLine(floorP);
   for (const [layer, it] of items) {
     if (it.type !== "wall" || it.points.length < 2) continue;
     withAlpha(ctx, layer.opacity, () => {
@@ -349,17 +451,29 @@ export function renderDesign(ctx, design, opts = {}) {
       if (it.kind === "window") {
         ctx.strokeStyle = st.wall; ctx.lineWidth = Math.max(1.5, st.wallWidth * ppc); ctx.stroke(p);
         ctx.strokeStyle = "#cfe6f2"; ctx.lineWidth = Math.max(1, st.wallWidth * ppc * 0.45); ctx.stroke(p);
-      } else { ctx.strokeStyle = st.wall; ctx.lineWidth = Math.max(1.5, st.wallWidth * ppc); ctx.stroke(p); }
+      } else wallLine(p);
     });
   }
   /* Puertas, objetos, luces y textos, capa a capa */
+  const stDoor = { ...st, floorFill };
   for (const [layer, it] of items) {
     withAlpha(ctx, layer.opacity, () => {
-      if (it.type === "door") drawDoor(ctx, it, ppc, st);
+      if (it.type === "door") drawDoor(ctx, it, ppc, stDoor);
       else if (it.type === "prop") drawProp(ctx, it, ppc, st.wall);
     });
   }
-  for (const [layer, it] of items) if (it.type === "light") withAlpha(ctx, layer.opacity, () => drawLight(ctx, it, ppc));
+  /* La luz de dentro de una sala no se sale por las paredes */
+  for (const [layer, it] of items) if (it.type === "light") withAlpha(ctx, layer.opacity, () => {
+    const inside = s.floorLoops.length && floorAt(design, it.x, it.y);
+    if (inside) { ctx.save(); ctx.clip(floorP, "evenodd"); }
+    drawLight(ctx, it, ppc);
+    if (inside) ctx.restore();
+  });
+  /* Niebla y humo, quietos (en el editor y en Mesa se mueven) */
+  if (!opts.live && items.some(([, it]) => it.type === "fx")) {
+    const clouds = fxOf({ ...design, layers: design.layers.filter(l => l.id !== opts.hideLayer) }).filter(f => f.k === "fog" || f.k === "mist" || f.k === "smoke");
+    ctx.save(); ctx.scale(ppc, ppc); drawFx(ctx, clouds, 11.3, ppc); ctx.restore();
+  }
   for (const [layer, it] of items) if (it.type === "text") withAlpha(ctx, layer.opacity, () => drawText(ctx, it, ppc, st));
   ctx.restore();
 }
@@ -380,7 +494,7 @@ function drawGrid(ctx, design, ppc, st) {
   ctx.restore();
 }
 
-function drawWater(ctx, loops, ppc, st) {
+function drawWater(ctx, loops, ppc, st, edge = true) {
   const p = loopsPath(loops, ppc);
   ctx.save();
   ctx.fillStyle = st.water; ctx.fill(p, "evenodd");
@@ -396,18 +510,55 @@ function drawWater(ctx, loops, ppc, st) {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w / 2, y - ppc * 0.06, x + w, y); ctx.stroke();
   }
   ctx.restore();
+  if (!edge) return;
   ctx.save();
   ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = Math.max(1, ppc * 0.03); ctx.stroke(p);
   ctx.restore();
 }
 
-function drawPath(ctx, it, ppc) {
+function drawPath(ctx, it, ppc, st = {}) {
   if (it.points.length < 2) return;
+  const line = it.smooth ? smoothPath(it.points, false, 6) : it.points;
+  const p = linePath(line, ppc);
   ctx.save();
   ctx.lineJoin = "round"; ctx.lineCap = "round";
-  ctx.strokeStyle = it.color; ctx.lineWidth = it.width * ppc;
-  if (it.dashed) ctx.setLineDash([ppc * 0.3, ppc * 0.25]);
-  ctx.stroke(linePath(it.smooth ? smoothPath(it.points, false, 6) : it.points, ppc));
+  if (it.mat === "river") {
+    /* Orillas, agua y una franja más clara por el centro */
+    ctx.strokeStyle = "rgba(70,55,30,.45)"; ctx.lineWidth = (it.width + 0.35) * ppc; ctx.stroke(p);
+    ctx.strokeStyle = st.water || "#4a7f95"; ctx.lineWidth = it.width * ppc; ctx.stroke(p);
+    ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = it.width * ppc * 0.45; ctx.stroke(p);
+    ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = Math.max(1, ppc * 0.025); ctx.setLineDash([ppc * 0.25, ppc * 0.6]);
+    for (const off of [-0.25, 0.1, 0.3]) ctx.stroke(linePath(offsetLine(line, off * it.width), ppc));
+  } else if (it.mat === "planks") {
+    /* Un puente o un embarcadero: tablas atravesadas y dos barandillas */
+    const R = rng(hashId(it.id));
+    let acc = 0;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (!L) continue;
+      const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+      for (let d = (0.15 - acc % 0.3 + 0.3) % 0.3; d < L; d += 0.3) {
+        const cx = a[0] + ux * d, cy = a[1] + uy * d;
+        ctx.save();
+        ctx.translate(cx * ppc, cy * ppc); ctx.rotate(Math.atan2(uy, ux));
+        ctx.fillStyle = `hsl(28, ${32 + R() * 10}%, ${34 + R() * 10}%)`;
+        ctx.fillRect(-0.13 * ppc, -it.width / 2 * ppc, 0.26 * ppc, it.width * ppc);
+        ctx.strokeStyle = "rgba(30,18,8,.7)"; ctx.lineWidth = Math.max(1, ppc * 0.02);
+        ctx.strokeRect(-0.13 * ppc, -it.width / 2 * ppc, 0.26 * ppc, it.width * ppc);
+        ctx.restore();
+      }
+      acc += L;
+    }
+    ctx.strokeStyle = "#3a2414"; ctx.lineWidth = Math.max(1.5, ppc * 0.06);
+    for (const off of [-it.width / 2, it.width / 2]) ctx.stroke(linePath(offsetLine(line, off), ppc));
+  } else if (hasMat(it.mat)) {
+    ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = (it.width + 0.18) * ppc; ctx.stroke(p);
+    ctx.strokeStyle = matPattern(ctx, it.mat, ppc); ctx.lineWidth = it.width * ppc; ctx.stroke(p);
+  } else {
+    ctx.strokeStyle = it.color; ctx.lineWidth = it.width * ppc;
+    if (it.dashed) ctx.setLineDash([ppc * 0.3, ppc * 0.25]);
+    ctx.stroke(p);
+  }
   ctx.restore();
 }
 
@@ -419,7 +570,7 @@ export function drawDoor(ctx, it, ppc, st) {
   ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
   ctx.rotate(a);
   /* El hueco en la pared */
-  ctx.fillStyle = st.floor;
+  ctx.fillStyle = st.floorFill || st.floor;
   ctx.fillRect(-len / 2 + ww * 0.3, -ww, len - ww * 0.6, ww * 2);
   ctx.strokeStyle = st.wall; ctx.fillStyle = st.floor; ctx.lineWidth = Math.max(1, ppc * 0.035);
   const d = len * 0.82, t = Math.max(ww * 1.4, ppc * 0.16);
@@ -481,7 +632,12 @@ function drawText(ctx, it, ppc, st) {
 /* La silueta de una pieza de suelo mientras se dibuja o se elige */
 export function itemOutline(it, ppc) {
   const p = new Path2D();
-  if (it.type === "floor" || it.type === "water") {
+  if (it.type === "fx") {
+    if (it.shape === "rect") p.rect(it.x * ppc, it.y * ppc, it.w * ppc, it.h * ppc);
+    else p.ellipse((it.x + it.w / 2) * ppc, (it.y + it.h / 2) * ppc, it.w / 2 * ppc, it.h / 2 * ppc, 0, 0, Math.PI * 2);
+    return p;
+  }
+  if (it.type === "floor" || it.type === "water" || it.type === "area") {
     if (it.shape === "rect") { if (p.roundRect) p.roundRect(it.x * ppc, it.y * ppc, it.w * ppc, it.h * ppc, Math.min(it.r, it.w / 2, it.h / 2) * ppc); else p.rect(it.x * ppc, it.y * ppc, it.w * ppc, it.h * ppc); }
     else if (it.shape === "ellipse") p.ellipse((it.x + it.w / 2) * ppc, (it.y + it.h / 2) * ppc, it.w / 2 * ppc, it.h / 2 * ppc, 0, 0, Math.PI * 2);
     else if (it.shape === "poly") { polyOf(it).forEach(([x, y], i) => (i ? p.lineTo(x * ppc, y * ppc) : p.moveTo(x * ppc, y * ppc))); p.closePath(); }

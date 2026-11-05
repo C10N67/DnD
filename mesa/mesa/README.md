@@ -999,6 +999,33 @@ apagado, sigue la acción como la tele. Se recuerda en su aparato.
 planos a pantalla completa, al estilo de **Dungeon Scrawl**, para dibujar tus
 mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
 
+- **Primero, el escenario.** Al abrir la forja sin plano (y con el botón
+  **Escenario**) se elige dónde pasa la escena: **interior de una casa,
+  taberna, mazmorra, cueva, castillo, barco, mar abierto, costa, pradera con
+  río, bosque o pantano** (o pergamino en blanco). Sale un plano de partida con
+  su estilo, sus materiales, sus objetos, sus luces y lo que se mueve, con una
+  vista previa animada; **Otra versión** cambia la semilla y se puede empezar
+  vacío, solo con el estilo y el terreno del escenario. Todo se retoca después.
+- **Materiales con textura**, pintados a mano por la forja (sin imágenes, a
+  cualquier resolución): tablones, cubierta de barco, losas, baldosas,
+  adoquines, alfombra, roca de cueva, tierra, hierba, sotobosque, arena, roca,
+  nieve y barro. El estilo dice el **terreno de fondo**, el **suelo de las
+  salas** y el de los **caminos nuevos**; cada sala puede llevar el suyo (una
+  cocina de baldosas en una casa de madera). Las paredes pueden ir a dos tonos
+  (piedra, madera).
+- **Terreno** (`G`): zonas de hierba, arena, tierra, adoquines… **sin
+  paredes**, para claros, playas o plazas. Los caminos pueden ser de tierra,
+  adoquín, arena o nieve, **puentes y embarcaderos** de tablas (con
+  barandilla) o **ríos** de agua que corre.
+- **Lo que se mueve**: el agua riela (quieta, de pantano o de mar), los ríos
+  corren en el sentido en que se dibujaron, la **marea** sube y baja en la
+  orilla con su espuma (un casco de barco solo chapotea), el **fuego**
+  titila (braseros, hogueras, antorchas, chimeneas, faroles y las luces con
+  efecto «Fuego»), las luces mágicas laten, y la **niebla, la bruma y el
+  humo** (`F`) se desplazan. La luz de dentro de una sala no atraviesa sus
+  paredes, y un puente tapa el agua que corre por debajo. El botón de
+  animación de la barra lo para mientras dibujas.
+
 - **El suelo hace las paredes.** Sala (rectángulo, con esquinas redondeadas),
   círculo u óvalo, polígono (con curvas suaves si quieres), pincel de casillas
   y **cueva** (un pincel de bordes irregulares). Lo que se toca se une en una
@@ -1007,16 +1034,18 @@ mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
 - **Agua**, **caminos y ríos** (rectos, con curvas o a trazos), **muros
   sueltos** (tabiques, columnas) y **puertas**: normal, abierta, doble,
   secreta, rastrillo, arco o ventana. La puerta corta la pared sola.
-- **42 objetos** vectoriales por grupos (mobiliario, templo y cripta,
-  escaleras y trampillas, luz y fuego, naturaleza y marcas), con giro, tamaño,
+- **54 objetos** vectoriales por grupos (mobiliario, templo y cripta,
+  escaleras y trampillas, luz y fuego, naturaleza, barco y puerto, y marcas:
+  chimenea, barra, cañón, timón, mástil, palmera, árbol seco, juncos, flores,
+  tronco, estalagmita, farol…), con giro, tamaño,
   color y espejo; **textos** con letra, tamaño, negrita, giro y sombra, y
   **luces** con radio y color.
 - **Elegir** para mover, girar (`Q`/`W`), copiar y pegar, duplicar, hacer
   **espejo** o borrar; ajuste a la casilla, a la media casilla o suelto (`Alt`).
   **Deshacer y rehacer** sin límite (`Ctrl + Z` / `Ctrl + Y`).
 - **Capas** con visibilidad, bloqueo, nombre, opacidad y orden.
-- **Estilos** de serie (Pergamino, Mazmorra, Cueva, Tinta, Plano azul, Bosque)
-  o a mano: colores, grosor de pared, rayado de roca alrededor, sombra,
+- **Estilos** de serie (Pergamino, Mazmorra, Cueva, Tinta, Plano azul, Bosque,
+  Casa y taberna, Castillo, Barco y mar, Costa, Pradera, Pantano) o a mano: colores, grosor de pared, rayado de roca alrededor, sombra,
   textura del suelo, cuadrícula (en el suelo, en todo o sin ella) y tamaño
   del plano.
 - **Generar una mazmorra**: salas (cuántas y de qué tamaño), su forma
@@ -1033,6 +1062,17 @@ Mesa**: las puertas se abren y se cierran, las secretas son pared para la party
 y los arcos son hueco. Si quieres, las luces del plano alumbran como casillas de
 luz fija. El diseño se guarda con el mapa (no se manda a los jugadores) para
 volver a abrirlo y retocarlo.
+
+Lo que se mueve llega también a Mesa: el agua, la marea, el fuego, la niebla y
+el humo se animan en el tablero del DM y en la pantalla de la party, **encima
+del plano y debajo de la niebla de guerra** (lo que no se ha visto no se
+mueve). Es **solo visual**: no cambia lo que ve cada ficha ni por dónde pasa.
+Si se quiere que la niebla o el humo de la forja además estorben la vista, al
+usar el plano se marca «que estorben la vista» y pasan a ser casillas de
+niebla. La niebla que el DM pinta casilla a casilla también se mece. Se apaga
+para todos en **Ajustes del mapa → Animar el plano**; se para sola si el
+aparato pide menos movimiento o la pestaña no está a la vista, y va a unos
+24 fotogramas por segundo para no cargar la tele ni el móvil.
 
 ### Salas, zonas reveladas y zonas ocultas
 
@@ -1477,6 +1517,9 @@ public/
     forja.js           la forja de mapas: el editor a pantalla completa
     forja-core.js      la forja: geometría del plano, paredes, puertas y generador
     forja-draw.js      la forja: estilos, objetos y cómo se pinta el plano
+    forja-mats.js      la forja: materiales con textura (tablones, losas, hierba, arena…)
+    forja-scenes.js    la forja: escenarios de partida (casa, taberna, cueva, barco, costa…)
+    mapfx.js           efectos animados del plano (agua, marea, ríos, fuego, niebla, humo)
     spells.js          biblioteca de conjuros (los 391, con su mecánica y categorías)
     spellbook.js       lista de conjuros de cada personaje y ventana de lanzar
     voice.js           voz entre aparatos (WebRTC)

@@ -8,6 +8,7 @@
 import { cellKey, edgeKey, clamp, footprint, conditionName } from "./schema.js";
 import { visibleCells, reachableCells, shapeCells, shapeOutline, gridDistance, occupied, fits, nextRoomId } from "./los.js";
 import { initials, imgURL, pct, hpTone, reducedMotion } from "./util.js";
+import { drawFx, drawCellMist } from "./mapfx.js";
 import { drawGlyph } from "./icons.js";
 import { translateLine } from "./i18n.js";
 
@@ -107,7 +108,15 @@ export class MapView {
     this.bind();
   }
 
-  destroy() { this._ro.disconnect(); cancelAnimationFrame(this._anim); }
+  destroy() { this._ro.disconnect(); cancelAnimationFrame(this._anim); clearTimeout(this._fxTimer); }
+
+  /* ¿Se anima el plano? Si el mapa lo pide, el DM no lo ha parado, este
+     aparato no lo ha apagado y el sistema no pide menos movimiento. */
+  fxOn(map) {
+    if (!map || map.animate === false || this.still()) return false;
+    try { if (localStorage.getItem("mesa.mapfx") === "off") return false; } catch {}
+    return true;
+  }
 
   set(data) {
     this.data = { ...this.data, ...data };
@@ -888,6 +897,19 @@ export class MapView {
     ctx.drawImage(this.baseLayer(g, map), 0, 0);
     ctx.scale(g.dpr, g.dpr);
 
+    /* Lo que se mueve en el plano (agua, marea, fuego, niebla): encima del
+       plano y debajo de la niebla de guerra, así lo no visto no se mueve */
+    const fxOn = this.fxOn(map), now = performance.now() / 1000;
+    let animating = false;
+    if (fxOn && map.fx && map.fx.length) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
+      ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
+      drawFx(ctx, map.fx, now, g.cell);
+      ctx.restore();
+      animating = true;
+    }
+
     /* Qué se ve */
     let seen = null;
     const known = new Set(map.explored || []);
@@ -917,13 +939,15 @@ export class MapView {
     }
 
     /* Terreno pintado: niebla, oscuridad y luces fijas */
+    const mist = [];
     for (const [k, kind] of Object.entries(map.cells || {})) {
       const [x, y] = k.split(",").map(Number);
       if (asParty && seen && !seen.has(k) && !known.has(k)) continue;
       const px = X(x), py = Y(y);
       if (kind === "fog") {
-        ctx.fillStyle = "rgba(168,178,196,.30)";
+        ctx.fillStyle = fxOn ? "rgba(168,178,196,.2)" : "rgba(168,178,196,.30)";
         ctx.fillRect(px, py, g.cell + 0.5, g.cell + 0.5);
+        if (fxOn) mist.push([x, y]);
       } else if (kind === "dark") {
         ctx.fillStyle = dm ? "rgba(4,5,9,.62)" : "rgba(4,5,9,.9)";
         ctx.fillRect(px, py, g.cell + 0.5, g.cell + 0.5);
@@ -935,6 +959,16 @@ export class MapView {
         ctx.fillStyle = grad;
         ctx.fillRect(px - g.cell, py - g.cell, g.cell * 3, g.cell * 3);
       }
+    }
+
+    /* La niebla pintada por el DM se mece (solo se ve: estorbar, ya estorbaba) */
+    if (mist.length) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
+      ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
+      drawCellMist(ctx, mist, now);
+      ctx.restore();
+      animating = true;
     }
 
     /* Terreno difícil: rayado en diagonal, que se lee sin tapar el plano */
@@ -1187,6 +1221,10 @@ export class MapView {
       this.tick();
     }
     if (this._moving) this.tick();
+    /* El plano animado no necesita los 60 fotogramas: unos 24 bastan y
+       dejan respirar al aparato. Si ya hay otra animación, va con ella. */
+    clearTimeout(this._fxTimer);
+    if (animating && !this._moving) this._fxTimer = setTimeout(() => this.tick(), 42);
   }
 
   baseLayer(g, map) {

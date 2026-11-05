@@ -15,6 +15,7 @@ import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migr
 import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
+import { normalizeFx } from "./mapfx.js";
 import { critDamage } from "./attacks-core.js";
 import { isStockAvatar } from "./catalog.js";
 import { soundsHeard, listenersFor } from "./sound-core.js";
@@ -189,6 +190,9 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         edges: doc.session.showWallsToParty === false ? {} : doc.session.revealAll ? map.edges : edgesNear(map, seen, explored),
         walls: doc.session.showWallsToParty === false ? [] : doc.session.revealAll ? map.walls || [] : wallsNear(map, seen, explored),
         dark: map.dark, feet: map.feet, diagonals: map.diagonals, playerZoom: map.playerZoom,
+        /* Lo que se mueve en el plano: está en la imagen, que ya viaja entera;
+           la niebla de guerra lo tapa al dibujarlo */
+        fx: map.animate === false ? [] : map.fx || [], animate: map.animate !== false,
         cells: pickCells(map, seen, explored),
         shapes: (map.shapes || []).filter(sh => sh.party),
         rough: pickLayer(map.rough, seen, explored),
@@ -827,6 +831,8 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const fields = { ...(op.fields || {}) };
         if ("walls" in fields) fields.walls = (Array.isArray(fields.walls) ? fields.walls : [])
           .map(normalizeWall).filter(w => w.points.length > 1).slice(0, MAX_WALLS);
+        if ("fx" in fields) fields.fx = normalizeFx(fields.fx);
+        if ("animate" in fields) fields.animate = fields.animate !== false;
         Object.assign(m, fields);
         break;
       }

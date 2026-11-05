@@ -2073,7 +2073,7 @@ export async function openMapForge(map = activeMap()) {
       patchMap(map.id, {
         imageId, imageW: res.width, imageH: res.height, cols: design.cols, rows: design.rows, lockRatio: true,
         imgGrid: { x: 0, y: 0, w: res.ppc, h: res.ppc }, walls: res.walls, edges: {},
-        cells: { ...cells, ...res.cells }, explored: [], design
+        cells: { ...cells, ...res.cells }, explored: [], design, fx: res.fx || []
       });
       toast(`Plano listo: ${res.walls.filter(w => w.type === "wall").length} tramos de pared y ${res.walls.filter(w => w.type !== "wall").length} puertas y ventanas`, "good");
     }
@@ -2118,6 +2118,7 @@ function openMapSettings(map) {
       <label class="check" style="margin-top:8px"><input type="checkbox" name="draw" ${session().allowPlayerDraw !== false ? "checked" : ""}> Dejar que los jugadores dibujen en el mapa</label>
       <label class="check" style="margin-top:8px"><input type="checkbox" name="walls" ${session().showWallsToParty !== false ? "checked" : ""}> Enseñar los muros y las puertas a la party</label>
       <label class="check" style="margin-top:8px"><input type="checkbox" name="dark" ${map.dark ? "checked" : ""}> Mapa a oscuras (solo se ve con antorchas o visión en la oscuridad)</label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" name="animate" ${map.animate !== false ? "checked" : ""}> ${(map.fx || []).length ? "Animar el plano: agua, marea, fuego, niebla y humo. Solo se ve; no cambia las reglas" : "Animar el plano (el agua, el fuego y la niebla los pone la forja de mapas). Solo se ve; no cambia las reglas"}</label>
       <label class="check" style="margin-top:8px"><input type="checkbox" name="playerZoom" ${map.playerZoom ? "checked" : ""}> Dejar que los jugadores se acerquen y alejen</label>
       <label class="check" style="margin-top:8px"><input type="checkbox" name="range" ${session().showMoveRange !== false ? "checked" : ""}> Pintar el alcance al arrastrar una ficha</label>
       <label class="check" style="margin-top:8px"><input type="checkbox" name="aims" ${session().showAims !== false ? "checked" : ""}> Enseñar a la party a quién se apunta al atacar (tú lo ves siempre)</label>
@@ -2167,7 +2168,7 @@ function openMapSettings(map) {
       const { blob, w, h } = await shrinkImage(file.files[0], 2200);
       const imageId = await uploadImage(blob);
       const cols = map.cols, rows = clamp(Math.round(cols / (w / h)), 5, MAX_ROWS);
-      patchMap(map.id, { imageId, imageW: w, imageH: h, rows, imgGrid: null });
+      patchMap(map.id, { imageId, imageW: w, imageH: h, rows, imgGrid: null, fx: [] });
       onApply({ cols, rows });
       toast("Plano cargado", "good");
       /* Plano nuevo: se busca su cuadrícula y se enseña para confirmarla */
@@ -2248,6 +2249,7 @@ function openMapSettings(map) {
           roomCamera: v("roomCamera").checked,
           followSpan: +v("followSpan").value || 14,
           dark: v("dark").checked,
+          animate: v("animate").checked,
           playerZoom: v("playerZoom").checked,
           feet: +v("feet").value || 5,
           diagonals: v("diagonals").value

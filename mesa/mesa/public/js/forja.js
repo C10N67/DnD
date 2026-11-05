@@ -9,31 +9,42 @@
 
    Atajos: V elegir · H mano (o barra espaciadora) · R sala · E círculo ·
    P polígono · B pincel · C cueva · A agua · L muro · D puerta · O objeto ·
-   T texto · I luz · K camino · X sumar/recortar · Ctrl+Z / Ctrl+Y ·
+   T texto · I luz · K camino · G terreno · F niebla y humo · X sumar/recortar · Ctrl+Z / Ctrl+Y ·
    Supr borrar · Ctrl+C / Ctrl+V / Ctrl+D · flechas mover · Q/W girar. */
 
 import { el, esc, toast, confirmBox, modal, clamp } from "./util.js";
 import { icon } from "./icons.js";
 import * as F from "./forja-core.js";
 import { renderDesign, drawProp, drawDoor, itemOutline, PROPS, PROP_GROUPS } from "./forja-draw.js";
+import { SCENES, makeScene } from "./forja-scenes.js";
+import { drawFx } from "./mapfx.js";
+import { reducedMotion } from "./util.js";
 
 const TOOLS = [
   ["select", "pointer", "Elegir y mover", "V"], ["hand", "hand", "Mover la vista", "H"],
   null,
   ["rect", "roomShape", "Sala", "R"], ["ellipse", "ellipse", "Círculo", "E"], ["poly", "polygon", "Polígono", "P"],
   ["cells", "brush", "Pincel de casillas", "B"], ["cave", "cave", "Cueva", "C"], ["water", "drop", "Agua", "A"],
+  ["area", "leaf", "Terreno", "G"],
   null,
   ["wall", "wall", "Muro suelto", "L"], ["door", "door", "Puerta", "D"], ["path", "route", "Camino o río", "K"],
   null,
-  ["prop", "stairs", "Objeto", "O"], ["text", "type", "Texto", "T"], ["light", "bulb", "Luz", "I"]
+  ["prop", "stairs", "Objeto", "O"], ["text", "type", "Texto", "T"], ["light", "bulb", "Luz", "I"], ["fx", "cloud", "Niebla y humo", "F"]
 ];
 const KEYS = Object.fromEntries(TOOLS.filter(Boolean).map(t => [t[3].toLowerCase(), t[0]]));
 const DOOR_NAMES = { door: "Puerta", open: "Puerta abierta", double: "Puerta doble", secret: "Puerta secreta", portcullis: "Rastrillo", arch: "Arco (hueco)", window: "Ventana" };
 const DRAFT = id => "mesa.forja." + (id || "nuevo");
 
+/* Opciones de material en un desplegable: "" es «el del estilo» */
+const matOptions = (use, cur, def = "Como el estilo") => `<option value="">${def}</option>` +
+  F.matsFor(use).map(([k, n]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${n}</option>`).join("");
+
+const matName = k => ((F.MATERIALS[k] || {}).name || "liso").toLowerCase();
+
 /* opts: { design, title, onUse(design, { lights }) } */
 export function openForja(opts = {}) {
-  let design = F.normalizeDesign(opts.design || draft(opts.draftId) || F.newDesign({ cols: opts.cols || 28, rows: opts.rows || 18 }));
+  const saved = opts.design || draft(opts.draftId);
+  let design = F.normalizeDesign(saved || F.newDesign({ cols: opts.cols || 28, rows: opts.rows || 18 }));
   let undo = [], redo = [];
   let tool = "rect", mode = "add", snap = "cell";
   let activeLayer = design.layers[0].id;
@@ -41,7 +52,11 @@ export function openForja(opts = {}) {
   let view = { zoom: 1, x: 0, y: 0 };            // casilla de arriba a la izquierda y zoom
   let preview = null;                             // lo que se está dibujando
   let shapeOpts = { r: 0, rough: 0, smooth: false, radius: 1.2, doorKind: "door", doorLen: 1, prop: "barrel", textSize: 0.7,
-    lightRadius: 4, lightColor: "#ffcf7a", pathWidth: 1, pathColor: "#8a6d45", wallKind: "wall" };
+    lightRadius: 4, lightColor: "#ffcf7a", pathWidth: 1, pathColor: "#8a6d45", wallKind: "wall",
+    floorMat: "", areaMat: "grass", areaShape: "ellipse", pathMat: null, lightAnim: "fire", fxKind: "fog", fxShape: "ellipse", fxDensity: 0.6 };
+  let animate = !reducedMotion();
+  /* El material de un camino nuevo: el elegido o, si no, el del estilo */
+  const curPathMat = () => (shapeOpts.pathMat === null ? F.styleOf(design).pathMat : shapeOpts.pathMat) || "";
   let clipboard = null;
 
   const root = el(`<div class="forja" role="dialog" aria-label="Forja de mapas">
@@ -60,8 +75,9 @@ export function openForja(opts = {}) {
         <button class="btn sm" data-fj="fit">Encajar</button>
       </div>
       <span class="spacer"></span>
-      <button class="btn sm" data-fj="generate">${icon("wand", 15)} Generar</button>
-      <button class="btn sm" data-fj="new">Nuevo</button>
+      <button class="icon-btn" data-fj="anim" title="Ver el agua, el fuego y la niebla en movimiento" aria-label="Animación">${icon("play")}</button>
+      <button class="btn sm" data-fj="new">${icon("map", 15)} Escenario</button>
+      <button class="btn sm" data-fj="generate" title="Generar una mazmorra al azar">${icon("wand", 15)} Generar</button>
       <button class="btn sm" data-fj="open">${icon("upload", 15)} Abrir</button>
       <button class="btn sm" data-fj="save">${icon("save", 15)} Guardar proyecto</button>
       <button class="btn sm" data-fj="png">${icon("image", 15)} Exportar imagen</button>
@@ -144,12 +160,27 @@ export function openForja(opts = {}) {
   const planImage = ppc => {
     ppc = Math.max(12, Math.min(96, Math.round(ppc)));
     if (Math.max(design.cols, design.rows) * ppc > 7000) ppc = Math.floor(7000 / Math.max(design.cols, design.rows));
-    if (cache.design === design && cache.ppc === ppc) return cache;
+    const live = animate && fxList().length > 0;
+    if (cache.design === design && cache.ppc === ppc && cache.live === live) return cache;
     const c = cache.canvas || document.createElement("canvas");
     c.width = design.cols * ppc; c.height = design.rows * ppc;
-    renderDesign(c.getContext("2d"), design, { ppc });
-    cache = { design, ppc, canvas: c };
+    renderDesign(c.getContext("2d"), design, { ppc, live });
+    cache = { design, ppc, live, canvas: c };
     return cache;
+  };
+  /* Lo que se mueve: se saca del plano una vez por cambio */
+  let fxMemo = { design: null, list: [] };
+  const fxList = () => {
+    if (fxMemo.design !== design) fxMemo = { design, list: F.fxOf(design) };
+    return fxMemo.list;
+  };
+  /* Mientras haya algo que se mueva, se repinta unas 25 veces por segundo */
+  let animTimer = 0;
+  const animLoop = () => {
+    clearTimeout(animTimer);
+    if (!root.isConnected) return;
+    if (animate && !document.hidden && fxList().length) draw();
+    animTimer = setTimeout(animLoop, 40);
   };
 
   let raf = 0;
@@ -164,6 +195,13 @@ export function openForja(opts = {}) {
     const img = planImage(g.cell * dpr);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img.canvas, g.ox, g.oy, design.cols * g.cell, design.rows * g.cell);
+    if (img.live) {
+      ctx.save();
+      ctx.translate(g.ox, g.oy); ctx.scale(g.cell, g.cell);
+      ctx.beginPath(); ctx.rect(0, 0, design.cols, design.rows); ctx.clip();
+      drawFx(ctx, fxList(), performance.now() / 1000, g.cell);
+      ctx.restore();
+    }
     ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1;
     ctx.strokeRect(g.ox - 0.5, g.oy - 0.5, design.cols * g.cell + 1, design.rows * g.cell + 1);
 
@@ -177,7 +215,7 @@ export function openForja(opts = {}) {
       if (!it) continue;
       ctx.save();
       ctx.strokeStyle = "#7fd0ff"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-      if (it.type === "floor" || it.type === "water") ctx.stroke(itemOutline(it, g.cell));
+      if (it.type === "floor" || it.type === "water" || it.type === "area" || it.type === "fx") ctx.stroke(itemOutline(it, g.cell));
       const b = F.boundsOf(it);
       ctx.setLineDash([]); ctx.strokeStyle = "rgba(127,208,255,.6)"; ctx.lineWidth = 1;
       ctx.strokeRect(b.x * g.cell - 3, b.y * g.cell - 3, b.w * g.cell + 6, b.h * g.cell + 6);
@@ -218,7 +256,7 @@ export function openForja(opts = {}) {
 
   /* Asas para cambiar el tamaño o mover un vértice */
   function handles(it) {
-    if ((it.type === "floor" || it.type === "water") && (it.shape === "rect" || it.shape === "ellipse"))
+    if ((it.type === "floor" || it.type === "water" || it.type === "area" || it.type === "fx") && (it.shape === "rect" || it.shape === "ellipse"))
       return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b], i) => ({ i, x: it.x + a * it.w, y: it.y + b * it.h }));
     if (it.points && it.shape !== "cave" && it.shape !== "cells") return it.points.map(([x, y], i) => ({ i, x, y, vertex: true }));
     if (it.type === "door") return [{ i: 0, x: it.x1, y: it.y1, end: 1 }, { i: 1, x: it.x2, y: it.y2, end: 2 }];
@@ -239,15 +277,21 @@ export function openForja(opts = {}) {
     const s = snapP(p, e);
     switch (tool) {
       case "rect": case "ellipse": case "water":
-        preview = { kind: "shape", op: tool === "water" ? "add" : mode, start: s, item: { type: tool === "water" ? "water" : "floor", shape: tool === "water" ? (shapeOpts.waterShape || "ellipse") : tool, op: tool === "water" ? mode : mode, x: s.x, y: s.y, w: 0.1, h: 0.1, r: shapeOpts.r, rough: shapeOpts.rough, seed: Math.floor(Math.random() * 1e6) } };
+        preview = { kind: "shape", op: tool === "water" ? "add" : mode, start: s, item: { type: tool === "water" ? "water" : "floor", shape: tool === "water" ? (shapeOpts.waterShape || "ellipse") : tool, op: tool === "water" ? mode : mode, x: s.x, y: s.y, w: 0.1, h: 0.1, r: shapeOpts.r, rough: shapeOpts.rough, seed: Math.floor(Math.random() * 1e6), mat: shapeOpts.floorMat } };
+        break;
+      case "area":
+        preview = { kind: "shape", op: mode, start: s, item: { type: "area", shape: shapeOpts.areaShape, op: mode, x: s.x, y: s.y, w: 0.1, h: 0.1, rough: shapeOpts.areaShape === "rect" ? shapeOpts.rough : Math.max(0.4, shapeOpts.rough), seed: Math.floor(Math.random() * 1e6), mat: shapeOpts.areaMat } };
+        break;
+      case "fx":
+        preview = { kind: "shape", op: "add", start: s, item: { type: "fx", kind: shapeOpts.fxKind, shape: shapeOpts.fxShape, x: s.x, y: s.y, w: 0.5, h: 0.5, density: shapeOpts.fxDensity } };
         break;
       case "cells": {
         const k = Math.floor(p.x) + "," + Math.floor(p.y);
-        preview = { kind: "shape", op: mode, item: { type: "floor", shape: "cells", op: mode, cells: [k] } };
+        preview = { kind: "shape", op: mode, item: { type: "floor", shape: "cells", op: mode, cells: [k], mat: shapeOpts.floorMat } };
         break;
       }
       case "cave":
-        preview = { kind: "shape", op: mode, item: { type: "floor", shape: "cave", op: mode, points: [[p.x, p.y]], radius: shapeOpts.radius, rough: Math.max(0.35, shapeOpts.rough), seed: Math.floor(Math.random() * 1e6) } };
+        preview = { kind: "shape", op: mode, item: { type: "floor", shape: "cave", op: mode, points: [[p.x, p.y]], radius: shapeOpts.radius, rough: Math.max(0.35, shapeOpts.rough), seed: Math.floor(Math.random() * 1e6), mat: shapeOpts.floorMat } };
         break;
       case "poly": case "wall": case "path":
         if (!preview || preview.kind !== "line" || preview.tool !== tool) preview = { kind: "line", tool, op: mode, points: [] };
@@ -272,7 +316,7 @@ export function openForja(opts = {}) {
       }
       case "light": {
         const c = center(p, e);
-        addItems([{ type: "light", x: c.x, y: c.y, radius: shapeOpts.lightRadius, color: shapeOpts.lightColor }]);
+        addItems([{ type: "light", x: c.x, y: c.y, radius: shapeOpts.lightRadius, color: shapeOpts.lightColor, anim: shapeOpts.lightAnim }]);
         break;
       }
       case "text": {
@@ -337,7 +381,11 @@ export function openForja(opts = {}) {
     if (!preview || preview.kind !== "shape") return;
     const it = preview.item;
     preview = null;
-    if ((it.shape === "rect" || it.shape === "ellipse") && (it.w < 0.4 || it.h < 0.4)) return draw();
+    if ((it.shape === "rect" || it.shape === "ellipse") && (it.w < 0.4 || it.h < 0.4)) {
+      /* Un clic sin arrastrar con niebla o terreno: una zona de tamaño normal */
+      if (it.type !== "fx" && it.type !== "area") return draw();
+      Object.assign(it, { x: it.x - 2, y: it.y - 1.5, w: 4, h: 3 });
+    }
     if (it.shape === "cave" && it.points.length === 1) it.points.push([it.points[0][0] + 0.01, it.points[0][1]]);
     addItems([it]);
   });
@@ -356,9 +404,9 @@ export function openForja(opts = {}) {
     const p = preview;
     preview = null;
     if (!p || p.kind !== "line") return draw();
-    if (p.tool === "poly" && p.points.length >= 3) addItems([{ type: "floor", shape: "poly", op: p.op, points: p.points, smooth: shapeOpts.smooth, rough: shapeOpts.rough, seed: Math.floor(Math.random() * 1e6) }]);
+    if (p.tool === "poly" && p.points.length >= 3) addItems([{ type: "floor", shape: "poly", op: p.op, points: p.points, smooth: shapeOpts.smooth, rough: shapeOpts.rough, seed: Math.floor(Math.random() * 1e6), mat: shapeOpts.floorMat }]);
     else if (p.tool === "wall" && p.points.length >= 2) addItems([{ type: "wall", kind: shapeOpts.wallKind, points: p.points, smooth: shapeOpts.smooth }]);
-    else if (p.tool === "path" && p.points.length >= 2) addItems([{ type: "path", points: p.points, width: shapeOpts.pathWidth, color: shapeOpts.pathColor, smooth: true }]);
+    else if (p.tool === "path" && p.points.length >= 2) addItems([{ type: "path", points: p.points, width: shapeOpts.pathWidth, color: shapeOpts.pathColor, smooth: true, mat: curPathMat() }]);
     draw();
   }
 
@@ -498,7 +546,9 @@ export function openForja(opts = {}) {
     path: "Pulsa los puntos de un camino o un río; doble clic o Intro para acabar.",
     prop: "Elige un objeto a la derecha y pulsa donde va. Q/W lo giran una vez colocado.",
     text: "Pulsa donde va el texto y escríbelo a la derecha.",
-    light: "Pulsa donde va la luz: una antorcha, un brasero, una ventana."
+    light: "Pulsa donde va la luz: una antorcha, un brasero, una ventana. Con «Fuego» titila en Mesa.",
+    area: "Arrastra para una zona de terreno (hierba, arena, tierra, adoquines…) sin paredes: un claro, una playa, una plaza.",
+    fx: "Arrastra para una zona de niebla, bruma o humo que se mueve. Solo se ve: no tapa la vista de nadie salvo que lo pidas al usar el plano."
   };
   function setTool(t) {
     if (preview && preview.kind === "line" && preview.tool !== t) finishLine();
@@ -537,11 +587,20 @@ export function openForja(opts = {}) {
     if (t === "wall") parts.push(field("Tipo", `<select data-o="wallKind"><option value="wall">Muro</option><option value="window" ${shapeOpts.wallKind === "window" ? "selected" : ""}>Ventana</option></select>`));
     if (t === "door") parts.push(field("Tipo", `<select data-o="doorKind">${Object.entries(DOOR_NAMES).map(([k, n]) => `<option value="${k}" ${k === shapeOpts.doorKind ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       field("Ancho (casillas)", `<select data-o="doorLen">${[1, 2, 3].map(n => `<option ${n === shapeOpts.doorLen ? "selected" : ""}>${n}</option>`).join("")}</select>`));
-    if (t === "path") parts.push(field("Ancho (casillas)", range("pathWidth", 0.2, 4, 0.1, shapeOpts.pathWidth)), field("Color", `<input type="color" data-o="pathColor" value="${shapeOpts.pathColor}">`));
-    if (t === "light") parts.push(field("Radio (casillas)", range("lightRadius", 1, 12, 0.5, shapeOpts.lightRadius)), field("Color", `<input type="color" data-o="lightColor" value="${shapeOpts.lightColor}">`));
+    if (["rect", "ellipse", "poly", "cells", "cave"].includes(t)) parts.push(field("Material del suelo", `<select data-o="floorMat">${matOptions("floor", shapeOpts.floorMat, "Como el estilo (" + matName(F.styleOf(design).floorMat) + ")")}</select>`));
+    if (t === "area") parts.push(field("Material", `<select data-o="areaMat">${matOptions("area", shapeOpts.areaMat).replace(/^<option value="">[^<]*<\/option>/, "")}</select>`),
+      field("Forma", `<select data-o="areaShape">${[["ellipse", "Óvalo"], ["rect", "Rectángulo"]].map(([k, n]) => `<option value="${k}" ${k === shapeOpts.areaShape ? "selected" : ""}>${n}</option>`).join("")}</select>`),
+      field("Borde irregular", range("rough", 0, 1, 0.05, shapeOpts.rough)));
+    if (t === "path") parts.push(field("Material", `<select data-o="pathMat">${matOptions("path", curPathMat(), "Color liso")}</select>`),
+      field("Ancho (casillas)", range("pathWidth", 0.2, 4, 0.1, shapeOpts.pathWidth)), field("Color (si es liso)", `<input type="color" data-o="pathColor" value="${shapeOpts.pathColor}">`));
+    if (t === "light") parts.push(field("Radio (casillas)", range("lightRadius", 1, 12, 0.5, shapeOpts.lightRadius)), field("Color", `<input type="color" data-o="lightColor" value="${shapeOpts.lightColor}">`),
+      field("Efecto", `<select data-o="lightAnim">${Object.entries(F.LIGHT_ANIMS).map(([k, n]) => `<option value="${k}" ${k === shapeOpts.lightAnim ? "selected" : ""}>${n}</option>`).join("")}</select>`));
+    if (t === "fx") parts.push(field("Qué es", `<select data-o="fxKind">${Object.entries(F.FX_AREAS).map(([k, n]) => `<option value="${k}" ${k === shapeOpts.fxKind ? "selected" : ""}>${n}</option>`).join("")}</select>`),
+      field("Forma", `<select data-o="fxShape">${[["ellipse", "Óvalo"], ["rect", "Rectángulo"]].map(([k, n]) => `<option value="${k}" ${k === shapeOpts.fxShape ? "selected" : ""}>${n}</option>`).join("")}</select>`),
+      field("Densidad", range("fxDensity", 0.1, 1, 0.05, shapeOpts.fxDensity)));
     if (t === "text") parts.push(field("Tamaño", range("textSize", 0.3, 3, 0.1, shapeOpts.textSize)));
     if (t === "prop") parts.push(propLibraryHTML());
-    if (["rect", "ellipse", "poly", "cells", "cave", "water"].includes(t)) parts.push(`<p class="fj-note">${mode === "cut" ? "Ahora recorta: quita suelo (X para sumar)." : "Ahora suma suelo (X para recortar)."}</p>`);
+    if (["rect", "ellipse", "poly", "cells", "cave", "water", "area"].includes(t)) parts.push(`<p class="fj-note">${mode === "cut" ? "Ahora recorta: quita suelo (X para sumar)." : "Ahora suma suelo (X para recortar)."}</p>`);
     parts.push(`<p class="fj-note">Capa: <b>${esc((design.layers.find(l => l.id === activeLayer) || {}).name || "")}</b> (cámbiala en «Capas»).</p>`);
     return parts.join("");
   }
@@ -568,12 +627,20 @@ export function openForja(opts = {}) {
     const num = (k, v, step = 0.5, min = -999) => `<input type="number" data-p="${k}" value="${Math.round(v * 100) / 100}" step="${step}" min="${min}">`;
     const rows = [];
     const title = it.type === "floor" ? (it.op === "cut" ? "Recorte" : { rect: "Sala", ellipse: "Círculo", poly: "Polígono", cells: "Casillas", cave: "Cueva" }[it.shape])
-      : { water: "Agua", wall: it.kind === "window" ? "Ventana" : "Muro suelto", door: DOOR_NAMES[it.kind], prop: (PROPS[it.kind] || {}).name || "Objeto", text: "Texto", light: "Luz", path: "Camino" }[it.type];
-    if ((it.type === "floor" || it.type === "water") && (it.shape === "rect" || it.shape === "ellipse")) {
+      : { water: "Agua", area: "Terreno", fx: F.FX_AREAS[it.kind], wall: it.kind === "window" ? "Ventana" : "Muro suelto", door: DOOR_NAMES[it.kind], prop: (PROPS[it.kind] || {}).name || "Objeto", text: "Texto", light: "Luz", path: it.mat === "river" ? "Río" : "Camino" }[it.type];
+    if ((it.type === "floor" || it.type === "water" || it.type === "area" || it.type === "fx") && (it.shape === "rect" || it.shape === "ellipse")) {
       rows.push(`<div class="fj-grid4">${P("X", num("x", it.x))}${P("Y", num("y", it.y))}${P("Ancho", num("w", it.w, 0.5, 0.2))}${P("Alto", num("h", it.h, 0.5, 0.2))}</div>`);
       if (it.shape === "rect") rows.push(P("Esquinas redondeadas", `<input type="range" data-p="r" min="0" max="${Math.min(it.w, it.h) / 2}" step="0.25" value="${it.r}">`));
     }
-    if (it.type === "floor" || it.type === "water") {
+    if (it.type === "floor" && it.op !== "cut") rows.push(P("Material", `<select data-p="mat">${matOptions("floor", it.mat, "Como el estilo (" + matName(F.styleOf(design).floorMat) + ")")}</select>`));
+    if (it.type === "area") rows.push(P("Material", `<select data-p="mat">${matOptions("area", it.mat).replace(/^<option value="">[^<]*<\/option>/, "")}</select>`),
+      P("Efecto", `<select data-p="op"><option value="add">Pone terreno</option><option value="cut" ${it.op === "cut" ? "selected" : ""}>Lo quita</option></select>`));
+    if (it.type === "fx") rows.push(P("Qué es", `<select data-p="kind">${Object.entries(F.FX_AREAS).map(([k, n]) => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${n}</option>`).join("")}</select>`),
+      P("Forma", `<select data-p="shape"><option value="ellipse">Óvalo</option><option value="rect" ${it.shape === "rect" ? "selected" : ""}>Rectángulo</option></select>`),
+      P("Densidad", `<input type="range" data-p="density" min="0.05" max="1" step="0.05" value="${it.density}">`),
+      P("Velocidad", `<input type="range" data-p="speed" min="0" max="4" step="0.1" value="${it.speed}">`),
+      P("Color", `<input type="color" data-p="color" value="${it.color || (it.kind === "smoke" ? "#6f6a66" : it.kind === "mist" ? "#c9d6e3" : "#dfe4ea")}">`));
+    if (it.type === "floor" || it.type === "water" || it.type === "area") {
       if (it.shape !== "cells") rows.push(P("Paredes irregulares", `<input type="range" data-p="rough" min="0" max="1" step="0.05" value="${it.rough}">`));
       if (it.shape === "poly") rows.push(`<label class="check"><input type="checkbox" data-p="smooth" ${it.smooth ? "checked" : ""}> Curvas suaves</label>`);
       if (it.shape === "cave") rows.push(P("Grosor", `<input type="range" data-p="radius" min="0.4" max="5" step="0.1" value="${it.radius}">`));
@@ -582,7 +649,7 @@ export function openForja(opts = {}) {
     }
     if (it.type === "wall") rows.push(P("Tipo", `<select data-p="kind"><option value="wall">Muro</option><option value="window" ${it.kind === "window" ? "selected" : ""}>Ventana</option></select>`), `<label class="check"><input type="checkbox" data-p="smooth" ${it.smooth ? "checked" : ""}> Curvas suaves</label>`);
     if (it.type === "door") rows.push(P("Tipo", `<select data-p="kind">${Object.entries(DOOR_NAMES).map(([k, n]) => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${n}</option>`).join("")}</select>`));
-    if (it.type === "path") rows.push(P("Ancho", `<input type="range" data-p="width" min="0.2" max="4" step="0.1" value="${it.width}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`), `<label class="check"><input type="checkbox" data-p="dashed" ${it.dashed ? "checked" : ""}> A trazos (un sendero)</label>`);
+    if (it.type === "path") rows.push(P("Material", `<select data-p="mat">${matOptions("path", it.mat, "Color liso")}</select>`), P("Ancho", `<input type="range" data-p="width" min="0.2" max="4" step="0.1" value="${it.width}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`), `<label class="check"><input type="checkbox" data-p="dashed" ${it.dashed ? "checked" : ""}> A trazos (un sendero)</label>`);
     if (it.type === "prop") rows.push(`<div class="fj-grid4">${P("X", num("x", it.x))}${P("Y", num("y", it.y))}${P("Giro (°)", num("rot", it.rot, 15))}${P("Tamaño", num("scale", it.scale, 0.25, 0.2))}</div>`,
       P("Objeto", `<select data-p="kind">${Object.entries(PROPS).map(([k, d]) => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>`),
       P("Color", `<input type="color" data-p="color" value="${it.color || "#9a6a3c"}">`), `<button class="btn sm" data-act="nocolor">Color de serie</button>`);
@@ -592,7 +659,8 @@ export function openForja(opts = {}) {
       P("Alineación", `<select data-p="align">${[["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]].map(([k, n]) => `<option value="${k}" ${k === it.align ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       P("Color", `<input type="color" data-p="color" value="${it.color || F.styleOf(design).text}">`),
       `<label class="check"><input type="checkbox" data-p="bold" ${it.bold ? "checked" : ""}> Negrita</label><label class="check"><input type="checkbox" data-p="shadow" ${it.shadow ? "checked" : ""}> Sombra</label>`);
-    if (it.type === "light") rows.push(P("Radio", `<input type="range" data-p="radius" min="1" max="12" step="0.5" value="${it.radius}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`));
+    if (it.type === "light") rows.push(P("Radio", `<input type="range" data-p="radius" min="1" max="12" step="0.5" value="${it.radius}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`),
+      P("Efecto", `<select data-p="anim">${Object.entries(F.LIGHT_ANIMS).map(([k, n]) => `<option value="${k}" ${k === it.anim ? "selected" : ""}>${n}</option>`).join("")}</select>`));
     return `<h4 class="fj-h">${esc(title || "Pieza")}</h4>${rows.join("")}${common}`;
   }
 
@@ -616,7 +684,13 @@ export function openForja(opts = {}) {
     const color = (k, label) => field(label, `<input type="color" data-s="${k}" value="${st[k]}">`);
     return `<h4 class="fj-h">Estilo</h4>
       <div class="fj-presets">${Object.entries(F.STYLES).map(([k, s]) => `<button type="button" data-preset="${k}" aria-pressed="${design.style.preset === k}" style="--bg:${s.bg};--fl:${s.floor};--wl:${s.wall}"><i></i>${esc(s.name)}</button>`).join("")}</div>
-      <div class="fj-grid2">${color("floor", "Suelo")}${color("wall", "Paredes")}${color("bg", "Fondo")}${color("hatchColor", "Rayado")}${color("water", "Agua")}${color("gridColor", "Cuadrícula")}${color("text", "Textos")}</div>
+      <div class="fj-grid2">
+        ${field("Terreno de fondo", `<select data-s="ground">${matOptions("ground", st.ground, "Liso (color de fondo)")}</select>`)}
+        ${field("Suelo de las salas", `<select data-s="floorMat">${matOptions("floor", st.floorMat, "Liso (color del suelo)")}</select>`)}
+        ${field("Caminos nuevos", `<select data-s="pathMat">${matOptions("path", st.pathMat, "Color liso")}</select>`)}
+        ${field("El agua", `<select data-s="waterMotion">${[["still", "Quieta (lago, estanque)"], ["sea", "Mar, con marea"], ["swamp", "Pantano"]].map(([k, n]) => `<option value="${k}" ${k === st.waterMotion ? "selected" : ""}>${n}</option>`).join("")}</select>`)}
+      </div>
+      <div class="fj-grid2">${color("floor", "Suelo")}${color("wall", "Paredes")}${field("Paredes, segundo tono", `<input type="color" data-s="wallInner" value="${st.wallInner || st.wall}">`)}${color("bg", "Fondo")}${color("hatchColor", "Rayado")}${color("water", "Agua")}${color("gridColor", "Cuadrícula")}${color("text", "Textos")}</div>
       ${field("Grosor de las paredes", `<input type="range" data-s="wallWidth" min="0.05" max="0.4" step="0.01" value="${st.wallWidth}">`)}
       <label class="check"><input type="checkbox" data-s="hatch" ${st.hatch ? "checked" : ""}> Rayado de roca alrededor</label>
       ${field("Ancho del rayado", `<input type="range" data-s="hatchWidth" min="0.3" max="2.5" step="0.1" value="${st.hatchWidth}">`)}
@@ -777,12 +851,8 @@ export function openForja(opts = {}) {
     if (what === "zoomOut") { view.zoom = clamp(view.zoom / 1.25, 0.3, 12); return draw(); }
     if (what === "fit") return fit();
     if (what === "generate") return openGenerator();
-    if (what === "new") {
-      if (hasContent() && !(await confirmBox("¿Empezar un plano en blanco? Lo de ahora se puede recuperar con Deshacer."))) return;
-      const next = F.newDesign({ cols: design.cols, rows: design.rows, preset: design.style.preset });
-      activeLayer = next.layers[0].id; sel = [];
-      return commit(next);
-    }
+    if (what === "new") return openScenes();
+    if (what === "anim") { animate = !animate; paintAnimBtn(); return draw(); }
     if (what === "open") return file.click();
     if (what === "save") return saveProject();
     if (what === "png") return exportPNG();
@@ -793,7 +863,101 @@ export function openForja(opts = {}) {
   const hasContent = () => design.layers.some(l => l.items.length);
 
   function fit() { view = { zoom: 1, x: 0, y: 0 }; draw(); }
+  function paintAnimBtn() {
+    const b = root.querySelector('[data-fj="anim"]');
+    b.setAttribute("aria-pressed", String(animate));
+    b.innerHTML = icon(animate ? "pause" : "play");
+    b.title = animate ? "Parar el agua, el fuego y la niebla" : "Ver el agua, el fuego y la niebla en movimiento";
+  }
+
+  /* ---------- Escenarios ----------
+     Al entrar sin plano, y con el botón «Escenario»: se elige dónde pasa la
+     escena y sale un plano de partida con su estilo, sus materiales y lo que
+     se mueve. */
+  function openScenes({ first = false } = {}) {
+    let pick = design.scene || SCENES[0].id, seed = Math.floor(Math.random() * 1e6), sized = false, last = null;
+    const sizeOf = id => { const sc = SCENES.find(x => x.id === id); return sc ? sc.size : [design.cols, design.rows]; };
+    const [c0, r0] = sizeOf(pick);
+    const body = el(`<div class="fj-scenes">
+      <div class="fj-scene-grid" role="listbox" aria-label="Escenarios">
+        ${SCENES.map(sc => `<button type="button" role="option" data-scene="${sc.id}" aria-selected="${sc.id === pick}">
+          <canvas width="160" height="104" data-scene-thumb="${sc.id}"></canvas><b>${esc(sc.name)}</b><small>${esc(sc.blurb)}</small></button>`).join("")}
+        <button type="button" role="option" data-scene="" aria-selected="false"><canvas width="160" height="104" data-scene-thumb=""></canvas><b>En blanco</b><small>Pergamino vacío, para dibujar desde cero</small></button>
+      </div>
+      <div class="fj-scene-side">
+        <canvas class="fj-scene-prev" width="460" height="300"></canvas>
+        <div class="fj-grid2">${field("Columnas", `<input type="number" name="cols" min="12" max="150" value="${c0}">`)}${field("Filas", `<input type="number" name="rows" min="10" max="150" value="${r0}">`)}</div>
+        <label class="check"><input type="checkbox" name="content" checked> Con salas, objetos y efectos de ejemplo</label>
+        <button type="button" class="btn sm" data-reseed>${icon("dice", 15)} Otra versión</button>
+        <p class="fj-note">Todo se puede cambiar después: materiales, objetos, luces y efectos. En Mesa el agua, el fuego y la niebla se mueven (solo se ve; no cambia las reglas).</p>
+      </div>
+    </div>`);
+    const v = n => body.querySelector(`[name="${n}"]`);
+    const build = (id, o) => id ? makeScene(id, o) : F.newDesign({ cols: o.cols, rows: o.rows });
+    const thumb = (cv, d) => {
+      const x = cv.getContext("2d"), ppc = Math.min(cv.width / d.cols, cv.height / d.rows);
+      x.fillStyle = "#0d0f14"; x.fillRect(0, 0, cv.width, cv.height);
+      x.save(); x.translate((cv.width - d.cols * ppc) / 2, (cv.height - d.rows * ppc) / 2);
+      renderDesign(x, d, { ppc, grid: false, live: true }); x.restore();
+      return { x, ppc, ox: (cv.width - d.cols * ppc) / 2, oy: (cv.height - d.rows * ppc) / 2 };
+    };
+    const prev = body.querySelector(".fj-scene-prev");
+    let prevView = null, prevFx = [], prevTimer = 0, base = null;
+    const show = () => {
+      const cols = clamp(Math.trunc(+v("cols").value || 28), 12, 150), rows = clamp(Math.trunc(+v("rows").value || 18), 10, 150);
+      last = build(pick, { cols, rows, seed, content: v("content").checked });
+      prevView = thumb(prev, last);
+      base = document.createElement("canvas"); base.width = prev.width; base.height = prev.height;
+      base.getContext("2d").drawImage(prev, 0, 0);
+      prevFx = F.fxOf(last);
+    };
+    /* La vista previa grande también se mueve */
+    const tick = () => {
+      if (!body.isConnected) return;
+      if (base && prevView && prevFx.length && animate) {
+        const x = prevView.x;
+        x.drawImage(base, 0, 0);
+        x.save(); x.translate(prevView.ox, prevView.oy); x.scale(prevView.ppc, prevView.ppc);
+        x.beginPath(); x.rect(0, 0, last.cols, last.rows); x.clip();
+        drawFx(x, prevFx, performance.now() / 1000, prevView.ppc); x.restore();
+      }
+      prevTimer = setTimeout(tick, 50);
+    };
+    body.addEventListener("click", e => {
+      const b = e.target.closest("[data-scene]");
+      if (b) {
+        pick = b.dataset.scene;
+        body.querySelectorAll("[data-scene]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+        if (!sized && pick) { const [c, r] = sizeOf(pick); v("cols").value = c; v("rows").value = r; }
+        return show();
+      }
+      if (e.target.closest("[data-reseed]")) { seed = Math.floor(Math.random() * 1e6); show(); }
+    });
+    body.addEventListener("change", e => { if (e.target.name === "cols" || e.target.name === "rows") sized = true; show(); });
+    /* Miniaturas: una por escenario, poco a poco para no trabar la ventana */
+    const thumbs = [...body.querySelectorAll("[data-scene-thumb]")];
+    const nextThumb = () => {
+      const cv = thumbs.shift();
+      if (!cv || !document.body.contains(body)) return;
+      const id = cv.dataset.sceneThumb, [c, r] = id ? sizeOf(id) : [28, 18];
+      thumb(cv, id ? makeScene(id, { cols: c, rows: r, seed: 7 }) : F.newDesign({ cols: 28, rows: 18 }));
+      setTimeout(nextThumb, 10);
+    };
+    setTimeout(() => { show(); tick(); nextThumb(); }, 30);
+    modal({ title: first ? "¿Dónde pasa la escena?" : "Elegir escenario", body, wide: true, cls: "fj-scenes-modal", onClose: () => clearTimeout(prevTimer),
+      actions: [{ label: first ? "Pergamino en blanco" : "Cancelar" },
+        { label: "Empezar con este", tone: "primary", run: async () => {
+          if (!last) return false;
+          if (!first && hasContent() && !(await confirmBox("El escenario nuevo sustituye al plano de ahora. Se puede volver atrás con Deshacer.", { okLabel: "Sustituir" }))) return;
+          activeLayer = (last.layers.find(l => l.name === "Suelo y paredes") || last.layers[0]).id; sel = [];
+          shapeOpts.pathMat = null;
+          commit(last); fit();
+          setTool(last.layers.some(l => l.items.length) ? "select" : "rect");
+        } }] });
+  }
+
   function close() {
+    clearTimeout(animTimer);
     document.removeEventListener("keydown", keys, true);
     document.removeEventListener("keyup", keys, true);
     window.removeEventListener("resize", onResize);
@@ -814,10 +978,10 @@ export function openForja(opts = {}) {
     toast("Proyecto guardado en tus descargas", "good");
   }
   /* La imagen final, a la resolución que se pida */
-  function renderPNG(ppc, grid = true) {
+  function renderPNG(ppc, grid = true, live = false) {
     const c = document.createElement("canvas");
     c.width = design.cols * ppc; c.height = design.rows * ppc;
-    renderDesign(c.getContext("2d"), design, { ppc, grid: grid ? undefined : false });
+    renderDesign(c.getContext("2d"), design, { ppc, grid: grid ? undefined : false, live });
     return c;
   }
   function exportPNG() {
@@ -836,17 +1000,23 @@ export function openForja(opts = {}) {
     const s = F.solve(design);
     if (!s.floorLoops.length && !design.layers.some(l => l.items.some(i => i.type === "wall"))) return toast("Dibuja algo de suelo primero", "bad");
     const lights = design.layers.some(l => l.items.some(i => i.type === "light"));
+    const fx = F.fxOf(design), clouds = design.layers.some(l => l.visible && l.items.some(i => i.type === "fx"));
     const body = el(`<div>
       <p class="prose small"><span>El plano pasa a ser el fondo de este mapa, con la cuadrícula ya encajada (${design.cols} × ${design.rows} casillas), y sus paredes, puertas y ventanas sustituyen a los muros que tenga.</span></p>
+      ${fx.length ? `<p class="prose small"><span>El agua, el fuego, la niebla y el humo del plano se animan en Mesa, por encima del plano y por debajo de la niebla de guerra. Es solo para la vista: no cambia lo que ve cada ficha. Se puede apagar en los ajustes del mapa.</span></p>` : ""}
       ${lights ? `<label class="check"><input type="checkbox" id="useLights"> Que las luces del plano alumbren en Mesa (casillas de luz fija)</label>` : ""}
+      ${clouds ? `<label class="check"><input type="checkbox" id="useFog"> Que la niebla y el humo además estorben la vista (casillas de niebla)</label>` : ""}
     </div>`);
     modal({ title: "Usar en este mapa", body, actions: [{ label: "Cancelar" }, { label: "Usar el plano", tone: "primary", run: host => {
       const withLights = !!(host.querySelector("#useLights") && host.querySelector("#useLights").checked);
+      const withFog = !!(host.querySelector("#useFog") && host.querySelector("#useFog").checked);
       const ppc = Math.max(24, Math.min(70, Math.floor(4096 / Math.max(design.cols, design.rows))));
-      const c = renderPNG(ppc, true);
+      const c = renderPNG(ppc, true, true);
       c.toBlob(async blob => {
         try {
-          await opts.onUse(design, { blob, ppc, width: c.width, height: c.height, ...F.toMesa(design, { lights: withLights }) });
+          const mesa = F.toMesa(design, { lights: withLights });
+          if (withFog) Object.assign(mesa.cells, F.fxCells(design));
+          await opts.onUse(design, { blob, ppc, width: c.width, height: c.height, ...mesa, fx });
           try { localStorage.removeItem(DRAFT(opts.draftId)); } catch {}
           close();
         } catch (err) { toast(err.message || "No se pudo usar el plano", "bad"); }
@@ -905,8 +1075,8 @@ export function openForja(opts = {}) {
   function showHelp() {
     const K = k => k.split("+").map(x => `<kbd>${x}</kbd>`).join("+");
     const rows = [["V", "Elegir y mover"], ["H", "Mover la vista (o mantener Espacio)"], ["R", "Sala"], ["E", "Círculo u óvalo"], ["P", "Polígono"],
-      ["B", "Pincel de casillas"], ["C", "Cueva"], ["A", "Agua"], ["L", "Muro suelto"], ["D", "Puerta"], ["K", "Camino"], ["O", "Objeto"],
-      ["T", "Texto"], ["I", "Luz"], ["X", "Sumar o recortar suelo"], ["Ctrl+Z", "Deshacer"], ["Ctrl+Y", "Rehacer"], ["Ctrl+C", "Copiar"], ["Ctrl+V", "Pegar"],
+      ["B", "Pincel de casillas"], ["C", "Cueva"], ["A", "Agua"], ["G", "Terreno (hierba, arena, adoquines…)"], ["L", "Muro suelto"], ["D", "Puerta"], ["K", "Camino o río"], ["O", "Objeto"],
+      ["T", "Texto"], ["I", "Luz"], ["F", "Niebla, bruma o humo"], ["X", "Sumar o recortar suelo"], ["Ctrl+Z", "Deshacer"], ["Ctrl+Y", "Rehacer"], ["Ctrl+C", "Copiar"], ["Ctrl+V", "Pegar"],
       ["Ctrl+D", "Duplicar"], ["Supr", "Borrar lo elegido"], ["Ctrl+S", "Guardar el proyecto"], ["Flechas", "Mover lo elegido"],
       ["Q", "Girar a la izquierda (con Mayús, de 15 en 15)"], ["W", "Girar a la derecha (con Mayús, de 15 en 15)"],
       ["Mayús", "Al dibujar: cuadrado o círculo perfecto"], ["Alt", "Sin ajustar a la cuadrícula"], ["Rueda", "Acercar y alejar"]];
@@ -915,7 +1085,11 @@ export function openForja(opts = {}) {
 
   setTool(design.layers.some(l => l.items.length) ? "select" : "rect");
   setMode("add");
+  paintAnimBtn();
+  animLoop();
   requestAnimationFrame(() => { fit(); });
+  /* Sin plano guardado ni borrador: primero, elegir el escenario */
+  if (!saved && !opts.noScenes) setTimeout(() => openScenes({ first: true }), 60);
   /* Para las pruebas */
   root.__forja = { get design() { return design; }, setTool, commit, undo: doUndo, redo: doRedo, get sel() { return sel; } };
   return root;

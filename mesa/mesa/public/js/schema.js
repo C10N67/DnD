@@ -2,6 +2,7 @@
    puede haber nada que dependa del DOM. */
 
 import { CATALOG, CATALOG_BY_ID, isStockAvatar } from "./catalog.js";
+import { normalizeFx } from "./mapfx.js";
 
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -611,7 +612,11 @@ const MAP_DEFAULTS = {
      cueva, un edificio girado). Puntos en casillas, con decimales, y el mismo
      tipo que un borde: muro, puerta, puerta abierta o ventana. Se comportan
      igual que los muros de la cuadrícula. */
-  walls: []
+  walls: [],
+  /* Lo que se mueve en el plano (agua, marea, fuego, niebla, humo), sacado
+     de la forja. Solo se ve: no cuenta para la vista ni para moverse. */
+  fx: [],
+  animate: true         // el DM puede pararlo para todos
 };
 export function normalizeMap(raw = {}) {
   const m = { ...MAP_DEFAULTS, ...raw };
@@ -627,6 +632,8 @@ export function normalizeMap(raw = {}) {
   m.lockRatio = m.lockRatio !== false;
   m.imgGrid = normalizeImgGrid(m.imgGrid);
   m.walls = Array.isArray(m.walls) ? m.walls.map(normalizeWall).filter(w => w.points.length > 1).slice(0, MAX_WALLS) : [];
+  m.fx = normalizeFx(m.fx);
+  m.animate = m.animate !== false;
   m.grid = m.grid !== false;
   m.remember = m.remember !== false;
   m.camera = m.camera === "follow" ? "follow" : "full";
