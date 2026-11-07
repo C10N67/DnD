@@ -18,6 +18,9 @@ import * as F from "./forja-core.js";
 import { renderDesign, drawProp, drawDoor, itemOutline, PROPS, PROP_GROUPS } from "./forja-draw.js";
 import { SCENES, makeScene } from "./forja-scenes.js";
 import { drawFx } from "./mapfx.js";
+import { getAtmos } from "./atmos.js";
+import { TIMES, WEATHERS, SEAS, normalizeAtmos, isPlain } from "./atmos-core.js";
+import { loadMats } from "./forja-mats.js";
 import { reducedMotion } from "./util.js";
 
 const TOOLS = [
@@ -39,6 +42,16 @@ const DRAFT = id => "mesa.forja." + (id || "nuevo");
 const matOptions = (use, cur, def = "Como el estilo") => `<option value="">${def}</option>` +
   F.matsFor(use).map(([k, n]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${n}</option>`).join("");
 
+/* Ambientes de un toque */
+const ATMOS_PRESETS = [
+  ["Día soleado", { time: "day", weather: "clear", sea: "auto" }], ["Atardecer", { time: "dusk", weather: "clear" }],
+  ["Noche despejada", { time: "night", weather: "clear" }], ["Lluvia de día", { time: "day", weather: "rain" }],
+  ["Lluvia de noche", { time: "night", weather: "rain" }], ["Tormenta", { time: "night", weather: "storm", sea: "storm" }],
+  ["Niebla leve", { time: "day", weather: "fog" }], ["Niebla espesa", { time: "dawn", weather: "fogThick" }],
+  ["Nevada", { time: "day", weather: "snow" }], ["Ventisca", { time: "night", weather: "blizzard" }],
+  ["Incendio", { time: "night", weather: "wildfire" }], ["Volcán", { time: "dusk", weather: "volcano" }],
+  ["Mar en calma", { sea: "calm" }], ["Mar en temporal", { sea: "storm", weather: "storm" }], ["Bajo tierra", { time: "underground", weather: "clear" }]
+];
 const matName = k => ((F.MATERIALS[k] || {}).name || "liso").toLowerCase();
 
 /* opts: { design, title, onUse(design, { lights }) } */
@@ -97,6 +110,7 @@ export function openForja(opts = {}) {
         <button role="tab" data-tab="props" aria-selected="true">${icon("pencil", 15)} Pieza</button>
         <button role="tab" data-tab="layers" aria-selected="false">${icon("layers", 15)} Capas</button>
         <button role="tab" data-tab="style" aria-selected="false">${icon("palette", 15)} Estilo</button>
+        <button role="tab" data-tab="atmos" aria-selected="false">${icon("cloud", 15)} Ambiente</button>
       </nav>
       <div class="fj-panel" data-fj-panel></div>
     </aside>
@@ -158,9 +172,11 @@ export function openForja(opts = {}) {
   /* El plano pintado se guarda en un lienzo aparte mientras no cambie */
   let cache = { design: null, ppc: 0, canvas: null };
   const planImage = ppc => {
-    ppc = Math.max(12, Math.min(96, Math.round(ppc)));
+    /* A escalones (no a cada paso de la rueda): pintar el plano entero cuesta */
+    const STEPS = [12, 16, 20, 24, 30, 36, 44, 54, 66, 80, 96];
+    ppc = STEPS.find(v => v >= Math.min(96, ppc)) || 96;
     if (Math.max(design.cols, design.rows) * ppc > 7000) ppc = Math.floor(7000 / Math.max(design.cols, design.rows));
-    const live = animate && fxList().length > 0;
+    const live = (!!atmos() || animate) && fxList().length > 0;
     if (cache.design === design && cache.ppc === ppc && cache.live === live) return cache;
     const c = cache.canvas || document.createElement("canvas");
     c.width = design.cols * ppc; c.height = design.rows * ppc;
@@ -174,14 +190,19 @@ export function openForja(opts = {}) {
     if (fxMemo.design !== design) fxMemo = { design, list: F.fxOf(design) };
     return fxMemo.list;
   };
+  /* El ambiente (hora, tiempo, mar) con la tarjeta gráfica, si la hay */
+  const atmos = () => getAtmos("forja");
+  const moves = () => fxList().length > 0 || !isPlain(design.atmos);
   /* Mientras haya algo que se mueva, se repinta unas 25 veces por segundo */
-  let animTimer = 0;
+  let animTimer = 0, frozen = 7.3;
   const animLoop = () => {
     clearTimeout(animTimer);
     if (!root.isConnected) return;
-    if (animate && !document.hidden && fxList().length) draw();
+    if (animate && !document.hidden && moves()) draw();
     animTimer = setTimeout(animLoop, 40);
   };
+  /* Las fotos de los materiales: cuando lleguen, se repinta */
+  loadMats().then(() => { cache.design = null; if (root.isConnected) { draw(); paintThumbsSoon(); } });
 
   let raf = 0;
   const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
@@ -195,11 +216,16 @@ export function openForja(opts = {}) {
     const img = planImage(g.cell * dpr);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img.canvas, g.ox, g.oy, design.cols * g.cell, design.rows * g.cell);
-    if (img.live) {
+    const A = atmos(), t = animate ? performance.now() / 1000 : frozen;
+    if (A && (moves() || img.live)) {
+      A.setScene(fxList(), design.cols, design.rows);
+      A.setAtmos(design.atmos);
+      A.render(ctx, { x: g.ox, y: g.oy, cell: g.cell, cols: design.cols, rows: design.rows, vw: g.r.width, vh: g.r.height, dpr }, t);
+    } else if (img.live) {
       ctx.save();
       ctx.translate(g.ox, g.oy); ctx.scale(g.cell, g.cell);
       ctx.beginPath(); ctx.rect(0, 0, design.cols, design.rows); ctx.clip();
-      drawFx(ctx, fxList(), performance.now() / 1000, g.cell);
+      drawFx(ctx, fxList(), t, g.cell);
       ctx.restore();
     }
     ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1;
@@ -573,6 +599,7 @@ export function openForja(opts = {}) {
     const host = root.querySelector("[data-fj-panel]");
     if (tab === "layers") host.innerHTML = layersHTML();
     else if (tab === "style") host.innerHTML = styleHTML();
+    else if (tab === "atmos") host.innerHTML = atmosHTML();
     else host.innerHTML = sel.length ? itemHTML() : toolHTML();
   }
 
@@ -703,6 +730,29 @@ export function openForja(opts = {}) {
       <div class="fj-grid2">${field("Columnas", `<input type="number" data-size="cols" min="5" max="150" value="${design.cols}">`)}${field("Filas", `<input type="number" data-size="rows" min="5" max="150" value="${design.rows}">`)}</div>`;
   }
 
+  /* El ambiente: la hora, el tiempo y el mar. Se ve al momento en el plano
+     y viaja a Mesa con «Usar en este mapa» (allí el DM lo cambia en directo). */
+  function atmosHTML() {
+    const a = normalizeAtmos(design.atmos);
+    const sel = (k, list) => `<select data-a="${k}">${Object.entries(list).map(([v, n]) => `<option value="${v}" ${v === a[k] ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+    return `<h4 class="fj-h">Ambiente</h4>
+      <p class="fj-note">La hora y el tiempo de la escena: la luz, la lluvia, la niebla, el fuego y el mar. Solo se ve; no cambia las reglas. En Mesa se puede cambiar en directo.</p>
+      <div class="fj-atmos-presets">${ATMOS_PRESETS.map(([n, v], i) => `<button type="button" data-apreset="${i}">${esc(n)}</button>`).join("")}</div>
+      ${field("Hora", sel("time", TIMES))}
+      ${field("Tiempo", sel("weather", WEATHERS))}
+      ${field("El mar", sel("sea", SEAS))}
+      ${field("Intensidad", `<input type="range" data-a="intensity" min="0" max="1" step="0.05" value="${a.intensity}">`)}
+      ${field("Viento (hacia dónde sopla)", `<input type="range" data-a="wind" min="0" max="355" step="5" value="${a.wind}">`)}
+      ${atmos() ? "" : `<p class="fj-note">Este aparato no tiene WebGL: se verá una versión sencilla.</p>`}`;
+  }
+  let liveAtmos = null;
+  function setAtmos(k, v, liveOnly = false) {
+    const next = { ...design, atmos: normalizeAtmos({ ...design.atmos, [k]: v }) };
+    if (liveOnly) { if (!liveAtmos) liveAtmos = design; design = next; return draw(); }
+    const base = liveAtmos || design; liveAtmos = null; design = base;
+    commit(next, { keepSel: true });
+  }
+  const paintThumbsSoon = () => setTimeout(paintThumbs, 0);
   const paintThumbs = () => root.querySelectorAll("[data-thumb]").forEach(cv => {
     const x = cv.getContext("2d"); x.clearRect(0, 0, 44, 44);
     drawProp(x, F.normalizeItem({ type: "prop", kind: cv.dataset.thumb, x: 0.5, y: 0.5, scale: 0.9 }), 44, "#2b2116");
@@ -718,12 +768,14 @@ export function openForja(opts = {}) {
     if (t.dataset.p && sel.length && (t.type === "range" || t.type === "color" || t.type === "text" || t.tagName === "INPUT")) setProp(t, e.type);
     if (t.dataset.s && (t.type === "range" || t.type === "color")) setStyle(t.dataset.s, t.type === "range" ? +t.value : t.value, true);
     if (t.dataset.l === "opacity") setLayer(t.closest("[data-layer]").dataset.layer, { opacity: +t.value }, true);
+    if (t.dataset.a && t.type === "range") setAtmos(t.dataset.a, +t.value, true);
   });
   panel.addEventListener("change", e => {
     const t = e.target;
     if (t.dataset.o) { shapeOpts[t.dataset.o] = t.type === "checkbox" ? t.checked : (t.dataset.o === "doorLen" ? +t.value : t.value); return; }
     if (t.dataset.p && sel.length) setProp(t, "change");
     if (t.dataset.s) setStyle(t.dataset.s, t.type === "checkbox" ? t.checked : t.type === "range" ? +t.value : t.value);
+    if (t.dataset.a) setAtmos(t.dataset.a, t.type === "range" ? +t.value : t.value);
     if (t.dataset.l === "name") setLayer(t.closest("[data-layer]").dataset.layer, { name: t.value.trim() || "Capa" });
     if (t.dataset.l === "opacity") setLayer(t.closest("[data-layer]").dataset.layer, { opacity: +t.value });
     if (t.dataset.size) {
@@ -775,6 +827,7 @@ export function openForja(opts = {}) {
     if (!b) return;
     if (b.dataset.prop) { shapeOpts.prop = b.dataset.prop; panel.querySelectorAll("[data-prop]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); return; }
     if (b.dataset.preset) return commit({ ...design, style: { preset: b.dataset.preset, custom: {} } });
+    if (b.dataset.apreset) return commit({ ...design, atmos: normalizeAtmos({ ...design.atmos, ...ATMOS_PRESETS[+b.dataset.apreset][1] }) }, { keepSel: true });
     if (b.hasAttribute("data-s-reset")) return commit({ ...design, style: { ...design.style, custom: {} } });
     if (b.hasAttribute("data-l-add")) {
       const l = { id: F.uidF(), name: "Capa " + (design.layers.length + 1), visible: true, locked: false, opacity: 1, items: [] };
@@ -903,6 +956,7 @@ export function openForja(opts = {}) {
     };
     const prev = body.querySelector(".fj-scene-prev");
     let prevView = null, prevFx = [], prevTimer = 0, base = null;
+    const PA = getAtmos("escenas");
     const show = () => {
       const cols = clamp(Math.trunc(+v("cols").value || 28), 12, 150), rows = clamp(Math.trunc(+v("rows").value || 18), 10, 150);
       last = build(pick, { cols, rows, seed, content: v("content").checked });
@@ -914,12 +968,17 @@ export function openForja(opts = {}) {
     /* La vista previa grande también se mueve */
     const tick = () => {
       if (!body.isConnected) return;
-      if (base && prevView && prevFx.length && animate) {
-        const x = prevView.x;
+      if (base && prevView && (prevFx.length || !isPlain(last.atmos))) {
+        const x = prevView.x, tt = animate ? performance.now() / 1000 : 7.3;
         x.drawImage(base, 0, 0);
-        x.save(); x.translate(prevView.ox, prevView.oy); x.scale(prevView.ppc, prevView.ppc);
-        x.beginPath(); x.rect(0, 0, last.cols, last.rows); x.clip();
-        drawFx(x, prevFx, performance.now() / 1000, prevView.ppc); x.restore();
+        if (PA) {
+          PA.setScene(prevFx, last.cols, last.rows); PA.setAtmos(last.atmos);
+          PA.render(x, { x: prevView.ox, y: prevView.oy, cell: prevView.ppc, cols: last.cols, rows: last.rows, vw: prev.width, vh: prev.height, dpr: 1 }, tt);
+        } else {
+          x.save(); x.translate(prevView.ox, prevView.oy); x.scale(prevView.ppc, prevView.ppc);
+          x.beginPath(); x.rect(0, 0, last.cols, last.rows); x.clip();
+          drawFx(x, prevFx, tt, prevView.ppc); x.restore();
+        }
       }
       prevTimer = setTimeout(tick, 50);
     };
@@ -943,7 +1002,7 @@ export function openForja(opts = {}) {
       thumb(cv, id ? makeScene(id, { cols: c, rows: r, seed: 7 }) : F.newDesign({ cols: 28, rows: 18 }));
       setTimeout(nextThumb, 10);
     };
-    setTimeout(() => { show(); tick(); nextThumb(); }, 30);
+    loadMats().then(() => setTimeout(() => { show(); tick(); nextThumb(); }, 10));
     modal({ title: first ? "¿Dónde pasa la escena?" : "Elegir escenario", body, wide: true, cls: "fj-scenes-modal", onClose: () => clearTimeout(prevTimer),
       actions: [{ label: first ? "Pergamino en blanco" : "Cancelar" },
         { label: "Empezar con este", tone: "primary", run: async () => {
@@ -1016,7 +1075,7 @@ export function openForja(opts = {}) {
         try {
           const mesa = F.toMesa(design, { lights: withLights });
           if (withFog) Object.assign(mesa.cells, F.fxCells(design));
-          await opts.onUse(design, { blob, ppc, width: c.width, height: c.height, ...mesa, fx });
+          await opts.onUse(design, { blob, ppc, width: c.width, height: c.height, ...mesa, fx, atmos: normalizeAtmos(design.atmos) });
           try { localStorage.removeItem(DRAFT(opts.draftId)); } catch {}
           close();
         } catch (err) { toast(err.message || "No se pudo usar el plano", "bad"); }

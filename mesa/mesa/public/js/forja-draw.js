@@ -6,11 +6,16 @@
    textos. Todo con Canvas 2D y formas dibujadas aquí: sin imágenes. */
 
 import { solve, styleOf, rng, smoothPath, polyOf, itemLoops, fxOf, floorAt } from "./forja-core.js";
-import { matPattern, hasMat } from "./forja-mats.js";
+import { matPattern, hasMat, propPattern, photoOf } from "./forja-mats.js";
+import { drawNature, NATURE } from "./forja-nature.js";
 import { drawFx, offsetLine } from "./mapfx.js";
 
 /* ---------- Objetos: cada uno se dibuja en una casilla de -0.5 a 0.5 ---------- */
 const P = (ctx, f) => { ctx.beginPath(); f(); };
+/* Madera y piedra de verdad para los objetos (si las fotos han cargado y el
+   objeto no tiene un color elegido a mano) */
+const WOOD = (ctx, c, d) => c || propPattern(ctx, "planks", 0.9) || d;
+const STONE = (ctx, c, d) => c || propPattern(ctx, "flagstone", 1.2) || d;
 /* Un color más claro (k > 0) o más oscuro (k < 0) */
 function shadeHex(hex, k) {
   const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
@@ -20,28 +25,28 @@ function outline(ctx, ink, w = 0.05) { ctx.lineWidth = w; ctx.strokeStyle = ink;
 
 export const PROPS = {
   barrel: { name: "Barril", draw(ctx, ink, c) {
-    P(ctx, () => ctx.arc(0, 0, 0.36, 0, Math.PI * 2)); ctx.fillStyle = c || "#9a6a3c"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.arc(0, 0, 0.36, 0, Math.PI * 2)); ctx.fillStyle = WOOD(ctx, c, "#9a6a3c"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => ctx.arc(0, 0, 0.24, 0, Math.PI * 2)); outline(ctx, ink, 0.03);
     P(ctx, () => { ctx.moveTo(-0.08, -0.08); ctx.lineTo(0.08, 0.08); }); outline(ctx, ink, 0.03);
   } },
   crate: { name: "Caja", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.36, -0.36, 0.72, 0.72)); ctx.fillStyle = c || "#b48850"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.36, -0.36, 0.72, 0.72)); ctx.fillStyle = WOOD(ctx, c, "#b48850"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { ctx.moveTo(-0.36, -0.36); ctx.lineTo(0.36, 0.36); ctx.moveTo(0.36, -0.36); ctx.lineTo(-0.36, 0.36); }); outline(ctx, ink, 0.03);
   } },
   chest: { name: "Cofre", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.38, -0.24, 0.76, 0.48)); ctx.fillStyle = c || "#8a5a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.38, -0.24, 0.76, 0.48)); ctx.fillStyle = WOOD(ctx, c, "#8a5a2b"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { ctx.moveTo(-0.38, -0.06); ctx.lineTo(0.38, -0.06); }); outline(ctx, ink, 0.03);
     P(ctx, () => ctx.rect(-0.06, -0.12, 0.12, 0.14)); ctx.fillStyle = "#e0bd76"; ctx.fill(); outline(ctx, ink, 0.025);
   } },
   table: { name: "Mesa", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.45, -0.3, 0.9, 0.6)); ctx.fillStyle = c || "#a77b4c"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.45, -0.3, 0.9, 0.6)); ctx.fillStyle = WOOD(ctx, c, "#a77b4c"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { ctx.moveTo(-0.45, 0); ctx.lineTo(0.45, 0); }); outline(ctx, ink, 0.02);
   } },
   roundTable: { name: "Mesa redonda", draw(ctx, ink, c) {
-    P(ctx, () => ctx.arc(0, 0, 0.42, 0, Math.PI * 2)); ctx.fillStyle = c || "#a77b4c"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.arc(0, 0, 0.42, 0, Math.PI * 2)); ctx.fillStyle = WOOD(ctx, c, "#a77b4c"); ctx.fill(); outline(ctx, ink);
   } },
   chair: { name: "Silla", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.2, -0.2, 0.4, 0.4)); ctx.fillStyle = c || "#8a6a45"; ctx.fill(); outline(ctx, ink, 0.04);
+    P(ctx, () => ctx.rect(-0.2, -0.2, 0.4, 0.4)); ctx.fillStyle = WOOD(ctx, c, "#8a6a45"); ctx.fill(); outline(ctx, ink, 0.04);
     P(ctx, () => ctx.rect(-0.2, -0.28, 0.4, 0.1)); ctx.fill(); outline(ctx, ink, 0.04);
   } },
   bed: { name: "Cama", draw(ctx, ink, c) {
@@ -50,28 +55,28 @@ export const PROPS = {
     P(ctx, () => ctx.rect(-0.22, -0.4, 0.44, 0.18)); ctx.fillStyle = "#ffffff"; ctx.fill(); outline(ctx, ink, 0.025);
   } },
   bookshelf: { name: "Estantería", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.46, -0.18, 0.92, 0.36)); ctx.fillStyle = c || "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.46, -0.18, 0.92, 0.36)); ctx.fillStyle = WOOD(ctx, c, "#6b4a2b"); ctx.fill(); outline(ctx, ink);
     const cols = ["#7a3b3b", "#3b5a7a", "#4a6a3b", "#8a6a2b", "#5b3b7a"];
     for (let i = 0; i < 9; i++) { P(ctx, () => ctx.rect(-0.42 + i * 0.094, -0.12, 0.07, 0.24)); ctx.fillStyle = cols[i % 5]; ctx.fill(); }
   } },
   statue: { name: "Estatua", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.38, -0.38, 0.76, 0.76)); ctx.fillStyle = "#b9b4aa"; ctx.fill(); outline(ctx, ink);
-    P(ctx, () => ctx.arc(0, -0.05, 0.16, 0, Math.PI * 2)); ctx.fillStyle = c || "#d8d3c8"; ctx.fill(); outline(ctx, ink, 0.03);
+    P(ctx, () => ctx.rect(-0.38, -0.38, 0.76, 0.76)); ctx.fillStyle = STONE(ctx, "", "#b9b4aa"); ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.arc(0, -0.05, 0.16, 0, Math.PI * 2)); ctx.fillStyle = STONE(ctx, c, "#d8d3c8"); ctx.fill(); outline(ctx, ink, 0.03);
     P(ctx, () => ctx.ellipse(0, 0.16, 0.24, 0.12, 0, 0, Math.PI * 2)); ctx.fill(); outline(ctx, ink, 0.03);
   } },
   pillar: { name: "Columna", draw(ctx, ink, c) {
-    P(ctx, () => ctx.arc(0, 0, 0.34, 0, Math.PI * 2)); ctx.fillStyle = c || "#c8c2b4"; ctx.fill(); outline(ctx, ink, 0.06);
+    P(ctx, () => ctx.arc(0, 0, 0.34, 0, Math.PI * 2)); ctx.fillStyle = STONE(ctx, c, "#c8c2b4"); ctx.fill(); outline(ctx, ink, 0.06);
     P(ctx, () => ctx.arc(0, 0, 0.22, 0, Math.PI * 2)); outline(ctx, ink, 0.025);
   } },
   squarePillar: { name: "Pilar cuadrado", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.36, -0.36, 0.72, 0.72)); ctx.fillStyle = c || "#3b3833"; ctx.fill(); outline(ctx, ink, 0.06);
+    P(ctx, () => ctx.rect(-0.36, -0.36, 0.72, 0.72)); ctx.fillStyle = STONE(ctx, c, "#3b3833"); ctx.fill(); outline(ctx, ink, 0.06);
   } },
   altar: { name: "Altar", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.44, -0.26, 0.88, 0.52)); ctx.fillStyle = c || "#d8d0bd"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.44, -0.26, 0.88, 0.52)); ctx.fillStyle = STONE(ctx, c, "#d8d0bd"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { ctx.moveTo(0, -0.18); ctx.lineTo(0, 0.18); ctx.moveTo(-0.12, -0.04); ctx.lineTo(0.12, -0.04); }); outline(ctx, ink, 0.04);
   } },
   well: { name: "Pozo", draw(ctx, ink, c) {
-    P(ctx, () => ctx.arc(0, 0, 0.44, 0, Math.PI * 2)); ctx.fillStyle = c || "#9a9488"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.arc(0, 0, 0.44, 0, Math.PI * 2)); ctx.fillStyle = STONE(ctx, c, "#9a9488"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => ctx.arc(0, 0, 0.28, 0, Math.PI * 2)); ctx.fillStyle = "#1d2a33"; ctx.fill(); outline(ctx, ink, 0.03);
   } },
   fountain: { name: "Fuente", draw(ctx, ink, c) {
@@ -112,7 +117,7 @@ export const PROPS = {
     outline(ctx, ink, 0.05);
   } },
   trapdoor: { name: "Trampilla", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.38, -0.38, 0.76, 0.76)); ctx.fillStyle = c || "#8a6a45"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.38, -0.38, 0.76, 0.76)); ctx.fillStyle = WOOD(ctx, c, "#8a6a45"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { for (let i = -2; i <= 2; i++) { ctx.moveTo(i * 0.15, -0.38); ctx.lineTo(i * 0.15, 0.38); } }); outline(ctx, ink, 0.02);
     P(ctx, () => ctx.arc(0.22, 0, 0.05, 0, Math.PI * 2)); ctx.fillStyle = ink; ctx.fill();
   } },
@@ -122,10 +127,10 @@ export const PROPS = {
   } },
   coffin: { name: "Ataúd", draw(ctx, ink, c) {
     P(ctx, () => { ctx.moveTo(-0.12, -0.46); ctx.lineTo(0.12, -0.46); ctx.lineTo(0.24, -0.2); ctx.lineTo(0.16, 0.46); ctx.lineTo(-0.16, 0.46); ctx.lineTo(-0.24, -0.2); ctx.closePath(); });
-    ctx.fillStyle = c || "#4a3322"; ctx.fill(); outline(ctx, ink);
+    ctx.fillStyle = WOOD(ctx, c, "#4a3322"); ctx.fill(); outline(ctx, ink);
   } },
   sarcophagus: { name: "Sarcófago", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.28, -0.46, 0.56, 0.92)); ctx.fillStyle = c || "#b9b4aa"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.28, -0.46, 0.56, 0.92)); ctx.fillStyle = STONE(ctx, c, "#b9b4aa"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => ctx.rect(-0.18, -0.36, 0.36, 0.72)); outline(ctx, ink, 0.025);
   } },
   throne: { name: "Trono", draw(ctx, ink, c) {
@@ -190,7 +195,7 @@ export const PROPS = {
     P(ctx, () => { for (let i = -3; i <= 3; i++) { ctx.moveTo(i * 0.1, -0.4); ctx.lineTo(i * 0.1, 0.4); } }); outline(ctx, ink, 0.025);
   } },
   weaponRack: { name: "Armero", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.46, -0.1, 0.92, 0.2)); ctx.fillStyle = c || "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.46, -0.1, 0.92, 0.2)); ctx.fillStyle = WOOD(ctx, c, "#6b4a2b"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { for (let i = -2; i <= 2; i++) { ctx.moveTo(i * 0.18, -0.3); ctx.lineTo(i * 0.18, 0.3); } }); outline(ctx, "#9aa0a8", 0.04);
   } },
   banner: { name: "Estandarte", draw(ctx, ink, c) {
@@ -203,26 +208,26 @@ export const PROPS = {
   } },
   boat: { name: "Barca", draw(ctx, ink, c) {
     P(ctx, () => { ctx.moveTo(0, -0.48); ctx.quadraticCurveTo(0.3, -0.1, 0.18, 0.46); ctx.lineTo(-0.18, 0.46); ctx.quadraticCurveTo(-0.3, -0.1, 0, -0.48); });
-    ctx.fillStyle = c || "#8a5a2b"; ctx.fill(); outline(ctx, ink);
+    ctx.fillStyle = WOOD(ctx, c, "#8a5a2b"); ctx.fill(); outline(ctx, ink);
   } },
   grave: { name: "Tumba", draw(ctx, ink, c) {
     P(ctx, () => { ctx.moveTo(-0.24, 0.4); ctx.lineTo(-0.24, -0.2); ctx.arc(0, -0.2, 0.24, Math.PI, 0); ctx.lineTo(0.24, 0.4); ctx.closePath(); });
-    ctx.fillStyle = c || "#b9b4aa"; ctx.fill(); outline(ctx, ink);
+    ctx.fillStyle = STONE(ctx, c, "#b9b4aa"); ctx.fill(); outline(ctx, ink);
   } },
   fireplace: { name: "Chimenea", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.48, -0.3, 0.96, 0.6)); ctx.fillStyle = c || "#6f6a62"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.48, -0.3, 0.96, 0.6)); ctx.fillStyle = STONE(ctx, c, "#6f6a62"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => ctx.rect(-0.3, -0.12, 0.6, 0.42)); ctx.fillStyle = "#1c1612"; ctx.fill(); outline(ctx, ink, 0.03);
     for (let i = -1; i <= 1; i++) { P(ctx, () => ctx.rect(-0.46 + (i + 1) * 0.31, -0.3, 0.3, 0.1)); outline(ctx, ink, 0.02); }
     P(ctx, () => { ctx.moveTo(-0.16, 0.24); ctx.quadraticCurveTo(-0.1, 0.02, 0, -0.04); ctx.quadraticCurveTo(0.1, 0.02, 0.16, 0.24); ctx.closePath(); }); ctx.fillStyle = "#f08a2b"; ctx.fill();
   } },
   counter: { name: "Barra", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.5, -0.22, 1, 0.44)); ctx.fillStyle = c || "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.5, -0.22, 1, 0.44)); ctx.fillStyle = WOOD(ctx, c, "#6b4a2b"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => { ctx.moveTo(-0.5, -0.08); ctx.lineTo(0.5, -0.08); }); outline(ctx, ink, 0.02);
     for (const x of [-0.3, 0.05, 0.32]) { P(ctx, () => ctx.arc(x, 0.06, 0.06, 0, Math.PI * 2)); ctx.fillStyle = "#d8c08a"; ctx.fill(); outline(ctx, ink, 0.02); }
   } },
   cannon: { name: "Cañón", draw(ctx, ink, c) {
     P(ctx, () => ctx.rect(-0.3, -0.24, 0.42, 0.48)); ctx.fillStyle = "#6b4a2b"; ctx.fill(); outline(ctx, ink);
-    P(ctx, () => { ctx.moveTo(-0.22, -0.12); ctx.lineTo(0.48, -0.08); ctx.lineTo(0.48, 0.08); ctx.lineTo(-0.22, 0.12); ctx.closePath(); }); ctx.fillStyle = c || "#2f3236"; ctx.fill(); outline(ctx, ink, 0.03);
+    P(ctx, () => { ctx.moveTo(-0.22, -0.12); ctx.lineTo(0.48, -0.08); ctx.lineTo(0.48, 0.08); ctx.lineTo(-0.22, 0.12); ctx.closePath(); }); ctx.fillStyle = WOOD(ctx, c, "#2f3236"); ctx.fill(); outline(ctx, ink, 0.03);
   } },
   helm: { name: "Timón", draw(ctx, ink, c) {
     P(ctx, () => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 0.44, Math.sin(a) * 0.44); } }); outline(ctx, c || "#6b4a2b", 0.07);
@@ -231,7 +236,7 @@ export const PROPS = {
   } },
   mast: { name: "Mástil", draw(ctx, ink, c) {
     P(ctx, () => { ctx.moveTo(-0.5, 0); ctx.lineTo(0.5, 0); }); outline(ctx, "#5a3b22", 0.1);
-    P(ctx, () => ctx.arc(0, 0, 0.2, 0, Math.PI * 2)); ctx.fillStyle = c || "#8a5a32"; ctx.fill(); outline(ctx, ink, 0.04);
+    P(ctx, () => ctx.arc(0, 0, 0.2, 0, Math.PI * 2)); ctx.fillStyle = WOOD(ctx, c, "#8a5a32"); ctx.fill(); outline(ctx, ink, 0.04);
     P(ctx, () => ctx.arc(0, 0, 0.1, 0, Math.PI * 2)); outline(ctx, ink, 0.02);
   } },
   palm: { name: "Palmera", draw(ctx, ink, c) {
@@ -253,7 +258,7 @@ export const PROPS = {
     for (let i = 0; i < 9; i++) { const x = (R() - 0.5) * 0.7, y = (R() - 0.5) * 0.7; P(ctx, () => ctx.arc(x, y, 0.06, 0, Math.PI * 2)); ctx.fillStyle = c || ["#f2e27a", "#e86a8a", "#ffffff", "#b07ae8"][i % 4]; ctx.fill(); }
   } },
   log: { name: "Tronco caído", draw(ctx, ink, c) {
-    P(ctx, () => ctx.rect(-0.46, -0.13, 0.92, 0.26)); ctx.fillStyle = c || "#6b4a2b"; ctx.fill(); outline(ctx, ink);
+    P(ctx, () => ctx.rect(-0.46, -0.13, 0.92, 0.26)); ctx.fillStyle = WOOD(ctx, c, "#6b4a2b"); ctx.fill(); outline(ctx, ink);
     P(ctx, () => ctx.ellipse(0.46, 0, 0.05, 0.13, 0, 0, Math.PI * 2)); ctx.fillStyle = "#c79a5e"; ctx.fill(); outline(ctx, ink, 0.02);
   } },
   stalagmite: { name: "Estalagmita", draw(ctx, ink, c) {
@@ -279,14 +284,19 @@ export const PROP_GROUPS = [
   ["Marcas", ["x"]]
 ];
 
+/* Lo que va pegado al suelo no echa sombra */
+const FLAT = new Set(["rug", "web", "x", "flowers", "trapdoor", "pit", "stairsDown", "stairsUp", "spiralStairs", "reeds"]);
 export function drawProp(ctx, it, ppc, ink) {
   const def = PROPS[it.kind];
   if (!def) return;
   ctx.save();
   ctx.translate(it.x * ppc, it.y * ppc);
-  ctx.rotate((it.rot || 0) * Math.PI / 180);
+  /* Árboles, arbustos y rocas no se giran: el sol les da siempre por el mismo lado */
+  const natural = !!NATURE[it.kind];
+  if (!natural) ctx.rotate((it.rot || 0) * Math.PI / 180);
   if (it.flip) ctx.scale(-1, 1);
   ctx.scale(ppc * it.scale, ppc * it.scale);
+  if (natural && drawNature(ctx, it.kind, it.color, hashId(it.id) + Math.round(it.rot || 0), ppc * it.scale)) { ctx.restore(); return; }
   ctx.lineJoin = "round"; ctx.lineCap = "round";
   def.draw(ctx, ink, it.color, hashId(it.id));
   ctx.restore();
@@ -359,7 +369,8 @@ export function renderDesign(ctx, design, opts = {}) {
   const W = design.cols * ppc, H = design.rows * ppc;
   const s = solve(design);
   const floorP = loopsPath(s.floorLoops, ppc);
-  const floorFill = hasMat(st.floorMat) ? matPattern(ctx, st.floorMat, ppc) : st.floor;
+  const seed = (design.cols * 31 + design.rows * 7) % 997;
+  const floorFill = hasMat(st.floorMat) ? matPattern(ctx, st.floorMat, ppc, W, H, seed) : st.floor;
 
   const items = [];
   for (const layer of design.layers) {
@@ -371,19 +382,15 @@ export function renderDesign(ctx, design, opts = {}) {
   /* El terreno de fondo: liso, un material o el mar */
   ctx.fillStyle = st.bg; ctx.fillRect(0, 0, W, H);
   if (st.ground === "water") drawWater(ctx, [[[0, 0], [design.cols, 0], [design.cols, design.rows], [0, design.rows]]], ppc, st, false);
-  else if (hasMat(st.ground)) { ctx.fillStyle = matPattern(ctx, st.ground, ppc); ctx.fillRect(0, 0, W, H); }
+  else if (hasMat(st.ground)) { ctx.fillStyle = matPattern(ctx, st.ground, ppc, W, H, seed + 1); ctx.fillRect(0, 0, W, H); }
 
   /* Terreno: zonas de hierba, arena, tierra… sin paredes */
   for (const [layer, it] of items) {
     if (it.type !== "area" || it.op === "cut") continue;
     withAlpha(ctx, layer.opacity, () => {
       const p = loopsPath(itemLoops(it, design.cols, design.rows), ppc);
-      const fill = hasMat(it.mat) ? matPattern(ctx, it.mat, ppc) : st.floor;
-      ctx.save();
-      /* Un borde difuso, para que la hierba no acabe a tijera */
-      ctx.globalAlpha *= 0.45; ctx.strokeStyle = fill; ctx.lineWidth = ppc * 0.22; ctx.lineJoin = "round"; ctx.stroke(p);
-      ctx.restore();
-      ctx.fillStyle = fill; ctx.fill(p, "evenodd");
+      const fill = hasMat(it.mat) ? matPattern(ctx, it.mat, ppc, W, H, seed + 2 + it.mat.length) : st.floor;
+      featherFill(ctx, p, fill, W, H, ppc * (it.mat === "lava" ? 0.12 : 0.35));
     });
   }
 
@@ -402,19 +409,23 @@ export function renderDesign(ctx, design, opts = {}) {
   }
 
   /* Sombra y suelo */
-  if (st.shadow) {
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = ppc * 0.35; ctx.shadowOffsetX = ppc * 0.06; ctx.shadowOffsetY = ppc * 0.1;
-    ctx.fillStyle = st.floor; ctx.fill(floorP, "evenodd");
-    ctx.restore();
-  }
+  if (st.shadow && s.floorLoops.length) drawSoft(ctx, soft(W, H, ppc * 0.35, x => { x.fillStyle = "#000"; x.fill(floorP, "evenodd"); }), W, H, ppc * 0.06, ppc * 0.1, 0.45);
   ctx.fillStyle = floorFill; ctx.fill(floorP, "evenodd");
   ctx.save();
   ctx.clip(floorP, "evenodd");
   /* Salas con su propio material (una cocina de baldosas en una casa de madera) */
   for (const [layer, it] of items) {
     if (it.type !== "floor" || it.op === "cut" || !it.mat || it.mat === st.floorMat || !hasMat(it.mat)) continue;
-    withAlpha(ctx, layer.opacity, () => { ctx.fillStyle = matPattern(ctx, it.mat, ppc); ctx.fill(loopsPath(itemLoops(it, design.cols, design.rows), ppc), "evenodd"); });
+    withAlpha(ctx, layer.opacity, () => { ctx.fillStyle = matPattern(ctx, it.mat, ppc, W, H, seed + 5); ctx.fill(loopsPath(itemLoops(it, design.cols, design.rows), ppc), "evenodd"); });
+  }
+  /* Sombra en el suelo junto a las paredes (oclusión ambiental) */
+  if (st.shadow && s.floorLoops.length) {
+    const ao = soft(W, H, ppc * 0.5, x => {
+      x.strokeStyle = "#000"; x.lineWidth = Math.max(2, st.wallWidth * ppc + ppc * 0.5); x.lineJoin = "round"; x.lineCap = "round";
+      x.stroke(floorP);
+      for (const [, it] of items) if (it.type === "wall" && it.kind !== "window" && it.points.length > 1) x.stroke(linePath(it.smooth ? smoothPath(it.points, false, 6) : it.points, ppc));
+    });
+    drawSoft(ctx, ao, W, H, 0, 0, 0.55);
   }
   if (!hasMat(st.floorMat)) texture(ctx, W, H, ppc, st.texture);
   /* Agua, solo sobre el suelo… */
@@ -439,8 +450,20 @@ export function renderDesign(ctx, design, opts = {}) {
 
   /* Paredes: el borde del suelo y los muros sueltos */
   ctx.lineJoin = "round"; ctx.lineCap = "round";
+  /* Paredes de piedra o de madera de verdad: borde oscuro, la foto y un
+     brillo arriba, como un muro visto desde encima */
+  const wallTex = st.wallMat && photoOf(st.wallMat === "wood" ? "deck" : "wallstone") ? matPattern(ctx, st.wallMat === "wood" ? "deck" : "wallstone", ppc * 0.6) : null;
   const wallLine = p => {
-    ctx.strokeStyle = st.wall; ctx.lineWidth = Math.max(1.5, st.wallWidth * ppc); ctx.stroke(p);
+    const w = Math.max(1.5, st.wallWidth * ppc);
+    if (wallTex && w > 5) {
+      ctx.strokeStyle = st.wall; ctx.lineWidth = w + Math.max(2, ppc * 0.04); ctx.stroke(p);
+      ctx.strokeStyle = wallTex; ctx.lineWidth = w; ctx.stroke(p);
+      /* Más oscuro que el suelo, para que se lea como muro, y con el lomo más claro */
+      ctx.strokeStyle = st.wallMat === "wood" ? "rgba(25,14,6,.45)" : "rgba(18,16,14,.55)"; ctx.lineWidth = w; ctx.stroke(p);
+      ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = w * 0.3; ctx.stroke(p);
+      return;
+    }
+    ctx.strokeStyle = st.wall; ctx.lineWidth = w; ctx.stroke(p);
     if (st.wallInner && st.wallWidth * ppc > 5) { ctx.strokeStyle = st.wallInner; ctx.lineWidth = st.wallWidth * ppc * 0.42; ctx.stroke(p); }
   };
   wallLine(floorP);
@@ -456,6 +479,16 @@ export function renderDesign(ctx, design, opts = {}) {
   }
   /* Puertas, objetos, luces y textos, capa a capa */
   const stDoor = { ...st, floorFill };
+  /* Las sombras de los objetos, todas a la vez: sus siluetas, en negro, a
+     poca resolución y un poco desplazadas */
+  const casters = items.filter(([, it]) => it.type === "prop" && PROPS[it.kind] && !FLAT.has(it.kind) && !NATURE[it.kind]);
+  if (casters.length && ppc > 10 && typeof document !== "undefined") {
+    const sh = soft(W, H, ppc * 0.14, x => {
+      for (const [, it] of casters) drawProp(x, it, ppc, "#000");
+      x.globalCompositeOperation = "source-in"; x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
+    });
+    drawSoft(ctx, sh, W, H, ppc * 0.06, ppc * 0.09, 0.42);
+  }
   for (const [layer, it] of items) {
     withAlpha(ctx, layer.opacity, () => {
       if (it.type === "door") drawDoor(ctx, it, ppc, stDoor);
@@ -478,6 +511,37 @@ export function renderDesign(ctx, design, opts = {}) {
   ctx.restore();
 }
 
+/* Algo pintado a poca resolución y estirado: sale desenfocado, y cuesta
+   mucho menos que una sombra del lienzo. blur: cuántos píxeles de difuminado. */
+function soft(W, H, blur, draw) {
+  const q = Math.min(1, 1 / Math.max(1, blur / 1.5));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.ceil(W * q)); c.height = Math.max(1, Math.ceil(H * q));
+  const x = c.getContext("2d");
+  x.scale(c.width / W, c.height / H);
+  draw(x);
+  return c;
+}
+function drawSoft(ctx, c, W, H, dx = 0, dy = 0, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha *= alpha; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(c, dx, dy, W, H);
+  ctx.restore();
+}
+
+/* Rellenar con el borde difuminado (la hierba no acaba a tijera): el
+   relleno en una capa aparte, recortado por la silueta desenfocada */
+function featherFill(ctx, path, fill, W, H, blur) {
+  if (typeof document === "undefined" || W * H > 9e6 || blur < 1.5) { ctx.fillStyle = fill; ctx.fill(path, "evenodd"); return; }
+  const layer = document.createElement("canvas"); layer.width = W; layer.height = H;
+  const l = layer.getContext("2d");
+  l.fillStyle = fill; l.fillRect(0, 0, W, H);
+  const mask = soft(W, H, blur, m => { m.fillStyle = "#000"; m.fill(path, "evenodd"); });
+  l.globalCompositeOperation = "destination-in";
+  drawSoft(l, mask, W, H);
+  ctx.drawImage(layer, 0, 0);
+}
+
 function withAlpha(ctx, a, f) {
   if (a >= 1) return f();
   ctx.save(); ctx.globalAlpha *= a; f(); ctx.restore();
@@ -497,10 +561,17 @@ function drawGrid(ctx, design, ppc, st) {
 function drawWater(ctx, loops, ppc, st, edge = true) {
   const p = loopsPath(loops, ppc);
   ctx.save();
-  ctx.fillStyle = st.water; ctx.fill(p, "evenodd");
+  /* Agua honda en medio y más clara (y verdosa) en la orilla */
+  ctx.fillStyle = shadeHex(st.water, -0.35); ctx.fill(p, "evenodd");
   ctx.clip(p, "evenodd");
+  if (edge && typeof document !== "undefined") {
+    const W = ctx.canvas.width, H = ctx.canvas.height, m = ctx.getTransform ? ctx.getTransform() : null;
+    if (m && m.a === 1 && m.d === 1 && !m.e && !m.f && W * H < 2.5e7) {
+      drawSoft(ctx, soft(W, H, ppc * 0.9, x => { x.strokeStyle = shadeHex(st.water, 0.25); x.lineWidth = ppc * 1.6; x.lineJoin = "round"; x.stroke(p); }), W, H);
+    } else { ctx.strokeStyle = shadeHex(st.water, 0.1); ctx.lineWidth = ppc * 0.5; ctx.stroke(p); }
+  }
   /* Ondas suaves */
-  ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = Math.max(1, ppc * 0.025);
+  ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = Math.max(1, ppc * 0.02);
   const R = rng(17);
   const xs = loops.flat().map(q => q[0] * ppc), ys = loops.flat().map(q => q[1] * ppc);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
@@ -526,9 +597,7 @@ function drawPath(ctx, it, ppc, st = {}) {
     /* Orillas, agua y una franja más clara por el centro */
     ctx.strokeStyle = "rgba(70,55,30,.45)"; ctx.lineWidth = (it.width + 0.35) * ppc; ctx.stroke(p);
     ctx.strokeStyle = st.water || "#4a7f95"; ctx.lineWidth = it.width * ppc; ctx.stroke(p);
-    ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = it.width * ppc * 0.45; ctx.stroke(p);
-    ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = Math.max(1, ppc * 0.025); ctx.setLineDash([ppc * 0.25, ppc * 0.6]);
-    for (const off of [-0.25, 0.1, 0.3]) ctx.stroke(linePath(offsetLine(line, off * it.width), ppc));
+    ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = it.width * ppc * 0.5; ctx.stroke(p);
   } else if (it.mat === "planks") {
     /* Un puente o un embarcadero: tablas atravesadas y dos barandillas */
     const R = rng(hashId(it.id));
@@ -562,6 +631,14 @@ function drawPath(ctx, it, ppc, st = {}) {
   ctx.restore();
 }
 
+/* La madera de una puerta: la foto de los tablones, si ha cargado */
+function doorWood(ctx, ppc) {
+  const img = photoOf("planks");
+  if (!img) return "#c79a5e";
+  const pat = ctx.createPattern(img, "repeat");
+  if (pat.setTransform && typeof DOMMatrix !== "undefined") pat.setTransform(new DOMMatrix().rotate(90).scale(ppc * 0.8 / img.width));
+  return pat;
+}
 export function drawDoor(ctx, it, ppc, st) {
   const x1 = it.x1 * ppc, y1 = it.y1 * ppc, x2 = it.x2 * ppc, y2 = it.y2 * ppc;
   const len = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1);
@@ -576,11 +653,11 @@ export function drawDoor(ctx, it, ppc, st) {
   const d = len * 0.82, t = Math.max(ww * 1.4, ppc * 0.16);
   switch (it.kind) {
     case "door": case "double":
-      ctx.fillStyle = "#c79a5e"; ctx.fillRect(-d / 2, -t / 2, d, t); ctx.strokeRect(-d / 2, -t / 2, d, t);
+      ctx.fillStyle = doorWood(ctx, ppc); ctx.fillRect(-d / 2, -t / 2, d, t); ctx.strokeRect(-d / 2, -t / 2, d, t);
       if (it.kind === "double") { ctx.beginPath(); ctx.moveTo(0, -t / 2); ctx.lineTo(0, t / 2); ctx.stroke(); }
       break;
     case "open":
-      ctx.fillStyle = "#c79a5e";
+      ctx.fillStyle = doorWood(ctx, ppc);
       ctx.save(); ctx.translate(-d / 2, 0); ctx.rotate(-Math.PI / 2.3); ctx.fillRect(0, -t / 2, d, t); ctx.strokeRect(0, -t / 2, d, t); ctx.restore();
       ctx.setLineDash([ppc * 0.05, ppc * 0.05]); ctx.beginPath(); ctx.arc(-d / 2, 0, d, -Math.PI / 2.3, 0); ctx.stroke();
       break;
@@ -610,7 +687,7 @@ function drawLight(ctx, it, ppc) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, hexA(it.color, 0.42)); g.addColorStop(0.55, hexA(it.color, 0.16)); g.addColorStop(1, hexA(it.color, 0));
+  g.addColorStop(0, hexA(it.color, 0.3)); g.addColorStop(0.55, hexA(it.color, 0.1)); g.addColorStop(1, hexA(it.color, 0));
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }

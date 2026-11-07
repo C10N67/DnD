@@ -3,6 +3,7 @@
 
 import { CATALOG, CATALOG_BY_ID, isStockAvatar } from "./catalog.js";
 import { normalizeFx } from "./mapfx.js";
+import { normalizeAtmos } from "./atmos-core.js";
 
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -616,7 +617,10 @@ const MAP_DEFAULTS = {
   /* Lo que se mueve en el plano (agua, marea, fuego, niebla, humo), sacado
      de la forja. Solo se ve: no cuenta para la vista ni para moverse. */
   fx: [],
-  animate: true         // el DM puede pararlo para todos
+  animate: true,        // el DM puede pararlo para todos
+  /* La hora y el tiempo de la escena (día, noche, lluvia, tormenta, niebla,
+     nieve, incendio, volcán; el mar en calma o en temporal). Solo se ve. */
+  atmos: null
 };
 export function normalizeMap(raw = {}) {
   const m = { ...MAP_DEFAULTS, ...raw };
@@ -634,6 +638,7 @@ export function normalizeMap(raw = {}) {
   m.walls = Array.isArray(m.walls) ? m.walls.map(normalizeWall).filter(w => w.points.length > 1).slice(0, MAX_WALLS) : [];
   m.fx = normalizeFx(m.fx);
   m.animate = m.animate !== false;
+  m.atmos = normalizeAtmos(m.atmos);
   m.grid = m.grid !== false;
   m.remember = m.remember !== false;
   m.camera = m.camera === "follow" ? "follow" : "full";

@@ -72,8 +72,8 @@ test("el terreno no levanta paredes y cada pieza puede tener su material", () =>
   assert.equal(F.solve(d).floorLoops.length, 1);
   assert.equal(all(d)[0].mat, "sand");
   assert.equal(all(d)[1].mat, "tiles");
-  assert.equal(F.normalizeItem({ type: "floor", shape: "rect", mat: "lava" }).mat, "");
-  assert.equal(F.normalizeItem({ type: "area", shape: "rect", mat: "lava" }).mat, "grass");
+  assert.equal(F.normalizeItem({ type: "floor", shape: "rect", mat: "plasma" }).mat, "");
+  assert.equal(F.normalizeItem({ type: "area", shape: "rect", mat: "plasma" }).mat, "grass");
   assert.equal(F.normalizeItem({ type: "path", points: [[0, 0], [1, 1]], mat: "deck" }).mat, "");
   assert.equal(F.itemLoops(all(d)[0], d.cols, d.rows).length, 1);
 });

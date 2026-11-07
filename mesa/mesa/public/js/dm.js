@@ -30,6 +30,7 @@ import { tourButton, inviteTour, openTourIndex } from "./tour.js";
 import { watchCombat } from "./efectos.js";
 import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-example.js";
 import { currentLang } from "./i18n.js";
+import { TIMES, WEATHERS, SEAS, normalizeAtmos } from "./atmos-core.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
 import { openStyleGallery } from "./estilos-galeria.js";
 
@@ -1363,6 +1364,14 @@ function renderMap() {
             <button class="btn sm wide" data-map="roomCam" id="roomCamBtn" aria-pressed="false"
               title="Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes">${withIcon("room", "Encuadrar salas", 15)}</button>
             <span id="ambientSlot"></span>`)}
+          ${sec("clima", "Hora y tiempo", "cloud", `
+            <div class="ms-atmos" id="atmosBox">
+              <div class="ms-chips">${ATMOS_QUICK.map(([n], i) => `<button type="button" data-aquick="${i}">${esc(n)}</button>`).join("")}</div>
+              <select data-atmos="time" aria-label="Hora">${Object.entries(TIMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+              <select data-atmos="weather" aria-label="Tiempo">${Object.entries(WEATHERS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+              <select data-atmos="sea" aria-label="El mar">${Object.entries(SEAS).map(([k, n]) => `<option value="${k}">Mar: ${esc(n.toLowerCase())}</option>`).join("")}</select>
+              <label class="ms-range" title="Cuánto llueve, nieva, arde o se espesa la niebla">Intensidad <input type="range" data-atmos="intensity" min="0" max="1" step="0.05"></label>
+            </div>`, false)}
           ${sec("fichas", "Fichas y medidas", "move", `
             <div class="tool-set" id="tools">
               <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas">${icon("move", 15)}Fichas</button>
@@ -1585,6 +1594,10 @@ function renderMap() {
     }
     $(".ms-shape-opts", pane).addEventListener("input", refreshPending);
     on(pane, "click", "[data-map]", (e, b) => mapAction(b.dataset.map));
+    /* El ambiente, en directo: la party lo ve cambiar poco a poco */
+    const setAtmos = patch => { const m = activeMap(); patchMap(m.id, { atmos: normalizeAtmos({ ...m.atmos, ...patch }) }); };
+    on(pane, "click", "[data-aquick]", (e, b) => setAtmos(ATMOS_QUICK[+b.dataset.aquick][1]));
+    $("#atmosBox", pane).addEventListener("change", e => { const k = e.target.dataset.atmos; if (k) setAtmos({ [k]: e.target.type === "range" ? +e.target.value : e.target.value }); });
     $("#mapPick", pane).addEventListener("change", e => patchSession({ activeMapId: e.target.value }));
     $("#ambientSlot", pane).replaceWith(ambientToggle("dm", true));
     $("#canvas", pane).addEventListener("pointermove", e => {
@@ -1600,8 +1613,18 @@ function renderMap() {
   pane.querySelector(".map-wrap").classList.toggle("bar-hidden", barHidden());
   roomCam.setAttribute("aria-pressed", String(map.roomCamera));
   roomCam.classList.toggle("on", map.roomCamera);
+  const at = normalizeAtmos(map.atmos);
+  pane.querySelectorAll("[data-atmos]").forEach(x => { if (document.activeElement !== x) x.value = at[x.dataset.atmos]; });
+  pane.querySelectorAll("[data-aquick]").forEach(b => { const q = ATMOS_QUICK[+b.dataset.aquick][1]; b.setAttribute("aria-pressed", String(Object.keys(q).every(k => at[k] === q[k]))); });
   mapView.set({ map, chars: chars(), session: session(), you: null });
 }
+
+/* Ambientes de un toque para la partida */
+const ATMOS_QUICK = [
+  ["Día", { time: "day" }], ["Atardecer", { time: "dusk" }], ["Noche", { time: "night" }], ["Despejado", { weather: "clear" }],
+  ["Lluvia", { weather: "rain" }], ["Tormenta", { weather: "storm" }], ["Niebla", { weather: "fog" }], ["Niebla espesa", { weather: "fogThick" }],
+  ["Nieve", { weather: "snow" }], ["Incendio", { weather: "wildfire" }], ["Volcán", { weather: "volcano" }], ["Bajo tierra", { time: "underground" }]
+];
 
 /* La cara pequeña de alguien en una lista para elegir: la misma imagen que su
    tarjeta y su ficha del mapa (su retrato o la foto de serie de la criatura),
@@ -2073,7 +2096,7 @@ export async function openMapForge(map = activeMap()) {
       patchMap(map.id, {
         imageId, imageW: res.width, imageH: res.height, cols: design.cols, rows: design.rows, lockRatio: true,
         imgGrid: { x: 0, y: 0, w: res.ppc, h: res.ppc }, walls: res.walls, edges: {},
-        cells: { ...cells, ...res.cells }, explored: [], design, fx: res.fx || []
+        cells: { ...cells, ...res.cells }, explored: [], design, fx: res.fx || [], ...(res.atmos ? { atmos: res.atmos } : {})
       });
       toast(`Plano listo: ${res.walls.filter(w => w.type === "wall").length} tramos de pared y ${res.walls.filter(w => w.type !== "wall").length} puertas y ventanas`, "good");
     }

@@ -17,13 +17,14 @@
                                         fuego con m: 1 no sale de ahí
      cover  { k, loops }                lo que tapa el agua (un puente, un
                                         embarcadero): ahí el agua no se mueve
+     lava   { k, loops }                lava al rojo (zonas y ríos de lava)
 
    Los saca la forja del plano (fxOf en forja-core.js) y se guardan en el
    mapa (map.fx). Lo dibuja MapView entre el plano y la niebla de guerra, así
    lo que la party no ha visto no se mueve. Nada de esto se calcula en el
    servidor: aquí solo se deja en forma (normalizeFx) y se pinta. */
 
-export const FX_KINDS = ["water", "tide", "river", "fire", "pulse", "fog", "mist", "smoke", "mask", "cover"];
+export const FX_KINDS = ["water", "tide", "river", "fire", "pulse", "fog", "mist", "smoke", "mask", "cover", "lava"];
 const CLOUDS = ["fog", "mist", "smoke"];
 const MAX_FX = 300, MAX_POINTS = 8000;
 
@@ -42,7 +43,7 @@ export function normalizeFx(list) {
   for (const raw of (Array.isArray(list) ? list : []).slice(0, MAX_FX)) {
     if (!raw || !FX_KINDS.includes(raw.k)) continue;
     const k = raw.k;
-    if (k === "water" || k === "tide" || k === "mask" || k === "cover") {
+    if (k === "water" || k === "tide" || k === "mask" || k === "cover" || k === "lava") {
       const loops = [];
       for (const l of Array.isArray(raw.loops) ? raw.loops.slice(0, 200) : []) {
         const p = pts(l, Math.min(1500, budget));
@@ -127,7 +128,7 @@ const prepared = new WeakMap();
 function prep(fx) {
   let p = prepared.get(fx);
   if (p) return p;
-  if (fx.k === "water" || fx.k === "tide" || fx.k === "mask" || fx.k === "cover") {
+  if (fx.k === "water" || fx.k === "tide" || fx.k === "mask" || fx.k === "cover" || fx.k === "lava") {
     const path = new Path2D();
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const l of fx.loops) {

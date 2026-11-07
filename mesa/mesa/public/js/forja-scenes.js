@@ -10,6 +10,7 @@
    Sin nada del navegador: lo usan el editor y las pruebas. */
 
 import * as F from "./forja-core.js";
+import { SCENE_ATMOS } from "./atmos-core.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -478,6 +479,32 @@ function swamp(o) {
   return d;
 }
 
+function volcano(o) {
+  const R = F.rng(o.seed);
+  const d = base("volcan", "volcan", o.cols, o.rows, true);
+  if (!o.content) return d;
+  /* Ríos de lava que bajan del cráter, ceniza alrededor y un paso de roca */
+  const cx = o.cols * (0.25 + R() * 0.15), cy = o.rows * (0.2 + R() * 0.15);
+  const terr = [{ type: "area", shape: "ellipse", x: cx - 4, y: cy - 3, w: 8, h: 6, mat: "lava", rough: 0.6, seed: Math.floor(R() * 1e6) }];
+  const flows = [];
+  /* Dos coladas que bajan del cráter y se separan: una hacia abajo y otra
+     hacia la derecha */
+  const ends = [[cx + o.cols * (0.05 + R() * 0.15), o.rows + 1], [o.cols + 1, cy + o.rows * (0.25 + R() * 0.25)]];
+  for (const to of ends) flows.push(meander(R, [cx + (to[0] > cx + 5 ? 2 : 0), cy + 1.5], to, 1.6, 7));
+  for (let k = 0; k < 6; k++) terr.push({ type: "area", shape: "ellipse", x: R() * (o.cols - 6), y: R() * (o.rows - 5), w: 4 + R() * 6, h: 3 + R() * 4, mat: "ash", rough: 0.8, seed: Math.floor(R() * 1e6) });
+  put(d, "Terreno", terr);
+  const trail = meander(R, [-1, o.rows * (0.55 + R() * 0.3)], [o.cols + 1, o.rows * (0.35 + R() * 0.3)], 2, 8);
+  put(d, "Suelo y paredes", [...flows.map(f => ({ type: "path", points: f, width: 1.4 + R() * 1.2, mat: "lava" })), { type: "path", points: trail, width: 1.2, mat: "ash" }]);
+  const near = (x, y, m) => flows.some(f => lineDist(x, y, f) < m) || Math.hypot((x - cx) / 4.5, (y - cy) / 3.5) < 1;
+  const taken = [];
+  const props = [
+    ...scatter(R, d, ["rock", "rock", "rubble", "deadTree"], Math.round(o.cols * o.rows / 35), (x, y, s) => !near(x, y, 1.8 + s / 2) && lineDist(x, y, trail) > 1, { scale: [0.8, 1.8], taken }),
+    { type: "fx", kind: "smoke", shape: "ellipse", x: cx - 3, y: cy - 6, w: 6, h: 7, density: 0.7 }
+  ];
+  put(d, "Objetos", props);
+  return d;
+}
+
 /* El catálogo. size: tamaño recomendado si el mapa no dice otro. */
 export const SCENES = [
   { id: "casa", name: "Interior de una casa", blurb: "Estancias de madera, ventanas, chimenea y jardín", preset: "casa", size: [26, 18], gen: o => house(o) },
@@ -490,7 +517,8 @@ export const SCENES = [
   { id: "costa", name: "Costa", blurb: "Playa, embarcadero, cabaña y olas que rompen", preset: "costa", size: [32, 22], gen: coast },
   { id: "pradera", name: "Pradera con río", blurb: "Un río que corre, un puente y un camino", preset: "pradera", size: [32, 22], gen: meadow },
   { id: "bosque", name: "Bosque", blurb: "Senda entre árboles, claro con hoguera y arroyo", preset: "bosque", size: [32, 22], gen: forest },
-  { id: "pantano", name: "Pantano", blurb: "Charcas, pasarelas de tablas, juncos y niebla", preset: "pantano", size: [32, 22], gen: swamp }
+  { id: "pantano", name: "Pantano", blurb: "Charcas, pasarelas de tablas, juncos y niebla", preset: "pantano", size: [32, 22], gen: swamp },
+  { id: "volcan", name: "Volcán", blurb: "Ríos de lava, ceniza que cae y roca negra", preset: "volcan", size: [32, 22], gen: volcano }
 ];
 
 /* Un plano de partida para un escenario. content: false lo deja vacío, solo
@@ -501,5 +529,6 @@ export function makeScene(id, { cols, rows, seed = Math.floor(Math.random() * 1e
   const o = { cols: clamp(Math.trunc(cols || sc.size[0]), 12, 150), rows: clamp(Math.trunc(rows || sc.size[1]), 10, 150), seed, content };
   const d = sc.gen(o);
   d.scene = id;
+  d.atmos = { ...(SCENE_ATMOS[id] || {}) };
   return F.normalizeDesign(d);
 }

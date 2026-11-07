@@ -1350,6 +1350,17 @@ const EN = {
   "Acciones legendarias": "Legendary Actions", "mod.": "mod.", "salv.": "save", "Modificador": "Modifier", "Salvación": "Saving throw",
   "Habilidades": "Skills", "Casillas": "Squares", "Capa:": "Layer:", "(cámbiala en «Capas»).": "(change it in “Layers”).", "Clase de armadura": "Armour class",
   "Escudo": "Shield", "Quitar": "Remove", "Lanzar": "Cast", "Conjuros": "Spells",
+  /* Ambiente: hora, tiempo y mar */
+  "Día": "Day", "Amanecer": "Dawn", "Atardecer": "Dusk", "Noche": "Night", "Bajo tierra (sin cielo)": "Underground (no sky)", "Despejado": "Clear",
+  "Nublado": "Cloudy", "Niebla leve": "Light fog", "Niebla espesa": "Thick fog", "Incendio": "Wildfire", "Volcán (ceniza y lava)": "Volcano (ash and lava)",
+  "Según el tiempo": "Follows the weather", "En calma": "Calm", "Marejada": "Choppy", "Ceniza y tierra quemada": "Ash and burnt ground",
+  "Roca volcánica": "Volcanic rock", "Lava": "Lava", "Volcán": "Volcano", "Ríos de lava, ceniza que cae y roca negra": "Lava rivers, falling ash and black rock",
+  "Hora": "Time of day", "El mar": "The sea", "Intensidad": "Intensity", "Viento (hacia dónde sopla)": "Wind (where it blows)", "Hora y tiempo": "Time and weather",
+  "La hora y el tiempo de la escena: la luz, la lluvia, la niebla, el fuego y el mar. Solo se ve; no cambia las reglas. En Mesa se puede cambiar en directo.": "The scene's time of day and weather: light, rain, fog, fire and the sea. Visual only; the rules don't change. In Mesa it can be changed live.",
+  "Este aparato no tiene WebGL: se verá una versión sencilla.": "This device has no WebGL: a simple version will be shown.",
+  "Día soleado": "Sunny day", "Noche despejada": "Clear night", "Lluvia de día": "Rain by day", "Lluvia de noche": "Rain at night", "Nevada": "Snowfall",
+  "Mar en calma": "Calm sea", "Mar en temporal": "Stormy sea", "Mar: según el tiempo": "Sea: follows the weather", "Mar: en calma": "Sea: calm",
+  "Mar: marejada": "Sea: choppy", "Mar: temporal": "Sea: storm",
   /* Forja: escenarios, materiales y efectos animados */
   "Interior de una casa": "House interior", "Estancias de madera, ventanas, chimenea y jardín": "Wooden rooms, windows, fireplace and garden",
   "Taberna": "Tavern", "Sala común con mesas, barra y fuego encendido": "Common room with tables, a bar and a lit fire",

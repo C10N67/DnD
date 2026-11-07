@@ -1002,21 +1002,45 @@ mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
 - **Primero, el escenario.** Al abrir la forja sin plano (y con el botón
   **Escenario**) se elige dónde pasa la escena: **interior de una casa,
   taberna, mazmorra, cueva, castillo, barco, mar abierto, costa, pradera con
-  río, bosque o pantano** (o pergamino en blanco). Sale un plano de partida con
+  río, bosque, pantano o volcán** (o pergamino en blanco). Sale un plano de partida con
   su estilo, sus materiales, sus objetos, sus luces y lo que se mueve, con una
   vista previa animada; **Otra versión** cambia la semilla y se puede empezar
   vacío, solo con el estilo y el terreno del escenario. Todo se retoca después.
-- **Materiales con textura**, pintados a mano por la forja (sin imágenes, a
-  cualquier resolución): tablones, cubierta de barco, losas, baldosas,
-  adoquines, alfombra, roca de cueva, tierra, hierba, sotobosque, arena, roca,
-  nieve y barro. El estilo dice el **terreno de fondo**, el **suelo de las
-  salas** y el de los **caminos nuevos**; cada sala puede llevar el suyo (una
-  cocina de baldosas en una casa de madera). Las paredes pueden ir a dos tonos
-  (piedra, madera).
+- **Materiales fotográficos**: tablones, cubierta de barco, losas, baldosas,
+  adoquines, roca de cueva, tierra, hierba, sotobosque, arena, roca, nieve,
+  barro, ceniza y roca volcánica son **fotos reales** (texturas CC0 de
+  [Poly Haven](https://polyhaven.com), dominio público; ver
+  `public/tex/LEEME.txt`), con dos trucos para que no se note que se repiten:
+  una segunda copia girada que asoma a manchas y variación de tono a gran
+  escala. La lava y la alfombra se pintan a mano. El estilo dice el **terreno
+  de fondo**, el **suelo de las salas** y el de los **caminos nuevos**; cada
+  sala puede llevar el suyo (una cocina de baldosas en una casa de madera).
+  Las paredes pueden ser de **piedra o de madera** de verdad, el suelo se
+  oscurece junto a ellas (oclusión ambiental) y los objetos echan sombra.
+- **Árboles, arbustos y rocas** que no son dibujos: cada uno se calcula
+  píxel a píxel como un relieve (racimos de hojas, bultos y grietas),
+  iluminado por el sol desde el mismo lado y con su sombra en el suelo. Los
+  muebles de madera y la piedra usan las mismas fotos.
 - **Terreno** (`G`): zonas de hierba, arena, tierra, adoquines… **sin
   paredes**, para claros, playas o plazas. Los caminos pueden ser de tierra,
   adoquín, arena o nieve, **puentes y embarcaderos** de tablas (con
   barandilla) o **ríos** de agua que corre.
+- **El ambiente** (pestaña **Ambiente**): la **hora** (amanecer, día,
+  atardecer, noche o bajo tierra, donde solo alumbran las antorchas), el
+  **tiempo** (despejado, nublado, lluvia, tormenta con relámpagos, niebla leve
+  o espesa, nieve, ventisca, **incendio** o **volcán** con ceniza y lava), el
+  **mar** (en calma, marejada o temporal), la intensidad y el viento. Hay
+  ambientes de un toque («Lluvia de noche», «Mar en temporal»…) y cada
+  escenario trae el suyo. Lo pinta la tarjeta gráfica (WebGL): la luz del día
+  o de la noche multiplica el plano, las antorchas, braseros y chimeneas
+  alumbran su sala (la luz no atraviesa las paredes) y titilan con su llama,
+  el agua tiene oleaje según el mar, reflejos del cielo y del sol, espuma en la
+  orilla que sube y baja con la marea y crestas blancas con temporal, los ríos
+  corren por su cauce, la lluvia cae inclinada por el viento y salpica en
+  charcos, la niebla avanza en bancos, la nieve y la ceniza caen y cubren el
+  suelo, y en un incendio arden manchas del terreno y suben pavesas y humo.
+  La calidad se ajusta sola si el aparato va justo. Sin WebGL se ve una
+  versión sencilla.
 - **Lo que se mueve**: el agua riela (quieta, de pantano o de mar), los ríos
   corren en el sentido en que se dibujaron, la **marea** sube y baja en la
   orilla con su espuma (un casco de barco solo chapotea), el **fuego**
@@ -1066,7 +1090,12 @@ volver a abrirlo y retocarlo.
 Lo que se mueve llega también a Mesa: el agua, la marea, el fuego, la niebla y
 el humo se animan en el tablero del DM y en la pantalla de la party, **encima
 del plano y debajo de la niebla de guerra** (lo que no se ha visto no se
-mueve). Es **solo visual**: no cambia lo que ve cada ficha ni por dónde pasa.
+mueve). El **ambiente viaja con el plano** y el DM lo cambia **en directo**
+en **Mapa → Hora y tiempo** (de día a noche, que empiece a llover, que llegue
+la tormenta, que se calme el mar): la pantalla de la party pasa de uno a otro
+poco a poco, en un par de segundos. Las fichas que llevan luz (una antorcha)
+alumbran a su alrededor. El DM, de noche, ve el plano algo más claro que la
+party, para poder llevar la partida. Es **solo visual**: no cambia lo que ve cada ficha ni por dónde pasa.
 Si se quiere que la niebla o el humo de la forja además estorben la vista, al
 usar el plano se marca «que estorben la vista» y pasan a ser casillas de
 niebla. La niebla que el DM pinta casilla a casilla también se mece. Se apaga
@@ -1520,6 +1549,9 @@ public/
     forja-mats.js      la forja: materiales con textura (tablones, losas, hierba, arena…)
     forja-scenes.js    la forja: escenarios de partida (casa, taberna, cueva, barco, costa…)
     mapfx.js           efectos animados del plano (agua, marea, ríos, fuego, niebla, humo)
+    atmos-core.js      el ambiente: horas, tiempos y mar, y sus números (sin navegador)
+    atmos.js           el ambiente pintado con WebGL: luz, agua, lluvia, niebla, fuego, nieve
+    forja-nature.js    la forja: árboles, arbustos y rocas con relieve e iluminación
     spells.js          biblioteca de conjuros (los 391, con su mecánica y categorías)
     spellbook.js       lista de conjuros de cada personaje y ventana de lanzar
     voice.js           voz entre aparatos (WebRTC)

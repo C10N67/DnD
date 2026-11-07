@@ -9,6 +9,8 @@ import { cellKey, edgeKey, clamp, footprint, conditionName } from "./schema.js";
 import { visibleCells, reachableCells, shapeCells, shapeOutline, gridDistance, occupied, fits, nextRoomId } from "./los.js";
 import { initials, imgURL, pct, hpTone, reducedMotion } from "./util.js";
 import { drawFx, drawCellMist } from "./mapfx.js";
+import { getAtmos } from "./atmos.js";
+import { isPlain, atmosParams } from "./atmos-core.js";
 import { drawGlyph } from "./icons.js";
 import { translateLine } from "./i18n.js";
 
@@ -114,6 +116,8 @@ export class MapView {
      aparato no lo ha apagado y el sistema no pide menos movimiento. */
   fxOn(map) {
     if (!map || map.animate === false || this.still()) return false;
+    /* Con la forja abierta encima, el tablero no se mueve */
+    if (typeof document !== "undefined" && document.documentElement.classList.contains("forja-open")) return false;
     try { if (localStorage.getItem("mesa.mapfx") === "off") return false; } catch {}
     return true;
   }
@@ -901,13 +905,35 @@ export class MapView {
        plano y debajo de la niebla de guerra, así lo no visto no se mueve */
     const fxOn = this.fxOn(map), now = performance.now() / 1000;
     let animating = false;
-    if (fxOn && map.fx && map.fx.length) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
-      ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
-      drawFx(ctx, map.fx, now, g.cell);
-      ctx.restore();
-      animating = true;
+    const hasFx = !!(map.fx && map.fx.length), plain = isPlain(map.atmos);
+    const A = hasFx || !plain ? getAtmos("map") : null;
+    if (A) {
+      /* El ambiente con la tarjeta gráfica: agua, luz, lluvia, niebla... */
+      A.setScene(map.fx || [], map.cols, map.rows);
+      A.setAtmos(map.atmos);
+      if (!fxOn && this._frozen === undefined) this._frozen = now;
+      if (fxOn) this._frozen = undefined;
+      A.render(ctx, { x: X(0), y: Y(0), cell: g.cell, cols: map.cols, rows: map.rows, vw: g.W, vh: g.H, dpr: g.dpr, minLight: dm && !preview ? 0.45 : 0 },
+        fxOn ? now : this._frozen, this.tokenLights(chars, map, !dm ? this.visSet(map) : null));
+      animating = fxOn || A.moving;
+    } else {
+      if (fxOn && hasFx) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
+        ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
+        drawFx(ctx, map.fx, now, g.cell);
+        ctx.restore();
+        animating = true;
+      }
+      /* Sin WebGL, la hora al menos tiñe el plano */
+      if (!plain) {
+        const P = atmosParams(map.atmos);
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.fillStyle = `rgb(${P.amb.map(v => Math.round(Math.min(1, v) * 255)).join(",")})`;
+        ctx.fillRect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell);
+        ctx.restore();
+      }
     }
 
     /* Qué se ve */
@@ -1224,7 +1250,7 @@ export class MapView {
     /* El plano animado no necesita los 60 fotogramas: unos 24 bastan y
        dejan respirar al aparato. Si ya hay otra animación, va con ella. */
     clearTimeout(this._fxTimer);
-    if (animating && !this._moving) this._fxTimer = setTimeout(() => this.tick(), 42);
+    if (animating && !this._moving) this._fxTimer = setTimeout(() => this.tick(), map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather) ? 33 : 42);
   }
 
   baseLayer(g, map) {
@@ -1449,6 +1475,26 @@ export class MapView {
     }
     ctx.restore();
     this._moving = true;
+  }
+
+  /* Las fichas que llevan luz (una antorcha) alumbran a su alrededor; solo
+     las que se ven */
+  visSet(map) {
+    if (!map.visible) return null;
+    if (this._vis && this._vis.list === map.visible) return this._vis.set;
+    this._vis = { list: map.visible, set: new Set(map.visible) };
+    return this._vis.set;
+  }
+  tokenLights(chars, map, seen) {
+    const out = [];
+    for (const c of chars || []) {
+      if (!c.light || c.mapId !== map.id || c.mx === null || c.mx === undefined || (c.hp !== undefined && c.hp <= 0 && c.kind !== "pc")) continue;
+      const cells = occupied(c), n = Math.sqrt(cells.length) || 1;
+      if (seen && !cells.some(([x, y]) => seen.has(cellKey(x, y)))) continue;
+      out.push({ x: c.mx + n / 2, y: c.my + n / 2, r: Math.min(30, c.light * 1.1), kind: 1, m: false, c: [1, 0.72, 0.42], s: 0 });
+      if (out.length >= 12) break;
+    }
+    return out;
   }
 
   tick() {
