@@ -2043,9 +2043,9 @@ function mapAction(what) {
   if (what === "hideBar") return setBarHidden(true);
   if (what === "showBar") return setBarHidden(false);
   const map = activeMap();
-  if (what === "zoomIn") return mapView.setZoom(mapView.zoom * 1.25);
-  if (what === "zoomOut") return mapView.setZoom(mapView.zoom / 1.25);
-  if (what === "fit") return mapView.setZoom(1);
+  if (what === "zoomIn") return mapView.zoomBy(1.25);
+  if (what === "zoomOut") return mapView.zoomBy(1 / 1.25);
+  if (what === "fit") return mapView.fitZoom();
   if (what === "settings") return openMapSettings(map);
   if (what === "forge") return openMapForge(map);
   if (what === "roomCam") {

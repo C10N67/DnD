@@ -516,9 +516,9 @@ function renderMap(pane, mine) {
         <button class="btn sm" id="areaBtn">Mis áreas</button>
         <button class="btn sm hidden" id="areaClear">Quitar áreas</button>
         <span class="spacer"></span>
-        <button class="btn sm" data-pmap="out">−</button>
-        <button class="btn sm" data-pmap="in">+</button>
-        <button class="btn sm" data-pmap="fit">Todo</button>
+        <button class="btn sm" data-pmap="out" aria-label="Alejar">−</button>
+        <button class="btn sm" data-pmap="in" aria-label="Acercar">+</button>
+        <button class="btn sm" data-pmap="fit" aria-label="Todo">Todo</button>
         <button class="btn sm follow-me" data-pmap="followMe" aria-pressed="false"
           title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${withIcon("user", "Mi personaje", 15)}</button>
       </div>
@@ -564,9 +564,9 @@ function renderMap(pane, mine) {
 
     on(pane, "click", "[data-pmap]", (e, b) => {
       const what = b.dataset.pmap;
-      if (what === "in") mapView.setZoom(mapView.zoom * 1.3);
-      if (what === "out") mapView.setZoom(mapView.zoom / 1.3);
-      if (what === "fit") mapView.setZoom(1);
+      if (what === "in") mapView.zoomBy(1.3);
+      if (what === "out") mapView.zoomBy(1 / 1.3);
+      if (what === "fit") mapView.fitZoom();
       if (what === "followMe") {
         mapView.followMe = !mapView.followMe;
         try { localStorage.setItem("mesa.followMe", mapView.followMe ? "1" : "0"); } catch {}
