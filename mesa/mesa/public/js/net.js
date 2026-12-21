@@ -2,6 +2,7 @@
    seas, así que la vista solo tiene que pintar lo que le llega. */
 
 import { toast } from "./util.js";
+import { mergeSync, applyVersionDelta } from "./sync.js";
 
 /* Una sesión por papel, no una sola para todo el navegador. Si no, al abrir la
    pantalla de la party desde el mismo ordenador se reutilizaba la sesión del
@@ -85,13 +86,35 @@ const http = {
   async ping(token) {
     try { return (await fetch("api/ping?token=" + encodeURIComponent(token))).ok; } catch { return null; }
   },
-  stream(token, on) {
-    const es = new EventSource("api/stream?token=" + encodeURIComponent(token));
-    es.addEventListener("state", e => on.state(JSON.parse(e.data)));
-    es.addEventListener("presence", e => on.presence(JSON.parse(e.data)));
-    es.addEventListener("rtc", e => on.rtc && on.rtc(JSON.parse(e.data)));
-    es.onerror = () => { es.close(); on.error(); };
-    return () => es.close();
+  stream(token, on, slow) {
+    /* Por POST, no en la URL: cientos de versiones reventaban el límite de cabeceras. */
+    let es = null, closed = false;
+    /* hs ata el anuncio a esta conexión, no a otra pestaña de la sesión. */
+    const hs = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const open = knownInUrl => {
+      if (closed) return;
+      es = new EventSource("api/stream?token=" + encodeURIComponent(token) + "&sync=2&hs=" + hs + (knownInUrl ? "&slow=" + encodeURIComponent(knownInUrl) : ""));
+      es.addEventListener("state", e => on.state(JSON.parse(e.data)));
+      es.addEventListener("presence", e => on.presence(JSON.parse(e.data)));
+      es.addEventListener("rtc", e => on.rtc && on.rtc(JSON.parse(e.data)));
+      es.onerror = () => { es.close(); if (!closed) on.error(); };
+    };
+    const entries = Object.entries(slow || {});
+    if (!entries.length) open("");
+    else {
+      const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => ctl.abort(), 5000) : null;
+      fetch("api/sync-known", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, slow, hs }), signal: ctl ? ctl.signal : undefined })
+        .then(res => {
+          if (timer) clearTimeout(timer);
+          if (res.ok) return open("");
+          const known = entries.map(([k, v]) => encodeURIComponent(k) + ":" + encodeURIComponent(v)).join(",");
+          open(known.length <= 6000 ? known : "");
+        })
+        .catch(() => { if (timer) clearTimeout(timer); open(""); });
+    }
+    return () => { closed = true; if (es) es.close(); };
   },
   async ops(token, ops) {
     const res = await fetch("api/op", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ops }) });
@@ -144,16 +167,27 @@ export async function ping(token) {
 /* ---------- Flujo de estado ---------- */
 let closeStream = null;
 let retry = 0;
+let slowCache = null;
+let slowVersions = {};
+let slowToken = null;
 
 export async function connect() {
   if (!store.session) return;
   const t = await transport();
   if (closeStream) closeStream();
+  if (slowToken !== store.session.token) { slowToken = store.session.token; slowCache = null; slowVersions = {}; }
   closeStream = t.stream(store.session.token, {
     state(payload) {
       retry = 0;
       if (!store.online) { store.online = true; emit("status", true); }
-      store.doc = payload.doc;
+      if (payload.slowVersions) {
+        const merged = mergeSync(slowCache, payload);
+        slowCache = merged.cache;
+        slowVersions = applyVersionDelta(slowVersions, payload);
+        store.doc = merged.doc;
+      } else {
+        store.doc = payload.doc;
+      }
       /* «you» manda también cuando viene vacío: si el DM libera tu personaje
          o lo recuperas desde otro aparato, esta pestaña se queda sin él. */
       if (store.session.role === "player") store.session.charId = payload.doc.you || null;
@@ -167,6 +201,7 @@ export async function connect() {
     error() {
       if (store.online) { store.online = false; emit("status", false); }
       retry = Math.min(retry + 1, 8);
+      if (retry >= 3) { slowVersions = {}; slowCache = null; }
       setTimeout(async () => {
         // Si el servidor se reinició, el testigo ya no vale y hay que volver a entrar
         const alive = await t.ping(store.session.token);
@@ -177,7 +212,7 @@ export async function connect() {
         connect();
       }, Math.min(4000, 400 * retry));
     }
-  });
+  }, slowVersions);
 }
 
 let queue = [];

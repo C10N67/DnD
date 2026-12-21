@@ -202,7 +202,14 @@ export function createHost(base) {
       const rev = engine.advance();
       for (const [token, port] of ports) {
         const c = clients.get(token);
-        if (c) port.postMessage({ event: "state", data: { rev, doc: engine.snapshot(c) } });
+        if (!c) continue;
+        if (c.syncProto !== 2) {
+          port.postMessage({ event: "state", data: { rev, doc: engine.snapshot(c) } });
+          continue;
+        }
+        const payload = engine.syncFor(c, c.slowKnown || {});
+        c.slowKnown = payload.allSlowVersions || payload.slowVersions;
+        port.postMessage({ event: "state", data: payload });
       }
     }, 30);
     save();
@@ -229,7 +236,15 @@ export function createHost(base) {
         ports.set(msg.token, port);
         engine.setOnline(c, true);
         engine.refresh();
-        port.postMessage({ event: "state", data: { rev: engine.rev, doc: engine.snapshot(c) } });
+        c.syncProto = msg.sync === 2 ? 2 : 1;
+        if (c.syncProto === 2) {
+          c.slowKnown = msg.slow && typeof msg.slow === "object" ? msg.slow : {};
+          const first = engine.syncFor(c, c.slowKnown);
+          c.slowKnown = first.allSlowVersions || first.slowVersions;
+          port.postMessage({ event: "state", data: first });
+        } else {
+          port.postMessage({ event: "state", data: { rev: engine.rev, doc: engine.snapshot(c) } });
+        }
         presence();
         return true;
       }
