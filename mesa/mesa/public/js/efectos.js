@@ -9,7 +9,7 @@
    «reducir movimiento» o con la pestaña escondida, no se hace nada: lo
    importante ya lo dicen el texto y los colores de siempre. */
 
-import { reducedMotion, esc, floatText } from "./util.js";
+import { reducedMotion, esc, floatText, overlayHost } from "./util.js";
 
 export { floatText };
 import { store, onState } from "./net.js";
@@ -23,8 +23,9 @@ function layer() {
     host = document.createElement("div");
     host.className = "vfx-layer";
     host.setAttribute("aria-hidden", "true");
-    document.body.appendChild(host);
   }
+  const parent = overlayHost();
+  if (host.parentNode !== parent) parent.appendChild(host);
   return host;
 }
 const drop = (node, ms) => setTimeout(() => node.remove(), ms);
@@ -90,7 +91,7 @@ export function banner({ kicker = "", title = "", sub = "", tone = "gold", compa
       <i class="vfx-rule"></i>
     </div>`;
   /* Fuera de la capa: el diccionario de idiomas traduce lo que entra en el body */
-  document.body.appendChild(node);
+  overlayHost().appendChild(node);
   lastBanner = node;
   drop(node, compact ? 2000 : 2600);
 }

@@ -66,6 +66,7 @@ const EN = {
   "Se ha perdido la conexión. Reintentando…": "Lost connection. Retrying…",
   "Sin conexión con la partida": "No connection to the game",
   "Conexión": "Connection", "Pantalla completa": "Full screen", "Salir de la pantalla": "Leave the screen",
+  "Salir de pantalla completa": "Exit full screen",
 
   /* Mesa y fichas */
   "personajes": "characters", "puntos de vida en pie": "hit points still standing", "caídos": "down",

@@ -101,7 +101,7 @@ export function floatText(node, text, tone = "hurt") {
   f.textContent = text;
   f.style.left = (r.left + r.width / 2) + "px";
   f.style.top = (r.top - r.height * 0.25) + "px";   // sale por encima del número, sin taparlo
-  document.body.appendChild(f);
+  overlayHost().appendChild(f);
   setTimeout(() => f.remove(), 1300);
 }
 
@@ -120,12 +120,121 @@ export function on(root, event, selector, handler) {
 }
 
 /* ---------- Avisos ---------- */
+/* Solo se pinta el subárbol a pantalla completa: lo flotante cuelga de él. */
+export function overlayHost(doc = typeof document !== "undefined" ? document : null) {
+  if (!doc) return null;
+  const fs = doc.fullscreenElement || doc.webkitFullscreenElement;
+  /* Nunca el documento entero: el traductor observa el body. */
+  return fs && fs !== doc.documentElement ? fs : doc.body;
+}
+
+export const OVERLAY_SELECTOR = [
+  ".modal-back", ".toasts", ".drawer", ".builder-back", ".tour", ".tour-invite",
+  ".shelf", ".tome-back", ".forja", ".token-pop", ".vfx-layer", ".vfx-banner",
+  ".vfx-float", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
+].join(", ");
+const hasClass = (node, name) => !!(node && node.classList && node.classList.contains
+  ? node.classList.contains(name)
+  : node && typeof node.className === "string" && node.className.split(/\s+/).includes(name));
+const noticeHome = new WeakMap();
+export function reparentOverlays(doc = typeof document !== "undefined" ? document : null) {
+  if (!doc || !doc.querySelectorAll) return 0;
+  const host = overlayHost(doc);
+  if (!host) return 0;
+  const nodes = [...doc.querySelectorAll(OVERLAY_SELECTOR)];
+  let moved = 0;
+  for (const node of nodes) {
+    if (nodes.some(other => other !== node && other.contains && other.contains(node))) continue;
+    /* La estantería se queda en el body, no entra en el tablero. */
+    const target = hasClass(node, "shelf") ? doc.body : host;
+    if (!target || node === target || node.parentNode === target) continue;
+    const focus = doc.activeElement && node.contains && node.contains(doc.activeElement)
+      ? doc.activeElement : null;
+    if ((hasClass(node, "fs-notice") || hasClass(node, "voice")) && target !== doc.body && !noticeHome.has(node))
+      noticeHome.set(node, { parent: node.parentNode, next: node.nextSibling || null });
+    const home = (hasClass(node, "fs-notice") || hasClass(node, "voice")) && target === doc.body ? noticeHome.get(node) : null;
+    /* Sin casa apuntada ya están en su sitio: al body no van. */
+    if ((hasClass(node, "fs-notice") || hasClass(node, "voice")) && target === doc.body && !home) continue;
+    if (home && home.parent && home.parent !== node) {
+      if (home.next && home.next.parentNode === home.parent) home.parent.insertBefore(node, home.next);
+      else home.parent.appendChild(node);
+      noticeHome.delete(node);
+    } else {
+      target.appendChild(node);
+    }
+    if (focus && focus.focus) focus.focus();
+    moved++;
+  }
+  return moved;
+}
+
+/* Antes de vaciar un panel: si no, innerHTML destruye lo mudado dentro. */
+export function rescueOverlays(container, doc = typeof document !== "undefined" ? document : null) {
+  if (!container || !doc || !container.querySelectorAll) return 0;
+  let moved = 0;
+  const wanted = OVERLAY_SELECTOR.split(", ").map(x => x.slice(1));
+  for (const node of [...container.querySelectorAll(OVERLAY_SELECTOR)]) {
+    if (node === container || !wanted.some(c => hasClass(node, c))) continue;
+    const home = noticeHome.get(node);
+    const dest = home && home.parent && !container.contains(home.parent) ? home.parent : doc.body;
+    if (!dest || node.parentNode === dest) continue;
+    if (home && dest === home.parent && home.next && home.next.parentNode === dest)
+      dest.insertBefore(node, home.next);
+    else dest.appendChild(node);
+    /* Rescatado aún a pantalla completa, la casa se guarda hasta salir. */
+    const stillFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+    if (dest !== container && !(stillFs && home && dest === home.parent)) noticeHome.delete(node);
+    moved++;
+  }
+  return moved;
+}
+
+const trapStacks = new WeakMap();
+export function trapFocus(container, doc = typeof document !== "undefined" ? document : null) {
+  if (!container || !doc || !doc.addEventListener) return () => {};
+  const focusables = () => [...container.querySelectorAll(
+    "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])")]
+    .filter(n => !n.hidden && n.offsetParent !== null || n === doc.activeElement);
+  const stack = trapStacks.get(doc) || [];
+  trapStacks.set(doc, stack);
+  const entry = {};
+  const onKey = e => {
+    if (e.key !== "Tab") return;
+    /* Solo manda la ventana de encima; la de debajo espera. */
+    if (stack[stack.length - 1] !== entry) return;
+    const list = focusables();
+    if (!list.length) { e.preventDefault(); return; }
+    const first = list[0], last = list[list.length - 1];
+    if (e.shiftKey && (doc.activeElement === first || !container.contains(doc.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && (doc.activeElement === last || !container.contains(doc.activeElement))) {
+      e.preventDefault(); first.focus();
+    }
+  };
+  stack.push(entry);
+  doc.addEventListener("keydown", onKey, true);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const i = stack.indexOf(entry);
+    if (i >= 0) stack.splice(i, 1);
+    doc.removeEventListener("keydown", onKey, true);
+  };
+}
+
+export function isInteractiveTarget(target) {
+  return !!(target && target.closest && target.closest(
+    "button, a[href], summary, label, [role='button'], [role='tab'], [contenteditable='true']"));
+}
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("fullscreenchange", () => reparentOverlays());
+  document.addEventListener("webkitfullscreenchange", () => reparentOverlays());
+}
 let toastHost = null;
 export function toast(message, tone = "") {
-  if (!toastHost) {
-    toastHost = el('<div class="toasts" role="status" aria-live="polite"></div>');
-    document.body.appendChild(toastHost);
-  }
+  if (!toastHost) toastHost = el('<div class="toasts" role="status" aria-live="polite"></div>');
+  overlayHost().appendChild(toastHost);
   const node = el(`<div class="toast ${tone}">${esc(message)}</div>`);
   toastHost.appendChild(node);
   setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, 3200);
@@ -147,9 +256,11 @@ export function modal({ title, body, actions = [], wide = false, cls = "", onOpe
   const foot = back.querySelector("footer");
   /* Se va con un fundido corto; mientras tanto ya no recibe clics. */
   let closed = false;
+  let releaseTrap = () => {};
   const close = () => {
     if (closed) return;
     closed = true;
+    releaseTrap();
     document.removeEventListener("keydown", onKey);
     if (onClose) onClose();
     if (reducedMotion()) return back.remove();
@@ -166,8 +277,10 @@ export function modal({ title, body, actions = [], wide = false, cls = "", onOpe
   const onKey = e => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
 
-  document.body.appendChild(back);
-  const first = bodyHost.querySelector("input, textarea, select, button");
+  overlayHost().appendChild(back);
+  releaseTrap = trapFocus(back);
+  const first = bodyHost.querySelector("input, textarea, select, button")
+    || back.querySelector("footer button, [data-close]");
   if (first) first.focus();
   if (onOpen) onOpen(bodyHost, close);
   return { close, body: bodyHost };

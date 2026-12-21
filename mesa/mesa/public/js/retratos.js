@@ -16,7 +16,7 @@
    cara quede en el círculo; en la carga masiva se centra sola, algo por
    encima del medio, que es donde suele estar la cara en un retrato. */
 
-import { el, esc, toast, modal, imgURL, confirmBox } from "./util.js";
+import { el, esc, toast, modal, imgURL, confirmBox, overlayHost } from "./util.js";
 import { store, op, uploadImage, DEMO } from "./net.js";
 import { CATALOG_BY_ID } from "./catalog.js";
 import { bestiaryOf, faceWanted } from "./schema.js";
@@ -331,7 +331,7 @@ async function runBatch(pairs) {
   let done = 0, failed = 0;
   const host = el(`<div class="toasts pt-progress" role="status"><div class="toast"></div></div>`);
   const note = host.firstElementChild;
-  document.body.appendChild(host);
+  overlayHost().appendChild(host);
   for (const { f, b } of pairs) {
     note.textContent = `Poniendo fotos: ${done + failed + 1} de ${pairs.length}…`;
     try {

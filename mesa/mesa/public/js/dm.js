@@ -3,7 +3,7 @@
 import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra } from "./util.js";
+import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, isInteractiveTarget, rescueOverlays } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
@@ -13,6 +13,7 @@ import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
 import { openBuilder, quickRandom } from "./creador.js";
 import { MapView } from "./map.js";
+import { fullscreenButton } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
 import { openGridFit, openWallFit, teachFromMap, forgetLearned, learnedCount, exportLearned, importLearned } from "./gridfit.js";
 import { langPicker } from "./i18n.js";
@@ -150,7 +151,7 @@ export function mountDM(root) {
   ensureStyles();
   root.innerHTML = `
     <div class="shell">
-      <div class="banner hidden" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
+      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
       <header class="topbar">
         <div class="brand">
           <h1>Mesa</h1>
@@ -210,7 +211,7 @@ export function mountDM(root) {
   $("#tourSlot", root).replaceWith(help);
   setTimeout(() => inviteTour("dm", help), 1500);
 
-  onStatus(ok => $("#offline", root).classList.toggle("hidden", ok));
+  onStatus(ok => { const off = $("#offline", root) || $("#offline"); if (off) off.classList.toggle("hidden", ok); });
   onPresence(list => { renderPresence(list); if (tab === "mesa" && doc()) renderTable(); });
   onState(render);
   bindTable(root);
@@ -1066,7 +1067,7 @@ function toggleDrawer(force) {
       </div>
       <div class="body" id="beastList"></div>
     </aside>`);
-  document.body.appendChild(node);
+  overlayHost().appendChild(node);
   const onEsc = e => { if (e.key === "Escape" && !document.querySelector(".modal-back")) { document.removeEventListener("keydown", onEsc); toggleDrawer(false); } };
   document.addEventListener("keydown", onEsc);
   node.querySelector("#beastSearch").addEventListener("input", e => { beastQuery = e.target.value; renderBestiary(); });
@@ -1344,6 +1345,7 @@ function renderMap() {
        sección recuerda si estaba abierta. */
     const sec = (id, title, ico, body, openDefault = true) => `<details class="ms-sec" data-sec="${id}" ${secOpen(id, openDefault) ? "open" : ""}>
       <summary>${icon(ico, 15)}<span>${title}</span>${icon("down", 14)}</summary><div class="ms-body">${body}</div></details>`;
+    rescueOverlays(pane);
     pane.innerHTML = `
       <div class="map-wrap ${barHidden() ? "bar-hidden" : ""}">
         <aside class="map-bar map-tools" aria-label="Herramientas del mapa">
@@ -1479,6 +1481,8 @@ function renderMap() {
     });
 
     window.__mesaMap = mapView;   // para las pruebas
+    const fullBtn = fullscreenButton($("#board", pane), { onChange: () => mapView.draw() });
+    if (fullBtn) $("#board", pane).appendChild(fullBtn);
     mapView.drawColor = DRAW_COLORS[0];
     mapView.drawWidth = 0.08;
     const pressOnly = b => pane.querySelectorAll("[data-tool],[data-shape],[data-brush],[data-layer],[data-draw]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
@@ -1718,7 +1722,7 @@ function tokenMenu(id) {
       ${item("off", "close", "Sacar del mapa", "danger")}
     </div>
   </div>`);
-  document.body.appendChild(node);
+  overlayHost().appendChild(node);
 
   const outside = e => { if (!node.contains(e.target)) closeTokenMenu(); };
   const keys = e => { if (e.key === "Escape") { e.stopPropagation(); closeTokenMenu(); } };
@@ -2494,7 +2498,8 @@ function bindKeys() {
     if (meta && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCombat(); }
     else if (meta && e.key.toLowerCase() === "b") { e.preventDefault(); toggleDrawer(); }
     else if (meta && e.key.toLowerCase() === "n") { e.preventDefault(); newCharacter(); }
-    else if (e.key === " " || e.key === "Enter" || (meta && e.key === "ArrowRight")) { e.preventDefault(); step(1); }
+    else if ((e.key === " " || e.key === "Enter") && !isInteractiveTarget(e.target)) { e.preventDefault(); step(1); }
+    else if (meta && e.key === "ArrowRight") { e.preventDefault(); step(1); }
     else if (meta && e.key.toLowerCase() === "z") { e.preventDefault(); op("undo"); toast("Deshecho"); }
     else if (e.key === "Escape" && mapView) { mapView.selection.clear(); mapView.pending = null; mapView.draw(); }
     else if (meta && e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
