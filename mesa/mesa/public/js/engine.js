@@ -1285,9 +1285,9 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         doc.session.combat = c;
         const now = findChar(c.order[c.index]);
         /* Al pasar el turno, el que acaba deja de apuntar y el objetivo que
-           el DM tenga marcado pasa a ser el del que empieza */
-        doc.session.aims = (doc.session.aims || []).filter(a => !(a.src === "win" && a.from === ended))
-          .map(a => a.src === "pick" ? { ...a, from: now ? now.id : "" } : a);
+           el DM marcó a mano se olvida: era para ese turno. El que empieza
+           apunta solo a su enemigo más cercano (autoAim, en cada difusión). */
+        doc.session.aims = (doc.session.aims || []).filter(a => !(a.src === "win" && a.from === ended) && a.src !== "pick");
         startTurn(now);
         if (now && now.kind === "pc") doc.session.focusId = now.id;
         break;
@@ -1466,6 +1466,42 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     }
   }
 
+  /* ---------- Apuntado automático ----------
+     En combate, quien tiene el turno apunta a su enemigo vivo más cercano
+     (un personaje a un monstruo y al revés), y la flecha cambia de objetivo
+     según se mueven las fichas. Se recalcula en cada difusión, así que sigue
+     a los movimientos sin que nadie lo pida. Manda lo que se elige a mano:
+     con la ventana de ataque abierta o un objetivo marcado por el DM, no se
+     añade nada. Un personaje solo apunta a lo que la party tiene a la vista. */
+  function autoAim() {
+    const s = doc.session, c = s.combat;
+    const kept = (s.aims || []).filter(a => a.src !== "auto");
+    let auto = null;
+    const me = c && c.on && c.order.length ? findChar(c.order[c.index]) : null;
+    if (me && me.hp > 0 && me.mx !== null && !kept.some(a => a.from === me.id || a.src === "pick")) {
+      const seen = me.kind === "pc" && !s.revealAll && seenCache.mapId === me.mapId ? seenCache.seen : null;
+      const mine = occupied(me);
+      const cx = me.mx + Math.sqrt(mine.length) / 2, cy = me.my + Math.sqrt(mine.length) / 2;
+      let best = null;
+      for (const o of doc.chars) {
+        if (o.id === me.id || o.kind === me.kind || o.hp <= 0 || o.mx === null || o.mapId !== me.mapId || o.hidden) continue;
+        const cells = occupied(o);
+        if (seen && !cells.some(([x, y]) => seen.has(cellKey(x, y)))) continue;
+        /* Casillas de hueco entre las dos fichas (como cuenta el 5e), y a
+           igualdad, la que esté más a mano de verdad */
+        let gap = Infinity;
+        for (const [ax, ay] of mine) for (const [bx, by] of cells) gap = Math.min(gap, Math.max(Math.abs(ax - bx), Math.abs(ay - by)));
+        const side = Math.sqrt(cells.length) / 2;
+        const d = gap * 1000 + Math.hypot(o.mx + side - cx, o.my + side - cy);
+        if (!best || d < best.d) best = { id: o.id, d };
+      }
+      if (best) auto = { from: me.id, to: best.id, src: "auto", secret: false };
+    }
+    const before = (s.aims || []).find(a => a.src === "auto");
+    if ((before && before.from) === (auto && auto.from) && (before && before.to) === (auto && auto.to)) return;
+    s.aims = auto ? [...kept, auto] : kept;
+  }
+
   /* Prepara una difusión: recorta el registro, apunta lo que la party ha
      visto y sube la revisión. Después, snapshot(client) da lo de cada uno. */
   function advance() {
@@ -1476,6 +1512,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     if (seen.pinDiscovered) markDirty(["mapMarks"], ["dm", "party"]);
     if (seen.seenChanged || seen.exploredGrew) markDirty(["mapWalls", "mapCells", "mapMarks", "mapVisible"], ["party"]);
     if (seen.exploredGrew) markDirty(["mapExplored:*"], ["dm", "party"]);
+    autoAim();
     syncGen++;
     rev++;
     return rev;

@@ -1266,30 +1266,55 @@ export class MapView {
     const key = [map.id, map.cols, map.rows, map.visible, map.explored, map.fringe].map(v => Array.isArray(v) ? v.length + ":" + v[0] + ":" + v[v.length - 1] : v).join("|");
     let fog = this._fog;
     if (!fog || fog.key !== key || fog.visible !== map.visible || fog.explored !== map.explored) {
-      const W = map.cols + 2, H = map.rows + 2, SUB = 8;
-      const mask = (fog && fog.mask) || document.createElement("canvas");
-      mask.width = W; mask.height = H;
-      const mctx = mask.getContext("2d");
-      const img = mctx.createImageData(W, H);
+      /* La niebla se pinta pegada a lo que se ve. Antes la máscara era de un
+         píxel por casilla y se ampliaba suavizada: el degradado se comía
+         media casilla de lo que no se ve y, junto a un muro, dejaba asomar el
+         otro lado. Ahora cada casilla lleva RES píxeles y el borde se funde
+         solo hacia dentro de la casilla vista (EDGE de su ancho): lo que no
+         se ve queda entero a oscuras, sin llegar a ser un corte seco. */
+      const W = map.cols + 2, H = map.rows + 2, RES = 6, EDGE = 0.3;
       const fringe = new Set(map.fringe || []);
+      const alpha = new Float32Array(W * H);
       for (let y = -1; y <= map.rows; y++) {
         for (let x = -1; x <= map.cols; x++) {
           const k = cellKey(x, y);
-          const a = seen.has(k) ? 0 : known.has(k) ? 0.24 : fringe.has(k) ? 0.6 : 1;
-          const i = ((y + 1) * W + (x + 1)) * 4;
-          img.data[i] = 5; img.data[i + 1] = 6; img.data[i + 2] = 10; img.data[i + 3] = Math.round(a * 255);
+          alpha[(y + 1) * W + (x + 1)] = seen.has(k) ? 0 : known.has(k) ? 0.24 : fringe.has(k) ? 0.6 : 1;
+        }
+      }
+      const at = (i, j) => (i < 0 || j < 0 || i >= W || j >= H) ? 1 : alpha[j * W + i];
+      const mask = (fog && fog.mask) || document.createElement("canvas");
+      mask.width = W * RES; mask.height = H * RES;
+      const mctx = mask.getContext("2d");
+      const img = mctx.createImageData(W * RES, H * RES);
+      const ease = t => t >= 1 ? 0 : (1 - t) * (1 - t);
+      for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) {
+          const a = alpha[j * W + i];
+          /* Los vecinos más oscuros, cada uno con su lado o su esquina */
+          const near = [];
+          for (let oj = -1; oj <= 1; oj++) for (let oi = -1; oi <= 1; oi++) {
+            if (!oi && !oj) continue;
+            const n = at(i + oi, j + oj);
+            if (n > a) near.push([oi, oj, n]);
+          }
+          for (let py = 0; py < RES; py++) {
+            for (let px = 0; px < RES; px++) {
+              const u = (px + 0.5) / RES, v = (py + 0.5) / RES;
+              let out = a;
+              for (const [oi, oj, n] of near) {
+                const du = oi < 0 ? u : oi > 0 ? 1 - u : 0, dv = oj < 0 ? v : oj > 0 ? 1 - v : 0;
+                const d = oi && oj ? Math.hypot(du, dv) : oi ? du : dv;
+                const f = a + (n - a) * ease(d / EDGE);
+                if (f > out) out = f;
+              }
+              const o = ((j * RES + py) * W * RES + i * RES + px) * 4;
+              img.data[o] = 5; img.data[o + 1] = 6; img.data[o + 2] = 10; img.data[o + 3] = Math.round(out * 255);
+            }
+          }
         }
       }
       mctx.putImageData(img, 0, 0);
-      const soft = (fog && fog.soft) || document.createElement("canvas");
-      soft.width = W * SUB; soft.height = H * SUB;
-      const sctx = soft.getContext("2d");
-      sctx.clearRect(0, 0, soft.width, soft.height);
-      sctx.imageSmoothingEnabled = true;
-      sctx.imageSmoothingQuality = "high";
-      if ("filter" in sctx) sctx.filter = `blur(${SUB * 0.42}px)`;
-      sctx.drawImage(mask, 0, 0, soft.width, soft.height);
-      if ("filter" in sctx) sctx.filter = "none";
+      const soft = mask;
       fog = this._fog = { key, visible: map.visible, explored: map.explored, mask, soft };
     }
     ctx.save();

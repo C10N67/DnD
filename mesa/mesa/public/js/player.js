@@ -20,7 +20,7 @@ import { icon, withIcon } from "./icons.js";
 import { tourButton, inviteTour } from "./tour.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
 import { currentLang } from "./i18n.js";
-import { watchCombat, edgeFlash, burstFrom } from "./efectos.js";
+import { watchCombat, watchKnockouts, edgeFlash, burstFrom } from "./efectos.js";
 
 let tab = "ficha";
 let lastArea = null;      // la última área de conjuro colocada en el mapa
@@ -110,6 +110,7 @@ export function mountPlayer(root) {
   setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
   render();
   watchCombat();
+  watchKnockouts();
 }
 
 let hadChar = null;
