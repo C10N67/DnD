@@ -11,14 +11,15 @@
      absorbImages(d) saca las imágenes incrustadas de una copia antigua
      onPresence()    avisa de que ha cambiado quién está conectado */
 
-import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
+import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
 import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
 import { critDamage } from "./attacks-core.js";
 import { isStockAvatar } from "./catalog.js";
 import { soundsHeard, listenersFor } from "./sound-core.js";
-import "./spells.js";   // la biblioteca, para pasar a la lista los conjuros escritos a mano
+import "./spells.js";
+import { syncPayload, isHotCharField, MAP_SLOW_SECTIONS } from "./sync.js";
 
 export const ROLES = ["dm", "player", "screen"];
 
@@ -80,11 +81,15 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
      cercanos, niebla). */
   let partyCache = null;
 
+  /* Las cachés se atan a syncGen, no a rev: rev no sube entre run() y advance(). */
+  let syncGen = 0;
+  const pendingDirty = new Set();
+
   /* El sonido ambiente se calcula por oyente: un jugador oye desde su
      personaje; la tele y el DM, lo que oiga cualquiera de la party. */
-  let soundCache = { rev: -1, byChar: new Map() };
+  let soundCache = { gen: -1, byChar: new Map() };
   function soundsFor(charId) {
-    if (soundCache.rev !== rev) soundCache = { rev, byChar: new Map() };
+    if (soundCache.gen !== syncGen) soundCache = { gen: syncGen, byChar: new Map() };
     const key = charId || "";
     if (!soundCache.byChar.has(key)) {
       const map = doc.maps.find(m => m.id === doc.session.activeMapId) || null;
@@ -94,9 +99,94 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     return soundCache.byChar.get(key);
   }
 
+  const syncState = {
+    dm: { sections: null, versions: null, dirty: new Set(["*"]), hot: null, hotGen: -1, activeMapId: undefined },
+    party: { sections: null, versions: null, dirty: new Set(["*"]), hot: null, hotGen: -1, activeMapId: undefined }
+  };
+  function markDirty(sections, groups = ["dm", "party"]) {
+    for (const g of groups) for (const k of sections) syncState[g].dirty.add(k);
+  }
+  function opDirty(op) {
+    switch (op && op.type) {
+      case "voice.set": case "ping": case "aim.set": case "chat":
+      case "log.add": case "log.clear": case "request.set": case "request.done":
+      case "combat.step": case "client.kick": case "char.claim":
+      case "char.release":
+        return [];
+      /* mapVisible lleva visible, penumbra y pistas: depende de dónde y
+         cómo están las fichas, no solo de lo que la party ha visto. */
+      case "char.order":
+        return ["mapVisible"];
+      case "token.move": case "token.moveMany": case "portal.cross":
+        return ["mapMarks", "mapVisible"];
+      case "char.patch": {
+        const fields = Object.keys(op.fields || {});
+        const dirty = [];
+        /* «kind» es caliente, pero la redacción de la party depende de él. */
+        if (fields.some(k => k === "kind" || !isHotCharField(k))) dirty.push("sheet:" + op.id);
+        if (fields.some(k => ["kind", "hidden", "hp", "mapId", "mx", "my", "size", "sizeType", "vision", "light"].includes(k))) dirty.push("mapVisible");
+        return dirty;
+      }
+      case "char.add": case "char.remove":
+      case "hp.apply": case "spell.cast": case "attack.resolve":
+        return ["sheet:*", "mapVisible"];
+      case "map.patch": case "map.add": case "map.remove":
+      case "shape.add": case "shape.remove": case "shape.clear":
+      case "map.cells": case "map.edges": case "wall.add": case "wall.cut":
+      case "wall.door": case "wall.remove": case "map.layer":
+      case "drawing.add": case "drawing.remove": case "drawing.clear":
+      case "pin.set": case "portal.set": case "sound.set":
+        return [...MAP_SLOW_SECTIONS, "mapExplored:*", "inactiveMaps"];
+      case "session.patch":
+        return ["sessionSlow", ...MAP_SLOW_SECTIONS, "mapExplored:*", "inactiveMaps"];
+      case "bestiary.set": return ["bestiary"];
+      case "face.set": return ["faceChoice"];
+      case "portrait.set": return ["portraits"];
+      case "library.set": case "library.remove": return ["library"];
+      case "spellLib.set": case "spellLib.remove": return ["spellLib", "sheet:*"];
+      default: return ["*"];
+    }
+  }
+  function syncFor(client, known = {}) {
+    /* Sin versiones anunciadas viaja todo lo lento: el aparato debe soltar
+       lo guardado que ya no venga, que no hay slowRemoved que lo borre. */
+    const slowReset = !known || !Object.keys(known).length;
+    const group = client.role === "dm" ? "dm" : "party";
+    const state = syncState[group];
+    const view = redact(client);
+    /* El mapa activo puede cambiar sin operación de mapa (un portal): se recalcula. */
+    const viewActive = view.session ? view.session.activeMapId : "";
+    if (state.sections && state.activeMapId !== viewActive) {
+      markDirty([...MAP_SLOW_SECTIONS, "mapExplored:*", "inactiveMaps"], [group]);
+      state.hotGen = -1;
+    }
+    if (state.hot && state.hotGen === syncGen && state.sections) {
+      const changed = {};
+      const delta = {};
+      for (const [k, v] of Object.entries(state.sections)) {
+        if (known[k] !== state.versions[k]) { changed[k] = { v: state.versions[k], data: v }; delta[k] = state.versions[k]; }
+      }
+      const removed = Object.keys(known || {}).filter(k => !(k in state.versions));
+      const hot = { ...state.hot, log: view.log, you: view.you, sounds: view.sounds };
+      const payload = { rev, sync: 2, doc: hot, slow: changed, slowVersions: delta, slowRemoved: removed, ...(slowReset ? { slowReset: true } : {}) };
+      Object.defineProperty(payload, "allSlowVersions", { value: state.versions });
+      return payload;
+    }
+    const out = syncPayload(view, known, state.sections ? state : null, state.dirty);
+    state.sections = out.sections;
+    state.versions = out.versions;
+    state.dirty.clear();
+    state.hot = out.payload.doc;
+    state.hotGen = syncGen;
+    state.activeMapId = viewActive;
+    const payload = { rev, ...out.payload, ...(slowReset ? { slowReset: true } : {}) };
+    Object.defineProperty(payload, "allSlowVersions", { value: out.versions });
+    return payload;
+  }
+
   function redact(client) {
     if (client.role === "dm") return { ...doc, you: null, sounds: soundsFor(null) };
-    if (!partyCache || partyCache.rev !== rev) partyCache = { rev, view: partyView() };
+    if (!partyCache || partyCache.gen !== syncGen) partyCache = { gen: syncGen, view: partyView() };
     return {
       ...partyCache.view,
       log: doc.log.filter(e => canRead(client, e)),
@@ -228,19 +318,22 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
 
   function observe() {
     const map = doc.maps.find(m => m.id === doc.session.activeMapId);
-    if (!map) { seenCache = { mapId: null, seen: null }; return; }
+    if (!map) { seenCache = { mapId: null, seen: null }; return { seenChanged: true, exploredGrew: false, pinDiscovered: false }; }
     const seen = visibleCells(doc, map);
+    const prev = seenCache.mapId === map.id ? seenCache.seen : null;
+    const seenChanged = !prev || prev.size !== seen.size || [...seen].some(k => !prev.has(k));
     seenCache = { mapId: map.id, seen };
 
+    let exploredGrew = false;
     if (map.remember) {
       const memo = new Set(map.explored || []);
-      let grew = false;
-      for (const k of seen) if (!memo.has(k)) { memo.add(k); grew = true; }
-      if (grew) map.explored = [...memo].slice(-20000);
+      for (const k of seen) if (!memo.has(k)) { memo.add(k); exploredGrew = true; }
+      if (exploredGrew) map.explored = [...memo].slice(-20000);
     }
 
+    let pinDiscovered = false;
     for (const pin of map.pins || []) {
-      if (pin.party && !pin.discovered && seen.has(cellKey(pin.x, pin.y))) pin.discovered = true;
+      if (pin.party && !pin.discovered && seen.has(cellKey(pin.x, pin.y))) { pin.discovered = true; pinDiscovered = true; }
     }
     for (const c of doc.chars) {
       if (c.kind !== "monster" || c.mx === null || c.mapId !== map.id) continue;
@@ -262,6 +355,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       const stillThere = c.mapId === map.id && c.mx === ls.x && c.my === ls.y;
       if (!stillThere && seen.has(cellKey(ls.x, ls.y))) c.lastSeen = null;
     }
+    return { seenChanged, exploredGrew, pinDiscovered };
   }
 
 
@@ -663,6 +757,16 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     "attune", "coins", "armorTraining"];
   const PLAYER_LOCKED = new Set(["id", "kind", "hidden", "xp", "cr", "mapId", "mx", "my", "claimedBy"]);
   const findChar = id => doc.chars.find(c => c.id === id);
+  /* Como al migrar: la primera aparición conserva el id y la siguiente estrena. */
+  function claimId(item, taken) {
+    if (typeof item.id !== "string" || !item.id || taken.has(item.id)) {
+      let id = uid();
+      while (taken.has(id)) id = uid();
+      item.id = id;
+    }
+    taken.add(item.id);
+    return item;
+  }
 
   async function apply(client, op) {
     const dm = client.role === "dm";
@@ -684,6 +788,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const c = findChar(op.id);
         if (!c) return "No existe ese personaje";
         if (!dm && !owns(op.id)) return "Solo el DM puede tocar esa ficha";
+        if (dm && op.fields && "id" in op.fields && op.fields.id !== c.id) return "El id de una ficha no se cambia";
         for (const [k, v] of Object.entries(op.fields || {})) {
           /* Los PX de un personaje los apunta su jugador; los de un monstruo, no */
           if (!dm && PLAYER_LOCKED.has(k) && !(k === "xp" && c.kind === "pc")) continue;
@@ -704,12 +809,14 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           if (list.length !== 1 || !list[0] || list[0].kind === "monster") return "Solo el DM";
           const own = normalizeChar({ ...list[0], kind: "pc", claimedBy: client.name });
           if (client.role !== "player") return "Solo los jugadores se hacen su ficha";
+          claimId(own, new Set(doc.chars.map(c => String(c.id))));
           client.charId = own.id;
           doc.chars.push(own);
           onPresence();
           break;
         }
-        doc.chars.push(...list.map(normalizeChar));
+        const taken = new Set(doc.chars.map(c => String(c.id)));
+        doc.chars.push(...list.map(c => claimId(normalizeChar(c), taken)));
         break;
       }
       case "char.remove": {
@@ -824,17 +931,20 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (!dm) return "Solo el DM";
         const m = doc.maps.find(x => x.id === op.id);
         if (!m) return "No existe ese mapa";
+        if (op.fields && "id" in op.fields && op.fields.id !== m.id) return "El id de un mapa no se cambia";
         const fields = { ...(op.fields || {}) };
         if ("walls" in fields) fields.walls = (Array.isArray(fields.walls) ? fields.walls : [])
           .map(normalizeWall).filter(w => w.points.length > 1).slice(0, MAX_WALLS);
         Object.assign(m, fields);
         break;
       }
-      case "map.add":
+      case "map.add": {
         if (!dm) return "Solo el DM";
-        doc.maps.push(normalizeMap(op.map));
-        doc.session.activeMapId = op.map.id;
+        const map = claimId(normalizeMap(op.map), new Set(doc.maps.map(m => String(m.id))));
+        doc.maps.push(map);
+        doc.session.activeMapId = map.id;
         break;
+      }
       case "map.remove": {
         if (!dm) return "Solo el DM";
         if (doc.maps.length <= 1) return "Tiene que quedar al menos un mapa";
@@ -1338,20 +1448,35 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     const worthRemembering = ops.some(o => o && !["ping", "aim.set", "chat", "log.add", "request.done", "undo", "voice.set", "library.set", "library.remove"].includes(o.type));
     if (worthRemembering) remember();
     let applied = 0;
-    for (const op of ops) {
-      const err = await apply(client, op);
-      if (err === "SKIP_HISTORY") { applied++; continue; }
-      if (err) return { error: err, applied };
-      applied++;
+    const dirty = ops.flatMap(opDirty);
+    for (const k of dirty) pendingDirty.add(k);
+    markDirty(dirty);
+    try {
+      for (const op of ops) {
+        const err = await apply(client, op);
+        if (err === "SKIP_HISTORY") { applied++; continue; }
+        if (err) return { error: err, applied };
+        applied++;
+      }
+      return { error: null, applied };
+    } finally {
+      /* Otra vez al terminar: una foto pedida durante el lote no debe darlo por resumido. */
+      markDirty(dirty);
+      syncGen++;
     }
-    return { error: null, applied };
   }
 
   /* Prepara una difusión: recorta el registro, apunta lo que la party ha
      visto y sube la revisión. Después, snapshot(client) da lo de cada uno. */
   function advance() {
     if (doc.log.length > 150) doc.log = doc.log.slice(-150);
-    observe();
+    /* Otra vez: una foto entre run() y advance() pudo darlo por resumido. */
+    if (pendingDirty.size) { markDirty([...pendingDirty]); pendingDirty.clear(); }
+    const seen = observe();
+    if (seen.pinDiscovered) markDirty(["mapMarks"], ["dm", "party"]);
+    if (seen.seenChanged || seen.exploredGrew) markDirty(["mapWalls", "mapCells", "mapMarks", "mapVisible"], ["party"]);
+    if (seen.exploredGrew) markDirty(["mapExplored:*"], ["dm", "party"]);
+    syncGen++;
     rev++;
     return rev;
   }
@@ -1360,6 +1485,9 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   function refresh() {
     observe();
     partyCache = null;
+    markDirty(["mapMarks", "mapExplored:*"], ["dm"]);
+    markDirty(["mapWalls", "mapCells", "mapMarks", "mapExplored:*", "mapVisible"], ["party"]);
+    syncGen++;
   }
 
   /* Quién está conectado ahora mismo */
@@ -1368,12 +1496,12 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
 
   return {
     get doc() { return doc; },
-    set doc(d) { doc = d; partyCache = null; },
+    set doc(d) { doc = d; partyCache = null; pendingDirty.add("*"); markDirty(["*"]); syncGen++; },
     get pin() { return pin; },
     set pin(v) { pin = String(v || ""); },
     get rev() { return rev; },
     clients,
     hello, join, run, advance, refresh, presence, setOnline, purge, saveClients, loadClients,
-    snapshot: redact
+    snapshot: redact, syncFor
   };
 }
