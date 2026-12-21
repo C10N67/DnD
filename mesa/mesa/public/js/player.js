@@ -515,6 +515,7 @@ function renderMap(pane, mine) {
   if (!map) {
     rescueOverlays(pane);
     pane.innerHTML = '<div class="empty"><h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>';
+    if (mapView) mapView.destroy();
     delete pane.dataset.map;
     mapView = null;
     return;

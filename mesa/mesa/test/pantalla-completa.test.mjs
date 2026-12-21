@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fullscreenSupported, fullscreenElement, toggleFullscreen, fullscreenButton }
   from "../public/js/fullscreen.js";
 import { readFileSync } from "node:fs";
-import { overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, isInteractiveTarget } from "../public/js/util.js";
+import { overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter } from "../public/js/util.js";
 
 function fakeDoc(extra = {}) {
   const listeners = new Map();
@@ -211,14 +211,42 @@ test("al entrar y salir, lo ya abierto se muda con el tablero", () => {
   assert.equal(reparentOverlays(null), 0);
 });
 
-test("Espacio e Intro activan el botón enfocado, no pasan turno", () => {
-  const btn = { closest: sel => sel.includes("button") ? btn : null };
-  const canvas = { closest: () => null };
-  assert.equal(isInteractiveTarget(btn), true);
-  assert.equal(isInteractiveTarget(canvas), false);
-  assert.equal(isInteractiveTarget(null), false);
+test("Espacio e Intro pasan turno salvo ventana, pantalla completa o foco visible", () => {
+  const nodo = ({ dentro = [], focoVisible = false } = {}) => {
+    const n = {
+      closest: sel => dentro.some(d => sel.includes(d)) ? n : null,
+      matches: sel => sel === ":focus-visible" && focoVisible
+    };
+    return n;
+  };
+  assert.equal(keepsSpaceEnter(nodo({ dentro: ["button"] })), false,
+    "botón recién clicado: Espacio pasa turno, no repite el daño");
+  assert.equal(keepsSpaceEnter(nodo({ dentro: ["button"], focoVisible: true })), true,
+    "botón alcanzado con el teclado: Espacio lo activa");
+  assert.equal(keepsSpaceEnter(nodo({ dentro: [".modal-back", "button"] })), true);
+  assert.equal(keepsSpaceEnter(nodo({ dentro: ["[aria-modal='true']", "button"] })), true);
+  assert.equal(keepsSpaceEnter(nodo({ dentro: [".board-full", "button"] })), true,
+    "el botón de pantalla completa se activa con el teclado");
+  for (const dentro of [[".forja", "button"], [".tour", "button"], [".token-pop", "button"]])
+    assert.equal(keepsSpaceEnter(nodo({ dentro })), true, dentro[0]);
+  const conModal = { querySelectorAll: () => [{}] };
+  assert.equal(keepsSpaceEnter(nodo(), conModal), true, "con una ventana abierta no se pasa turno");
+  assert.equal(keepsSpaceEnter(nodo(), { querySelectorAll: () => [] }), false);
+  const cerrando = { querySelectorAll: () => [{ classList: { contains: c => c === "closing" } }] };
+  assert.equal(keepsSpaceEnter(nodo(), cerrando), false, "una ventana cerrándose ya no bloquea");
+  const clicado = nodo({ dentro: ["button"], focoVisible: true });
+  assert.equal(keepsSpaceEnter(clicado, null, clicado), false,
+    "segundo Espacio tras clicar: pasa turno aunque el foco ya se vea");
+  assert.equal(keepsSpaceEnter(clicado, null, nodo({ dentro: ["button"] })), true);
+  assert.equal(keepsSpaceEnter(nodo()), false);
+  assert.equal(keepsSpaceEnter(null), false);
+  assert.equal(keepsSpaceEnter({}), false);
   const dm = readFileSync(new URL("../public/js/dm.js", import.meta.url), "utf8");
-  assert.match(dm, /!isInteractiveTarget\(e\.target\)/);
+  assert.match(dm, /!keepsSpaceEnter\(e\.target, document, clicked\)/);
+  assert.match(dm, /session\(\)\.combat\.on\) \{ e\.preventDefault\(\); if \(!e\.repeat\) step\(1\); \}/,
+    "sin combate la tecla no se traga y mantenerla no pasa turnos en cadena");
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /mesa-2\.26\.3/, "la caché sube tras el 2.26.2 de la sincronización");
 });
 
 test("los avisos se mudan al tablero y vuelven a su sitio; la estantería no entra", () => {

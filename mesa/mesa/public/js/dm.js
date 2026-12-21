@@ -3,7 +3,7 @@
 import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, isInteractiveTarget, rescueOverlays } from "./util.js";
+import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
@@ -2492,13 +2492,24 @@ function askForRoll() {
 
 /* ---------- Atajos ---------- */
 function bindKeys() {
+  let clicked = null;
+  document.addEventListener("pointerdown", e => {
+    clicked = e.target.closest
+      ? e.target.closest("button, a[href], summary, label, [role='button'], [role='tab']")
+      : null;
+  }, true);
   document.addEventListener("keydown", e => {
+    if (e.key === "Tab") clicked = null;
     if (e.target.matches("input, textarea, select")) return;
     const meta = e.ctrlKey || e.metaKey;
     if (meta && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCombat(); }
     else if (meta && e.key.toLowerCase() === "b") { e.preventDefault(); toggleDrawer(); }
     else if (meta && e.key.toLowerCase() === "n") { e.preventDefault(); newCharacter(); }
-    else if ((e.key === " " || e.key === "Enter") && !isInteractiveTarget(e.target)) { e.preventDefault(); step(1); }
+    else if ((e.key === " " || e.key === "Enter") && !meta && !e.altKey && !e.shiftKey
+      && !(mapView && mapView.pending && mapView.pending.kind === "poly" && e.key === "Enter")
+      && !keepsSpaceEnter(e.target, document, clicked)) {
+      if (doc() && session().combat.on) { e.preventDefault(); if (!e.repeat) step(1); }
+    }
     else if (meta && e.key === "ArrowRight") { e.preventDefault(); step(1); }
     else if (meta && e.key.toLowerCase() === "z") { e.preventDefault(); op("undo"); toast("Deshecho"); }
     else if (e.key === "Escape" && mapView) { mapView.selection.clear(); mapView.pending = null; mapView.draw(); }

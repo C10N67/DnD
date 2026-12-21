@@ -223,9 +223,23 @@ export function trapFocus(container, doc = typeof document !== "undefined" ? doc
   };
 }
 
-export function isInteractiveTarget(target) {
-  return !!(target && target.closest && target.closest(
-    "button, a[href], summary, label, [role='button'], [role='tab'], [contenteditable='true']"));
+/* Espacio e Intro son del botón solo en ventanas, en el de pantalla
+   completa o si el foco se ve (llegó con el teclado, no con un clic). */
+export function keepsSpaceEnter(target, doc = typeof document !== "undefined" ? document : null, clicked = null) {
+  if (doc && doc.querySelectorAll) {
+    const open = [...doc.querySelectorAll(".modal-back, [aria-modal='true'], .forja, .tour, .token-pop")]
+      .some(n => !(n.classList && n.classList.contains("closing"))
+        && !(n.closest && n.closest(".closing")));
+    if (open) return true;
+  }
+  if (!target || !target.closest) return false;
+  if (target.closest(".modal-back, [aria-modal='true'], .board-full, .forja, .tour, .token-pop")) return true;
+  const el = target.closest(
+    "button, a[href], summary, label, [role='button'], [role='tab'], [contenteditable]:not([contenteditable='false'])");
+  /* Tras una tecla, :focus-visible ya no distingue clic de teclado. */
+  if (el && clicked && el === clicked) return false;
+  try { return !!(el && el.matches && el.matches(":focus-visible")); }
+  catch { return false; }
 }
 if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("fullscreenchange", () => reparentOverlays());
