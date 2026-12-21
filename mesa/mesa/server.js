@@ -125,7 +125,16 @@ function push() {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     const rev = engine.advance();
-    for (const c of clients.values()) send(c, "state", { rev, doc: engine.snapshot(c) });
+    for (const c of clients.values()) {
+      if (!c.res || c.res.writableEnded) continue;
+      if (c.syncProto !== 2) {
+        send(c, "state", { rev, doc: engine.snapshot(c) });
+        continue;
+      }
+      const payload = engine.syncFor(c, c.slowKnown || {});
+      c.slowKnown = payload.allSlowVersions || payload.slowVersions;
+      send(c, "state", payload);
+    }
   }, 50);
   scheduleSave();
 }
@@ -181,14 +190,24 @@ const json = (res, code, obj) => {
 function readBody(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    let size = 0;
+    let size = 0, tooBig = false;
     req.on("data", d => {
       size += d.length;
-      if (size > limit) { reject(new Error("Archivo demasiado grande")); req.destroy(); return; }
+      if (size > limit) {
+        /* Sin destruir la conexión: se drena y el cliente recibe un 413 legible. */
+        if (!tooBig) {
+          tooBig = true;
+          chunks.length = 0;
+          const err = new Error("Archivo demasiado grande");
+          err.status = 413;
+          reject(err);
+        }
+        return;
+      }
       chunks.push(d);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    req.on("end", () => { if (!tooBig) resolve(Buffer.concat(chunks)); });
+    req.on("error", err => { if (!tooBig) reject(err); });
   });
 }
 
@@ -291,6 +310,22 @@ const handler = async (req, res) => {
       return json(res, 200, { token: out.token, id: out.client.id, role: out.client.role, charId: out.client.charId });
     }
 
+    if (p === "/api/sync-known" && req.method === "POST") {
+      const body = JSON.parse((await readBody(req, 1024 * 1024)).toString() || "{}");
+      const client = clients.get(body.token || "");
+      if (!client) return json(res, 401, { error: "sesión caducada" });
+      const known = {};
+      if (body.slow && typeof body.slow === "object") {
+        for (const [k, v] of Object.entries(body.slow).slice(0, 2000)) {
+          if (k.length <= 128 && typeof v === "string" && /^[a-z0-9.]+$/.test(v)) known[k] = v;
+        }
+      }
+      client.pendingSlowKnown = known;
+      client.pendingSlowAt = Date.now();
+      client.pendingSlowId = typeof body.hs === "string" ? body.hs.slice(0, 64) : "";
+      return json(res, 200, { ok: true });
+    }
+
     if (p === "/api/stream") {
       const client = clients.get(url.searchParams.get("token") || "");
       if (!client) return json(res, 401, { error: "sesión caducada" });
@@ -305,7 +340,33 @@ const handler = async (req, res) => {
       client.res = res;
       engine.setOnline(client, true);
       engine.refresh();     // quien acaba de entrar recibe la visibilidad de ahora, no la de antes
-      send(client, "state", { rev: engine.rev, doc: engine.snapshot(client) });
+      client.syncProto = url.searchParams.get("sync") === "2" ? 2 : 1;
+      client.slowKnown = {};
+      if (client.syncProto === 2) {
+        const hs = url.searchParams.get("hs") || "";
+        if (client.pendingSlowKnown && Date.now() - (client.pendingSlowAt || 0) < 60000
+          && (!client.pendingSlowId || client.pendingSlowId === hs)) {
+          client.slowKnown = client.pendingSlowKnown;
+          client.pendingSlowKnown = null;
+          client.pendingSlowId = "";
+        } else if (client.pendingSlowKnown && Date.now() - (client.pendingSlowAt || 0) >= 60000) {
+          client.pendingSlowKnown = null;
+          client.pendingSlowId = "";
+        }
+        for (const part of String(url.searchParams.get("slow") || "").split(",").slice(0, 500)) {
+          const cut = part.lastIndexOf(":");
+          if (cut < 1) continue;
+          let k, v;
+          try { k = decodeURIComponent(part.slice(0, cut)); v = decodeURIComponent(part.slice(cut + 1)); }
+          catch { continue; }
+          if (k.length <= 128 && /^[a-z0-9.]+$/.test(v)) client.slowKnown[k] = v;
+        }
+        const first = engine.syncFor(client, client.slowKnown);
+        client.slowKnown = first.allSlowVersions || first.slowVersions;
+        send(client, "state", first);
+      } else {
+        send(client, "state", { rev: engine.rev, doc: engine.snapshot(client) });
+      }
       broadcastPresence();
       const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 20000);
       req.on("close", () => {
@@ -452,7 +513,7 @@ const handler = async (req, res) => {
     }
     return serveStatic(req, res, file);
   } catch (err) {
-    if (!res.headersSent) json(res, 500, { error: err.message });
+    if (!res.headersSent) json(res, err.status || 500, { error: err.message });
     else res.end();
   }
 };

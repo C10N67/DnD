@@ -1433,6 +1433,7 @@ function renderMap() {
       </div>`;
     pane.querySelectorAll(".ms-sec").forEach(d => d.addEventListener("toggle", () => secOpen(d.dataset.sec, null, d.open)));
 
+    if (mapView) mapView.destroy();
     mapView = new MapView($("#canvas", pane), {
       mode: "dm",
       onMove: (id, x, y) => { op("token.move", { id, x, y, mapId: activeMap().id }); afterMove(id, x, y, { isDM: true }); },

@@ -79,18 +79,18 @@ export function manualCrop(cols, rows, W, H, zoom) {
 
 const finitePoint = p => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
-/* Margen de medio recorte, para anclar en cualquier punto de la pantalla */
+/* El centro no sale del mapa: arrastrando nunca se pierde de vista. */
 export function clampCenter(center, cols, rows, W, H, zoom) {
   if (!finitePoint(center)) return { x: cols / 2, y: rows / 2 };
   if (!(W > 0) || !(H > 0) || !Number.isFinite(zoom) || zoom <= 0) {
     return { x: clamp(center.x, 0, cols), y: clamp(center.y, 0, rows) };
   }
   const { cropW, cropH } = manualCrop(cols, rows, W, H, zoom);
-  if (cropW >= cols && cropH >= rows) return { x: cols / 2, y: rows / 2 };
-  return {
-    x: clamp(center.x, -cropW / 2, cols + cropW / 2),
-    y: clamp(center.y, -cropH / 2, rows + cropH / 2)
-  };
+  /* Si el recorte pasa del mapa, el margen se estrecha poco a poco hasta
+     centrarlo, sin saltos al cruzar el umbral. */
+  const mx = Math.round(cols / 2 * clamp((cropW / cols - 0.7) / 0.3, 0, 1) * 1e9) / 1e9;
+  const my = Math.round(rows / 2 * clamp((cropH / rows - 0.7) / 0.3, 0, 1) * 1e9) / 1e9;
+  return { x: clamp(center.x, mx, cols - mx), y: clamp(center.y, my, rows - my) };
 }
 
 export function anchoredCenter(anchor, px, py, W, H, cols, rows, zoom) {
@@ -162,15 +162,28 @@ export class MapView {
     const redraw = () => this.draw();
     this._ro = new ResizeObserver(redraw);
     this._ro.observe(canvas.parentElement || canvas);
-    document.addEventListener("mesa:image", redraw);
+    this._globalListeners = [];
+    const listen = (target, name, fn, opts) => {
+      target.addEventListener(name, fn, opts);
+      this._globalListeners.push([target, name, fn, opts]);
+    };
+    this._listen = listen;
+    listen(document, "mesa:image", redraw);
     /* Una pestaña en segundo plano no recibe fotogramas: al volver, se pinta
        el estado final en vez de seguir una animación congelada. */
-    document.addEventListener("visibilitychange", redraw);
+    listen(document, "visibilitychange", redraw);
     this._base = null;                        // plano y cuadrícula ya pintados
     this.bind();
   }
 
-  destroy() { this._ro.disconnect(); cancelAnimationFrame(this._anim); }
+  destroy() {
+    this._ro.disconnect();
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._anim);
+    this._dead = true;
+    for (const [target, name, fn, opts] of this._globalListeners || [])
+      if (target.removeEventListener) target.removeEventListener(name, fn, opts);
+    this._globalListeners = [];
+  }
 
   set(data) {
     const before = this.data.map;
@@ -466,7 +479,7 @@ export class MapView {
   bind() {
     const cv = this.canvas;
     /* El polígono de una plantilla se cierra con Intro y se deja con Esc */
-    document.addEventListener("keydown", e => {
+    this._listen(document, "keydown", e => {
       if (!cv.isConnected || !this.pending || this.pending.kind !== "poly") return;
       if (e.key === "Enter") { e.preventDefault(); this.finishPoly(); }
       if (e.key === "Escape") { this.pending = null; this.draw(); }
@@ -477,13 +490,13 @@ export class MapView {
     this._pinchIds = new Set();
     /* Sin foco el pointerup puede no llegar y quedarían dedos fantasma */
     if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("blur", () => this.resetPointers());
+      this._listen(window, "blur", () => this.resetPointers());
     }
-    document.addEventListener("visibilitychange", () => {
+    this._listen(document, "visibilitychange", () => {
       if (document.hidden) this.resetPointers();
     });
 
-    cv.addEventListener("pointerdown", e => {
+    this._listen(cv, "pointerdown", e => {
       if (e.pointerType !== "touch" && this.touches.size >= 2) return;
       if (!this.data.map) return;
       const p = this.toCell(e.clientX, e.clientY);
@@ -640,7 +653,7 @@ export class MapView {
       cv.setPointerCapture(e.pointerId);
     });
 
-    cv.addEventListener("pointermove", e => {
+    this._listen(cv, "pointermove", e => {
       if (e.pointerType !== "touch" && this.touches.size >= 2) return;
       if (e.pointerType === "touch") {
         if (!this.touches.has(e.pointerId)) return;
@@ -835,8 +848,8 @@ export class MapView {
         this.draw();
       }
     };
-    cv.addEventListener("pointerup", release);
-    cv.addEventListener("pointercancel", e => {
+    this._listen(cv, "pointerup", release);
+    this._listen(cv, "pointercancel", e => {
       if (e.pointerType !== "touch" && this.touches.size >= 2) return;
       const wasTouch = this.touches.delete(e.pointerId);
       const wasPinch = this._pinchIds.delete(e.pointerId);
@@ -848,10 +861,10 @@ export class MapView {
       if (wasPinch && !this.touches.size) this._pinchIds.clear();
       this.draw();
     });
-    cv.addEventListener("contextmenu", e => e.preventDefault());
-    cv.addEventListener("pointerleave", () => { this.hover = null; this.draw(); });
+    this._listen(cv, "contextmenu", e => e.preventDefault());
+    this._listen(cv, "pointerleave", () => { this.hover = null; this.draw(); });
 
-    cv.addEventListener("wheel", e => {
+    this._listen(cv, "wheel", e => {
       if (this.touches.size >= 2) { e.preventDefault(); return; }
       if (this.mode !== "dm" && !(this.data.map && this.data.map.playerZoom !== false)) return;
       if (!e.ctrlKey && !e.metaKey && this.mode !== "dm") return;
@@ -1065,6 +1078,7 @@ export class MapView {
   }
 
   fitZoom() {
+    this._cam = null;
     this.manualZoom = false;
     this.zoom = 1;
     this.center = null;
@@ -1131,6 +1145,7 @@ export class MapView {
 
   /* ---------- Dibujado ---------- */
   draw() {
+    if (this._dead) return;
     this._frame++;
     this._moving = false;
     const g = this._geom = this.geometry();
@@ -1681,7 +1696,7 @@ export class MapView {
   }
 
   tick() {
-    cancelAnimationFrame(this._anim);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._anim);
     this._anim = requestAnimationFrame(() => this.draw());
   }
 

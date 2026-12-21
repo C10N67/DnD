@@ -47,6 +47,7 @@ export function mountScreen(root) {
       <div class="handout hidden" id="handout"><img alt=""><span></span></div>
     </div>`;
 
+  if (mapView) mapView.destroy();
   mapView = new MapView($("#scanvas", root), { mode: "party", ambient: true, screen: true });
   embers($("#stage", root), 14);
   onState(render);

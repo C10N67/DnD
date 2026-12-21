@@ -29,12 +29,14 @@ test("alejar también, y en vertical de tableta", () => {
   assert.ok(near(now.x, at.x, 1e-6) && near(now.y, at.y, 1e-6));
 });
 
-test("el centro se limita con el recorte manual, que puede salirse del mapa", () => {
+test("el centro no sale del mapa y el recorte que lo cubre lo centra", () => {
   assert.deepEqual(manualCrop(40, 30, 768, 1024, 1), { cropW: 40, cropH: 160 / 3, cell: 19.2 });
   const c = anchoredCenter({ fx: 39, fy: 29 }, 700, 1000, 500, 1000, 40, 30, 2);
-  assert.deepEqual(c, { x: 21, y: 9 }, "lo señalado se queda bajo el cursor, franja negra incluida");
-  assert.deepEqual(clampCenter({ x: 99, y: -3 }, 40, 30, 500, 1000, 2), { x: 50, y: -3 },
-    "el centro se sale como mucho medio recorte");
+  assert.deepEqual(c, { x: 21, y: 15 }, "en vertical el recorte cubre el mapa y va centrado");
+  assert.deepEqual(clampCenter({ x: 99, y: -3 }, 40, 30, 500, 1000, 2), { x: 40, y: 15 },
+    "el centro se queda en el borde del mapa, nunca fuera");
+  assert.deepEqual(clampCenter({ x: -99, y: 99 }, 40, 30, 1200, 800, 2), { x: 0, y: 30 });
+  assert.deepEqual(clampCenter({ x: 99, y: -99 }, 40, 30, 1200, 800, 2), { x: 40, y: 0 });
   assert.deepEqual(clampCenter({ x: 2, y: 2 }, 40, 30, 1200, 800, 1), { x: 20, y: 15 },
     "si el recorte cubre el mapa, el centro es el del mapa");
   assert.deepEqual(manualCrop(40, 30, 1200, 800, 2), { cropW: 22.5, cropH: 15, cell: 160 / 3 });
@@ -209,12 +211,12 @@ test("cambiar de mapa no deja un centro viejo con zona muerta al arrastrar", () 
   const desde = v.currentCenter();
   assert.ok(desde.x >= 0 && desde.x <= 12 && desde.y >= 0 && desde.y <= 10, `desde ${desde.x},${desde.y}`);
   const lejos = v.pannedCenter(desde, -100000, -100000);
-  assert.deepEqual(lejos, { x: 15.75, y: 12.5 }, "arrastrando se para en el margen, sin perder el plano");
+  assert.deepEqual(lejos, { x: 12, y: 10 }, "arrastrando se para en el borde del mapa, sin perder el plano");
   const vuelta = v.pannedCenter(lejos, 10, 10);
   assert.ok(vuelta.x < lejos.x && vuelta.y < lejos.y, "al volver se mueve enseguida, sin zona muerta");
   v.center = { x: 99, y: 99 };
   v.set({ map: mapa({ id: "m2", cols: 12, rows: 10 }), chars: [], session: null });
-  assert.deepEqual(v.center, { x: 15.75, y: 12.5 });
+  assert.deepEqual(v.center, { x: 12, y: 10 });
 });
 
 test("zoomForCrop traduce el recorte de la cámara a zoom", () => {
@@ -432,25 +434,28 @@ test("cambiar de mapa no abre el suelo por debajo del mapa entero", () => {
   assert.equal(x.zoom, 1, "con zoom traído mayor que 1 el suelo nuevo es el mapa entero");
 });
 
-test("lo señalado cerca del borde se queda bajo el cursor", () => {
+test("lo señalado se queda bajo el cursor sin que el centro salga del mapa", () => {
   let peor = 0, casos = 0;
   for (const [W, H] of [[1200, 800], [768, 1024], [900, 800]]) {
     for (const zoom of [1.2, 2, 4, 10]) {
-      const { cell } = manualCrop(40, 30, W, H, zoom);
+      const { cell, cropW, cropH } = manualCrop(40, 30, W, H, zoom);
       for (let fx = 0; fx <= 40; fx += 2) for (let fy = 0; fy <= 30; fy += 2) {
         for (const px of [0, W * 0.1, W / 2, W * 0.9, W]) for (const py of [0, H * 0.1, H / 2, H * 0.9, H]) {
           const c = anchoredCenter({ fx, fy }, px, py, W, H, 40, 30, zoom);
-          const err = Math.hypot(W / 2 + (fx - c.x) * cell - px, H / 2 + (fy - c.y) * cell - py);
-          if (err > peor) peor = err;
+          assert.ok(c.x >= 0 && c.x <= 40 && c.y >= 0 && c.y <= 30,
+            `centro fuera del mapa: ${c.x},${c.y}`);
+          const deseado = { x: fx - (px - W / 2) / cell, y: fy - (py - H / 2) / cell };
+          if (cropW <= 28 && cropH <= 21 && deseado.x >= 0 && deseado.x <= 40 && deseado.y >= 0 && deseado.y <= 30) {
+            const err = Math.hypot(W / 2 + (fx - c.x) * cell - px, H / 2 + (fy - c.y) * cell - py);
+            if (err > peor) peor = err;
+          }
           casos++;
         }
       }
     }
   }
   assert.ok(peor < 1e-6, `${casos} casos, peor error ${peor}px`);
-  const lejos = clampCenter({ x: 9999, y: -9999 }, 40, 30, 1200, 800, 2);
-  const { cropW, cropH } = manualCrop(40, 30, 1200, 800, 2);
-  assert.deepEqual(lejos, { x: 40 + cropW / 2, y: -cropH / 2 });
+  assert.deepEqual(clampCenter({ x: 9999, y: -9999 }, 40, 30, 1200, 800, 2), { x: 40, y: 0 });
 });
 
 test("arrastrar en modo cámara desplaza el mapa y suelta la cámara", () => {
@@ -515,16 +520,23 @@ test("un tercer dedo no hace saltar el pellizco y arrastrar suelta la cámara", 
 });
 
 function conGestos({ mode = "party", opts = {} } = {}) {
-  const handlers = {}, win = {}, doc = {};
+  const handlers = {}, win = {}, doc = {}, quitados = [];
+  globalThis.cancelAnimationFrame = () => {};
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
-  globalThis.window = { devicePixelRatio: 1, addEventListener: (n, f) => { win[n] = f; } };
-  globalThis.document = { hidden: false, addEventListener: (n, f) => { doc[n] = f; }, dispatchEvent() {} };
+  globalThis.window = { devicePixelRatio: 1,
+    addEventListener: (n, f) => { (win[n] ||= []).push(f); },
+    removeEventListener: (n, f) => quitados.push(["window", n, f]) };
+  globalThis.document = { hidden: false,
+    addEventListener: (n, f) => { (doc[n] ||= []).push(f); },
+    removeEventListener: (n, f) => quitados.push(["document", n, f]),
+    dispatchEvent() {} };
   const canvas = {
     width: 1200, height: 800, style: {}, parentElement: null, isConnected: true,
     getContext: () => ({}),
     getBoundingClientRect: () => ({ width: 1200, height: 800, left: 0, top: 0 }),
     setPointerCapture() {},
-    addEventListener: (name, fn) => { handlers[name] = fn; }
+    addEventListener: (name, fn) => { handlers[name] = fn; },
+    removeEventListener: (name, fn) => quitados.push(["canvas", name, fn])
   };
   const v = new MapView(canvas, { mode, ...opts });
   v.data = { map: mapa(), chars: foco, session: { focusId: "p1" }, you: "p1" };
@@ -532,7 +544,7 @@ function conGestos({ mode = "party", opts = {} } = {}) {
   v.draw();
   const ev = (pointerType, pointerId, x, y, extra = {}) =>
     ({ pointerType, pointerId, clientX: x, clientY: y, button: 0, preventDefault() {}, ...extra });
-  return { v, handlers, win, doc, canvas, ev };
+  return { v, handlers, win, doc, canvas, ev, quitados };
 }
 
 test("pellizcar a mitad de herramienta la cancela y no la finaliza al soltar", () => {
@@ -677,7 +689,7 @@ test("perder el foco u ocultar la pestaña olvida los dedos fantasma", () => {
   handlers.pointerdown(ev("touch", 1, 500, 400));
   handlers.pointerdown(ev("touch", 2, 700, 400));
   assert.equal(v.touches.size, 2);
-  win.blur();
+  win.blur.forEach(f => f());
   assert.equal(v.touches.size, 0);
   assert.equal(v.pinch, null);
   handlers.pointerdown(ev("touch", 3, 500, 400));
@@ -685,7 +697,7 @@ test("perder el foco u ocultar la pestaña olvida los dedos fantasma", () => {
   assert.equal(v.pinch, null);
   assert.ok(v.tap, "vuelve a ser un toque normal");
   globalThis.document.hidden = true;
-  doc.visibilitychange();
+  doc.visibilitychange.forEach(f => f());
   assert.equal(v.touches.size, 0);
   assert.equal(v.tap, null);
 });
@@ -729,4 +741,68 @@ test("los botones de zoom del jugador tienen nombre accesible", async () => {
   const fuente = await readFile(new URL("../public/js/player.js", import.meta.url), "utf8");
   assert.match(fuente, /data-pmap="out" aria-label="Alejar"/);
   assert.match(fuente, /data-pmap="in" aria-label="Acercar"/);
+});
+
+test("destroy quita los escuchas globales de la vista", () => {
+  const { v, win, doc, quitados } = conGestos();
+  const registrados = [
+    ...Object.entries(win).flatMap(([n, fs]) => fs.map(f => ["window", n, f])),
+    ...Object.entries(doc).flatMap(([n, fs]) => fs.map(f => ["document", n, f]))
+  ];
+  const canvasHandlers = v._globalListeners.filter(([t]) => t === v.canvas);
+  assert.ok(canvasHandlers.length >= 7, "los escuchas del lienzo también se apuntan");
+  assert.ok(registrados.some(([, n]) => n === "blur"));
+  assert.ok(registrados.filter(([, n]) => n === "visibilitychange").length >= 2);
+  v.destroy();
+  assert.equal(quitados.length, registrados.length + canvasHandlers.length);
+  for (const r of registrados)
+    assert.ok(quitados.some(q => q[0] === r[0] && q[1] === r[1] && q[2] === r[2]),
+      `sin quitar: ${r[0]} ${r[1]}`);
+  v.destroy();
+  assert.equal(quitados.length, registrados.length + canvasHandlers.length, "destroy dos veces no quita nada más");
+});
+
+test("Mi personaje suelta el zoom manual y recupera la cámara", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const fuente = await readFile(new URL("../public/js/player.js", import.meta.url), "utf8");
+  assert.match(fuente, /enMapa\) \{[\s\S]*?mapView\.fitZoom\(\);\s*mapView\.followMe = !mapView\.followMe;/,
+    "el botón sale del modo manual antes de cambiar la cámara");
+  const v = vista({ map: mapa(), chars: foco, you: "p1" });
+  v.followMe = true;
+  v.beginManualPan({ x: 5, y: 5 });
+  v.center = { x: 5, y: 5 };
+  v.draw();
+  assert.equal(v._geom.cx, 5, "arrastrar deja la cámara manual lejos del personaje");
+  v.fitZoom();
+  v.draw();
+  assert.equal(v.manualZoom, false);
+  assert.ok(Math.abs(v._geom.cx - 20.5) < 1, `la cámara vuelve al personaje: ${v._geom.cx}`);
+});
+
+test("alejar cruzando el tamaño del mapa no hace saltar el centro", () => {
+  const v = vista({ mode: "dm", map: mapa(), chars: foco });
+  v.setZoom(1.1298);
+  v.center = { x: 0, y: 15 };
+  v.draw();
+  const antes = v._geom.cx;
+  v.zoomBy(0.99);
+  assert.ok(Math.abs(v._geom.cx - antes) < 1.5, `salto de ${antes} a ${v._geom.cx}`);
+  let previo = v._geom.cx;
+  for (let i = 0; i < 10; i++) {
+    v.zoomBy(0.99);
+    assert.ok(Math.abs(v._geom.cx - previo) < 1.5, `paso ${i}: ${previo} a ${v._geom.cx}`);
+    previo = v._geom.cx;
+  }
+});
+
+test("fitZoom olvida la cámara vieja y aterriza en el personaje", () => {
+  const chars = [{ id: "p1", mapId: "m1", mx: 5, my: 5 }];
+  const v = vista({ map: mapa(), chars, you: "p1" });
+  v.followMe = true;
+  v.draw();
+  v.beginManualPan({ x: 5, y: 5 });
+  chars[0].mx = 25; chars[0].my = 15;
+  v.fitZoom();
+  v.draw();
+  assert.ok(Math.abs(v._geom.cx - 25.5) < 1, `centro ${v._geom.cx}, sin barrido desde el sitio viejo`);
 });
