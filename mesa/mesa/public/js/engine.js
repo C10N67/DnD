@@ -740,9 +740,24 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     }
     c.condMeta = meta;
   }
-  function startTurn(c) {
+  function startTurn(c, forward = true) {
     if (!c) return;
     c.used = { action: false, bonus: false, reaction: false, move: 0 };
+    /* En llamas: 1d4 de fuego al empezar su turno (2024). Con inmunidad no
+       le hace nada, con resistencia la mitad y con vulnerabilidad el doble.
+       Volver atrás un turno no quema otra vez. */
+    if (forward && c.hp > 0 && (c.conditions || []).includes("en_llamas")) {
+      const r = roll("1d4");
+      const has = field => /fuego|fire/i.test(String(c[field] || "").split(";")[0]);
+      const dmg = has("immunities") ? 0 : has("resistances") ? Math.floor(r.total / 2) : has("vulnerabilities") ? r.total * 2 : r.total;
+      const res = applyHp(c, { damage: dmg });
+      doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event",
+        text: `${c.name} arde: ${dmg} de fuego${res.dropped ? " y cae" : ""}`, detail: detail(r) });
+      if (res.concentrationCheck) {
+        doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event",
+          text: `${c.name} tiene que superar una salvación de Constitución CD ${res.concentrationCheck} o pierde la concentración en ${c.concentration}` });
+      }
+    }
   }
 
   /* ---------- Deshacer ---------- */
@@ -1288,7 +1303,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
            el DM tenga marcado pasa a ser el del que empieza */
         doc.session.aims = (doc.session.aims || []).filter(a => !(a.src === "win" && a.from === ended))
           .map(a => a.src === "pick" ? { ...a, from: now ? now.id : "" } : a);
-        startTurn(now);
+        startTurn(now, dir === 1);
         if (now && now.kind === "pc") doc.session.focusId = now.id;
         break;
       }

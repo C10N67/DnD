@@ -213,7 +213,7 @@ partida. Al cambiarlo, la página se recarga sola y no se pierde nada.
 
 El inglés se aplica sobre la interfaz ya escrita en español, con un
 diccionario. Se traducen los botones, los rótulos, los avisos, las pistas de las
-herramientas, los dieciséis estados con su explicación, las dieciocho
+herramientas, los diecisiete estados con su explicación, las dieciocho
 habilidades, lo que escribe el programa en el registro y **el bestiario que
 viene de fábrica** (también las criaturas ya puestas en el mapa con su número,
 «Hongo chillón 2» sale «Shrieker Fungus 2», en el rótulo del mapa, el globo,
@@ -369,6 +369,21 @@ una red para apresado, una gota para envenenado, un rayo para paralizado. Caben
 tres chapitas en arco sobre la ficha y, si hay más, la última dice cuántas
 faltan, porque cinco marcas diminutas no se distinguen desde el otro lado de la
 mesa.
+
+Además, mientras dura, cada estado **se ve alrededor de la ficha**, animado:
+la criatura **en llamas** arde, la **envenenada** suelta calaveras verdes y
+moradas, la **encantada** echa corazones, la **aturdida** ve estrellitas, la
+**paralizada** chisporrotea, la **cegada** lleva una venda, la **inconsciente**
+duerme (Z z z), la **petrificada** se vuelve de piedra, la **apresada** queda
+envuelta en enredaderas y la **concentrada** tiene runas girando. Se ven hasta
+tres a la vez. Para no calentar el móvil, el mapa se repinta unas 24 veces por
+segundo y solo mientras hay alguna; con «reducir movimiento» queda solo el
+halo, quieto.
+
+**En llamas** (regla de 2024): al empezar cada uno de sus turnos, Mesa le quita
+sola 1d4 de fuego (la mitad si resiste el fuego, nada si es inmune, el doble si
+es vulnerable) y lo apunta en el registro. Se apaga quitándole el estado; con
+una acción puede tirarse al suelo para apagarse (queda derribado).
 
 Cada estado puede llevar **una duración en rondas**: al cerrarse el turno de
 quien lo sufre, la cuenta baja sola y el estado se cae solo cuando toca, con
@@ -1483,6 +1498,7 @@ public/
     portals.js         cruzar un acceso con varios a la vez
     attacks-core.js    el trozo de los ataques que también usa el servidor
     map.js             el tablero en canvas
+    auras.js           la animación de cada estado alrededor de su ficha (fuego, calaveras, corazones…)
     dm.js              vista del DM
     player.js          vista del jugador
     screen.js          pantalla de la party

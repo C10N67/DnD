@@ -91,6 +91,7 @@ export const REGLAS = { sections: [
   E("st-invi", "Invisible", "<p>No se le ve sin magia; sus ataques tienen ventaja y los ataques contra él, desventaja. Se le puede localizar por el ruido o las huellas.</p>"),
   E("st-para", "Paralizado", "<p>Incapacitado y sin moverse ni hablar. Falla las salvaciones de Fuerza y Destreza; los ataques contra él tienen ventaja y, a 5 pies, son críticos.</p>"),
   E("st-petr", "Petrificado", "<p>Convertido en piedra con todo lo que lleva: incapacitado, falla las salvaciones de Fuerza y Destreza, resiste todo daño e inmune al veneno y la enfermedad.</p>"),
+  E("st-llam", "En llamas", "<p>Recibe 1d4 de daño de fuego al empezar cada uno de sus turnos. Con una acción puede apagarse tirándose al suelo y rodando (queda derribado); el fuego también se apaga si lo mojan, se sumerge o lo sofocan. Mesa le quita la vida sola al empezar su turno.</p>"),
   E("st-env", "Envenenado", "<p>Desventaja en las tiradas de ataque y en las pruebas de característica.</p>"),
   E("st-derr", "Derribado", "<p>Solo se arrastra; levantarse cuesta la mitad de la velocidad. Desventaja en sus ataques; los ataques contra él tienen ventaja a 5 pies y desventaja más lejos.</p>"),
   E("st-apre", "Apresado", "<p>Velocidad 0; desventaja en sus ataques y en las salvaciones de Destreza, y los ataques contra él tienen ventaja.</p>"),

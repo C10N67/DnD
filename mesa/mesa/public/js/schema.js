@@ -25,6 +25,7 @@ export const CONDITIONS = [
   { id: "cegado", name: "Cegado", hint: "No ve: falla lo que exija vista. Sus ataques con desventaja y los que recibe con ventaja." },
   { id: "derribado", name: "Derribado", hint: "Se arrastra o se levanta gastando la mitad de su velocidad. Desventaja al atacar. Contra él, ventaja a 5 pies y desventaja más lejos." },
   { id: "encantado", name: "Encantado", hint: "No puede atacar ni dañar a quien le encanta, que tiene ventaja en las pruebas sociales con él." },
+  { id: "en_llamas", name: "En llamas", hint: "Al empezar cada uno de sus turnos recibe 1d4 de fuego. Con una acción se apaga tirándose al suelo (queda derribado); también si lo mojan, se sumerge o se ahoga el fuego." },
   { id: "ensordecido", name: "Ensordecido", hint: "No oye y falla lo que exija oído." },
   { id: "envenenado", name: "Envenenado", hint: "Desventaja en las tiradas de ataque y en las pruebas de característica." },
   { id: "incapacitado", name: "Incapacitado", hint: "Sin acciones, acciones adicionales ni reacciones. No se concentra ni habla. Iniciativa con desventaja." },
