@@ -1117,7 +1117,7 @@ encendidas. Las flechas del pie (o `←` `→`) pasan de sección con su paso de
 página, `Esc` lo cierra y cada libro recuerda por dónde ibas. La flecha de la
 estantería la guarda y deja solo un botón «Biblioteca» para la vista limpia.
 
-Vienen **cuatro libros de serie**, que no se pueden quitar:
+Vienen **cinco libros de serie**, que no se pueden quitar:
 
 - **Reglas de D&D**: la historia de las ediciones (de la caja blanca de 1974 a
   la revisión de 2024), lo esencial de la quinta edición, una sección para las
@@ -1132,6 +1132,20 @@ Vienen **cuatro libros de serie**, que no se pueden quitar:
   Las fórmulas se tiran con un clic, como en el resto de Mesa.
 - **Bestiario**: las criaturas de Mesa y las tuyas, por tipo (aberraciones,
   bestias, dragones…) con la ficha completa, y un índice por desafío.
+- **Objetos y dotes**: los **322 objetos mágicos** y las **17 dotes** del SRD
+  5.2.1. Las dotes (de origen, generales, estilos de combate y dones épicos)
+  van traducidas enteras. Los objetos van por tipo (armaduras, escudos, armas,
+  munición, pociones, pergaminos, anillos, varas, bastones, varitas y objetos
+  maravillosos), cada uno con su rareza, si pide sintonización y un resumen en
+  castellano, con el texto completo del SRD en inglés plegado debajo; más un
+  índice por rareza para repartir tesoros. En inglés, el libro sale entero en
+  inglés. Se rehace con `node tools/objetos-srd.mjs` desde el paquete
+  `@opencharacter/5e-srd-5.2` (los resúmenes están en `tools/objetos-es.json`).
+
+En el **creador de personajes**, cada mejora de característica (niveles 4, 8,
+12…) se puede cambiar por una **dote del SRD**: Agarrador desde el nivel 4 y
+los dones épicos desde el 19, con su +1 a la característica que permitan
+(hasta 20, o 30 los dones). La dote queda en los rasgos de la ficha.
 
 **Buscar** no distingue mayúsculas ni tildes («bola de fuego», «dragon rojo»),
 marca lo encontrado y lleva a la sección; se puede buscar en todo el libro o
@@ -1513,7 +1527,7 @@ public/
     tour-example.js    las fichas de ejemplo del tutorial (solo en la pantalla del DM)
     estilos.js         los estilos de personaje: clase, especie, subclase y su CSS
     estilos-galeria.js la galería de estilos del menú ⋯
-    libros/            los cuatro libros de serie (reglas, jugador, conjuros, bestiario);
+    libros/            los cinco libros de serie (reglas, jugador, conjuros, bestiario, objetos y dotes);
                        conjuros-lista.js (los 391), conjuros-mec.js (cómo se
                        resuelve cada uno y su nombre en inglés), conjuros-en.js y
                        jugador-en.js (los textos en inglés, que solo se cargan en inglés)

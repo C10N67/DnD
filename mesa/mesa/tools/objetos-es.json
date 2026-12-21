@@ -1,0 +1,1290 @@
+{
+"adamantine-armor": [
+"Armadura de adamantina",
+"Reforzada con adamantina: cualquier golpe crítico contra ti se convierte en un impacto normal."
+],
+"ammunition-of-slaying": [
+"Munición asesina",
+"Pensada para matar a un tipo de criatura. Si una de ese tipo recibe daño de ella, hace una salvación de Constitución CD 17: si falla, recibe 6d10 de daño adicional del tipo de la munición (la mitad si la supera)."
+],
+"ammunition-plus-one": [
+"Munición +1",
+"+1 a las tiradas de ataque y de daño. Deja de ser mágica cuando impacta."
+],
+"ammunition-plus-three": [
+"Munición +3",
+"+3 a las tiradas de ataque y de daño. Deja de ser mágica cuando impacta."
+],
+"ammunition-plus-two": [
+"Munición +2",
+"+2 a las tiradas de ataque y de daño. Deja de ser mágica cuando impacta."
+],
+"amulet-of-health": [
+"Amuleto de salud",
+"Tu Constitución es 19 mientras lo llevas puesto. No hace nada si ya la tienes de 19 o más."
+],
+"amulet-of-proof-against-detection-and-location": [
+"Amuleto a prueba de detección y localización",
+"No pueden elegirte como objetivo de conjuros de adivinación ni verte con sensores de escudriñamiento, salvo que lo permitas."
+],
+"amulet-of-the-planes": [
+"Amuleto de los planos",
+"Con una acción de magia nombras un lugar de otro plano y haces una prueba de Inteligencia (Arcanos) CD 15: si la superas lanzas Desplazamiento entre planos hasta allí; si fallas, acabas en un sitio al azar."
+],
+"animated-shield": [
+"Escudo animado",
+"Con una acción adicional el escudo flota y te protege como si lo empuñaras durante 1 minuto, dejándote las manos libres."
+],
+"apparatus-of-the-crab": [
+"Aparato del cangrejo",
+"Parece un barril de hierro, pero es un vehículo con forma de langosta para dos tripulantes que anda y nada, con pinzas que atacan. Se maneja con diez palancas."
+],
+"armor-of-invulnerability": [
+"Armadura de invulnerabilidad",
+"Resistencia al daño contundente, perforante y cortante. Una vez al día, con una acción de magia, inmunidad a ese daño durante 10 minutos."
+],
+"armor-of-resistance": [
+"Armadura de resistencia",
+"Resistencia a un tipo de daño mientras la llevas (lo elige el DM o se tira en una tabla)."
+],
+"armor-of-vulnerability": [
+"Armadura de vulnerabilidad",
+"Maldita: resistencia a un tipo de daño físico (contundente, perforante o cortante), pero vulnerabilidad a los otros dos. No puedes quitártela hasta que te liberen de la maldición."
+],
+"armor-plus-one": [
+"Armadura +1",
+"+1 a la clase de armadura mientras la llevas."
+],
+"armor-plus-three": [
+"Armadura +3",
+"+3 a la clase de armadura mientras la llevas."
+],
+"armor-plus-two": [
+"Armadura +2",
+"+2 a la clase de armadura mientras la llevas."
+],
+"arrow-catching-shield": [
+"Escudo atrapaflechas",
+"+2 a la CA contra ataques a distancia, además del escudo. Con una reacción puedes ser tú el objetivo de un ataque a distancia dirigido a alguien a 5 pies."
+],
+"bag-of-beans": [
+"Bolsa de judías",
+"Contiene 3d4 judías. Si plantas una y la riegas, pasa algo al azar de una tabla: desde un árbol frutal hasta un monstruo o un tesoro."
+],
+"bag-of-devouring": [
+"Bolsa devoradora",
+"Parece una bolsa de contención, pero es la boca de una criatura extradimensional que se traga lo que se mete, a veces también la mano de quien lo mete."
+],
+"bag-of-holding": [
+"Bolsa de contención",
+"Por dentro es mucho más grande: caben 500 libras (64 pies cúbicos) y siempre pesa 5 libras. Sacar algo cuesta una acción de usar. Si se rompe o se mete en otro espacio extradimensional, todo se pierde."
+],
+"bag-of-tricks": [
+"Bolsa de trucos",
+"Con una acción de magia sacas una bolita peluda que, al lanzarla, se convierte en un animal al azar que te obedece durante 1 hora. Tres usos al día."
+],
+"bead-of-force": [
+"Cuenta de fuerza",
+"Al lanzarla estalla en una esfera de 10 pies: 5d4 de fuerza (salvación de Destreza CD 15) y quien la falla queda encerrado en una burbuja de fuerza durante 1 minuto."
+],
+"bead-of-nourishment": [
+"Cuenta nutritiva",
+"Se deshace en la lengua y alimenta tanto como un día de raciones."
+],
+"belt-of-cloud-giant-strength": [
+"Cinturón de fuerza de gigante de las nubes",
+"Tu Fuerza pasa a ser 27 mientras lo llevas. No hace nada si ya es igual o mayor."
+],
+"belt-of-dwarvenkind": [
+"Cinturón de los enanos",
+"Sabes enano, tienes ventaja en Persuasión con enanos, visión en la oscuridad de 60 pies, resistencia al veneno y ventaja contra quedar envenenado."
+],
+"belt-of-fire-giant-strength": [
+"Cinturón de fuerza de gigante de fuego",
+"Tu Fuerza pasa a ser 25 mientras lo llevas. No hace nada si ya es igual o mayor."
+],
+"belt-of-frost-giant-strength": [
+"Cinturón de fuerza de gigante de escarcha",
+"Tu Fuerza pasa a ser 23 mientras lo llevas. No hace nada si ya es igual o mayor."
+],
+"belt-of-hill-giant-strength": [
+"Cinturón de fuerza de gigante de las colinas",
+"Tu Fuerza pasa a ser 21 mientras lo llevas. No hace nada si ya es igual o mayor."
+],
+"belt-of-stone-giant-strength": [
+"Cinturón de fuerza de gigante de piedra",
+"Tu Fuerza pasa a ser 23 mientras lo llevas. No hace nada si ya es igual o mayor."
+],
+"belt-of-storm-giant-strength": [
+"Cinturón de fuerza de gigante de las tormentas",
+"Tu Fuerza pasa a ser 29 mientras lo llevas. No hace nada si ya es igual o mayor."
+],
+"berserker-axe": [
+"Hacha berserker",
+"+1 al ataque y al daño, y +1 punto de golpe máximo por nivel. Maldita: no puedes soltarla y, al recibir daño, puedes entrar en un frenesí y atacar a la criatura más cercana."
+],
+"boots-of-elvenkind": [
+"Botas élficas",
+"Tus pasos no hacen ruido y tienes ventaja en las pruebas de Destreza (Sigilo)."
+],
+"boots-of-levitation": [
+"Botas de levitación",
+"Puedes lanzar Levitar sobre ti a voluntad."
+],
+"boots-of-speed": [
+"Botas de velocidad",
+"Con una acción adicional duplican tu velocidad y los ataques de oportunidad contra ti tienen desventaja, hasta 10 minutos al día."
+],
+"boots-of-striding-and-springing": [
+"Botas de zancadas y saltos",
+"Tu velocidad es 30 pies como mínimo, el peso no te frena y saltas el triple de distancia."
+],
+"boots-of-the-winterlands": [
+"Botas de las tierras invernales",
+"Resistencia al frío, aguantas temperaturas de hasta -50 °F y el hielo y la nieve no son terreno difícil para ti."
+],
+"bowl-of-commanding-water-elementals": [
+"Cuenco de dominar elementales de agua",
+"Lleno de agua, invoca un elemental de agua que te obedece durante 1 hora. Una vez al día."
+],
+"bracers-of-archery": [
+"Brazales de arquería",
+"Competencia con arco largo y arco corto, y +2 al daño con ellos."
+],
+"bracers-of-defense": [
+"Brazales de defensa",
+"+2 a la CA si no llevas armadura ni escudo."
+],
+"brazier-of-commanding-fire-elementals": [
+"Brasero de dominar elementales de fuego",
+"Invoca un elemental de fuego que te obedece durante 1 hora. Una vez al día."
+],
+"brooch-of-shielding": [
+"Broche escudo",
+"Resistencia al daño de fuerza e inmunidad al conjuro Proyectil mágico."
+],
+"broom-of-flying": [
+"Escoba voladora",
+"Se monta como una montura voladora con velocidad de vuelo de 50 pies (30 si cargas más de 200 libras). Puede volar sola hasta ti si la llamas."
+],
+"candle-of-invocation": [
+"Vela de invocación",
+"Encendida, quienes comparten el alineamiento de la vela tienen ventaja en sus tiradas de d20 a 30 pies, y los clérigos de ese alineamiento recuperan espacios de conjuro. También puede lanzar Portal."
+],
+"cape-of-the-mountebank": [
+"Capa del saltimbanqui",
+"Huele a azufre. Una vez al día lanzas Puerta dimensional con ella."
+],
+"carpet-of-flying": [
+"Alfombra voladora",
+"Vuela con quien vaya encima, a la velocidad que marca su tamaño (cuanto más grande, más lenta y más carga)."
+],
+"censer-of-controlling-air-elementals": [
+"Incensario de controlar elementales de aire",
+"Invoca un elemental de aire que te obedece durante 1 hora. Una vez al día."
+],
+"chime-of-opening": [
+"Campanilla de apertura",
+"Al tocarla lanza Apertura. Tiene 10 usos y luego se agrieta."
+],
+"circlet-of-blasting": [
+"Diadema explosiva",
+"Una vez al día lanzas Rayo abrasador con ella (+5 al ataque)."
+],
+"cloak-of-arachnida": [
+"Capa arácnida",
+"Resistencia al veneno, trepar como una araña, caminar por telarañas sin quedarte pegado y lanzar Telaraña una vez al día."
+],
+"cloak-of-displacement": [
+"Capa de desplazamiento",
+"Una ilusión te hace parecer a un paso de donde estás: los ataques contra ti tienen desventaja hasta que recibas daño, y se recupera al principio de tu turno."
+],
+"cloak-of-elvenkind": [
+"Capa élfica",
+"Las pruebas de Sabiduría (Percepción) para verte tienen desventaja y tú tienes ventaja en las de Destreza (Sigilo)."
+],
+"cloak-of-invisibility": [
+"Capa de invisibilidad",
+"Tres cargas. Con una acción de magia te subes la capucha y te vuelves invisible durante 1 hora por carga."
+],
+"cloak-of-protection": [
+"Capa de protección",
+"+1 a la CA y a las tiradas de salvación."
+],
+"cloak-of-the-bat": [
+"Capa del murciélago",
+"Ventaja en Sigilo; en penumbra u oscuridad puedes volar 40 pies y, una vez al día, convertirte en murciélago."
+],
+"cloak-of-the-manta-ray": [
+"Capa de la mantarraya",
+"Respiras bajo el agua y tienes velocidad nadando de 60 pies."
+],
+"crystal-ball": [
+"Bola de cristal",
+"Lanza Escudriñamiento (CD 17) mientras la tocas."
+],
+"crystal-ball-of-mind-reading": [
+"Bola de cristal de leer mentes",
+"Lanza Escudriñamiento (CD 17) y, además, Detectar pensamientos sobre lo que ves a través del sensor."
+],
+"crystal-ball-of-telepathy": [
+"Bola de cristal de telepatía",
+"Lanza Escudriñamiento (CD 17) y puedes hablar telepáticamente con quien ves a través del sensor; una vez al día, Sugestión."
+],
+"crystal-ball-of-true-seeing": [
+"Bola de cristal de visión verdadera",
+"Lanza Escudriñamiento (CD 17) y tienes visión verdadera de 120 pies alrededor del sensor."
+],
+"cube-of-force": [
+"Cubo de fuerza",
+"Gastando cargas creas una barrera de fuerza a tu alrededor que bloquea gases, objetos, materia viva o todo, según la cara que pulses."
+],
+"cubic-gate": [
+"Puerta cúbica",
+"Cada cara lleva a un plano distinto. Con sus cargas lanza Portal hacia ese plano o Desplazamiento entre planos."
+],
+"dagger-of-venom": [
+"Daga del veneno",
+"+1 al ataque y al daño. Una vez al día cubres la hoja de veneno: el siguiente impacto obliga a una salvación de Constitución CD 15 o 2d10 de veneno y envenenado 1 minuto."
+],
+"dancing-sword": [
+"Espada danzante",
+"Con una acción adicional la lanzas al aire y ataca sola a quien elijas a 30 pies; tras cuatro ataques vuelve a tu mano."
+],
+"decanter-of-endless-water": [
+"Jarra de agua inagotable",
+"Al decir la palabra de mando suelta 1 galón de agua, 5 galones o un chorro de 30 galones que puede derribar."
+],
+"deck-of-illusions": [
+"Baraja de ilusiones",
+"Cada carta lanzada crea la ilusión de una criatura que dura hasta que la tocan o se pierde de vista."
+],
+"defender": [
+"Arma defensora",
+"+3 al ataque y al daño. En tu turno puedes pasar parte de ese bonificador a tu CA."
+],
+"demon-armor": [
+"Armadura demoníaca",
+"+1 a la CA, sabes abisal y tus golpes sin armas hacen 1d8 cortante con bonificador +1. Maldita: desventaja contra demonios y no puedes quitártela."
+],
+"dimensional-shackles": [
+"Grilletes dimensionales",
+"Puestos a una criatura incapacitada, le impiden cualquier viaje extradimensional (teletransporte, otros planos…)."
+],
+"dragon-orb": [
+"Orbe de los dragones",
+"Artefacto. Atrae a los dragones a 40 millas, permite lanzar conjuros poderosos y controlar dragones, a riesgo de que el orbe te domine a ti."
+],
+"dragon-scale-mail": [
+"Cota de escamas de dragón",
+"+1 a la CA, ventaja en salvaciones contra el aliento de dragones, resistencia al daño del tipo del dragón y sabes dónde está el dragón de ese tipo más cercano."
+],
+"dragon-slayer": [
+"Arma matadragones",
+"+1 al ataque y al daño, y 3d6 de daño adicional contra dragones."
+],
+"dust-of-disappearance": [
+"Polvo de desaparición",
+"Al lanzarlo, tú y quien esté a 10 pies os volvéis invisibles durante 2d4 minutos."
+],
+"dust-of-dryness": [
+"Polvo de sequedad",
+"Una pizca convierte un cubo de agua de 15 pies en una bolita; contra un elemental de agua, 10d6 necrótico."
+],
+"dust-of-sneezing-and-choking": [
+"Polvo de estornudos y asfixia",
+"Parece polvo de desaparición, pero quien está a 30 pies hace una salvación de Constitución CD 15 o queda incapacitado y asfixiándose."
+],
+"dwarven-plate": [
+"Armadura de placas enana",
+"+2 a la CA y, si algo te desplaza por el suelo contra tu voluntad, puedes reducir esa distancia hasta 10 pies."
+],
+"dwarven-thrower": [
+"Martillo arrojadizo enano",
+"+3 al ataque y al daño; vuelve a tu mano al lanzarlo y, en manos de un enano, hace daño adicional, más aún a gigantes."
+],
+"efficient-quiver": [
+"Carcaj eficiente",
+"Sus tres compartimentos guardan 60 flechas, 18 jabalinas y 6 objetos largos sin pesar más de 2 libras."
+],
+"efreeti-bottle": [
+"Botella del ifrit",
+"Al destaparla sale un ifrit: puede servirte una hora, concederte tres deseos o atacarte, según una tirada."
+],
+"elemental-gem-blue-sapphire": [
+"Gema elemental (zafiro azul)",
+"Al romperla invoca un elemental de aire que te obedece durante 1 hora."
+],
+"elemental-gem-emerald": [
+"Gema elemental (esmeralda)",
+"Al romperla invoca un elemental de agua que te obedece durante 1 hora."
+],
+"elemental-gem-red-corundum": [
+"Gema elemental (corindón rojo)",
+"Al romperla invoca un elemental de fuego que te obedece durante 1 hora."
+],
+"elemental-gem-yellow-diamond": [
+"Gema elemental (diamante amarillo)",
+"Al romperla invoca un elemental de tierra que te obedece durante 1 hora."
+],
+"elixir-of-health": [
+"Elixir de salud",
+"Cura los contagios mágicos y quita los estados cegado, ensordecido, paralizado y envenenado."
+],
+"elven-chain": [
+"Cota de malla élfica",
+"+1 a la CA y te cuenta como entrenado con ella aunque no lo estés en armaduras medias o pesadas."
+],
+"energy-bow": [
+"Arco de energía",
+"+1 al ataque y al daño; no tiene cuerda: al tensarlo aparece una flecha mágica que hace daño de fuerza, y puede disparar flechas especiales (tensora, de escalada…)."
+],
+"eversmoking-bottle": [
+"Botella de humo eterno",
+"Al abrirla suelta una nube de humo que llena 60 pies y lo oscurece todo, y crece cada minuto hasta que la cierras."
+],
+"eyes-of-charming": [
+"Ojos de encantamiento",
+"Tres cargas para lanzar Hechizar persona (CD 13)."
+],
+"eyes-of-minute-seeing": [
+"Ojos de visión minuciosa",
+"Ves a 1 pie con un detalle extraordinario: ventaja en pruebas de Investigación para registrar una zona o un objeto."
+],
+"eyes-of-the-eagle": [
+"Ojos del águila",
+"Ventaja en las pruebas de Percepción que dependen de la vista y ves detalles a una milla como si estuvieran a 2 pies."
+],
+"feather-token-anchor": [
+"Pluma mágica (ancla)",
+"Un solo uso: inmoviliza una embarcación en el agua durante 24 horas."
+],
+"feather-token-bird": [
+"Pluma mágica (pájaro)",
+"Un solo uso: se convierte en un roc que te lleva volando hasta 8 horas."
+],
+"feather-token-fan": [
+"Pluma mágica (abanico)",
+"Un solo uso: levanta un viento que hincha las velas de un barco durante 8 horas."
+],
+"feather-token-swan-boat": [
+"Pluma mágica (barca cisne)",
+"Un solo uso: se convierte en una barca con forma de cisne de 50 pies que navega durante 24 horas."
+],
+"feather-token-tree": [
+"Pluma mágica (árbol)",
+"Un solo uso: hace crecer un roble de 60 pies al instante."
+],
+"feather-token-whip": [
+"Pluma mágica (látigo)",
+"Un solo uso: crea un látigo de fuerza que flota y ataca durante 1 hora (+9 al ataque, 1d6+5 de fuerza)."
+],
+"figurine-of-wondrous-power-bronze-griffon": [
+"Figurilla maravillosa (grifo de bronce)",
+"Al lanzarla se convierte en un grifo que te obedece y se puede montar, hasta 6 horas."
+],
+"figurine-of-wondrous-power-ebony-fly": [
+"Figurilla maravillosa (mosca de ébano)",
+"Se convierte en una mosca gigante que se puede montar, hasta 12 horas."
+],
+"figurine-of-wondrous-power-golden-lions": [
+"Figurilla maravillosa (leones de oro)",
+"Dos figurillas que se convierten en leones a tus órdenes durante 1 hora."
+],
+"figurine-of-wondrous-power-ivory-goats": [
+"Figurilla maravillosa (cabras de marfil)",
+"Tres cabras: una de viaje que se monta, una de faena que tira y una de terror que asusta."
+],
+"figurine-of-wondrous-power-marble-elephant": [
+"Figurilla maravillosa (elefante de mármol)",
+"Se convierte en un elefante a tus órdenes durante 24 horas."
+],
+"figurine-of-wondrous-power-obsidian-steed": [
+"Figurilla maravillosa (corcel de obsidiana)",
+"Se convierte en una pesadilla que se monta durante 24 horas; puede llevarte a otros planos."
+],
+"figurine-of-wondrous-power-onyx-dog": [
+"Figurilla maravillosa (perro de ónice)",
+"Se convierte en un mastín que ve lo invisible y te obedece durante 6 horas."
+],
+"figurine-of-wondrous-power-serpentine-owl": [
+"Figurilla maravillosa (búho de serpentina)",
+"Se convierte en un búho gigante que comparte contigo lo que ve, durante 8 horas."
+],
+"figurine-of-wondrous-power-silver-raven": [
+"Figurilla maravillosa (cuervo de plata)",
+"Se convierte en un cuervo que puede llevar mensajes con Mensajero animal durante 12 horas."
+],
+"flame-tongue": [
+"Lengua de fuego",
+"Con una acción adicional la hoja arde: da luz y 2d6 de fuego adicional en cada impacto."
+],
+"folding-boat": [
+"Bote plegable",
+"Una caja de madera que, con la palabra de mando, se convierte en un bote de remos o en una barca de 24 pies."
+],
+"frost-brand": [
+"Marca de escarcha",
+"1d6 de frío adicional en cada impacto, resistencia al fuego y, con la palabra de mando, apaga las llamas no mágicas a 30 pies."
+],
+"gauntlets-of-ogre-power": [
+"Guanteletes de fuerza de ogro",
+"Tu Fuerza pasa a ser 19 mientras los llevas."
+],
+"gem-of-brightness": [
+"Gema de brillo",
+"50 cargas: da luz, lanza un rayo que ciega a una criatura o un destello que ciega en un cono de 30 pies."
+],
+"gem-of-seeing": [
+"Gema de visión",
+"Tres cargas: al mirar a través de ella tienes visión verdadera de 120 pies durante 10 minutos."
+],
+"giant-slayer": [
+"Arma matagigantes",
+"+1 al ataque y al daño; contra gigantes, 2d6 de daño adicional y pueden quedar derribados (salvación de Fuerza CD 15)."
+],
+"glamoured-studded-leather": [
+"Cuero tachonado encantado",
+"+1 a la CA y, con una acción adicional, toma el aspecto de ropa corriente u otra armadura."
+],
+"gloves-of-missile-snaring": [
+"Guantes atrapaproyectiles",
+"Con una reacción reduces el daño de un ataque a distancia en 1d10 + tu Destreza; si queda en 0, atrapas el proyectil."
+],
+"gloves-of-swimming-and-climbing": [
+"Guantes de nadar y trepar",
+"Velocidad nadando y trepando igual a tu velocidad, y +5 a Fuerza (Atletismo) para nadar y trepar."
+],
+"gloves-of-thievery": [
+"Guantes del ladrón",
+"Invisibles puestos; +5 a Destreza (Juego de manos)."
+],
+"goggles-of-night": [
+"Gafas de noche",
+"Visión en la oscuridad de 60 pies, o 60 pies más si ya la tienes."
+],
+"hammer-of-thunderbolts": [
+"Martillo de los truenos",
+"+1 al ataque y al daño; con cargas lo lanzas como un rayo que aturde. Con cinturón y guanteletes de gigante, se vuelve aún más poderoso."
+],
+"handy-haversack": [
+"Mochila práctica",
+"Dos bolsillos laterales de 200 libras y uno central de 500, siempre pesa 5 libras, y lo que buscas siempre está arriba."
+],
+"hat-of-disguise": [
+"Sombrero de disfraz",
+"Lanzas Disfrazarse a voluntad mientras lo llevas."
+],
+"hat-of-many-spells": [
+"Sombrero de muchos conjuros",
+"Canalizador para conjuros de mago; una vez al día puedes intentar lanzar un conjuro que no conoces, con resultados a veces imprevisibles."
+],
+"headband-of-intellect": [
+"Cinta de intelecto",
+"Tu Inteligencia pasa a ser 19 mientras la llevas."
+],
+"helm-of-brilliance": [
+"Yelmo de brillo",
+"Engastado de gemas que lanzan Luz del día, Bola de fuego, Muro de fuego o Rociada prismática; da resistencia al fuego y sus gemas se consumen al usarlas."
+],
+"helm-of-comprehending-languages": [
+"Yelmo de comprensión idiomática",
+"Lanzas Comprensión idiomática a voluntad."
+],
+"helm-of-telepathy": [
+"Yelmo de telepatía",
+"Telepatía de 30 pies y lanzas Detectar pensamientos o Sugestión (CD 13) una vez al día."
+],
+"helm-of-teleportation": [
+"Yelmo de teletransporte",
+"Tres cargas para lanzar Teletransporte."
+],
+"holy-avenger": [
+"Vengador sagrado",
+"+3 al ataque y al daño, 2d10 radiante adicional a infernales y muertos vivientes, y un aura de 10 pies que da ventaja en salvaciones contra conjuros a tus aliados. Solo para paladines."
+],
+"horn-of-blasting": [
+"Cuerno de estallido",
+"Un estruendo en un cono de 30 pies: 5d6 de trueno y ensordecidos (salvación de Constitución CD 15). Puede estallar y herirte."
+],
+"horn-of-valhalla-brass": [
+"Cuerno de Valhalla (latón)",
+"Invoca 3d4 espíritus guerreros (berserkers) que luchan por ti durante 1 hora. Una vez por semana."
+],
+"horn-of-valhalla-bronze": [
+"Cuerno de Valhalla (bronce)",
+"Invoca 4d4 espíritus guerreros que luchan por ti durante 1 hora; hace falta saber usar armadura media o te atacan."
+],
+"horn-of-valhalla-iron": [
+"Cuerno de Valhalla (hierro)",
+"Invoca 5d4 espíritus guerreros que luchan por ti durante 1 hora; hace falta saber usar armas marciales o te atacan."
+],
+"horn-of-valhalla-silver": [
+"Cuerno de Valhalla (plata)",
+"Invoca 2d4 espíritus guerreros que luchan por ti durante 1 hora."
+],
+"horseshoes-of-a-zephyr": [
+"Herraduras del céfiro",
+"El caballo herrado camina sobre el agua y el aire, no deja huellas y no se cansa."
+],
+"horseshoes-of-speed": [
+"Herraduras de velocidad",
+"La velocidad del caballo herrado aumenta en 30 pies."
+],
+"immovable-rod": [
+"Vara inamovible",
+"Al pulsar el botón queda fija en el aire y aguanta hasta 8.000 libras."
+],
+"instant-fortress": [
+"Fortaleza instantánea",
+"Una figurilla que crece hasta convertirse en una torre de adamantina de 20 pies de lado y 30 de alto."
+],
+"ioun-stone-of-absorption": [
+"Piedra Ioun (absorción)",
+"Orbita tu cabeza. Puede anular conjuros de nivel 4 o menos dirigidos solo a ti, hasta sumar 20 niveles."
+],
+"ioun-stone-of-agility": [
+"Piedra Ioun (agilidad)",
+"Orbita tu cabeza. +2 a tu Destreza, hasta 20."
+],
+"ioun-stone-of-awareness": [
+"Piedra Ioun (alerta)",
+"Orbita tu cabeza. Ventaja en las tiradas de iniciativa y en las pruebas de Percepción."
+],
+"ioun-stone-of-fortitude": [
+"Piedra Ioun (fortaleza)",
+"Orbita tu cabeza. +2 a tu Constitución, hasta 20."
+],
+"ioun-stone-of-greater-absorption": [
+"Piedra Ioun (absorción mayor)",
+"Orbita tu cabeza. Puede anular conjuros de nivel 8 o menos dirigidos solo a ti, hasta sumar 50 niveles."
+],
+"ioun-stone-of-insight": [
+"Piedra Ioun (perspicacia)",
+"Orbita tu cabeza. +2 a tu Sabiduría, hasta 20."
+],
+"ioun-stone-of-intellect": [
+"Piedra Ioun (intelecto)",
+"Orbita tu cabeza. +2 a tu Inteligencia, hasta 20."
+],
+"ioun-stone-of-leadership": [
+"Piedra Ioun (liderazgo)",
+"Orbita tu cabeza. +2 a tu Carisma, hasta 20."
+],
+"ioun-stone-of-mastery": [
+"Piedra Ioun (maestría)",
+"Orbita tu cabeza. +1 a tu bonificador por competencia."
+],
+"ioun-stone-of-protection": [
+"Piedra Ioun (protección)",
+"Orbita tu cabeza. +1 a la CA."
+],
+"ioun-stone-of-regeneration": [
+"Piedra Ioun (regeneración)",
+"Orbita tu cabeza. Recuperas 15 puntos de golpe al final de cada hora si te queda al menos 1."
+],
+"ioun-stone-of-reserve": [
+"Piedra Ioun (reserva)",
+"Orbita tu cabeza. Guarda hasta 4 niveles de conjuros que otros meten en ella y puedes lanzarlos tú."
+],
+"ioun-stone-of-strength": [
+"Piedra Ioun (fuerza)",
+"Orbita tu cabeza. +2 a tu Fuerza, hasta 20."
+],
+"ioun-stone-of-sustenance": [
+"Piedra Ioun (sustento)",
+"Orbita tu cabeza. No necesitas comer ni beber."
+],
+"iron-bands": [
+"Bandas de hierro",
+"Al lanzarla, la esfera se abre en bandas que apresan a una criatura enorme o menor (+ataque); escapar requiere Fuerza CD 20."
+],
+"iron-flask": [
+"Frasco de hierro",
+"Atrapa a una criatura de otro plano (salvación de Sabiduría CD 17) y puedes liberarla luego para que te sirva 1 hora."
+],
+"javelin-of-lightning": [
+"Jabalina del relámpago",
+"Hace daño de relámpago y, una vez al día, al lanzarla se convierte en un rayo de 120 pies: 4d6 de relámpago a todos los de la línea."
+],
+"lantern-of-revealing": [
+"Linterna reveladora",
+"Su luz hace visibles a las criaturas y objetos invisibles en 30 pies."
+],
+"luck-blade": [
+"Espada de la suerte",
+"+1 al ataque, al daño y a las salvaciones; una vez al día repites una tirada, y puede guardar algunos Deseos."
+],
+"mace-of-disruption": [
+"Maza disruptora",
+"2d6 radiante adicional a infernales y muertos vivientes; si quedan con 25 PG o menos, se destruyen o huyen. Da luz."
+],
+"mace-of-smiting": [
+"Maza aplastadora",
+"+1 al ataque y al daño (+3 contra constructos); con un 20 natural hace 2d6 adicionales (4d6 a constructos) y puede destruirlos."
+],
+"mace-of-terror": [
+"Maza del terror",
+"Tres cargas: una ola de terror hace que las criaturas a 30 pies huyan asustadas (salvación de Sabiduría CD 15)."
+],
+"mantle-of-spell-resistance": [
+"Manto de resistencia a conjuros",
+"Ventaja en las tiradas de salvación contra conjuros."
+],
+"manual-of-bodily-health": [
+"Manual de salud corporal",
+"Estudiarlo 48 horas en 6 días sube tu Constitución en 2, y su máximo también. Luego pierde la magia durante un siglo."
+],
+"manual-of-gainful-exercise": [
+"Manual de ejercicio provechoso",
+"Estudiarlo 48 horas en 6 días sube tu Fuerza en 2, y su máximo también."
+],
+"manual-of-golems": [
+"Manual de gólems",
+"Explica cómo construir un tipo de gólem (de carne, de arcilla, de piedra o de hierro), con su coste y su tiempo."
+],
+"manual-of-quickness-of-action": [
+"Manual de rapidez de acción",
+"Estudiarlo 48 horas en 6 días sube tu Destreza en 2, y su máximo también."
+],
+"marvelous-pigments": [
+"Pigmentos maravillosos",
+"Lo que pintas con ellos se vuelve real: objetos, puertas, paisajes, hasta 1.000 pies cúbicos por bote (sin criaturas ni objetos de más de 25 po)."
+],
+"medallion-of-thoughts": [
+"Medallón de pensamientos",
+"Cinco cargas para lanzar Detectar pensamientos (CD 13)."
+],
+"mirror-of-life-trapping": [
+"Espejo de captura de vida",
+"Quien se mira en él puede quedar atrapado en una de sus 12 celdas (salvación de Carisma CD 15); al romperlo, todos salen."
+],
+"mithral-armor": [
+"Armadura de mithral",
+"Ligera y flexible: se lleva bajo la ropa, no impone desventaja en Sigilo y no exige Fuerza mínima."
+],
+"mysterious-deck": [
+"Baraja misteriosa",
+"Al sacar cartas pasan cosas extraordinarias, buenas o terribles: deseos, riquezas, enemigos, la ruina. Cada carta se saca una vez."
+],
+"necklace-of-adaptation": [
+"Collar de adaptación",
+"Respiras con normalidad en cualquier ambiente y tienes ventaja contra gases y vapores venenosos."
+],
+"necklace-of-fireballs": [
+"Collar de bolas de fuego",
+"Tiene 1d6+3 cuentas: cada una, al lanzarla, estalla como una Bola de fuego (CD 15); si lanzas varias a la vez, más daño."
+],
+"necklace-of-prayer-beads": [
+"Collar de cuentas de oración",
+"Cuentas mágicas que lanzan conjuros de clérigo, druida o paladín: Bendecir, Curar heridas, Restablecimiento mayor, Invocar celestial…"
+],
+"nine-lives-stealer": [
+"Ladrona de nueve vidas",
+"+2 al ataque y al daño; con un crítico contra una criatura de menos de 100 PG puede matarla en el acto (salvación de Constitución CD 15). Tiene cargas."
+],
+"oathbow": [
+"Arco juramentado",
+"Al jurar enemigo a una criatura, tus ataques contra ella tienen ventaja e ignoran cobertura, y hacen 3d6 perforante adicional; contra otras, desventaja."
+],
+"oil-of-etherealness": [
+"Aceite de eterealidad",
+"Untado, pasas al plano Etéreo durante 1 hora, como el conjuro Forma etérea."
+],
+"oil-of-sharpness": [
+"Aceite afilado",
+"Un arma cortante o perforante (o 20 municiones) gana +3 al ataque y al daño durante 1 hora."
+],
+"oil-of-slipperiness": [
+"Aceite resbaladizo",
+"Untado, te da Libertad de movimiento durante 8 horas; derramado, crea un charco como el conjuro Grasa."
+],
+"pearl-of-power": [
+"Perla de poder",
+"Una vez al día recuperas un espacio de conjuro de nivel 3 o menor."
+],
+"periapt-of-health": [
+"Talismán de salud",
+"Una vez al día recuperas 2d4+2 puntos de golpe; además, eres inmune a las enfermedades."
+],
+"periapt-of-proof-against-poison": [
+"Talismán a prueba de veneno",
+"Inmune al daño de veneno y al estado envenenado."
+],
+"periapt-of-wound-closure": [
+"Talismán de cierre de heridas",
+"En una salvación de muerte, un 9 o menos cuenta como 10; y al gastar dados de golpe recuperas el doble."
+],
+"philter-of-love": [
+"Filtro de amor",
+"Quedas encantado durante 1 hora por la primera criatura que veas en los 10 minutos siguientes a beberlo."
+],
+"pipes-of-haunting": [
+"Flauta de la inquietud",
+"Tres cargas: su música espeluznante asusta a quien la oye a 30 pies durante 1 minuto (salvación de Sabiduría CD 15)."
+],
+"pipes-of-the-sewers": [
+"Flauta de las alcantarillas",
+"Las ratas te ignoran; tocándola, llamas enjambres de ratas que te obedecen si superas una prueba."
+],
+"plate-armor-of-etherealness": [
+"Armadura de placas de eterealidad",
+"Una vez al día, con la palabra de mando, pasas al plano Etéreo hasta 10 minutos."
+],
+"portable-hole": [
+"Agujero portátil",
+"Un paño negro que, extendido, abre un agujero extradimensional de 10 pies de hondo. Meterlo en una bolsa de contención es catastrófico."
+],
+"potion-of-animal-friendship": [
+"Poción de amistad con los animales",
+"Lanzas Amistad con los animales de nivel 3 (CD 13)."
+],
+"potion-of-clairvoyance": [
+"Poción de clarividencia",
+"Tienes el efecto del conjuro Clarividencia sin necesidad de concentrarte."
+],
+"potion-of-climbing": [
+"Poción de trepar",
+"Velocidad trepando igual a tu velocidad y ventaja para trepar durante 1 hora."
+],
+"potion-of-diminution": [
+"Poción de reducción",
+"Te encoges como con Agrandar/reducir durante 1d4 horas, sin concentración."
+],
+"potion-of-flying": [
+"Poción de vuelo",
+"Velocidad volando igual a tu velocidad durante 1 hora, y puedes levitar."
+],
+"potion-of-gaseous-form": [
+"Poción de forma gaseosa",
+"Te conviertes en niebla como con Forma gaseosa durante 1 hora, sin concentración."
+],
+"potion-of-giant-strength-cloud": [
+"Poción de fuerza de gigante de las nubes",
+"Tu Fuerza pasa a ser 27 durante 1 hora."
+],
+"potion-of-giant-strength-fire": [
+"Poción de fuerza de gigante de fuego",
+"Tu Fuerza pasa a ser 25 durante 1 hora."
+],
+"potion-of-giant-strength-frost": [
+"Poción de fuerza de gigante de escarcha",
+"Tu Fuerza pasa a ser 23 durante 1 hora."
+],
+"potion-of-giant-strength-hill": [
+"Poción de fuerza de gigante de las colinas",
+"Tu Fuerza pasa a ser 21 durante 1 hora."
+],
+"potion-of-giant-strength-stone": [
+"Poción de fuerza de gigante de piedra",
+"Tu Fuerza pasa a ser 23 durante 1 hora."
+],
+"potion-of-giant-strength-storm": [
+"Poción de fuerza de gigante de las tormentas",
+"Tu Fuerza pasa a ser 29 durante 1 hora."
+],
+"potion-of-growth": [
+"Poción de crecimiento",
+"Creces como con Agrandar/reducir durante 10 minutos, sin concentración."
+],
+"potion-of-healing": [
+"Poción de curación",
+"Recuperas 2d4+2 puntos de golpe."
+],
+"potion-of-healing-greater": [
+"Poción de curación mayor",
+"Recuperas 4d4+4 puntos de golpe."
+],
+"potion-of-healing-superior": [
+"Poción de curación superior",
+"Recuperas 8d4+8 puntos de golpe."
+],
+"potion-of-healing-supreme": [
+"Poción de curación suprema",
+"Recuperas 10d4+20 puntos de golpe."
+],
+"potion-of-heroism": [
+"Poción de heroísmo",
+"10 puntos de golpe temporales y el efecto de Bendecir durante 1 hora."
+],
+"potion-of-invisibility": [
+"Poción de invisibilidad",
+"Eres invisible durante 1 hora o hasta que ataques, hagas daño o lances un conjuro."
+],
+"potion-of-invulnerability": [
+"Poción de invulnerabilidad",
+"Resistencia a todo el daño durante 1 minuto."
+],
+"potion-of-longevity": [
+"Poción de longevidad",
+"Rejuveneces 1d6+6 años; cada nueva dosis tiene un 10 % acumulado de envejecerte en su lugar."
+],
+"potion-of-mind-reading": [
+"Poción de leer mentes",
+"Detectar pensamientos (CD 13) durante 10 minutos, sin concentración."
+],
+"potion-of-poison": [
+"Poción de veneno",
+"Parece una poción buena; al beberla, 4d6 de veneno y envenenado durante 1 hora (salvación de Constitución CD 13)."
+],
+"potion-of-resistance": [
+"Poción de resistencia",
+"Resistencia a un tipo de daño durante 1 hora."
+],
+"potion-of-speed": [
+"Poción de velocidad",
+"El efecto de Acelerar durante 1 minuto, sin concentración ni el letargo del final."
+],
+"potion-of-vitality": [
+"Poción de vitalidad",
+"Quita el agotamiento y el envenenado, y durante 24 horas cada dado de golpe que gastes cura el máximo."
+],
+"potion-of-water-breathing": [
+"Poción de respirar bajo el agua",
+"Respiras bajo el agua durante 24 horas."
+],
+"quarterstaff-of-the-acrobat": [
+"Bastón del acróbata",
+"+2 al ataque y al daño; da luz, se alarga hasta 10 pies para saltar, y puede desviar ataques a distancia."
+],
+"ring-of-animal-influence": [
+"Anillo de influencia animal",
+"Tres cargas para lanzar Amistad con los animales, Miedo (solo a bestias) o Hablar con los animales."
+],
+"ring-of-djinni-summoning": [
+"Anillo de invocar djinn",
+"Invocas un djinn concreto que te sirve durante 1 hora; si el anillo se pierde o lo usas mal, el djinn queda libre."
+],
+"ring-of-elemental-command": [
+"Anillo de dominio elemental",
+"Ligado a un plano elemental: ventaja contra sus elementales, habla su idioma y concede conjuros y resistencias de ese elemento."
+],
+"ring-of-evasion": [
+"Anillo de evasión",
+"Tres cargas: al fallar una salvación de Destreza, puedes superarla en su lugar."
+],
+"ring-of-feather-falling": [
+"Anillo de caída de pluma",
+"Al caer bajas 60 pies por asalto y no recibes daño."
+],
+"ring-of-free-action": [
+"Anillo de libertad de movimiento",
+"El terreno difícil no te frena y la magia no puede reducir tu velocidad ni paralizarte o apresarte."
+],
+"ring-of-invisibility": [
+"Anillo de invisibilidad",
+"Te vuelves invisible a voluntad hasta que ataques, lances un conjuro o te lo quites."
+],
+"ring-of-jumping": [
+"Anillo de saltos",
+"Lanzas Salto sobre ti a voluntad."
+],
+"ring-of-mind-shielding": [
+"Anillo de escudo mental",
+"Nadie puede leer tu mente, saber si mientes ni conocer tu alineamiento o tipo por magia; puede guardar tu alma al morir."
+],
+"ring-of-protection": [
+"Anillo de protección",
+"+1 a la CA y a las tiradas de salvación."
+],
+"ring-of-regeneration": [
+"Anillo de regeneración",
+"Recuperas 1d6 puntos de golpe cada 10 minutos y, con el tiempo, regeneras partes del cuerpo perdidas."
+],
+"ring-of-resistance": [
+"Anillo de resistencia",
+"Resistencia a un tipo de daño, según la gema que lleva engastada."
+],
+"ring-of-shooting-stars": [
+"Anillo de estrellas fugaces",
+"De noche y al aire libre: Luces danzantes, Luz, Fuego feérico, esferas de relámpago y estrellas fugaces que estallan."
+],
+"ring-of-spell-storing": [
+"Anillo de almacenar conjuros",
+"Guarda hasta 5 niveles de conjuros que otros meten en él, y tú los lanzas cuando quieras."
+],
+"ring-of-spell-turning": [
+"Anillo de reflejar conjuros",
+"Ventaja en salvaciones contra conjuros; si superas la de un conjuro de nivel 7 o menor dirigido solo a ti, se vuelve contra quien lo lanzó."
+],
+"ring-of-swimming": [
+"Anillo de natación",
+"Velocidad nadando de 40 pies."
+],
+"ring-of-telekinesis": [
+"Anillo de telequinesis",
+"Lanzas Telequinesis a voluntad."
+],
+"ring-of-the-ram": [
+"Anillo del carnero",
+"Tres cargas: un ataque de fuerza con forma de cabeza de carnero que hace 2d10 por carga y empuja; también rompe objetos."
+],
+"ring-of-three-wishes": [
+"Anillo de tres deseos",
+"Tres cargas para lanzar Deseo."
+],
+"ring-of-warmth": [
+"Anillo de calor",
+"Reduce en 2d8 el daño de frío y te mantiene cómodo hasta -50 °F."
+],
+"ring-of-water-walking": [
+"Anillo de caminar sobre las aguas",
+"Lanzas Caminar sobre el agua sobre ti a voluntad."
+],
+"ring-of-x-ray-vision": [
+"Anillo de visión de rayos X",
+"Durante 1 minuto ves a través de 30 pies de materia sólida (no a través de plomo); si lo usas más de una vez al día, te agota."
+],
+"robe-of-eyes": [
+"Túnica de ojos",
+"Ves en todas direcciones: ventaja en Percepción, visión en la oscuridad de 120 pies y ves lo invisible y el plano Etéreo. La Luz contra ella te ciega."
+],
+"robe-of-scintillating-colors": [
+"Túnica de colores centelleantes",
+"Tres cargas: la túnica destella colores hipnóticos; quien la ve puede quedar aturdido y tú das luz y te cuesta más que te acierten."
+],
+"robe-of-stars": [
+"Túnica de estrellas",
+"+1 a las salvaciones; seis estrellas que lanzan Proyectil mágico de nivel 5, y puedes viajar al plano Astral."
+],
+"robe-of-the-archmagi": [
+"Túnica del archimago",
+"Para magos: CA 15 + Destreza sin armadura, ventaja contra conjuros y +2 a la CD y al ataque de tus conjuros."
+],
+"robe-of-useful-items": [
+"Túnica de objetos útiles",
+"Lleva parches que se convierten en objetos reales al arrancarlos: dagas, linternas, cuerdas, una escalera, un perro, una barca…"
+],
+"rod-of-absorption": [
+"Vara de absorción",
+"Con una reacción absorbe un conjuro dirigido solo a ti y guarda sus niveles para que lances los tuyos con ellos."
+],
+"rod-of-alertness": [
+"Vara de alerta",
+"Ventaja en Percepción e iniciativa, lanza conjuros de detección y, plantada en el suelo, protege a tus aliados."
+],
+"rod-of-lordly-might": [
+"Vara de poder señorial",
+"Maza +3 que se transforma en espada, hacha, lanza, escala o ariete con botones; y drena vida, paraliza o aterroriza."
+],
+"rod-of-resurrection": [
+"Vara de resurrección",
+"Cinco cargas para lanzar Curar (1) o Resurrección (5)."
+],
+"rod-of-rulership": [
+"Vara de dominio",
+"Una vez al día, las criaturas que elijas a 120 pies quedan encantadas por ti durante 8 horas (salvación de Sabiduría CD 15)."
+],
+"rod-of-security": [
+"Vara de seguridad",
+"Te lleva a ti y a hasta 199 criaturas a un paraíso extradimensional donde no hace falta comer ni dormir, hasta 200 días repartidos."
+],
+"rope-of-climbing": [
+"Cuerda de trepar",
+"60 pies de cuerda que se mueve sola a tu orden: se ata, se desata o forma nudos para trepar."
+],
+"rope-of-entanglement": [
+"Cuerda enredadora",
+"A tu orden apresa a una criatura a 20 pies (salvación de Destreza CD 15)."
+],
+"scarab-of-protection": [
+"Escarabajo de protección",
+"+1 a la CA, ventaja contra conjuros y protege tu alma frente a la nigromancia (con cargas)."
+],
+"scimitar-of-speed": [
+"Cimitarra de velocidad",
+"+2 al ataque y al daño, y un ataque adicional con ella como acción adicional en cada turno."
+],
+"sending-stones": [
+"Piedras de recado",
+"Van por parejas: tocando una, lanzas Recado a quien tenga la otra, una vez al día."
+],
+"sentinel-shield": [
+"Escudo centinela",
+"Ventaja en las tiradas de iniciativa y en las pruebas de Sabiduría (Percepción)."
+],
+"shield-of-missile-attraction": [
+"Escudo atraeproyectiles",
+"Resistencia al daño de armas a distancia. Maldito: los ataques a distancia contra quien esté a 10 pies se desvían hacia ti."
+],
+"shield-of-the-cavalier": [
+"Escudo del caballero",
+"+2 a la CA además del escudo; con una reacción proteges a un aliado cercano y puedes empujar a quien ataca."
+],
+"shield-plus-one": [
+"Escudo +1",
+"+1 a la CA además del bonificador normal del escudo."
+],
+"shield-plus-three": [
+"Escudo +3",
+"+3 a la CA además del bonificador normal del escudo."
+],
+"shield-plus-two": [
+"Escudo +2",
+"+2 a la CA además del bonificador normal del escudo."
+],
+"slippers-of-spider-climbing": [
+"Zapatillas de trepar como una araña",
+"Andas por paredes y techos con las manos libres; no sirven en superficies resbaladizas."
+],
+"sovereign-glue": [
+"Pegamento soberano",
+"Une dos objetos para siempre; solo lo despegan el disolvente universal, el aceite de eterealidad o Deseo."
+],
+"spell-scroll-cantrip": [
+"Pergamino de conjuro (truco)",
+"Contiene un truco: si está en tu lista, lo lanzas leyéndolo y el pergamino se deshace."
+],
+"spell-scroll-level-1": [
+"Pergamino de conjuro (nivel 1)",
+"Contiene un conjuro de nivel 1: si está en tu lista, lo lanzas leyéndolo (CD 13, +5 al ataque)."
+],
+"spell-scroll-level-2": [
+"Pergamino de conjuro (nivel 2)",
+"Contiene un conjuro de nivel 2 (CD 13, +5 al ataque). Si el nivel es superior al que puedes lanzar, haces una prueba de característica."
+],
+"spell-scroll-level-3": [
+"Pergamino de conjuro (nivel 3)",
+"Contiene un conjuro de nivel 3 (CD 15, +7 al ataque)."
+],
+"spell-scroll-level-4": [
+"Pergamino de conjuro (nivel 4)",
+"Contiene un conjuro de nivel 4 (CD 15, +7 al ataque)."
+],
+"spell-scroll-level-5": [
+"Pergamino de conjuro (nivel 5)",
+"Contiene un conjuro de nivel 5 (CD 17, +9 al ataque)."
+],
+"spell-scroll-level-6": [
+"Pergamino de conjuro (nivel 6)",
+"Contiene un conjuro de nivel 6 (CD 17, +9 al ataque)."
+],
+"spell-scroll-level-7": [
+"Pergamino de conjuro (nivel 7)",
+"Contiene un conjuro de nivel 7 (CD 18, +10 al ataque)."
+],
+"spell-scroll-level-8": [
+"Pergamino de conjuro (nivel 8)",
+"Contiene un conjuro de nivel 8 (CD 18, +10 al ataque)."
+],
+"spell-scroll-level-9": [
+"Pergamino de conjuro (nivel 9)",
+"Contiene un conjuro de nivel 9 (CD 19, +11 al ataque)."
+],
+"spellguard-shield": [
+"Escudo guardaconjuros",
+"Ventaja en las salvaciones contra conjuros y efectos mágicos, y los ataques de conjuro contra ti tienen desventaja."
+],
+"sphere-of-annihilation": [
+"Esfera de aniquilación",
+"Un agujero negro flotante que destruye todo lo que toca. Se controla con pruebas de Inteligencia (Arcanos)."
+],
+"staff-of-charming": [
+"Bastón de encantamiento",
+"Diez cargas para lanzar Hechizar persona, Mandato o Comprensión idiomática; además, puede reflejar encantamientos."
+],
+"staff-of-fire": [
+"Bastón de fuego",
+"Resistencia al fuego y diez cargas para lanzar Manos ardientes, Bola de fuego o Muro de fuego."
+],
+"staff-of-frost": [
+"Bastón de escarcha",
+"Resistencia al frío y diez cargas para lanzar Cono de frío, Niebla, Tormenta de hielo o Muro de hielo."
+],
+"staff-of-healing": [
+"Bastón de curación",
+"Diez cargas para lanzar Curar heridas, Restablecimiento menor o Curar heridas en masa."
+],
+"staff-of-power": [
+"Bastón de poder",
+"Bastón +2 con veinte cargas: +2 a CA, salvaciones y ataques de conjuro, y lanza Bola de fuego, Rayo, Globo de invulnerabilidad y más. Se puede romper en un estallido."
+],
+"staff-of-striking": [
+"Bastón de golpeo",
+"Bastón +3; al impactar puedes gastar cargas para hacer 1d6 de fuerza adicional por carga."
+],
+"staff-of-swarming-insects": [
+"Bastón de enjambres de insectos",
+"Diez cargas: nubes de insectos que tapan la vista, Plaga de insectos y Gigantes insectos."
+],
+"staff-of-the-magi": [
+"Bastón del mago",
+"Bastón +2 con cincuenta cargas y decenas de conjuros; ventaja contra conjuros, absorbe conjuros y puede estallar con un golpe de represalia devastador."
+],
+"staff-of-the-python": [
+"Bastón de la pitón",
+"Al lanzarlo se convierte en una serpiente constrictora gigante que te obedece."
+],
+"staff-of-the-woodlands": [
+"Bastón de los bosques",
+"Bastón +2, canalizador druídico y seis cargas para hablar con plantas, Piel robliza, Despertar…; plantado, se convierte en un árbol."
+],
+"staff-of-thunder-and-lightning": [
+"Bastón del trueno y el relámpago",
+"Bastón +2: una vez al día cada una, rayo, trueno, rayo de relámpago, palmada de trueno y trueno y relámpago a la vez."
+],
+"staff-of-withering": [
+"Bastón marchitador",
+"Bastón mágico con tres cargas: al impactar, 2d10 necrótico adicional y desventaja en pruebas de Fuerza o Constitución."
+],
+"stone-of-controlling-earth-elementals": [
+"Piedra de controlar elementales de tierra",
+"Tocando el suelo, invoca un elemental de tierra que te obedece durante 1 hora. Una vez al día."
+],
+"stone-of-good-luck": [
+"Piedra de la buena suerte",
+"+1 a las pruebas de característica y a las tiradas de salvación."
+],
+"sun-blade": [
+"Espada solar",
+"Una empuñadura de la que brota una hoja de luz: espada larga +2 de daño radiante, +1d8 contra muertos vivientes, y da luz solar."
+],
+"sword-of-life-stealing": [
+"Espada robavidas",
+"Con un 20 natural, 15 necrótico adicional (si no es un constructo o muerto viviente) y tú ganas esos puntos de golpe temporales."
+],
+"sword-of-sharpness": [
+"Espada afilada",
+"Maximiza el daño contra objetos; con un 20 natural, 4d6 adicionales y puedes cortar una extremidad. Da luz a la orden."
+],
+"sword-of-wounding": [
+"Espada hiriente",
+"2d6 necrótico adicional; la herida sangra 1d4 por asalto hasta que la criatura supera una salvación de Constitución CD 15."
+],
+"talisman-of-pure-good": [
+"Talismán del bien puro",
+"Canalizador sagrado que daña a infernales y muertos vivientes que lo tocan; con sus cargas abre una grieta de fuego bajo un enemigo malvado."
+],
+"talisman-of-the-sphere": [
+"Talismán de la esfera",
+"Ventaja y +10 para controlar una esfera de aniquilación."
+],
+"talisman-of-ultimate-evil": [
+"Talismán del mal absoluto",
+"Canalizador del mal que daña a quien no es infernal ni muerto viviente; con sus cargas abre una grieta bajo un enemigo bueno."
+],
+"thunderous-greatclub": [
+"Gran garrote atronador",
+"Tu Fuerza pasa a ser 20; 1d8 de trueno adicional (más a objetos), y puede lanzar Palmada de trueno y Terremoto."
+],
+"tome-of-clear-thought": [
+"Tomo del pensamiento claro",
+"Estudiarlo 48 horas en 6 días sube tu Inteligencia en 2, y su máximo también."
+],
+"tome-of-leadership-and-influence": [
+"Tomo de liderazgo e influencia",
+"Estudiarlo 48 horas en 6 días sube tu Carisma en 2, y su máximo también."
+],
+"tome-of-understanding": [
+"Tomo del entendimiento",
+"Estudiarlo 48 horas en 6 días sube tu Sabiduría en 2, y su máximo también."
+],
+"trident-of-fish-command": [
+"Tridente de dominar peces",
+"Tres cargas para lanzar Dominar bestia (CD 15) sobre bestias con velocidad nadando."
+],
+"universal-solvent": [
+"Disolvente universal",
+"Disuelve cualquier adhesivo, incluido el pegamento soberano."
+],
+"vicious-weapon": [
+"Arma cruel",
+"2d6 de daño adicional del tipo del arma en cada impacto."
+],
+"vorpal-sword": [
+"Espada vorpalina",
+"+3 al ataque y al daño, ignora la resistencia al cortante y, con un 20 natural, decapita (o 30 cortante adicional si no puede)."
+],
+"wand-of-binding": [
+"Varita de atadura",
+"Siete cargas para lanzar Inmovilizar monstruo o Inmovilizar persona (CD 17); también ayuda a escapar de ataduras."
+],
+"wand-of-enemy-detection": [
+"Varita de detectar enemigos",
+"Siete cargas: durante 1 minuto sabes en qué dirección está el enemigo más cercano a 60 pies."
+],
+"wand-of-fear": [
+"Varita del miedo",
+"Siete cargas para lanzar Mandato (huye) o Miedo en un cono (CD 15)."
+],
+"wand-of-fireballs": [
+"Varita de bolas de fuego",
+"Siete cargas para lanzar Bola de fuego (CD 15); cada carga extra la sube un nivel."
+],
+"wand-of-lightning-bolts": [
+"Varita de rayos",
+"Siete cargas para lanzar Relámpago (CD 15); cada carga extra lo sube un nivel."
+],
+"wand-of-magic-detection": [
+"Varita de detectar magia",
+"Tres cargas para lanzar Detectar magia."
+],
+"wand-of-magic-missiles": [
+"Varita de proyectiles mágicos",
+"Siete cargas para lanzar Proyectil mágico; cada carga extra lo sube un nivel."
+],
+"wand-of-paralysis": [
+"Varita de parálisis",
+"Siete cargas: un rayo azul paraliza a una criatura durante 1 minuto (salvación de Constitución CD 15)."
+],
+"wand-of-polymorph": [
+"Varita de polimorfar",
+"Siete cargas para lanzar Polimorfar (CD 15)."
+],
+"wand-of-secrets": [
+"Varita de secretos",
+"Tres cargas: vibra y señala la puerta secreta o la trampa más cercana a 30 pies."
+],
+"wand-of-the-war-mage-plus-one": [
+"Varita del mago de guerra +1",
+"+1 a los ataques de conjuro e ignoras la cobertura media."
+],
+"wand-of-the-war-mage-plus-three": [
+"Varita del mago de guerra +3",
+"+3 a los ataques de conjuro e ignoras la cobertura media."
+],
+"wand-of-the-war-mage-plus-two": [
+"Varita del mago de guerra +2",
+"+2 a los ataques de conjuro e ignoras la cobertura media."
+],
+"wand-of-web": [
+"Varita de telaraña",
+"Siete cargas para lanzar Telaraña (CD 13)."
+],
+"wand-of-wonder": [
+"Varita de maravillas",
+"Siete cargas: cada uso produce un efecto al azar de una tabla, desde una bola de fuego hasta una lluvia de mariposas."
+],
+"weapon-of-warning": [
+"Arma de aviso",
+"Tú y tus aliados a 30 pies no podéis ser sorprendidos y tenéis ventaja en iniciativa; además, os despierta si hay peligro."
+],
+"weapon-plus-one": [
+"Arma +1",
+"+1 a las tiradas de ataque y de daño."
+],
+"weapon-plus-three": [
+"Arma +3",
+"+3 a las tiradas de ataque y de daño."
+],
+"weapon-plus-two": [
+"Arma +2",
+"+2 a las tiradas de ataque y de daño."
+],
+"well-of-many-worlds": [
+"Pozo de muchos mundos",
+"Un paño que, extendido, abre un portal de dos sentidos a otro mundo o plano al azar."
+],
+"wind-fan": [
+"Abanico de viento",
+"Lanzas Ráfaga de viento (CD 13); cada uso extra en el día tiene un 20 % acumulado de romperlo."
+],
+"winged-boots": [
+"Botas aladas",
+"Cuatro cargas: velocidad volando de 30 pies durante 1 hora por carga."
+],
+"wings-of-flying": [
+"Alas de vuelo",
+"La capa se convierte en alas que te dan velocidad volando de 60 pies durante 1 hora. Una vez al día."
+]
+}

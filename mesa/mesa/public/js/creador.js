@@ -14,7 +14,7 @@ import { loadCreatorArt, artSrc, uploadedArt, isCutout, probeCutout } from "./cr
 import { translateLine } from "./i18n.js";
 import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
   ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName,
-  MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, spellPicks, spellOptions, maxSpellLevel } from "./creador-datos.js";
+  MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, spellPicks, spellOptions, maxSpellLevel, featsAtLevel, featOf } from "./creador-datos.js";
 
 const ABIL = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
 const ABBR = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -368,11 +368,20 @@ export function openBuilder({ onManual, place = false } = {}) {
           ${st.rolls.map(v => `<span class="bd-roll tnum">${v}</span>`).join("")}</div>` : ""}
         <div class="bd-abils">${ABIL_KEYS.map(box).join("")}</div>
         ${c && asiLevels(c, st.level).length ? `<h4 class="bd-sub">Mejoras de característica</h4>
-          <p class="bd-note"><span>En cada una, +1 a dos características o +2 a una (elige la misma dos veces). Ninguna pasa de 20.</span></p>
+          <p class="bd-note"><span>En cada una, +1 a dos características o +2 a una (elige la misma dos veces), o una dote en su lugar. Ninguna pasa de 20 (los dones épicos, de 30).</span></p>
           <div class="bd-asi">${asiLevels(c, st.level).map((L, i) => {
             const pair = asiPairs()[i];
+            const feat = featOf(pair[0]);
+            const kind = `<select data-asi-kind="${i}" aria-label="Mejora o dote del nivel ${L}">
+              <option value="">Mejora de característica</option>
+              ${featsAtLevel(L).map(f => `<option value="${f.id}" ${feat && feat.id === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select>`;
+            if (feat) {
+              const keys = feat.abil && feat.abil.length ? feat.abil : ABIL_KEYS;
+              const one = feat.max ? `<select data-asi="${i}" data-j="1" aria-label="Característica de la dote">${keys.map(k => `<option value="${k}" ${pair[1] === k ? "selected" : ""}>${ABIL[k]} +1</option>`).join("")}</select>` : "";
+              return `<div class="bd-asi-row"><b>Nivel ${L}</b>${kind}${one}<small class="bd-feat-text">${esc(feat.text)}${feat.req ? ` <i>(Requisito: ${esc(feat.req)})</i>` : ""}</small></div>`;
+            }
             const sel = j => `<select data-asi="${i}" data-j="${j}" aria-label="Mejora del nivel ${L}">${ABIL_KEYS.map(k => `<option value="${k}" ${pair[j] === k ? "selected" : ""}>${ABIL[k]} +1</option>`).join("")}</select>`;
-            return `<div class="bd-asi-row"><b>Nivel ${L}</b>${sel(0)}${sel(1)}</div>`;
+            return `<div class="bd-asi-row"><b>Nivel ${L}</b>${kind}${sel(0)}${sel(1)}</div>`;
           }).join("")}</div>` : ""}
       </div>`;
     },
@@ -614,6 +623,19 @@ export function openBuilder({ onManual, place = false } = {}) {
     const t = e.target, d = t.dataset;
     if (d.assign) { const v = t.value === "" ? undefined : Number(t.value); st.assign = { ...st.assign, [d.assign]: v }; if (v === undefined) delete st.assign[d.assign]; return paint(true); }
     if (d.manual) { st.manual = { ...st.manual, [d.manual]: Math.trunc(Number(t.value) || 0) }; return paint(true); }
+    if (d.asiKind !== undefined) {
+      /* Dote en vez de mejora: «feat:agarrador» y la característica que suba */
+      const pairs = asiPairs().map(p => p.slice());
+      const c = cls();
+      if (!t.value) pairs[+d.asiKind] = [c.primary[0], c.primary[0]];
+      else {
+        const f = featOf("feat:" + t.value);
+        const keys = f && f.abil && f.abil.length ? f.abil : ABIL_KEYS;
+        pairs[+d.asiKind] = ["feat:" + t.value, keys.includes(c.primary[0]) ? c.primary[0] : keys[0]];
+      }
+      st.asi = pairs;
+      return paint(true);
+    }
     if (d.asi !== undefined) {
       const pairs = asiPairs().map(p => p.slice());
       pairs[+d.asi][+d.j] = t.value;
