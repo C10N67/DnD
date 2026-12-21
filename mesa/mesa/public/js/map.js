@@ -95,6 +95,12 @@ export class MapView {
     this._lastNow = undefined;
     this._seenMemo = { map: null, chars: null, reveal: null, seen: null };
     this._cam = null;                         // cámara que sigue a alguien, suavizada
+    /* El jugador puede mover y acercar el plano con los dedos. Mientras lo
+       hace, la vista es suya ({cx, cy, cell}: el centro en casillas y el
+       tamaño de casilla en píxeles) y la cámara automática se aparta. */
+    this.view = null;
+    this.moveAim = null;                      // en táctil, la casilla elegida que espera el segundo toque
+    this._drawQ = 0;
 
     const redraw = () => this.draw();
     this._ro = new ResizeObserver(redraw);
@@ -206,6 +212,13 @@ export class MapView {
     const W = box.width, H = box.height;
     const free = this.mode === "dm" || map.playerZoom !== false;
     const aspect = W / H;
+    const player = this.mode !== "dm" && !!this.opts.player;
+    /* La vista que el jugador ha movido a mano manda sobre la cámara */
+    if (player && this.view && free && W && H) {
+      const v = this.view = this.clampView(this.view, W, H, map);
+      this._crop = null;
+      return { W, H, dpr, cell: v.cell, originX: W / 2 - v.cx * v.cell, originY: H / 2 - v.cy * v.cell, cols: map.cols, rows: map.rows };
+    }
     let cropW, focus, fill = false, room = null;
     if (this.mode === "dm") {
       cropW = map.cols / this.zoom;
@@ -228,8 +241,17 @@ export class MapView {
       focus = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
     } else if (map.camera === "follow") {
       cropW = Math.min(map.cols, map.followSpan) / (map.partyZoom || 1);
-      const f = this.data.chars.find(c => c.id === (this.data.session && this.data.session.focusId));
-      focus = this.smoothCam(f && f.mx !== null ? { x: f.mx + 0.5, y: f.my + 0.5 } : { x: map.cols / 2, y: map.rows / 2 });
+      const f = this.data.chars.find(c => c.id === (this.data.session && this.data.session.focusId) && c.mapId === map.id);
+      /* Sin nadie a quien seguir (la partida acaba de empezar), la party:
+         antes iba al centro del plano y podía dejarla fuera del encuadre */
+      focus = this.smoothCam(f && f.mx !== null ? { x: f.mx + 0.5, y: f.my + 0.5 } : this.partyFocus(map, false));
+      fill = true;
+    } else if (player && free) {
+      /* El plano entero, pero ocupando todo el hueco: en un móvil en vertical
+         ver el mapa completo dejaba dos franjas negras y casillas diminutas.
+         Lo que no cabe se recorre con el dedo; «Todo» lo enseña entero. */
+      cropW = map.cols / (map.partyZoom || 1);
+      focus = this.smoothCam(this.partyFocus(map, true));
       fill = true;
     } else {
       cropW = map.cols / (map.partyZoom || 1);
@@ -302,6 +324,110 @@ export class MapView {
     }
     if (t - c.t0 < DUR) this._moving = true;
     return this.glideAt(c, t, DUR);
+  }
+
+  /* Adónde mira la cámara cuando no sigue a nadie: el personaje de quien
+     mira (si lo pide) o el centro de la party en este plano */
+  partyFocus(map, mineFirst) {
+    const on = c => c.mapId === map.id && c.mx !== null && c.mx !== undefined;
+    const me = mineFirst && this.data.you && this.data.chars.find(c => c.id === this.data.you && on(c));
+    if (me) return { x: me.mx + 0.5, y: me.my + 0.5 };
+    const pcs = this.data.chars.filter(c => c.kind === "pc" && on(c));
+    if (!pcs.length) return { x: map.cols / 2, y: map.rows / 2 };
+    const xs = pcs.map(c => c.mx), ys = pcs.map(c => c.my);
+    return { x: (Math.min(...xs) + Math.max(...xs)) / 2 + 0.5, y: (Math.min(...ys) + Math.max(...ys)) / 2 + 0.5 };
+  }
+
+  /* La vista a mano nunca se sale del plano: si el plano es más grande que
+     el hueco, no se ve negro por ningún lado; si es más pequeño (al alejarse
+     del todo), va centrado. Sin esto el centro seguía corriendo fuera del
+     plano mientras la imagen se quedaba quieta, y al volver daba un salto. */
+  clampView(v, W, H, map) {
+    const fitCell = Math.min(W / map.cols, H / map.rows);
+    const cell = clamp(v.cell, fitCell, Math.max(fitCell * 10, 140));
+    const hw = W / 2 / cell, hh = H / 2 / cell;
+    const cx = map.cols <= hw * 2 ? map.cols / 2 : clamp(v.cx, hw, map.cols - hw);
+    const cy = map.rows <= hh * 2 ? map.rows / 2 : clamp(v.cy, hh, map.rows - hh);
+    return { cx, cy, cell };
+  }
+
+  /* Lo que se está viendo ahora mismo, sea cual sea la cámara */
+  viewNow() {
+    const g = this._geom || this.geometry();
+    if (!g) return null;
+    return { cx: (g.W / 2 - g.originX) / g.cell, cy: (g.H / 2 - g.originY) / g.cell, cell: g.cell };
+  }
+
+  /* El jugador toma la cámara: acercar, alejar o enseñar el plano entero.
+     El punto bajo el dedo (o el centro) se queda donde está. */
+  zoomView(factor, clientX, clientY) {
+    const map = this.data.map;
+    if (!map || map.playerZoom === false) return;
+    const v = this.view || this.viewNow();
+    if (!v) return;
+    const box = this.canvas.getBoundingClientRect();
+    const ax = clientX === undefined ? 0 : clientX - box.left - box.width / 2;
+    const ay = clientY === undefined ? 0 : clientY - box.top - box.height / 2;
+    const wx = v.cx + ax / v.cell, wy = v.cy + ay / v.cell;
+    const cell = v.cell * factor;
+    this.view = this.clampView({ cell, cx: wx - ax / cell, cy: wy - ay / cell }, box.width, box.height, map);
+    this.drawSoon();
+    this.opts.onView && this.opts.onView(this.view);
+  }
+
+  showAll() {
+    const map = this.data.map;
+    if (!map) return;
+    const box = this.canvas.getBoundingClientRect();
+    this.view = { cx: map.cols / 2, cy: map.rows / 2, cell: Math.min(box.width / map.cols, box.height / map.rows) };
+    this.draw();
+    this.opts.onView && this.opts.onView(this.view);
+  }
+
+  /* Devuelve la cámara a la partida (seguir la acción o a tu personaje) */
+  autoView() {
+    this.view = null;
+    this._cam = null;
+    this.draw();
+    this.opts.onView && this.opts.onView(null);
+  }
+
+  /* Varios movimientos del dedo en el mismo fotograma se pintan una vez:
+     en un Android a 120 Hz se repintaba el plano entero dos o tres veces por
+     fotograma y el arrastre iba a tirones. */
+  drawSoon() {
+    if (this._drawQ) return;
+    this._drawQ = requestAnimationFrame(() => { this._drawQ = 0; this.draw(); });
+  }
+
+  /* El DM: el centro se queda dentro de lo que su encuadre puede enseñar */
+  clampCenter() {
+    const map = this.data.map, g = this._geom;
+    if (!map || !this.center || !g) return;
+    const aspect = g.W / g.H;
+    let cropW = map.cols / this.zoom, cropH = this.zoom > 1 ? cropW / aspect : cropW * (map.rows / map.cols);
+    if (this.zoom > 1) {
+      if (cropH > map.rows) { cropH = map.rows; cropW = cropH * aspect; }
+      if (cropW > map.cols) { cropW = map.cols; cropH = cropW / aspect; }
+    }
+    this.center = {
+      x: clamp(this.center.x, Math.min(cropW / 2, map.cols / 2), Math.max(map.cols / 2, map.cols - cropW / 2)),
+      y: clamp(this.center.y, Math.min(cropH / 2, map.rows / 2), Math.max(map.rows / 2, map.rows - cropH / 2))
+    };
+  }
+
+  /* Acercar o alejar dejando quieto el punto bajo el cursor o los dedos */
+  zoomAt(value, clientX, clientY) {
+    const before = this.toCell(clientX, clientY);
+    this.setZoom(value, null, true);
+    this._geom = this.geometry();
+    const after = this.toCell(clientX, clientY);
+    if (before && after && this.zoom > 1) {
+      const c = this.center || { x: this.data.map.cols / 2, y: this.data.map.rows / 2 };
+      this.center = { x: c.x + before.fx - after.fx, y: c.y + before.fy - after.fy };
+      this.clampCenter();
+    }
+    this.drawSoon();
   }
 
   toCell(clientX, clientY) {
@@ -392,7 +518,8 @@ export class MapView {
 
       if (e.pointerType === "touch") {
         this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (this.touches.size === 2) { this.startPinch(); this.drag = null; this.band = null; return; }
+        if (this.touches.size === 2) { this.startPinch(); return; }
+        if (this.touches.size > 2) return;
       }
 
       /* Señalar un punto: lo ve toda la mesa */
@@ -500,6 +627,7 @@ export class MapView {
         const group = this.selection.has(token.id)
           ? [...this.selection].map(id => this.data.chars.find(c => c.id === id)).filter(c => c && this.canDrag(c))
           : [token];
+        this.moveAim = null;
         this.drag = {
           id: token.id, from: { x: token.mx, y: token.my }, at: { x: p.x, y: p.y }, moved: false, ok: true,
           group: group.map(c => ({ id: c.id, dx: c.mx - token.mx, dy: c.my - token.my })),
@@ -525,10 +653,7 @@ export class MapView {
         cv.setPointerCapture(e.pointerId);
         return this.draw();
       }
-      this.tap = {
-        x: e.clientX, y: e.clientY, cell: { x: p.x, y: p.y }, moved: false,
-        from: { ...(this.center || { x: map.cols / 2, y: map.rows / 2 }) }
-      };
+      this.tap = { ...this.beginPan(e.clientX, e.clientY), cell: { x: p.x, y: p.y }, moved: false, touch: touch };
       cv.setPointerCapture(e.pointerId);
     });
 
@@ -539,14 +664,7 @@ export class MapView {
       }
       const p = this.toCell(e.clientX, e.clientY);
       if (!p) return;
-      if (this.pan) {
-        const g = this._geom;
-        this.center = {
-          x: this.pan.from.x - (e.clientX - this.pan.x) / g.cell,
-          y: this.pan.from.y - (e.clientY - this.pan.y) / g.cell
-        };
-        return this.draw();
-      }
+      if (this.pan) return this.panTo(this.pan, e.clientX, e.clientY);
       if (this.placing) {
         const dx = p.fx - this.pending.x, dy = p.fy - this.pending.y;
         if (Math.hypot(dx, dy) > 0.3 && !["circle", "square", "ring"].includes(this.pending.kind)) {
@@ -591,12 +709,15 @@ export class MapView {
         return;
       }
       if (this.tap) {
-        const dx = e.clientX - this.tap.x, dy = e.clientY - this.tap.y;
-        if (!this.tap.moved && Math.hypot(dx, dy) < 9) return;   // margen para que un toque siga siendo un toque
-        this.tap.moved = true;
-        const g = this._geom;
-        this.center = { x: this.tap.from.x - dx / g.cell, y: this.tap.from.y - dy / g.cell };
-        return this.draw();
+        /* Margen para que un toque siga siendo un toque (con el dedo, más:
+           un dedo nunca se queda quieto del todo). Al pasarlo, el arrastre
+           empieza desde ahí, sin el salto de esos primeros píxeles. */
+        if (!this.tap.moved) {
+          if (Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) < (this.tap.touch ? 14 : 8)) return;
+          Object.assign(this.tap, this.beginPan(e.clientX, e.clientY), { moved: true });
+          this.moveAim = null;
+        }
+        return this.panTo(this.tap, e.clientX, e.clientY);
       }
       if (this.band) { this.band.to = { x: p.fx, y: p.fy }; return this.draw(); }
       if (this.drag) {
@@ -626,8 +747,19 @@ export class MapView {
     });
 
     const release = e => {
+      const pinched = !!this.pinch && this.touches.has(e.pointerId);
       this.touches.delete(e.pointerId);
       if (this.touches.size < 2) this.pinch = null;
+      if (pinched) {
+        /* Se levanta un dedo del pellizco: el que queda sigue arrastrando,
+           sin mover a nadie ni pintar nada al soltarlo */
+        if (this.touches.size === 1) {
+          const [rest] = [...this.touches.values()];
+          this.tap = { ...this.beginPan(rest.x, rest.y), moved: true, touch: true };
+        }
+        this.opts.onView && this.opts.onView(this.view);
+        return this.draw();
+      }
       if (this.pan) { this.pan = null; return; }
       if (this.placing) {
         this.placing = false;
@@ -673,12 +805,26 @@ export class MapView {
       if (this.tap) {
         const t = this.tap;
         this.tap = null;
+        if (t.moved) this.opts.onView && this.opts.onView(this.view);
         if (!t.moved) {
           if (this.pinging && this.opts.onPing) this.opts.onPing(t.cell.x, t.cell.y);
           else if (this.mode === "dm") this.opts.onCell && this.opts.onCell(t.cell.x, t.cell.y, e);
           else if (this.data.you && this.opts.onMove) {
             const me = this.data.chars.find(c => c.id === this.data.you);
-            if (me && me.mx !== null) this.opts.onMove(this.data.you, t.cell.x, t.cell.y);
+            const aim = this.moveAim;
+            if (me && me.mx !== null) {
+              /* Con el dedo, un toque marca el destino (con los pies que
+                 cuesta) y el segundo toque en la misma casilla mueve. Así un
+                 roce al recorrer el plano ya no se lleva al personaje. */
+              if (t.touch && !(aim && aim.x === t.cell.x && aim.y === t.cell.y) && !(me.mx === t.cell.x && me.my === t.cell.y)) {
+                this.moveAim = { x: t.cell.x, y: t.cell.y, range: this.rangeFor(me) };
+                clearTimeout(this._aimTimer);
+                this._aimTimer = setTimeout(() => { this.moveAim = null; this.draw(); }, 6000);
+              } else if (!(me.mx === t.cell.x && me.my === t.cell.y)) {
+                this.moveAim = null;
+                this.opts.onMove(this.data.you, t.cell.x, t.cell.y);
+              } else this.moveAim = null;
+            }
           }
         }
         return this.draw();
@@ -717,6 +863,7 @@ export class MapView {
     cv.addEventListener("pointerup", release);
     cv.addEventListener("pointercancel", e => {
       this.touches.delete(e.pointerId);
+      if (this.touches.size < 2) this.pinch = null;
       this.pan = this.painting = this.drag = this.band = this.measure = this.tap = this.stroke = null;
       this.placing = false;
       this.draw();
@@ -728,7 +875,11 @@ export class MapView {
       if (this.mode !== "dm" && !(this.data.map && this.data.map.playerZoom !== false)) return;
       if (!e.ctrlKey && !e.metaKey && this.mode !== "dm") return;
       e.preventDefault();
-      this.setZoom(this.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), this.toCell(e.clientX, e.clientY));
+      /* El pellizco del panel táctil llega como rueda con Ctrl y en pasos
+         pequeños: se sigue su cantidad en vez de saltar un 15 % cada vez */
+      const f = Math.exp(-clamp(e.deltaY, -60, 60) * (e.ctrlKey && Math.abs(e.deltaY) < 20 ? 0.012 : 0.0025));
+      if (this.opts.player) this.zoomView(f, e.clientX, e.clientY);
+      else this.zoomAt(this.zoom * f, e.clientX, e.clientY);
     }, { passive: false });
   }
 
@@ -797,38 +948,108 @@ export class MapView {
   }
 
   startPan(e) {
-    const map = this.data.map;
-    this.pan = { x: e.clientX, y: e.clientY, from: { ...(this.center || { x: map.cols / 2, y: map.rows / 2 }) } };
+    this.pan = this.beginPan(e.clientX, e.clientY);
     this.canvas.setPointerCapture(e.pointerId);
   }
 
+  /* Arrastrar el plano: se apunta de dónde se parte y se mueve todo a la vez
+     desde ahí, siempre dentro de lo que se puede enseñar */
+  beginPan(x, y) {
+    const map = this.data.map;
+    return {
+      x, y,
+      view: this.opts.player ? (this.view || this.viewNow()) : null,
+      from: { ...(this.center || { x: map ? map.cols / 2 : 0, y: map ? map.rows / 2 : 0 }) }
+    };
+  }
+
+  panTo(st, clientX, clientY) {
+    const map = this.data.map;
+    if (!map) return;
+    /* Paso a paso desde la vista de ahora: al topar con el borde del plano
+       y volver, responde al instante (antes había que deshacer todo lo que
+       se había empujado de más antes de que se moviera nada) */
+    const dx = clientX - st.x, dy = clientY - st.y;
+    st.x = clientX; st.y = clientY;
+    if (this.opts.player) {
+      const v = this.view || st.view;
+      if (map.playerZoom === false || !v) return;
+      const box = this.canvas.getBoundingClientRect();
+      this.view = this.clampView({ cell: v.cell, cx: v.cx - dx / v.cell, cy: v.cy - dy / v.cell }, box.width, box.height, map);
+    } else {
+      /* Sin zoom el DM ve el plano entero: no hay nada que recorrer, y mover
+         el centro a escondidas hacía saltar la vista al acercarse luego */
+      const g = this._geom;
+      if (this.zoom <= 1 || !g) return;
+      const c = this.center || st.from;
+      this.center = { x: c.x - dx / g.cell, y: c.y - dy / g.cell };
+      this.clampCenter();
+    }
+    this.drawSoon();
+  }
+
+  /* Dos dedos: lo que queda entre ellos se queda entre ellos. Separar y
+     juntar acerca y aleja, y moverlos a la vez desplaza. Antes el centro y el
+     tamaño de casilla se mezclaban de dos momentos distintos y el plano se
+     escapaba hacia un lado al pellizcar. */
   startPinch() {
     const [a, b] = [...this.touches.values()];
     const map = this.data.map;
-    this.tap = null;
-    this.pinch = {
-      dist: Math.hypot(a.x - b.x, a.y - b.y),
-      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-      zoom: this.zoom,
-      center: { ...(this.center || { x: map.cols / 2, y: map.rows / 2 }) }
-    };
+    /* Lo que hiciera el primer dedo se deja: un pellizco no es un trazo */
+    this.tap = this.drag = this.band = this.stroke = this.wallStroke = null;
+    if (this.measure && !this.measure.done) this.measure = null;
+    if (this.painting) { this.painting = null; this.lastPaint = null; this.diag = null; }
+    this.placing = false;
+    this.moveAim = null;
+    const box = this.canvas.getBoundingClientRect();
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const dist = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
+    if (this.opts.player) {
+      if (!map || map.playerZoom === false) { this.pinch = null; return; }
+      const v = this.view || this.viewNow();
+      if (!v) return;
+      const ax = mid.x - box.left - box.width / 2, ay = mid.y - box.top - box.height / 2;
+      this.pinch = { dist, cell: v.cell, wx: v.cx + ax / v.cell, wy: v.cy + ay / v.cell };
+    } else {
+      const at = this.toCell(mid.x, mid.y);
+      this.pinch = { dist, zoom: this.zoom, at };
+    }
+    this.draw();
   }
 
-  /* Dos dedos: separar y juntar acerca y aleja, y moverlos a la vez desplaza. */
   movePinch() {
     if (!this.pinch) return;
     const [a, b] = [...this.touches.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const g = this._geom;
-    this.center = {
-      x: this.pinch.center.x - (mid.x - this.pinch.mid.x) / (g ? g.cell : 40),
-      y: this.pinch.center.y - (mid.y - this.pinch.mid.y) / (g ? g.cell : 40)
-    };
-    this.setZoom(this.pinch.zoom * (d / this.pinch.dist));
+    const box = this.canvas.getBoundingClientRect();
+    if (this.opts.player) {
+      const p = this.pinch, cell = p.cell * d / p.dist;
+      const ax = mid.x - box.left - box.width / 2, ay = mid.y - box.top - box.height / 2;
+      this.view = this.clampView({ cell, cx: p.wx - ax / cell, cy: p.wy - ay / cell }, box.width, box.height, this.data.map);
+      this.drawSoon();
+      return;
+    }
+    /* El DM: se aplica el zoom y se corrige el centro para que el punto que
+       había entre los dedos siga entre los dedos */
+    const map = this.data.map;
+    this.setZoom(this.pinch.zoom * (d / this.pinch.dist), null, true);
+    this._geom = this.geometry();
+    const now = this.toCell(mid.x, mid.y), was = this.pinch.at;
+    if (now && was && this.zoom > 1) {
+      const c = this.center || { x: map.cols / 2, y: map.rows / 2 };
+      this.center = { x: c.x + was.fx - now.fx, y: c.y + was.fy - now.fy };
+      this.clampCenter();
+    }
+    this.drawSoon();
   }
 
-  setZoom(value, anchor) {
+  setZoom(value, anchor, quiet = false) {
+    /* El jugador lleva su propia vista: los botones de siempre la mueven */
+    if (this.opts.player) {
+      if (value <= 1) return this.autoView();
+      return this.zoomView(value / (this.zoom || 1));
+    }
     const free = this.mode === "dm" || (this.data.map && this.data.map.playerZoom !== false);
     if (!free) return;
     const z = clamp(value, 1, 10);
@@ -839,11 +1060,8 @@ export class MapView {
     else if (z > 1 && !this.center && map) this.center = { x: map.cols / 2, y: map.rows / 2 };
     this.zoom = z;
     if (z <= 1) { this.zoom = 1; this.center = null; }
-    else if (this.center && map) {
-      const w = map.cols / this.zoom, h = w * (map.rows / map.cols);
-      this.center = { x: clamp(this.center.x, w / 2, map.cols - w / 2), y: clamp(this.center.y, h / 2, map.rows - h / 2) };
-    }
-    this.draw();
+    else this.clampCenter();
+    if (!quiet) this.draw();
     this.opts.onZoom && this.opts.onZoom(this.zoom);
   }
 
@@ -1155,6 +1373,29 @@ export class MapView {
     if (this.measure) this.ruler(ctx, g, this.measure.from, this.measure.to, X, Y);
     if (dragging && dragging.moved) {
       this.ruler(ctx, g, dragging.from, dragging.at, X, Y, dragging.range);
+    }
+
+    /* En táctil: el destino elegido, lo que cuesta llegar y qué falta */
+    const aim = this.moveAim, mine = aim && !dm && chars.find(c => c.id === this.data.you && c.mapId === map.id && c.mx !== null);
+    if (aim && mine) {
+      this.ruler(ctx, g, { x: mine.mx, y: mine.my }, aim, X, Y, aim.range);
+      const cx = X(aim.x) + g.cell / 2, cy = Y(aim.y) + g.cell / 2;
+      ctx.save();
+      ctx.strokeStyle = mine.color || COLORS.pick;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(cx, cy, g.cell * 0.42, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      const text = translateLine("Toca otra vez para mover");
+      ctx.font = "600 12px Roboto, system-ui, sans-serif";
+      const w = ctx.measureText(text).width + 14;
+      const lx = clamp(cx - w / 2, 2, g.W - w - 2), ly = clamp(cy + g.cell * 0.55, 2, g.H - 24);
+      ctx.fillStyle = "rgba(7,8,12,.88)";
+      ctx.beginPath(); ctx.roundRect(lx, ly, w, 22, 6); ctx.fill();
+      ctx.fillStyle = "#f2e6c8";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, lx + w / 2, ly + 11.5);
+      ctx.restore();
     }
 
     /* Casilla bajo el ratón */

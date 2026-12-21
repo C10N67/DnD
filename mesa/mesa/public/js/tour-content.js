@@ -578,8 +578,8 @@ const PLAYER = {
     ]),
 
     sec("mapa", "map", ["El mapa", "Mover, medir, señalar, dibujar y ver áreas"], ["The map", "Move, measure, ping, draw and preview areas"], "pl.map", [
-      S('[data-ptool="token"]', ["Mover", "Arrastra tu ficha y se pinta hasta dónde llegas. Si el DM no deja moverse a los jugadores, pídeselo a él. Lo que tu personaje no ve está a oscuras; lo explorado se queda en gris."],
-        ["Move", "Drag your token and your reach is painted. If the DM does not let players move, ask them. What your character cannot see is dark; explored areas stay grey."]),
+      S('[data-ptool="token"]', ["Mover", "Arrastra tu ficha y se pinta hasta dónde llegas, o toca una casilla. Con el dedo, el primer toque marca el destino y los pies que cuesta, y el segundo toque en la misma casilla mueve: así un roce al recorrer el mapa no se lleva a tu personaje. Si el DM no deja moverse a los jugadores, pídeselo a él. Lo que tu personaje no ve está a oscuras; lo explorado se queda en gris."],
+        ["Move", "Drag your token and your reach is painted, or tap a square. With a finger, the first tap marks the destination and what it costs in feet, and a second tap on the same square moves: a brush while panning the map no longer drags your character along. If the DM does not let players move, ask them. What your character cannot see is dark; explored areas stay grey."]),
       S('[data-ptool="measure"]', ["Medir", "Arrastra de una casilla a otra para medir la distancia en pies."],
         ["Measure", "Drag from one square to another to measure the distance in feet."]),
       S('[data-ptool="ping"]', ["Señalar", "Pulsa un punto y toda la mesa lo ve parpadear: «¡ahí!»."],
@@ -588,10 +588,12 @@ const PLAYER = {
         ["Draw", "Strokes on the map that the whole table sees, if the DM allows it. The eraser next to it removes one of your strokes."]),
       S("#areaBtn", ["Mis áreas", "Elige uno de tus conjuros de área y colócalo para ver a quién cogería. Solo lo ves tú y no gasta nada; para lanzarlo, **Atacar**. **Quitar áreas** lo borra."],
         ["My areas", "Pick one of your area spells and place it to see who it would catch. Only you see it and nothing is spent; to cast it, **Attack**. **Clear areas** removes it."]),
-      S('[data-pmap="fit"]', ["Zoom", "**−**, **+** y **Todo**, si el DM deja hacer zoom; con dos dedos también."],
-        ["Zoom", "**−**, **+** and **All**, if the DM allows zooming; two fingers work too."]),
+      S(".map-float", ["La vista", "**+** y **−** acercan y alejan, y el marco enseña el mapa entero, si el DM deja hacer zoom. Con un dedo arrastras el mapa y con dos acercas: lo que queda entre los dedos se queda entre los dedos. Si has movido la vista, **Volver a la partida** devuelve la cámara a la acción."],
+        ["The view", "**+** and **−** zoom in and out, and the frame shows the whole map, if the DM allows zooming. One finger drags the map and two zoom: what is between your fingers stays there. Once you have moved the view, **Back to the game** returns the camera to the action."]),
       S('[data-pmap="followMe"]', ["Seguir a mi personaje", "Encendido, la cámara se queda centrada en **tu** personaje (con las casillas a lo ancho que marque el DM) aunque el DM mueva la acción a otro sitio. Apagado, sigue la acción como la tele, y encuadra las salas al entrar. Se recuerda en este aparato."],
         ["Follow my character", "On, the camera stays centred on **your** character (with as many squares across as the DM set) even if the DM moves the action elsewhere. Off, it follows the action like the TV, framing rooms as you enter. It is remembered on this device."]),
+      S('[data-pmap="full"]', ["Pantalla completa", "El mapa ocupa toda la pantalla, sin barras. Los avisos de turno, las tiradas que pide el DM y las ventanas de conjuros siguen saliendo encima. Se sale con el mismo botón, con Esc o con el gesto de volver."],
+        ["Full screen", "The map takes the whole screen, without bars. Turn alerts, rolls the DM asks for and spell windows still pop up on top. Leave with the same button, Esc or the back gesture."]),
       S(null, ["Accesos y notas", "Al pisar una escalera o un pasadizo puedes pasar a otro mapa, a veces con toda la party. Si pisas una nota del DM, puede que te salga lo que pone."],
         ["Passages and notes", "Stepping on stairs or a tunnel can take you to another map, sometimes with the whole party. Step on one of the DM's notes and you may get to read it."])
     ]),

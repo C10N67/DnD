@@ -32,6 +32,7 @@ import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-exa
 import { currentLang } from "./i18n.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
 import { openStyleGallery } from "./estilos-galeria.js";
+import { setMapMax, toggleMapMax, isMapMax, bindMapMax } from "./pantalla-completa.js";
 
 let tab = "mesa";
 let shownTab = null;
@@ -192,8 +193,18 @@ export function mountDM(root) {
   /* Cabecera */
   const campaign = $("#campaign", root);
   campaign.addEventListener("change", () => patchSession({ title: campaign.value.trim() || "Campaña sin nombre" }));
+  bindMapMax();
+  document.addEventListener("mesa:mapmax", e => {
+    const b = document.querySelector('[data-map="full"]');
+    if (!b) return;
+    b.setAttribute("aria-pressed", String(e.detail));
+    b.setAttribute("title", e.detail ? "Salir de pantalla completa" : "Pantalla completa");
+    b.setAttribute("aria-label", e.detail ? "Salir de pantalla completa" : "Pantalla completa");
+    b.innerHTML = icon(e.detail ? "shrink" : "expand", 18);
+  });
   on(root, "click", "[data-tab]", (e, b) => {
     tab = b.dataset.tab;
+    if (tab !== "mapa" && isMapMax()) setMapMax(false);
     root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
     render();
   });
@@ -477,7 +488,7 @@ function cardHTML(c) {
         <b>${esc(c.name)}</b>
         <small>${monster
           ? esc([c.sizeType, c.cr ? "VD " + c.cr : ""].filter(Boolean).join(" · "))
-          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}${!monster && c.subclass ? ` · <span class="st-name">${esc(c.subclass)}</span>` : ""}</small>
+          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}${!monster && c.subclass ? ` · <span class="st-subname">${esc(c.subclass)}</span>` : ""}</small>
       </div>
       <div class="acts">
         ${monster ? `<button class="icon-btn" data-act="hide" title="${c.hidden ? "Oculto para la party" : "Visible para la party"}">${icon(c.hidden ? "eyeOff" : "eye")}</button>
@@ -1429,7 +1440,8 @@ function renderMap() {
         </aside>
         <div class="board" id="board"><canvas id="canvas"></canvas><div class="coords" id="coords"></div>
           <div class="map-hint" id="mapHint"></div>
-          <button class="btn sm bar-show" data-map="showBar" title="Enseñar las herramientas del mapa">${withIcon("next", "Herramientas", 15)}</button></div>
+          <button class="btn sm bar-show" data-map="showBar" title="Enseñar las herramientas del mapa">${withIcon("next", "Herramientas", 15)}</button>
+          <button class="icon-btn map-full" data-map="full" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa">${icon("expand", 18)}</button></div>
       </div>`;
     pane.querySelectorAll(".ms-sec").forEach(d => d.addEventListener("toggle", () => secOpen(d.dataset.sec, null, d.open)));
 
@@ -2040,6 +2052,7 @@ function setBarHidden(on) {
 }
 
 function mapAction(what) {
+  if (what === "full") return toggleMapMax();
   if (what === "hideBar") return setBarHidden(true);
   if (what === "showBar") return setBarHidden(false);
   const map = activeMap();

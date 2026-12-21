@@ -21,6 +21,7 @@ import { tourButton, inviteTour } from "./tour.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
 import { currentLang } from "./i18n.js";
 import { watchCombat, edgeFlash, burstFrom } from "./efectos.js";
+import { setMapMax, toggleMapMax, isMapMax, bindMapMax } from "./pantalla-completa.js";
 
 let tab = "ficha";
 let lastArea = null;      // la última área de conjuro colocada en el mapa
@@ -105,6 +106,20 @@ export function mountPlayer(root) {
   });
   onState(render);
   onPresence(() => { if (doc() && !me()) render(); });
+  bindMapMax();
+  const refit = () => requestAnimationFrame(fitMapPane);
+  window.addEventListener("resize", refit);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", refit);
+  document.addEventListener("mesa:mapmax", e => {
+    const b = document.querySelector('[data-pmap="full"]');
+    if (b) {
+      b.setAttribute("aria-pressed", String(e.detail));
+      b.setAttribute("title", e.detail ? "Salir de pantalla completa" : "Pantalla completa");
+      b.setAttribute("aria-label", e.detail ? "Salir de pantalla completa" : "Pantalla completa");
+      b.innerHTML = icon(e.detail ? "shrink" : "expand", 20);
+    }
+    refit();
+  });
   bindActions(root);
   root.classList.add("vfx-arrive");
   setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
@@ -134,15 +149,18 @@ function render() {
     lastTab = tab;
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
     pane.innerHTML = "";
+    pane.style.height = "";
     delete pane.dataset.map;
     delete pane.dataset.dice;
     mapView = null;
   }
 
+  pane.classList.toggle("pane-map", tab === "mapa" && !!mine);
+  if (tab !== "mapa" && isMapMax()) setMapMax(false);
   if (!mine) return renderPicker(pane);
   if (tab === "ficha") renderSheet(pane, mine);
   else if (tab === "party") renderParty(pane);
-  else if (tab === "mapa") renderMap(pane, mine);
+  else if (tab === "mapa") { renderMap(pane, mine); fitMapPane(); }
   else renderDice(pane);
   tweenBars(pane, "player:" + tab + ":", switched);
 }
@@ -505,27 +523,36 @@ function renderMap(pane, mine) {
   }
   if (!pane.dataset.map || !mapView) {
     pane.innerHTML = `
-      <div class="map-bar sm">
+      <div class="pmap">
+      <div class="map-bar sm pmap-bar">
         <div class="tool-set" id="ptools">
-          <button data-ptool="token" aria-pressed="true">Mover</button>
-          <button data-ptool="measure" aria-pressed="false">Medir</button>
-          <button data-ptool="ping" aria-pressed="false">Señalar</button>
-          <button data-ptool="draw" aria-pressed="false" title="Dibujar sobre el plano: lo ve toda la mesa">${icon("scribble", 15)}Dibujar</button>
-          <button data-ptool="drawErase" aria-pressed="false" title="Borrar uno de tus trazos" aria-label="Borrar un trazo">${icon("eraser", 15)}</button>
+          <button data-ptool="token" aria-pressed="true" title="Mover a tu personaje" aria-label="Mover">${icon("move", 16)}<span class="lbl">Mover</span></button>
+          <button data-ptool="measure" aria-pressed="false" title="Medir distancias" aria-label="Medir">${icon("ruler", 16)}<span class="lbl">Medir</span></button>
+          <button data-ptool="ping" aria-pressed="false" title="Señalar un punto a toda la mesa" aria-label="Señalar">${icon("ping", 16)}<span class="lbl">Señalar</span></button>
+          <button data-ptool="draw" aria-pressed="false" title="Dibujar sobre el plano: lo ve toda la mesa" aria-label="Dibujar">${icon("scribble", 16)}<span class="lbl">Dibujar</span></button>
+          <button data-ptool="drawErase" aria-pressed="false" title="Borrar uno de tus trazos" aria-label="Borrar un trazo">${icon("eraser", 16)}</button>
         </div>
-        <button class="btn sm" id="areaBtn">Mis áreas</button>
-        <button class="btn sm hidden" id="areaClear">Quitar áreas</button>
-        <span class="spacer"></span>
-        <button class="btn sm" data-pmap="out">−</button>
-        <button class="btn sm" data-pmap="in">+</button>
-        <button class="btn sm" data-pmap="fit">Todo</button>
-        <button class="btn sm follow-me" data-pmap="followMe" aria-pressed="false"
-          title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${withIcon("user", "Mi personaje", 15)}</button>
+        <button class="btn sm" id="areaBtn" title="Colocar el área de un conjuro para ver a quién coge" aria-label="Mis áreas">${icon("circle", 15)}<span class="lbl">Mis áreas</span></button>
+        <button class="btn sm hidden" id="areaClear" title="Quitar las áreas que has colocado" aria-label="Quitar áreas">${icon("close", 15)}<span class="lbl">Quitar áreas</span></button>
       </div>
-      <div class="board"><canvas id="pcanvas"></canvas></div>`;
+      <div class="board">
+        <canvas id="pcanvas"></canvas>
+        <button class="map-back hidden" data-pmap="auto" title="Volver a la cámara de la partida">${withIcon("crosshair", "Volver a la partida", 15)}</button>
+        <div class="map-float" role="group" aria-label="Vista del mapa">
+          <button class="mf" data-pmap="in" title="Acercar" aria-label="Acercar">${icon("plus", 20)}</button>
+          <button class="mf" data-pmap="out" title="Alejar" aria-label="Alejar">${icon("minus", 20)}</button>
+          <button class="mf" data-pmap="fit" title="Ver el mapa entero" aria-label="Ver el mapa entero">${icon("fit", 20)}</button>
+          <button class="mf follow-me" data-pmap="followMe" aria-pressed="false" aria-label="Seguir a mi personaje"
+            title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${icon("user", 20)}</button>
+          <button class="mf" data-pmap="full" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa">${icon("expand", 20)}</button>
+        </div>
+      </div>
+      </div>`;
     pane.dataset.map = "1";
     mapView = new MapView($("#pcanvas", pane), {
       mode: "party",
+      player: true,
+      onView: view => { const b = pane.querySelector('[data-pmap="auto"]'); if (b) b.classList.toggle("hidden", !view); },
       onMove: (id, x, y) => {
         if (mapView.tool === "ping") return op("ping", { x, y, mapId: map.id, color: mine.color });
         op("token.move", { id, x, y });
@@ -564,15 +591,17 @@ function renderMap(pane, mine) {
 
     on(pane, "click", "[data-pmap]", (e, b) => {
       const what = b.dataset.pmap;
-      if (what === "in") mapView.setZoom(mapView.zoom * 1.3);
-      if (what === "out") mapView.setZoom(mapView.zoom / 1.3);
-      if (what === "fit") mapView.setZoom(1);
+      if (what === "in") mapView.zoomView(1.3);
+      if (what === "out") mapView.zoomView(1 / 1.3);
+      if (what === "fit") mapView.showAll();
+      if (what === "auto") mapView.autoView();
+      if (what === "full") toggleMapMax();
       if (what === "followMe") {
         mapView.followMe = !mapView.followMe;
         try { localStorage.setItem("mesa.followMe", mapView.followMe ? "1" : "0"); } catch {}
         b.setAttribute("aria-pressed", String(mapView.followMe));
         toast(mapView.followMe ? "La cámara sigue a tu personaje" : "La cámara sigue la acción");
-        mapView.draw();
+        mapView.autoView();
       }
     });
   }
@@ -584,12 +613,34 @@ function renderMap(pane, mine) {
     mapView.stroke = null;
     pane.querySelectorAll("[data-ptool]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.ptool === "token")));
   }
+  /* Si el DM no deja acercar el plano, fuera los botones de zoom */
+  const zoomable = map.playerZoom !== false;
+  pane.querySelectorAll('[data-pmap="in"], [data-pmap="out"], [data-pmap="fit"]').forEach(b => b.classList.toggle("hidden", !zoomable));
+  if (!zoomable && mapView.view) mapView.view = null;
+  /* Un plano nuevo empieza con la cámara de la partida */
+  if (mapView.data.map && mapView.data.map.id !== map.id) mapView.view = null;
   /* Seguir a mi personaje o la acción: cada jugador lo elige en su móvil */
   window.__mesaMap = mapView;   // para las pruebas
   if (mapView.followMe === undefined) { try { mapView.followMe = localStorage.getItem("mesa.followMe") === "1"; } catch { mapView.followMe = false; } }
   const fm = pane.querySelector('[data-pmap="followMe"]');
   if (fm) fm.setAttribute("aria-pressed", String(!!mapView.followMe));
   mapView.set({ map, chars: doc().chars, session: doc().session, you: mine.id });
+}
+
+/* La pestaña del mapa ocupa justo lo que queda entre la barra de arriba y
+   las pestañas de abajo, en cualquier pantalla: antes el tablero tenía una
+   altura fija y en un móvil sobraba una franja (o faltaba) según el aparato,
+   y en un portátil o un iPad se quedaba en una columna estrecha. */
+function fitMapPane() {
+  const pane = document.getElementById("pane");
+  if (!pane || !pane.classList.contains("pane-map")) { if (pane) pane.style.height = ""; return; }
+  if (isMapMax()) { pane.style.height = ""; return; }
+  if (window.scrollY) window.scrollTo(0, 0);
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const bar = document.querySelector(".tabbar");
+  const top = pane.getBoundingClientRect().top + window.scrollY;
+  const below = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().height : 0;
+  pane.style.height = Math.max(160, Math.floor(vh - top - below)) + "px";
 }
 
 function renderDice(pane) {

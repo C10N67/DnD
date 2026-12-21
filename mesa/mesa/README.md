@@ -993,6 +993,18 @@ Cada jugador tiene en su mapa el botón **Mi personaje**: encendido, su cámara
 se queda centrada en **su** personaje aunque el DM lleve la acción a otro sitio;
 apagado, sigue la acción como la tele. Se recuerda en su aparato.
 
+En el móvil, la tableta o el portátil del jugador, el mapa ocupa **todo el
+ancho y el alto libres** y llena el hueco sin franjas negras; lo que no cabe se
+recorre con el dedo. Los botones de la vista flotan sobre el plano: **+** y
+**−**, **ver el mapa entero**, **Mi personaje** y **pantalla completa** (sin
+barras del sistema donde el navegador lo permite; en el iPhone, sin las de
+Mesa). Con un dedo se arrastra el plano y con dos se acerca: lo que queda entre
+los dedos se queda entre los dedos, y al topar con el borde y volver responde
+al momento. Si has movido la vista, **Volver a la partida** devuelve la cámara
+a la acción. Con el dedo, mover es en dos toques: el primero marca el destino
+y los pies que cuesta, el segundo en la misma casilla mueve. El DM tiene
+también su botón de pantalla completa en el mapa.
+
 ### Forja de mapas
 
 **Mapa → Forja de mapas** (también en los ajustes del mapa) abre un editor de
@@ -1497,6 +1509,7 @@ public/
     tour-example.js    las fichas de ejemplo del tutorial (solo en la pantalla del DM)
     estilos.js         los estilos de personaje: clase, especie, subclase y su CSS
     estilos-galeria.js la galería de estilos del menú ⋯
+    pantalla-completa.js el mapa a pantalla completa (jugador y DM)
     libros/            los cuatro libros de serie (reglas, jugador, conjuros, bestiario);
                        conjuros-lista.js (los 391), conjuros-mec.js (cómo se
                        resuelve cada uno y su nombre en inglés), conjuros-en.js y
