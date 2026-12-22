@@ -220,7 +220,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       <div class="lz-cards">
         <button class="lz-card" data-act="party" style="--i:0"><small>La party</small>
           <span class="lz-stack">${players.slice(0, 6).map(x => faceHTML(x, "sm")).join("") || `<span class="lz-empty-face">${icon("users", 18)}</span>`}${players.length > 6 ? `<b data-keep>+${players.length - 6}</b>` : ""}</span>
-          <span class="lz-card-t">${players.length ? (c.live ? `${ready} de ${players.length} en la mesa` : `${ready} de ${players.length} listos`) : "Sin personajes todavía"}</span></button>
+          <span class="lz-card-t">${players.length ? (c.live ? `${ready} de ${players.length} en la mesa` : `${ready} de ${players.length} ${players.length === 1 ? "listo" : "listos"}`) : "Sin personajes todavía"}</span></button>
         ${latest ? `<button class="lz-card" data-tab="novedades" style="--i:1"><small>Notas del parche</small><b class="lz-card-v" data-keep>${esc(latest.version)}</b><span class="lz-card-t" data-keep>${esc(say(latest.titulo))}</span></button>` : ""}
         ${S.role === "dm"
           ? `<button class="lz-card" data-tab="entrar" style="--i:2"><small>Invitar a la mesa</small><b class="lz-card-v">${icon("wifi", 22)}</b><span class="lz-card-t" data-keep>${esc(address().replace(/^https?:\/\//, ""))}</span></button>`
@@ -555,7 +555,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  const slug = s => String(s).replace(/[^\wáéíóúñü]+/gi, "-").replace(/^-|-$/g, "") || "campana";
+  const slug = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\W+/g, "-").replace(/^-|-$/g, "") || "campana";
   const doExport = what => guard(async () => {
     const c = camp();
     toast("Preparando el archivo");
@@ -663,6 +663,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   on(app, "click", "[data-tab]", (e, b) => {
     if (b.closest(".lz-body") === null && b.dataset.tab === S.tab) return;
     S.tab = b.dataset.tab;
+    if (S.tab === "novedades") app.querySelectorAll(".lz-teaser").forEach(x => x.remove());
     if (S.tab === "novedades" && version()) memo.set("seen", version());
     paint();
   });

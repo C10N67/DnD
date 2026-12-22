@@ -7,7 +7,7 @@ import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, i
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
-import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt } from "./net.js";
+import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
 import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
@@ -153,6 +153,7 @@ export function mountDM(root) {
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
+      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Iniciar sesión</button></div>
       <header class="topbar">
         <div class="brand">
           <h1>Mesa</h1>
@@ -212,6 +213,10 @@ export function mountDM(root) {
   $("#tourSlot", root).replaceWith(help);
   setTimeout(() => inviteTour("dm", help), 1500);
 
+  $("#goLive", root).addEventListener("click", goLive);
+  const showGame = info => { game = info; $("#prep", root).classList.toggle("hidden", !!info.live); };
+  onGame(showGame);
+  if (store.game) showGame(store.game);
   onStatus(ok => { const off = $("#offline", root) || $("#offline"); if (off) off.classList.toggle("hidden", ok); });
   onPresence(list => { renderPresence(list); if (tab === "mesa" && doc()) renderTable(); });
   onState(render);
@@ -2312,6 +2317,21 @@ function openMapSettings(map) {
   });
 }
 
+/* ---------- La sesión: en directo o en preparación ---------- */
+let game = { id: "", live: true };
+async function goLive() {
+  try {
+    const now = (await launcher.get()).campaigns.find(c => c.live && c.id !== game.id);
+    if (now && now.players.some(p => p.taken) && !await confirmBox(`Se cerrará «${now.title}», que está en directo, y sus jugadores volverán al launcher. ¿Iniciamos «${session().title}»?`, { danger: false, okLabel: "Iniciar" })) return;
+    await launcher.command({ type: "start", id: game.id });
+    toast("Sesión en directo: tus jugadores ya pueden entrar", "good");
+  } catch (err) { toast(err.message, "bad"); }
+}
+async function endSession() {
+  if (!await confirmBox("Tus jugadores volverán al launcher. La partida queda guardada como está.", { danger: false, okLabel: "Terminar la sesión" })) return;
+  try { await launcher.command({ type: "stop" }); leave(); } catch (err) { toast(err.message, "bad"); }
+}
+
 /* ---------- Menú ---------- */
 function openMenu() {
   const item = (key, ico, title, sub, tone = "") => `<button class="menu-item ${tone}" data-menu="${key}">
@@ -2333,7 +2353,9 @@ function openMenu() {
     ${item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")}
     ${item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")}
     <div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>
-    ${item("leave", "exit", "Salir de la sesión", "Vuelves a la pantalla de entrada", "danger")}
+    <h4 class="menu-sec">Sesión</h4>
+    ${item("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
+    ${game.live ? item("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : item("live", "play", "Iniciar sesión", "Tus jugadores entran en cuanto la inicies")}
     <input type="file" id="handoutFile" accept="image/*" hidden>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>`);
@@ -2390,7 +2412,9 @@ function openMenu() {
       m.close();
       showJoinInfo();
     }
-    if (what === "leave") leave()
+    if (what === "leave") leave();
+    if (what === "live") { m.close(); goLive(); }
+    if (what === "stop") { m.close(); endSession(); }
   });
 }
 
@@ -2488,7 +2512,7 @@ function openScreenPanel() {
    arrastrar al segundo monitor o enviar al Chromecast sin llevarse la vista
    del DM; con la API de pantallas de Chrome se coloca ya en el otro monitor. */
 async function openScreenWindow(where) {
-  const url = new URL("./?role=screen", location.href).href;
+  const url = new URL("./?role=screen" + (game.live || !game.id ? "" : "&c=" + encodeURIComponent(game.id)), location.href).href;
   if (where === "tab") return window.open(url, "_blank");
   let features = "popup,width=1280,height=720";
   if (where === "other") {

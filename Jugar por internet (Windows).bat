@@ -38,5 +38,5 @@ if errorlevel 1 if not exist "%~dp0cloudflared.exe" (
 
 echo  Abriendo Mesa para jugar por internet. No cierres esta ventana mientras jugais.
 start "" http://localhost:8080
-node server.js --internet
-pause
+rem Todo en una linea: Windows lee este archivo sobre la marcha y al actualizar cambia
+node server.js --internet & pause & exit /b

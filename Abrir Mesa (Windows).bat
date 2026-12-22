@@ -15,5 +15,5 @@ if errorlevel 1 (
 
 echo  Abriendo Mesa. No cierres esta ventana mientras juegas.
 start "" http://localhost:8080
-node server.js
-pause
+rem Todo en una linea: Windows lee este archivo sobre la marcha y al actualizar cambia
+node server.js & pause & exit /b

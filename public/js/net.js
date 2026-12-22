@@ -13,6 +13,7 @@ const ROLE_ORDER = ["dm", "player", "screen"];
 export const store = {
   session: null,      // { token, id, role, charId, name }
   doc: null,
+  game: null,                    // solo el DM: { id, live }
   presence: [],
   online: false
 };
@@ -298,7 +299,7 @@ export async function connect() {
       closeStream && closeStream();
       goHome(store.session.role === "screen" ? "" : why === "moved" ? "El DM ha abierto otra campaña." : "El DM ha terminado la sesión.");
     },
-    game(info) { emit("game", info); },
+    game(info) { store.game = info; emit("game", info); },
     /* Mesa se ha actualizado con la partida abierta: se carga el código nuevo */
     version({ version }) {
       if (serverVersion && serverVersion !== version) { location.reload(); return; }

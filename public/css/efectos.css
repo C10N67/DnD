@@ -157,3 +157,13 @@
   .modal header::after, .bar::after, .bar i.bad { animation: none !important; }
   .card:hover, .die:hover, .btn:active, .icon-btn:active { transform: none !important; }
 }
+
+/* El DM en una campaña que aún no está en directo */
+.banner.prep { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent-soft); }
+.banner.prep > span { display: inline-flex; align-items: center; gap: 8px; }
+.banner.prep.hidden { display: none; }
+
+/* El creador, con la misma letra */
+.bd-head h2 span { font: 600 23px/1 var(--display); text-transform: none; letter-spacing: .01em; }
+.bd-hub-head h3, .bd-hero h3 { font-family: var(--display); font-weight: 600; letter-spacing: 0; }
+.bd-hub-head h3 { font-size: clamp(26px, 3.4vw, 38px); }

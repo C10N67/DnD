@@ -101,7 +101,8 @@ export function createUpdater({ here, data, version, enabled = true, onChange = 
   }
 
   async function check(force = false) {
-    if (!enabled || running || stopped) return st;
+    if (!enabled || stopped) return st;
+    if (running) { await running; return st; }
     if (["downloading", "verifying", "confirm", "installing", "restarting"].includes(st.state)) return st;
     if (!force && Date.now() - st.checked < 60 * 1000) return st;
     running = (async () => {
