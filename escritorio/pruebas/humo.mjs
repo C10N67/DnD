@@ -10,7 +10,9 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { promises as dns } from "node:dns";
 import { createServer } from "node:http";
+import https from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -96,9 +98,15 @@ try {
     const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 60000);
     await wait(600);
     await w.foto("2-internet");
-    /* Preguntar antes de que el nombre exista haría que Windows recordase el «no» un buen rato */
-    await wait(10000);
-    const fuera = await until("responde desde fuera", async () => { try { return (await fetch(i.publicUrl + "/api/hello")).ok; } catch (e) { throw new Error(e.cause ? e.cause.message : e.message); } }, 45000);
+    /* Con un DNS público: el de estas máquinas guarda un buen rato el «no existe» */
+    const publico = new dns.Resolver({ timeout: 3000, tries: 1 });
+    publico.setServers(["1.1.1.1", "8.8.8.8"]);
+    const casa1 = new URL(i.publicUrl).hostname;
+    await wait(5000);
+    const fuera = await until("responde desde fuera", async () => {
+      const [ip] = await publico.resolve4(casa1);
+      return await new Promise((r, no) => https.get({ host: ip, servername: casa1, headers: { Host: casa1 }, path: "/api/hello", timeout: 5000 }, res => { res.resume(); if (res.statusCode === 200) r(true); else no(new Error("HTTP " + res.statusCode)); }).on("error", no).on("timeout", function () { this.destroy(new Error("tarda demasiado")); }));
+    }, 50000);
     assert.ok(fuera);
     bien("se juega por internet: " + i.publicUrl);
   } catch (e) { console.log("  AVISO  sin comprobar el túnel: " + e.message); await w.foto("2-internet"); }
