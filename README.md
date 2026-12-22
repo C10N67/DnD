@@ -107,7 +107,8 @@ En el launcher, **Cómo entrar → Abrir por internet**. También puedes arranca
 sin VPN ni tocar el router.
 
 - Tarda unos minutos en estar lista: ábrela un rato antes de jugar.
-- La dirección cambia cada vez que la abres: pásala al grupo al empezar.
+- La dirección cambia cada vez que la abres: pásala al grupo al empezar. Con un
+  [dominio propio](docs/MANUAL.md#una-dirección-fija-con-tu-dominio) es siempre la misma y se abre en segundos.
 - Cuando estéis todos, **cierra la mesa** desde el contador de conectados:
   nadie más puede entrar.
 - Usa un programa gratuito de Cloudflare (`cloudflared`). El de Windows ya lo trae; con los otros archivos se instala la primera vez.

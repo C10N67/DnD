@@ -201,7 +201,7 @@ const http = {
   dmLogout: key => call("api/launcher/dm", { key, leave: true }),
   command: (key, body) => call("api/launcher/op", { ...body, key }),
   update: (key, body) => call("api/launcher/update", { ...body, key }),
-  tunnel: (key, action) => call("api/launcher/tunnel", { key, action }),
+  tunnel: (key, action, extra) => call("api/launcher/tunnel", { ...extra, key, action }),
   exportGame: (key, { id, what = "todo", map = "" }) => call(`api/launcher/export?key=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&what=${what}&map=${encodeURIComponent(map)}`),
   async importGame(key, text, into = "") {
     const res = await fetch(`api/launcher/import?key=${encodeURIComponent(key)}&into=${encodeURIComponent(into)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: text });
@@ -246,8 +246,9 @@ export const launcher = {
   async logout() { const k = dmKey(); setDMKey(""); if (k) await (await transport()).dmLogout(k).catch(() => {}); },
   command: async body => (await transport()).command(dmKey(), body),
   update: async (action, extra = {}) => (await transport()).update(dmKey(), { action, ...extra }),
-  /* «open» o «close»: la dirección para jugar desde cualquier sitio */
-  tunnel: async action => (await transport()).tunnel(dmKey(), action),
+  /* «open» o «close»: la dirección para jugar desde cualquier sitio. «save» y
+     «forget»: la dirección fija, con dominio propio */
+  tunnel: async (action, extra = {}) => (await transport()).tunnel(dmKey(), action, extra),
   exportGame: async opts => (await transport()).exportGame(dmKey(), opts),
   importGame: async (text, into) => (await transport()).importGame(dmKey(), text, into),
   release: async token => (await transport()).release(token),

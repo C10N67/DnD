@@ -102,12 +102,13 @@ aplicación**, porque es HTTPS. Desde una terminal es
 Lo que conviene saber:
 
 - **La dirección tarda unos minutos en salir.** Cloudflare la da enseguida, pero
-  tarda en activarla (de dos a ocho minutos en diciembre de 2026). Mesa entra por
+  tarda en activarla (de dos a doce minutos en diciembre de 2026). Mesa entra por
   ella y la enseña cuando ya funciona. Ábrela un rato antes de jugar. Si en quince
   minutos no responde, lo dice y puedes volver a intentarlo.
 - **La dirección cambia cada vez** que arrancas Mesa por internet: se pasa
   por el grupo al empezar la sesión. Una app instalada con la dirección de
-  otro día no encontrará la partida; basta con abrir la nueva.
+  otro día no encontrará la partida; basta con abrir la nueva. Para que sea
+  siempre la misma, [usa un dominio propio](#una-dirección-fija-con-tu-dominio).
 - **Quien tenga la dirección puede entrar como jugador.** Por eso:
   - pásala solo a tu grupo;
   - cuando estéis todos, **cierra la mesa** (pulsando el contador de
@@ -117,6 +118,59 @@ Lo que conviene saber:
     aparato espera diez minutos. Nadie puede hacerse DM probando códigos.
 - El ordenador del DM tiene que seguir encendido y con la ventana abierta
   mientras jugáis, igual que en casa.
+
+#### Una dirección fija con tu dominio
+
+Con un dominio en Cloudflare la dirección no cambia nunca, se abre en segundos y
+los jugadores pueden dejar Mesa instalada en el móvil. El túnel es gratis; solo
+se paga el dominio, una vez al año. Un mismo dominio sirve para varios DM.
+
+**Una vez, quien administra el dominio:**
+
+1. Crea una cuenta en [Cloudflare](https://dash.cloudflare.com) y activa la
+   verificación en dos pasos.
+2. Compra ahí el dominio, en el apartado de registro de dominios. Si ya tienes
+   uno en otra empresa, añádelo con el plan gratuito y cambia sus servidores de
+   nombres por los que te diga Cloudflare.
+3. En la configuración de **caché** del dominio, pon el tiempo de caché del
+   navegador (*Browser Cache TTL*) en **Respetar los encabezados existentes**.
+   Así los móviles reciben las versiones nuevas de Mesa sin esperar.
+
+**Una vez por cada DM, también en Cloudflare:**
+
+4. En **Networks → Connectors → Cloudflare Tunnels** (según la versión del panel,
+   **Networking → Tunnels**), crea un túnel de tipo **Cloudflared** y ponle el
+   nombre del DM.
+5. Cloudflare enseña una orden para instalarlo. **No la ejecutes:** cópiala. Al
+   final lleva la clave, un texto largo que empieza por `eyJ`.
+6. Añade al túnel una ruta de tipo **Published application**: elige el
+   subdominio (por ejemplo `mesa`) y tu dominio, y como servicio pon
+   `http://127.0.0.1:47820`. Es el mismo para todos los DM.
+
+**En el ordenador del DM:**
+
+7. En el launcher, **Cómo entrar → Usar mi propio dominio**. Escribe la dirección,
+   pega la clave (o la orden entera) y pulsa **Guardar y abrir**.
+
+Desde entonces se abre sola al arrancar Mesa. Lo que conviene saber:
+
+- **La clave es como una contraseña.** Quien la tenga puede hacerse pasar por esa
+  dirección. Mándala al DM en privado. Mesa la guarda en `internet.json`, dentro
+  de sus datos, no la enseña y no la incluye al exportar una campaña. No
+  compartas esa carpeta.
+- **Un túnel por DM.** Con la misma clave en dos ordenadores a la vez, Cloudflare
+  repartiría a los jugadores entre las dos partidas.
+- **Para retirarle el acceso a alguien**, cambia la clave de su túnel en Cloudflare
+  (*Refresh token* o *Rotate token*) o borra el túnel.
+- Como la dirección no cambia, **quien la tuvo una vez la sigue teniendo**. Cierra
+  la mesa cuando estéis todos.
+- Solo se configura desde el ordenador donde está abierta Mesa. **Olvidarla**, en
+  la misma ventana, borra la clave.
+- No funciona a la vez que `--cert`.
+
+Si algo falla, Mesa dice qué es: la clave no vale, falta la ruta, el servicio no es
+el correcto o Cloudflare pide identificarse (hay una aplicación de *Access* en esa
+dirección y hay que quitarla).
 
 #### Si no sale la dirección de internet
 
@@ -1735,6 +1789,7 @@ servidor/
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
+  direccion.js         la dirección fija con dominio propio: la clave y por qué no funciona
   tunel.js             comprueba que la dirección de internet funciona antes de enseñarla
 escritorio/            el programa de Windows (Electron); lleva sus propias dependencias
   principal.js         la ventana, el servidor como proceso aparte y el cierre

@@ -401,15 +401,17 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   }
   function joinHTML() {
     const i = S.info, tun = i.tunnel || {}, addrs = isLocal && i.addresses && i.addresses.length ? i.addresses : [address()];
-    const host = S.role === "dm" && i.dm;
+    const host = S.role === "dm" && i.dm, own = host && i.fixed;
+    /* La dirección fija solo se toca en el ordenador donde está abierta Mesa */
+    const setup = host && isLocal && location.protocol === "http:" ? `<button class="btn sm" data-act="net-own">${own ? "Configurar la dirección fija" : "Usar mi propio dominio"}</button>` : "";
     const row = a => `<div class="addr-row"><code class="addr" data-keep>${esc(a)}</code><button class="btn sm" data-copy="${esc(a)}">${withIcon("copy", "Copiar", 16)}</button></div>`;
     return `<div class="lz-page"><h2 class="lz-h">Cómo entrar</h2>
       <ol class="lz-steps"><li><b>Abre la dirección</b><span>En el móvil, la tableta o el ordenador de cada uno. No hay que instalar nada.</span></li><li><b>Pon tu nombre y elige personaje</b><span>O créalo con el asistente. Se puede hacer días antes, sin esperar a nadie.</span></li><li><b>Espera al DM</b><span>En cuanto inicie la sesión, entras sin tocar nada.</span></li></ol>
       ${DEMO ? `<div class="lz-box"><h3>${icon("tv", 17)}<span>Versión de prueba</span></h3><p>Todo ocurre en este navegador: abre otra pestaña con el papel de jugador o de pantalla.</p>${row(address() + "/")}</div>` : `
-      ${i.publicUrl ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3>${row(i.publicUrl)}<p>Cualquiera con la dirección puede entrar: pásala solo a tu grupo.</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-close">Dejar de compartir</button></div>` : ""}</div>`
-        : tun.state === "opening" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3><p>Abriendo la dirección de internet. Cloudflare suele tardar unos minutos en activarla. Aparecerá aquí en cuanto funcione.</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-close">Cancelar</button></div>` : ""}</div>`
-        : tun.state === "failed" ? `<div class="lz-box warn"><h3>${icon("globe", 17)}<span>No se ha podido abrir la dirección de internet</span></h3><p>${esc(tun.error || "")}</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-open">Volver a intentarlo</button></div>` : ""}</div>`
-        : host && location.protocol === "http:" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3><p>Para que alguien juegue desde su casa o con datos. Crea una dirección que sirve mientras Mesa esté abierta. Tarda unos minutos: ábrela un rato antes de jugar.</p><div class="lz-btns"><button class="btn primary" data-act="net-open">${withIcon("globe", "Abrir por internet", 17)}</button></div></div>` : ""}
+      ${i.publicUrl ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3>${row(i.publicUrl)}<p>${tun.fixed ? "Es siempre la misma: tus jugadores pueden guardarla o instalar Mesa desde ella." : "Cualquiera con la dirección puede entrar: pásala solo a tu grupo."}</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-close">Dejar de compartir</button>${setup}</div>` : ""}</div>`
+        : tun.state === "opening" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3><p>${tun.fixed ? "Abriendo tu dirección fija. Suele tardar unos segundos." : "Abriendo la dirección de internet. Cloudflare suele tardar unos minutos en activarla. Aparecerá aquí en cuanto funcione."}</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-close">Cancelar</button></div>` : ""}</div>`
+        : tun.state === "failed" ? `<div class="lz-box warn"><h3>${icon("globe", 17)}<span>No se ha podido abrir la dirección de internet</span></h3><p>${esc(tun.error || "")}</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-open">Volver a intentarlo</button>${setup}</div>` : ""}</div>`
+        : host && location.protocol === "http:" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3>${own ? `<p data-keep>${esc(own.host)}</p><p>Tu dirección fija está cerrada ahora mismo.</p>` : `<p>Para que alguien juegue desde su casa o con datos. Crea una dirección que sirve mientras Mesa esté abierta. Tarda unos minutos: ábrela un rato antes de jugar.</p>`}<div class="lz-btns"><button class="btn primary" data-act="net-open">${withIcon("globe", "Abrir por internet", 17)}</button>${setup}</div></div>` : ""}
       <div class="lz-box"><h3>${icon("wifi", 17)}<span>En la misma wifi</span></h3>${addrs.map(row).join("")}${addrs.length > 1 ? `<p>Hay varias redes en este ordenador: la buena suele empezar por 192.168.</p>` : ""}</div>
       ${S.role === "dm" && i.pin ? `<div class="lz-box"><h3>${icon("key", 17)}<span>Código del DM</span></h3><p>Para entrar como DM desde otro aparato. No se lo des a tus jugadores.</p>${row(i.pin)}</div>` : ""}`}</div>`;
   }
@@ -605,6 +607,34 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     } }] });
     $("[data-im]", body).addEventListener("click", () => { m.close(); doImport(); });
   }
+  /* La dirección fija, con dominio propio en Cloudflare */
+  function openOwn() {
+    const now = S.info.fixed || null, service = "http://127.0.0.1:47820";
+    const body = el(`<div class="lz-own"><p>Con un dominio en Cloudflare, tu mesa tiene siempre la misma dirección y se abre en segundos.</p>
+      <ol><li>En el panel de Cloudflare, crea un túnel y copia su clave. Cada DM necesita el suyo.</li><li>Añade al túnel una ruta con la dirección que quieras y este servicio:<div class="addr-row"><code class="addr" data-keep>${service}</code><button type="button" class="btn sm" data-copy>${withIcon("copy", "Copiar", 16)}</button></div></li><li>Pon aquí la dirección y la clave.</li></ol>
+      <p><a href="https://github.com/aleexnager/DnD/blob/main/docs/MANUAL.md#una-dirección-fija-con-tu-dominio" target="_blank" rel="noopener">Los pasos con detalle, en el manual</a></p>
+      <label class="field"><span>Dirección</span><input id="owHost" maxlength="260" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="mesa.tudominio.com" value="${esc(now ? now.host : "")}"></label>
+      <label class="field"><span>Clave del túnel</span><input id="owKey" type="password" maxlength="4000" autocomplete="off" placeholder="${now ? "Guardada. Escribe otra para cambiarla" : "Empieza por eyJ"}"></label>
+      <label class="lz-check"><input type="checkbox" id="owAuto" ${!now || now.auto ? "checked" : ""}><span>Abrirla sola al arrancar Mesa</span></label>
+      <p>La clave se guarda solo en este ordenador. No la compartas.</p>
+      <p class="form-error hidden" id="owError" role="alert"></p></div>`);
+    const fail = text => { const p = $("#owError", body); p.textContent = t(text); p.classList.remove("hidden"); };
+    let busy = false;
+    const send = async (action, extra) => {
+      if (busy) return;
+      busy = true;
+      try {
+        const out = await launcher.tunnel(action, extra);
+        m.close();
+        toast(action === "forget" ? "Dirección fija olvidada" : out.restart ? "Guardada. Cierra Mesa y vuelve a abrirla para usarla" : "Guardada. Abriendo tu dirección", "good");
+      } catch (e) { fail(e.message); } finally { busy = false; }
+    };
+    const m = modal({ title: "Dirección fija", body, actions: [
+      ...(now ? [{ label: "Olvidarla", run: () => { send("forget"); return false; } }] : [{ label: "Cancelar" }]),
+      { label: "Guardar y abrir", tone: "primary", run: () => { send("save", { host: $("#owHost", body).value, token: $("#owKey", body).value, auto: $("#owAuto", body).checked }); return false; } }
+    ] });
+    on(body, "click", "[data-copy]", async () => { try { await navigator.clipboard.writeText(service); toast("Copiado", "good"); } catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); } });
+  }
   function menu(anchor, items) {
     const old = $(".lz-menu"); if (old) { old.remove(); if (old._a === anchor) return; }
     const r = anchor.getBoundingClientRect(), up = r.bottom + items.length * 46 + 20 > innerHeight;
@@ -636,7 +666,8 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
         ? [["newtab", "expand", desk ? "Abrir en otra ventana" : "Abrir en otra pestaña"], ["tele", "tv", "Abrir la pantalla de la party"], ["stop", "exit", "Terminar la sesión"]]
         : [["prep", "gear", "Preparar sin abrirla"], ["newtab", "expand", desk ? "Preparar en otra ventana" : "Preparar en otra pestaña"], ["tele", "tv", "Probar la pantalla de la party"]]);
       case "net-open": return guard(async () => { await launcher.tunnel("open"); });
-      case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox("Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
+      case "net-own": return openOwn();
+      case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox((S.info.tunnel || {}).fixed ? "Quien esté jugando desde fuera se quedará sin conexión hasta que la vuelvas a abrir." : "Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
       case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"]]);
       case "newtab": return void window.open(`./?role=dm&c=${encodeURIComponent(S.camp)}`, "_blank");
       case "tele": return void window.open(`./?role=screen${c.live ? "" : "&c=" + encodeURIComponent(S.camp)}`, "_blank", "popup,width=1280,height=720");

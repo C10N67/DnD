@@ -2481,7 +2481,7 @@ async function showJoinInfo() {
         ${addr(web)}
         <p class="prose small">Sirve desde casa de cada uno, con datos o con cualquier wifi, y se puede instalar como aplicación. Cualquiera con la dirección puede entrar: pásala solo a tu grupo, y cierra la mesa cuando estéis todos.</p>
       </div>` : t.state === "opening" ? `<div class="join-block"><h4 class="join-h">${icon("globe", 16)}<span>Desde cualquier sitio</span></h4>
-        <p class="prose small"><span>Abriendo la dirección de internet. Cloudflare suele tardar unos minutos en activarla. Aparecerá aquí en cuanto funcione.</span></p></div>`
+        <p class="prose small"><span>${t.fixed ? "Abriendo tu dirección fija. Suele tardar unos segundos." : "Abriendo la dirección de internet. Cloudflare suele tardar unos minutos en activarla. Aparecerá aquí en cuanto funcione."}</span></p></div>`
       : t.state === "failed" ? `<div class="join-block warn"><h4 class="join-h">${icon("globe", 16)}<span>No se ha podido abrir la dirección de internet</span></h4>
         <p class="prose small"><span>${esc(t.error || "")}</span></p>
         <p class="prose small"><span>Mientras, se puede jugar en la misma wifi.</span></p>${openBtn("Volver a intentarlo")}</div>` : ""}
@@ -2492,7 +2492,7 @@ async function showJoinInfo() {
       </div>
       <p class="prose small">${icon("user", 14)}<span>En la entrada eligen <b>Jugador</b>, escriben su nombre y se quedan con su personaje.</span></p>
       ${off && canOpen ? `<div class="join-block"><h4 class="join-h">${icon("globe", 16)}<span>¿Alguien juega desde su casa?</span></h4>
-        <p class="prose small"><span>Crea una dirección que sirve desde cualquier sitio mientras Mesa esté abierta. Tarda unos minutos: ábrela un rato antes de jugar.</span></p>${openBtn("Abrir por internet")}</div>` : ""}`;
+        <p class="prose small"><span>${t.fixed ? "Tu dirección fija está cerrada ahora mismo." : "Crea una dirección que sirve desde cualquier sitio mientras Mesa esté abierta. Tarda unos minutos: ábrela un rato antes de jugar."}</span></p>${openBtn("Abrir por internet")}</div>` : ""}`;
     return t.state === "opening";
   };
   paint(info);
@@ -2506,7 +2506,7 @@ async function showJoinInfo() {
   };
   on(body, "click", "[data-net]", async (e, b) => {
     b.disabled = true;
-    try { await launcher.tunnel("open"); paint({ ...info, publicUrl: "", tunnel: { state: "opening" } }); follow(); }
+    try { await launcher.tunnel("open"); paint({ ...info, publicUrl: "", tunnel: { ...info.tunnel, state: "opening" } }); follow(); }
     catch (err) { b.disabled = false; toast(err.message, "bad"); }
   });
   on(body, "click", "[data-copy]", async (e, b) => {

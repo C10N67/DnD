@@ -39,6 +39,7 @@ import { createCampaigns } from "./public/js/campanas.js";
 import { createUpdater } from "./servidor/actualizador.js";
 import { createRelay, isRelay } from "./servidor/relevo.js";
 import { addressReady } from "./servidor/tunel.js";
+import { fixedReady, keyRefused, LOCAL_PORT, mergeFixed, readFixed, whyNot, writeFixed } from "./servidor/direccion.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -197,8 +198,8 @@ function lobbySoon() {
   lobbyTimer = setTimeout(() => { lobbyTimer = null; for (const w of watchers) lobbyTo(w); tellGames(); }, 120);
 }
 function lobbyPayload(key) {
-  const out = { ...table.lobby(key), version: APP_VERSION, addresses: lanAddresses(), publicUrl, tunnel };
-  if (out.dm) { out.update = updater.view(); out.pin = table.pin; }
+  const out = { ...table.lobby(key), version: APP_VERSION, addresses: lanAddresses(), publicUrl, tunnel: { ...tunnel, fixed: !!fixed } };
+  if (out.dm) { out.fixed = fixed ? { host: fixed.host, auto: fixed.auto } : null; out.update = updater.view(); out.pin = table.pin; }
   return out;
 }
 function lobbyTo(w) {
@@ -287,6 +288,9 @@ function readBody(req, limit = MAX_BODY) {
    mandar nada; y lo que sí viaja, va comprimido (unos 360 KB de código se
    quedan en menos de 100). Se guarda comprimido en memoria mientras el
    archivo no cambie. */
+/* Con dominio propio, Cloudflare guardaría estos archivos y podría dar los
+   viejos después de actualizar Mesa: se le pide que no lo haga. */
+const FRESH = { "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "no-store" };
 const gzCache = new Map();   // ruta -> { mtime, size, etag, gz }
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".webmanifest", ".txt", ".md"]);
 
@@ -296,7 +300,7 @@ function serveStatic(req, res, file) {
   const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
   const headers = {
     "Content-Type": MIME[ext] || "application/octet-stream",
-    "Cache-Control": "no-cache",
+    ...FRESH,
     ETag: etag,
     Vary: "Accept-Encoding"
   };
@@ -337,6 +341,14 @@ function clientKey(req) {
   return String(h["cf-connecting-ip"] || String(h["x-forwarded-for"] || "").split(",")[0] || req.socket.remoteAddress || "?").trim();
 }
 
+/* ¿Se pide desde este mismo ordenador? Lo que entra por el túnel también llega
+   de 127.0.0.1, pero trae las cabeceras de Cloudflare y otro nombre. */
+function fromHere(req) {
+  const h = req.headers, ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  return (ip === "127.0.0.1" || ip === "::1") && !h["cf-connecting-ip"] && !h["cf-ray"] && !h["x-forwarded-for"]
+    && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(h.host || ""));
+}
+
 function creatorArt() {
   const out = {};
   const root = path.join(PUBLIC, "art", "creador", "fotos");
@@ -358,6 +370,7 @@ const handler = async (req, res) => {
   try {
     /* Con las direcciones de red del DM: «localhost» no le sirve a nadie más */
     if (p === "/api/hello") {
+      res.setHeader("X-Mesa", MESA_ID);
       const game = table.live() || [...table.games.values()].find(g => !g.meta.hidden);
       return json(res, 200, { ...(game ? game.engine.hello() : { title: "Mesa", players: [], locked: false }), ...lobbyPayload(""), version: APP_VERSION });
     }
@@ -448,9 +461,26 @@ const handler = async (req, res) => {
       const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
       if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
       if (secure) return json(res, 400, { error: "Mesa ya está en HTTPS con tu certificado: no hace falta el túnel" });
-      const open = body.action === "open";
-      if (isRelay) relay.ask({ what: "tunel", open });     // el túnel es del guardián
-      else wantTunnel(open);
+      const move = open => isRelay ? relay.ask({ what: "tunel", open }) : wantTunnel(open);      // el túnel es del guardián
+      if (body.action === "save" || body.action === "forget") {
+        /* La clave del dominio no debe cruzar la wifi sin cifrar */
+        if (!fromHere(req)) return json(res, 403, { error: "La dirección fija se configura en el ordenador donde está abierta Mesa" });
+        let next = null;
+        if (body.action === "save") {
+          const out = mergeFixed(fixed, body);
+          if (out.error) return json(res, 400, { error: out.error });
+          next = out.fixed;
+        }
+        await writeFixed(DATA, next);
+        fixed = next;
+        frontDoor();
+        move(false);
+        if (next && !oldGuard()) move(true);
+        lobbySoon();
+        return json(res, 200, { ok: true, restart: !!next && oldGuard() });
+      }
+      if (body.action === "open" && fixed && oldGuard()) return json(res, 409, { error: "Para usar la dirección fija, cierra Mesa y vuelve a abrirla" });
+      move(body.action === "open");
       return json(res, 200, { ok: true });
     }
 
@@ -669,7 +699,7 @@ const handler = async (req, res) => {
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name).toLowerCase()] || "application/octet-stream",
         "Content-Length": statSync(file).size,
-        "Cache-Control": "no-cache"
+        ...FRESH
       });
       return createReadStream(file).pipe(res);
     }
@@ -736,11 +766,30 @@ const lanIP = () => lanIPs()[0] || "";
    puertos en el router y con HTTPS, que además permite instalar Mesa como
    aplicación en los móviles. La dirección cambia cada vez que se arranca. */
 let publicUrl = "";
+/* Con dominio propio la dirección es siempre la misma (servidor/direccion.js) */
+let fixed = readFixed(DATA);
+/* Para reconocerse al entrar por la dirección. El proceso que toma el relevo lo hereda */
+const MESA_ID = process.env.MESA_ID || (process.env.MESA_ID = randomBytes(9).toString("hex"));
+/* La puerta por la que entra la dirección fija: solo desde este ordenador */
+let door = null, doorTimer = null;
+function frontDoor() {
+  clearTimeout(doorTimer);
+  if (!fixed || door || secure) return;
+  const d = createServer(handler);
+  d.on("error", () => { if (door === d) door = null; doorTimer = setTimeout(frontDoor, 3000); doorTimer.unref(); });
+  d.listen(LOCAL_PORT, "127.0.0.1");
+  door = d;
+}
+/* Recién actualizada desde una versión sin dirección fija, el túnel lo lleva
+   todavía el proceso antiguo, que no la conoce */
+let guardKnows = false;
+const oldGuard = () => isRelay && !guardKnows;
+const tellTunnel = () => relay.tell({ type: "tunel", publicUrl, tunnel, fija: true });
 const setTunnel = (next, address = publicUrl) => {
   tunnel = next;
   publicUrl = address;
   lobbySoon();
-  relay.tell({ type: "tunel", publicUrl, tunnel });
+  tellTunnel();
 };
 function findCloudflared() {
   const given = process.env.MESA_CLOUDFLARED;      // el que trae la aplicación de escritorio
@@ -779,31 +828,37 @@ function openTunnel(attempt = 1) {
   const log = [];
   const run = tunnelRun, mine = () => run === tunnelRun;
   let child, address = "", joined = false;
+  fixed = readFixed(DATA);                 // pudo cambiarla el proceso que tomó el relevo
+  const own = fixed;
   setTunnel({ state: "opening", error: "" });
   try {
     /* 127.0.0.1 y no «localhost»: en Windows «localhost» puede ir por IPv6 y
        Mesa escucha en IPv4, y el túnel daría error 502 aunque abriera. */
-    child = spawn(bin, ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${PORT}`], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    child = own
+      /* La clave, por el entorno: en los argumentos la vería cualquier programa */
+      ? spawn(bin, ["tunnel", "--no-autoupdate", "run"], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: { ...process.env, TUNNEL_TOKEN: own.key } })
+      : spawn(bin, ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${PORT}`], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   } catch { return tunnelMissing(); }
   tunnelChild = child;
   child.on("error", err => { if (!mine()) return; if (err.code === "ENOENT") tunnelMissing(); else tunnelFailed([err.message], attempt).catch(() => {}); });
+  const alive = () => mine() && tunnelChild === child && child.exitCode === null && child.signalCode === null;
+  const giveUp = error => { wantTunnel(false); setTunnel({ state: "failed", error }); console.log("\n  " + error + "\n"); };
   const seek = chunk => {
     if (!mine()) return;
     const text = String(chunk);
     for (const line of text.split(/\r?\n/)) if (line.trim()) { log.push(line.trim()); if (log.length > 40) log.shift(); }
     if (/registered tunnel connection|connection [0-9a-f-]+ registered/i.test(text)) joined = true;
+    if (own) return void (!joined && keyRefused(text) && giveUp("Cloudflare no reconoce la clave de la dirección fija. Cópiala otra vez desde Cloudflare."));
     const m = text.match(QUICK_URL);
     if (m && !address) {
       address = m[0];
-      const alive = () => mine() && tunnelChild === child && child.exitCode === null && child.signalCode === null;
       if (!TUNNEL_WAIT) return announce();
       console.log("  Dirección de internet pedida. Cloudflare tarda unos minutos en activarla: saldrá aquí en cuanto funcione.");
       addressReady(new URL(address).hostname, { alive, joined: () => joined, limit: TUNNEL_WAIT }).then(how => {
         if (!alive()) return;
         if (how === "lista") return announce();
         if (how === "sin conectar") return void child.kill();      // «exit» cuenta por qué y reintenta
-        wantTunnel(false);
-        setTunnel({ state: "failed", error: "Cloudflare no ha activado la dirección. Es cosa suya y suele pasar solo: vuelve a intentarlo dentro de un rato." });
+        giveUp("Cloudflare no ha activado la dirección. Es cosa suya y suele pasar solo: vuelve a intentarlo dentro de un rato.");
       });
     }
   };
@@ -813,12 +868,21 @@ function openTunnel(attempt = 1) {
   ─────────────────────────────────────────────────────────
   Por internet   ${publicUrl}
   Cualquiera con esta dirección puede entrar como jugador:
-  pásala solo a tu grupo. Cambia cada vez que abres Mesa.
+  pásala solo a tu grupo. ${own ? "Es siempre la misma." : "Cambia cada vez que abres Mesa."}
   ─────────────────────────────────────────────────────────
 `);
   };
   child.stdout.on("data", seek);
   child.stderr.on("data", seek);
+  if (own) {
+    address = "https://" + own.host;
+    fixedReady(own.host, MESA_ID, { alive, joined: () => joined }).then(how => {
+      if (!alive()) return;
+      if (how === "lista") return announce();
+      if (how === "sin conectar") return void child.kill();
+      giveUp(whyNot(how, own.host));
+    });
+  }
   child.on("exit", code => {
     if (!mine()) return;
     const had = publicUrl;
@@ -828,8 +892,8 @@ function openTunnel(attempt = 1) {
       setTimeout(() => { if (mine()) openTunnel(1); }, 3000);
     } else tunnelFailed(log, attempt).catch(() => {});
   });
-  process.on("exit", () => { try { child.kill(); } catch {} });
 }
+process.on("exit", () => { try { if (tunnelChild) tunnelChild.kill(); } catch {} });
 
 /* No se abrió: se dice por qué, con lo que haya contado cloudflared, y se
    reintenta solo cuando tiene pinta de ser pasajero. */
@@ -875,7 +939,7 @@ async function tunnelFailed(log, attempt) {
   const errors = log.filter(l => /\b(ERR|error|failed)\b/i.test(l)).slice(-4);
   let why, help = "", retry = attempt < 4;
   if (/429|too many requests/i.test(text)) why = "Cloudflare limita cuántos túneles rápidos se piden seguidos. Suele bastar con esperar un minuto.";
-  else if (/config|ingress|credentials/i.test(text)) why = "cloudflared ha encontrado un archivo de configuración propio (carpeta .cloudflared de tu usuario) que no deja abrir el túnel rápido. Renómbralo o bórralo y vuelve a probar.";
+  else if (!fixed && /config|ingress|credentials/i.test(text)) why = "cloudflared ha encontrado un archivo de configuración propio (carpeta .cloudflared de tu usuario) que no deja abrir el túnel rápido. Renómbralo o bórralo y vuelve a probar.";
   else if (/lookup|no such host|getaddrinfo|name resolution/i.test(text)) {
     const verdict = await dnsCheck();
     if (verdict === "filtered") {
@@ -927,7 +991,7 @@ const updater = createUpdater({
   saveAll: () => table.saveAll(),
   handOver: undo => handOver(undo)
 });
-const relay = createRelay({ script: path.join(HERE, "server.js"), args: argv, onMessage: m => { if (m && m.type === "tunel") { publicUrl = m.publicUrl; tunnel = m.tunnel; lobbySoon(); } },
+const relay = createRelay({ script: path.join(HERE, "server.js"), args: argv, onMessage: m => { if (m && m.type === "tunel") { publicUrl = m.publicUrl; tunnel = m.tunnel; guardKnows = !!m.fija; lobbySoon(); } },
   onAsk: m => { if (m.what === "tunel") wantTunnel(!!m.open); } });
 
 /* Se guarda todo, se cierra la puerta y arranca la versión nueva en el mismo
@@ -942,8 +1006,10 @@ async function handOver(undo) {
     server.close(done);
     if (server.closeAllConnections) setTimeout(() => server.closeAllConnections(), 300);
     setTimeout(done, 3000);
+    clearTimeout(doorTimer);
+    if (door) { door.close(); if (door.closeAllConnections) door.closeAllConnections(); door = null; }
   });
-  relay.tell({ type: "tunel", publicUrl, tunnel });
+  tellTunnel();
   relay.takeOver(undo);
 }
 
@@ -965,7 +1031,9 @@ server.listen(PORT, "0.0.0.0", () => {
   Los datos se guardan en ${DATA}
 ${Object.keys(faces.fotos).length ? `  Fotos propias de las criaturas: ${Object.keys(faces.fotos).length} en ${FOTOS}\n` : ""}  Para parar: Ctrl+C
 `);
+  frontDoor();
   if (INTERNET && !isRelay) openTunnel();
+  else if (fixed && fixed.auto && !isRelay && !secure) wantTunnel(true);
   updater.start();
 });
 

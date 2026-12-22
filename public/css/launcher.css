@@ -277,6 +277,8 @@
 .lz-box { padding: 16px 18px; border-radius: 12px; background: rgba(10, 13, 15, .92); border: 1px solid rgba(255, 255, 255, .08); margin-bottom: 12px; }
 .lz-box h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 10px; } .lz-box p { font-size: 13px; color: var(--dim); margin: 8px 0 0; }
 .lz-box .addr-row { margin-left: 0; } .lz-box .addr-row:last-child { margin-bottom: 0; } .lz-box p + .addr-row, .lz-box .lz-btns { margin-top: 12px; }
+.lz-own { display: grid; gap: 12px; } .lz-own p { margin: 0; font-size: 13.5px; color: var(--dim); } .lz-own ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; } .lz-own .addr-row { margin: 8px 0 0; } .lz-own .field { margin: 0; }
+.lz-own a { color: var(--gold, #c89b4a); } .lz-check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; cursor: pointer; } .lz-check input { width: 18px; height: 18px; margin: 0; }
 .lz-box.warn { border-color: rgba(230, 154, 40, .5); }
 .lz-form { display: grid; grid-template-columns: 1fr 1.5fr; gap: 14px; padding: 16px 18px 8px; border-radius: 12px; background: rgba(10, 13, 15, .92); }
 .lz-scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
