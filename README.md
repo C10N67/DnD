@@ -106,6 +106,7 @@ En el launcher, **Cómo entrar → Abrir por internet**. También puedes arranca
 **`Jugar por internet`** en lugar de `Abrir Mesa`. Sale una dirección `https://…trycloudflare.com` que funciona desde cualquier sitio,
 sin VPN ni tocar el router.
 
+- Tarda unos minutos en estar lista: ábrela un rato antes de jugar.
 - La dirección cambia cada vez que la abres: pásala al grupo al empezar.
 - Cuando estéis todos, **cierra la mesa** desde el contador de conectados:
   nadie más puede entrar.

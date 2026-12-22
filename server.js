@@ -38,6 +38,7 @@ import "./public/js/spells.js";   // antes de migrar: los conjuros escritos a ma
 import { createCampaigns } from "./public/js/campanas.js";
 import { createUpdater } from "./servidor/actualizador.js";
 import { createRelay, isRelay } from "./servidor/relevo.js";
+import { addressReady } from "./servidor/tunel.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -770,28 +771,8 @@ function wantTunnel(on) {
    en los mensajes de error. */
 const QUICK_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/i;
 
-/* La dirección sale antes de existir: Cloudflare tarda unos segundos en dar de
-   alta el nombre, y quien lo abra antes se queda un minuto con el «no existe»
-   guardado en su aparato o en su router. Se pregunta a los servidores de nombres
-   del propio Cloudflare, que no guardan nada, y la dirección se enseña cuando
-   ya funciona. Si no dejan preguntarles, se espera un rato prudente. */
-const TUNNEL_WAIT = Number(process.env.MESA_TUNEL_ESPERA ?? 45) * 1000;
-async function nameReady(host, alive) {
-  const end = Date.now() + TUNNEL_WAIT, pause = ms => new Promise(r => setTimeout(r, ms));
-  let ask = null;
-  try {
-    const servers = [];
-    for (const ns of (await dns.resolveNs("trycloudflare.com")).slice(0, 2)) servers.push(...await dns.resolve4(ns));
-    if (servers.length) { ask = new dns.Resolver({ timeout: 2000, tries: 1 }); ask.setServers(servers); }
-  } catch { /* sin servidores a los que preguntar */ }
-  let deaf = ask ? 0 : 99;
-  while (alive() && Date.now() < end) {
-    if (deaf >= 3) { await pause(Math.min(20000, end - Date.now())); return; }
-    try { if ((await ask.resolve4(host)).length) return; }
-    catch (e) { deaf = e.code === "ENOTFOUND" || e.code === "ENODATA" ? 0 : deaf + 1; }
-    await pause(1000);
-  }
-}
+/* Segundos que se espera a que la dirección funcione (servidor/tunel.js) */
+const TUNNEL_WAIT = Number(process.env.MESA_TUNEL_ESPERA ?? 600) * 1000;
 
 function openTunnel(attempt = 1) {
   const bin = findCloudflared();
@@ -814,11 +795,15 @@ function openTunnel(attempt = 1) {
     const m = text.match(QUICK_URL);
     if (m && !address) {
       address = m[0];
-      nameReady(new URL(address).hostname, () => mine() && tunnelChild === child).then(() => {
-        if (!mine() || tunnelChild !== child || child.exitCode !== null) return;
-        /* Hay dirección pero cloudflared no ha llegado a conectar: no sirve */
-        if (!joined && TUNNEL_WAIT) return void child.kill();
-        announce();
+      const alive = () => mine() && tunnelChild === child && child.exitCode === null && child.signalCode === null;
+      if (!TUNNEL_WAIT) return announce();
+      console.log("  Dirección de internet pedida. Cloudflare tarda unos minutos en activarla: saldrá aquí en cuanto funcione.");
+      addressReady(new URL(address).hostname, { alive, joined: () => joined, limit: TUNNEL_WAIT }).then(how => {
+        if (!alive()) return;
+        if (how === "lista") return announce();
+        if (how === "sin conectar") return void child.kill();      // «exit» cuenta por qué y reintenta
+        wantTunnel(false);
+        setTunnel({ state: "failed", error: "Cloudflare no ha activado la dirección. Es cosa suya y suele pasar solo: vuelve a intentarlo dentro de un rato." });
       });
     }
   };

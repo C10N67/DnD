@@ -101,8 +101,10 @@ aplicación**, porque es HTTPS. Desde una terminal es
 
 Lo que conviene saber:
 
-- **La dirección tarda en salir**, normalmente menos de un minuto: Mesa espera a
-  que funcione de verdad antes de enseñarla.
+- **La dirección tarda unos minutos en salir.** Cloudflare la da enseguida, pero
+  tarda en activarla (de dos a siete minutos en diciembre de 2026). Mesa entra por
+  ella y la enseña cuando ya funciona. Ábrela un rato antes de jugar. Si en diez
+  minutos no responde, lo dice y puedes volver a intentarlo.
 - **La dirección cambia cada vez** que arrancas Mesa por internet: se pasa
   por el grupo al empezar la sesión. Una app instalada con la dirección de
   otro día no encontrará la partida; basta con abrir la nueva.
@@ -1733,6 +1735,7 @@ servidor/
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
+  tunel.js             comprueba que la dirección de internet funciona antes de enseñarla
 escritorio/            el programa de Windows (Electron); lleva sus propias dependencias
   principal.js         la ventana, el servidor como proceso aparte y el cierre
   nucleo.js            dónde va cada cosa: instalar el juego, traer partidas, puerto libre

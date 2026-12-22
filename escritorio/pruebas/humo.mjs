@@ -96,7 +96,7 @@ try {
   await api("/api/launcher/tunnel", { key, action: "open" });
   await w.js(`document.querySelector('[data-tab="entrar"]').click()`);
   try {
-    const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 60000);
+    const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 620000);
     console.log(`        la dirección tarda ${((Date.now() - t2) / 1000).toFixed(1)} s en salir`);
     await wait(600);
     await w.foto("2-internet");
