@@ -4,7 +4,7 @@
    ataques, equipo, rasgos y conjuros de nivel 1. Las reglas y las cuentas
    viven en creador-datos.js; aquí solo se elige. */
 
-import { esc, toast, shrinkImage, imgURL, initials, confirmBox, el } from "./util.js";
+import { esc, toast, shrinkImage, imgURL, initials, confirmBox, el, overlayHost, trapFocus } from "./util.js";
 import { SKILLS, normalizeChar, modOf, uid } from "./schema.js";
 import { op, uploadImage, store } from "./net.js";
 import { reachableCells, fits } from "./los.js";
@@ -475,7 +475,7 @@ export function openBuilder({ onManual, place = false } = {}) {
       <button type="button" class="btn sm ghost bd-manual" data-manual>Rellenar la ficha a mano</button>
       <button type="button" class="btn primary" data-next></button></footer>
   </div></div>`);
-  document.body.appendChild(back);
+  overlayHost().appendChild(back);
   const body = back.querySelector(".bd-body");
 
   const paint = (keepScroll = false) => {
@@ -508,7 +508,8 @@ export function openBuilder({ onManual, place = false } = {}) {
   };
   const go = k => { st.step = k; st.seen.add(k); paint(); body.scrollTop = 0; };
 
-  const close = () => { document.removeEventListener("keydown", onKey); back.remove(); };
+  let releaseTrap = () => {};
+  const close = () => { releaseTrap(); document.removeEventListener("keydown", onKey); back.remove(); };
   /* Una sola pregunta a la vez: pulsar cerrar otra vez no apila confirmaciones */
   let asking = false;
   const askClose = async () => {
@@ -688,7 +689,10 @@ export function openBuilder({ onManual, place = false } = {}) {
   }
 
   paint();
+  releaseTrap = trapFocus(back);
+  const firstFocus = back.querySelector(".bd-body button:not([disabled]), [data-next]:not([disabled]), [data-close]");
+  if (firstFocus) firstFocus.focus();
   /* La lista de imágenes del servidor llega enseguida; con ella, se repinta */
-  loadCreatorArt().then(list => { if (Object.keys(list).length && document.body.contains(back)) paint(true); });
+  loadCreatorArt().then(list => { if (Object.keys(list).length && back.isConnected) paint(true); });
   return { close };
 }

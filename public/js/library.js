@@ -9,7 +9,7 @@
    a la derecha la sección en pergamino. Los libros de serie se cargan solo al
    abrirlos, así que no pesan nada mientras la estantería está cerrada. */
 
-import { el, esc, toast, modal, confirmBox, imgURL } from "./util.js";
+import { el, esc, toast, modal, confirmBox, imgURL, overlayHost, trapFocus } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { store, op, onState, uploadImage, patchSession } from "./net.js";
 import { normalizeLibraryItem, uid } from "./schema.js";
@@ -153,7 +153,7 @@ export async function openBook(id, from = null, goTo = null) {
       </div>
     </div>
   </div>`);
-  document.body.appendChild(back);
+  overlayHost().appendChild(back);
   const tome = back.querySelector(".tome");
   /* Sale de su lomo y se abre la tapa */
   if (from) {
@@ -166,9 +166,11 @@ export async function openBook(id, from = null, goTo = null) {
 
   let book = null, si = 0, scope = "book", query = "", mode = "read";
   const content = back.querySelector(".tome-content"), toc = back.querySelector(".tome-toc"), input = back.querySelector(".tome-search input");
+  const releaseTrap = trapFocus(back);
   const close = (now = false) => {
     if (current !== api) return;
     current = null;
+    releaseTrap();
     document.removeEventListener("keydown", onKey);
     if (now || matchMedia("(prefers-reduced-motion: reduce)").matches) return back.remove();
     back.classList.remove("open");

@@ -12,7 +12,7 @@
    T texto · I luz · K camino · G terreno · F niebla y humo · X sumar/recortar · Ctrl+Z / Ctrl+Y ·
    Supr borrar · Ctrl+C / Ctrl+V / Ctrl+D · flechas mover · Q/W girar. */
 
-import { el, esc, toast, confirmBox, modal, clamp } from "./util.js";
+import { el, esc, toast, confirmBox, modal, clamp, overlayHost } from "./util.js";
 import { icon } from "./icons.js";
 import * as F from "./forja-core.js";
 import { renderDesign, drawProp, drawDoor, itemOutline, PROPS, PROP_GROUPS } from "./forja-draw.js";
@@ -115,7 +115,7 @@ export function openForja(opts = {}) {
       <div class="fj-panel" data-fj-panel></div>
     </aside>
   </div>`);
-  document.body.appendChild(root);
+  overlayHost().appendChild(root);
   document.documentElement.classList.add("forja-open");
   const canvas = root.querySelector("canvas"), stage = root.querySelector(".fj-stage");
   const ctx = canvas.getContext("2d");

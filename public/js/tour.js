@@ -14,7 +14,7 @@
    el texto dice va en español y en inglés aquí mismo (son párrafos, no
    etiquetas sueltas), y por eso la tarjeta lleva data-keep. */
 
-import { el, esc, modal } from "./util.js";
+import { el, esc, modal, overlayHost } from "./util.js";
 import { icon } from "./icons.js";
 import { currentLang } from "./i18n.js";
 import { TOURS, SCENES } from "./tour-content.js";
@@ -97,7 +97,7 @@ export function startTour(id, at = { si: 0, k: 0 }) {
   const root = el(`<div class="tour" data-keep>
     <div class="tour-shade"></div><div class="tour-spot hidden"></div>
     <div class="tour-card" role="dialog" aria-modal="false" aria-live="polite"></div></div>`);
-  document.body.appendChild(root);
+  overlayHost().appendChild(root);
   run = { tour, si: at.si || 0, k: at.k || 0, live, root, node: null, timer: null, busy: false };
   const card = root.querySelector(".tour-card");
   card.addEventListener("click", e => {
@@ -371,7 +371,7 @@ export function inviteTour(role, anchor) {
       <button type="button" class="btn sm" data-inv="index">${esc(L(["Ver secciones", "See sections"]))}</button>
       <button type="button" class="btn sm ghost" data-inv="no">${esc(L(["Ahora no", "Not now"]))}</button>
     </div></div>`);
-  document.body.appendChild(note);
+  overlayHost().appendChild(note);
   const at = () => {
     const w = note.offsetWidth;
     if (!anchor || !anchor.isConnected) { note.style.left = Math.max(10, innerWidth - w - 16) + "px"; note.style.top = "70px"; return; }

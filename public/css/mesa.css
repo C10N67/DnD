@@ -2335,6 +2335,51 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .map-wrap.bar-hidden > .map-bar { display: none; }
 .bar-show { display: none; position: absolute; top: 10px; left: 10px; z-index: 4; background: rgba(16, 19, 22, .92); }
 .map-wrap.bar-hidden .bar-show { display: inline-flex; }
+.board-full {
+  position: absolute; right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4;
+  width: 40px; height: 40px;
+  background: rgba(16, 19, 22, .92); border-color: var(--edge);
+}
+.board:fullscreen {
+  width: 100%; height: 100%; border: 0; border-radius: 0;
+}
+.board:-webkit-full-screen {
+  width: 100%; height: 100%; border: 0; border-radius: 0;
+}
+.board:fullscreen .bar-show { display: none; }
+.board:-webkit-full-screen .bar-show { display: none; }
+.board > .fs-notice { position: absolute; z-index: 5; }
+.board > #offline.fs-notice {
+  top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 24px); border: 1px solid var(--danger-line); border-radius: 10px;
+}
+.board > .fs-notices {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  width: min(420px, calc(100% - 170px));
+  display: grid; gap: 8px; pointer-events: none;
+}
+.board > .fs-notices .turn-flash { margin: 0; }
+.board > .fs-notices .asks { padding: 0; pointer-events: auto; }
+.board > #handoutBtn.fs-notice {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px)); background: rgba(16, 19, 22, .92);
+}
+.board > .voice {
+  position: absolute; z-index: 5;
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  background: rgba(16, 19, 22, .92); border: 1px solid var(--edge); border-radius: 999px; padding: 4px;
+}
+@media (orientation: portrait) {
+  .board > .fs-notices { width: calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  .board:has(> #offline.fs-notice:not(.hidden)) > .fs-notices {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+  .board > #handoutBtn.fs-notice { top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+  .board > .voice { top: auto; bottom: calc(106px + env(safe-area-inset-bottom, 0px)); }
+}
 .bar-fold { flex: 0 0 auto; }
 
 /* ---------- La biblioteca del DM ----------
@@ -4079,6 +4124,26 @@ body.vfx-low::after, body.vfx-out::after {
   animation: vfx-low 2.4s ease-in-out infinite;
 }
 body.vfx-out::after {
+  box-shadow: inset 0 0 120px 30px rgba(0, 0, 0, .75);
+  background: radial-gradient(circle at 50% 45%, transparent 55%, rgba(60, 10, 12, .35));
+  animation: none;
+}
+body.vfx-low .board:fullscreen::after, body.vfx-out .board:fullscreen::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  box-shadow: inset 0 0 80px 10px rgba(190, 30, 30, .45);
+  animation: vfx-low 2.4s ease-in-out infinite;
+}
+body.vfx-low .board:-webkit-full-screen::after, body.vfx-out .board:-webkit-full-screen::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  box-shadow: inset 0 0 80px 10px rgba(190, 30, 30, .45);
+  animation: vfx-low 2.4s ease-in-out infinite;
+}
+body.vfx-out .board:fullscreen::after {
+  box-shadow: inset 0 0 120px 30px rgba(0, 0, 0, .75);
+  background: radial-gradient(circle at 50% 45%, transparent 55%, rgba(60, 10, 12, .35));
+  animation: none;
+}
+body.vfx-out .board:-webkit-full-screen::after {
   box-shadow: inset 0 0 120px 30px rgba(0, 0, 0, .75);
   background: radial-gradient(circle at 50% 45%, transparent 55%, rgba(60, 10, 12, .35));
   animation: none;

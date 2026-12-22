@@ -15,6 +15,7 @@
 import { store, onState } from "./net.js";
 import { shapeOf, simulate, labelsFor, expand, norm, dot, sub, cross } from "./dice3d-core.js";
 import { burstFrom, edgeFlash } from "./efectos.js";
+import { overlayHost } from "./util.js";
 
 let THREE = null;
 const loadThree = async () => THREE || (THREE = await import("../vendor/three/three.module.min.js"));
@@ -114,7 +115,7 @@ async function stage() {
   const label = document.createElement("div");
   label.className = "dice3d-result";
   label.setAttribute("role", "status");
-  document.body.append(canvas, label);
+  overlayHost().append(canvas, label);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -185,6 +186,8 @@ async function next() {
 async function play(entry) {
   const st = await stage();
   const { renderer, sc, camera, canvas, label } = st;
+  const parent = overlayHost();
+  if (canvas.parentNode !== parent) parent.append(canvas, label);
   const dice = expand(entry.dice);
   const b = st.bounds();
   const sim = simulate(dice, b);

@@ -4,7 +4,7 @@
 import { exportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, clamp, hpExtra } from "./util.js";
+import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, clamp, hpExtra, rescueOverlays } from "./util.js";
 import { ABILITIES, SKILLS, CONDITIONS, conditionName, modOf, acOf, acParts, initBonus } from "./schema.js";
 import { store, onState, onStatus, onPresence, op, patchChar, leave } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable } from "./dice-panel.js";
@@ -12,6 +12,7 @@ import { openAttacks, areaAttacks, slotsLeft, shapeLabel } from "./attacks.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
 import { openBuilder } from "./creador.js";
 import { MapView } from "./map.js";
+import { fullscreenButton } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
 import { sheetTabsHTML, handleSheetAct } from "./sheet.js";
 import { ambientToggle } from "./ambient.js";
@@ -63,20 +64,22 @@ export function mountPlayer(root) {
   ensureStyles();
   root.innerHTML = `
     <div class="shell">
-      <div class="banner hidden" id="offline">Se ha perdido la conexión. Reintentando…</div>
+      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión. Reintentando…</div>
       <header class="topbar player-top">
         <div class="brand"><h1>Mesa</h1></div>
         <span class="spacer"></span>
         <div class="who"><span class="dot" id="dot"></span><span class="pill" id="whoami"></span></div>
-        <button class="btn sm handout-btn hidden" id="handoutBtn" title="Volver a ver la imagen que enseña el DM">${withIcon("image", "Imagen del DM", 15)}</button>
+        <button class="btn sm handout-btn hidden fs-notice" id="handoutBtn" title="Volver a ver la imagen que enseña el DM">${withIcon("image", "Imagen del DM", 15)}</button>
         <span id="voiceSlot"></span>
         <span id="ambientSlot"></span>
         <span id="plang"></span>
         <span id="tourSlot"></span>
         <button class="icon-btn" id="leaveBtn" title="Salir de la partida" aria-label="Salir de la partida">${icon("exit")}</button>
       </header>
-      <div class="turn-flash hidden" id="turnFlash"></div>
-      <div class="asks" id="asks"></div>
+      <div class="fs-notices fs-notice">
+        <div class="turn-flash hidden" id="turnFlash"></div>
+        <div class="asks" id="asks"></div>
+      </div>
       <div class="player-shell" id="pane"></div>
       <nav class="tabbar" role="tablist">
         <button role="tab" data-ptab="ficha" aria-selected="true"><b>${icon("shield", 20)}</b>Mi ficha</button>
@@ -100,8 +103,10 @@ export function mountPlayer(root) {
   setTimeout(() => inviteTour("player", help), 1500);
   $("#ambientSlot", root).replaceWith(ambientToggle("player"));
   onStatus(ok => {
-    $("#offline", root).classList.toggle("hidden", ok);
-    $("#dot", root).classList.toggle("off", !ok);
+    const off = $("#offline", root) || $("#offline");
+    if (off) off.classList.toggle("hidden", ok);
+    const dot = $("#dot", root);
+    if (dot) dot.classList.toggle("off", !ok);
   });
   onState(render);
   onPresence(() => { if (doc() && !me()) render(); });
@@ -120,7 +125,7 @@ function render() {
   const nowChar = store.session.charId && doc().chars.find(c => c.id === store.session.charId);
   if (hadChar && !nowChar) toast(`Ya no llevas a ${hadChar}. Elige personaje para seguir.`, "bad");
   hadChar = nowChar ? nowChar.name : null;
-  $("#whoami").textContent = store.session.name;
+  const who = $("#whoami"); if (who) who.textContent = store.session.name;
   const pane = $("#pane");
   const mine = me();
   noticeHurt(mine);
@@ -133,6 +138,7 @@ function render() {
   if (switched) {                 // cada pestaña construye lo suyo desde cero
     lastTab = tab;
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
+    rescueOverlays(pane);
     pane.innerHTML = "";
     delete pane.dataset.map;
     delete pane.dataset.dice;
@@ -151,6 +157,7 @@ function render() {
 /* Cuando llega tu turno se nota: aviso arriba y un toque en el móvil. */
 function noticeTurn(mine) {
   const flash = $("#turnFlash");
+  if (!flash) return;
   const combat = doc().session.combat;
   const nowId = combat.on && combat.order.length ? combat.order[combat.index] : null;
   const now = nowId ? doc().chars.find(c => c.id === nowId) : null;
@@ -232,6 +239,7 @@ function openHandout() {
 /* Tiradas que el DM ha pedido */
 function renderAsks(mine) {
   const host = $("#asks");
+  if (!host) return;
   const list = (doc().session.requests || []).filter(r => mine && r.ids.includes(mine.id));
   host.innerHTML = list.map(r => `<button class="ask" data-ask="${r.id}" data-formula="${esc(r.formula)}" data-label="${esc(r.label)}" data-dc="${r.dc}">
       El DM te pide: <b>${esc(r.label)}</b>${r.dc ? ` · CD ${r.dc}` : ""} <span>tirar</span></button>`).join("");
@@ -245,6 +253,10 @@ function renderPicker(pane) {
   delete pane.dataset.map;
   const pcs = doc().chars.filter(c => c.kind === "pc");
   const heldBy = id => (store.presence.find(p => p.charId === id && p.role === "player" && p.id !== store.session.id) || {}).name;
+  delete pane.dataset.map;
+  delete pane.dataset.dice;
+  mapView = null;
+  rescueOverlays(pane);
   pane.innerHTML = `
     <div class="empty picker">
       <span class="empty-ico">${icon("users", 30)}</span>
@@ -282,6 +294,7 @@ function renderSheet(pane, c, opts = {}) {
   const rollRow = (name, mod, prof, extra = "", kind = "check") => `<button class="roll-row" data-act="rollMod" data-mod="${mod}" data-kind="${kind}" data-label="${esc(name)}">
       <i class="prof ${prof ? "on" : ""}"></i>${extra}<span class="roll-name">${esc(name)}</span><b class="roll-mod tnum">${sign(mod)}</b></button>`;
 
+  rescueOverlays(pane);
   pane.innerHTML = `
     <div class="sheet-head ${st ? "st-surface" : ""}" style="--tone:${esc(c.color)}">
       ${fxHTML(st)}
@@ -424,6 +437,7 @@ function renderParty(pane) {
   const combat = doc().session.combat;
   const order = combat.on ? combat.order.map(id => doc().chars.find(c => c.id === id)).filter(Boolean) : [];
 
+  rescueOverlays(pane);
   pane.innerHTML = `
     <div class="party-strip">
       ${mates.map(c => {
@@ -502,6 +516,7 @@ function pickArea(pane) {
 function renderMap(pane, mine) {
   const map = doc().maps[0];
   if (!map) {
+    rescueOverlays(pane);
     pane.innerHTML = '<div class="empty"><h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>';
     if (mapView) mapView.destroy();
     delete pane.dataset.map;
@@ -509,6 +524,7 @@ function renderMap(pane, mine) {
     return;
   }
   if (!pane.dataset.map || !mapView) {
+    rescueOverlays(pane);
     pane.innerHTML = `
       <div class="map-bar sm">
         <div class="tool-set" id="ptools">
@@ -555,6 +571,9 @@ function renderMap(pane, mine) {
       }
     });
     mapView.drawColor = mine.color;
+    const board = $(".board", pane);
+    const fullBtn = fullscreenButton(board, { onChange: () => mapView.draw() });
+    if (fullBtn) board.appendChild(fullBtn);
     on(pane, "click", "[data-ptool]", (e, b) => {
       mapView.tool = b.dataset.ptool === "ping" ? "token" : b.dataset.ptool;
       mapView.pinging = b.dataset.ptool === "ping";
@@ -611,6 +630,7 @@ function renderMap(pane, mine) {
 
 function renderDice(pane) {
   if (!pane.dataset.dice) {
+    rescueOverlays(pane);
     pane.innerHTML = "";
     const panel = dicePanel({ isDM: false });
     panel.classList.add("open");
