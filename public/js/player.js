@@ -201,11 +201,12 @@ function render() {
   }
 
   pane.classList.toggle("pane-map", tab === "mapa" && !!mine);
+  pane.classList.toggle("pane-dice", tab === "dados" && !!mine);
   if (!mine) return renderPicker(pane);
   if (tab === "ficha") renderSheet(pane, mine);
   else if (tab === "party") renderParty(pane);
   else if (tab === "mapa") { renderMap(pane, mine); fitMapPane(); }
-  else renderDice(pane);
+  else { renderDice(pane); fitMapPane(); }
   tweenBars(pane, "player:" + tab + ":", switched);
 }
 
@@ -706,9 +707,12 @@ function renderMap(pane, mine) {
    no pasaba de 760 px de ancho (en un portátil o un iPad, una columna). */
 function fitMapPane() {
   const pane = document.getElementById("pane");
-  if (!pane || !pane.classList.contains("pane-map")) { if (pane) pane.style.height = ""; return; }
-  if (window.scrollY) window.scrollTo(0, 0);
-  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  /* La de los dados mide lo mismo, pero sin contar el teclado: al escribir en
+     la charla es el navegador quien sube el campo */
+  const dice = pane && pane.classList.contains("pane-dice");
+  if (!pane || !(dice || pane.classList.contains("pane-map"))) { if (pane) pane.style.height = ""; return; }
+  if (window.scrollY && !dice) window.scrollTo(0, 0);
+  const vh = window.visualViewport && !dice ? window.visualViewport.height : window.innerHeight;
   const bar = document.querySelector(".tabbar");
   const top = pane.getBoundingClientRect().top + window.scrollY;
   const below = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().height : 0;
@@ -722,7 +726,7 @@ function renderDice(pane) {
     const panel = dicePanel({ isDM: false });
     panel.classList.add("open");
     panel.style.position = "static";
-    panel.style.height = "min(calc(100vh - 190px), calc(100dvh - 190px))";
+    panel.style.height = "100%";
     panel.style.transform = "none";
     panel.style.border = "1px solid var(--edge)";
     panel.style.borderRadius = "14px";

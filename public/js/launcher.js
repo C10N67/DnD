@@ -19,6 +19,8 @@ import { tourButton } from "./tour.js";
 import { styleOf, fxHTML, sigilHTML, ensureStyles, styleLabel } from "./estilos.js";
 import { createScenes } from "./escenas.js";
 
+const ROLES = [["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", "tv", "Pantalla"]];
+
 const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["dragon", "Ojo del dragón", "lava"], ["bosque", "Bosque lunar", "bosque-oscuro"],
   ["tormenta", "Faro en la tormenta", "tormenta"], ["cripta", "Cripta", "cripta"], ["portal", "Portal", "magia"]];
 const EMBLEMS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
@@ -77,7 +79,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
         <span class="lz-dot" title="Conectado"></span>
       </div>
       <div class="lz-roles" role="radiogroup" aria-label="Cómo entras">
-        ${[["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", "tv", "Pantalla"]].map(([r, i, n]) => `<button role="radio" data-role="${r}" title="${n}">${icon(i, 19)}<span>${n}</span></button>`).join("")}
+        ${ROLES.map(([r, i, n]) => `<button role="radio" data-role="${r}" title="${n}">${icon(i, 19)}<span>${n}</span></button>`).join("")}
         <i class="lz-ink"></i>
       </div>
       <div class="lz-panel-head"></div>
@@ -253,7 +255,10 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       ${p.hint || me ? `<p class="lz-hint">${me ? `<span class="lz-as">${faceHTML(me, "xs")}<b data-keep>${esc(me.name)}</b></span>` : ""}${p.hint ? `<span>${p.hint}</span>` : ""}</p>` : ""}</div>`;
   }
   /* En el móvil, el botón vive abajo, siempre a mano */
-  function paintDock() { put(ui.dock, S.ready && camp() && S.tab === "resumen" ? playHTML(plan()) : ""); }
+  function paintDock() {
+    put(ui.dock, S.ready && camp() && S.tab === "resumen" ? `<div class="lz-as-who" role="radiogroup" aria-label="Cómo entras">
+      ${ROLES.map(([r, i, n]) => `<button role="radio" data-role="${r}" aria-checked="${r === S.role}">${icon(i, 16)}<span>${n}</span></button>`).join("")}</div>${playHTML(plan())}` : "");
+  }
 
   const faceHTML = (x, size = "") => x.avatarId
     ? `<img class="lz-av ${size}" style="--tone:${esc(x.color)}" src="${imgURL(x.avatarId)}" alt="">`

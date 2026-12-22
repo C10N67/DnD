@@ -44,6 +44,9 @@ const memo = (k, v) => { try { if (v === undefined) return localStorage.getItem(
 const userBooks = () => (store.doc && store.doc.library) || [];
 const isBuiltin = id => BUILTIN.some(b => b.id === id);
 
+let tuck = () => {};
+export const tuckShelf = onMap => tuck(onMap);
+
 export function mountLibrary() {
   const shelf = el(`<aside class="shelf" aria-label="Biblioteca">
     <button type="button" class="shelf-toggle" title="Biblioteca" aria-label="Biblioteca">${icon("book", 18)}<span>Biblioteca</span></button>
@@ -60,11 +63,15 @@ export function mountLibrary() {
   document.body.appendChild(shelf);
   /* El hueco que ocupa la estantería abajo a la izquierda: la barra del mapa
      deja ese sitio libre para que no le tape nada */
-  const setOpen = on => {
-    shelf.dataset.open = on ? "1" : "0"; memo(SHELF_KEY, on ? "1" : "0");
+  const setOpen = (on, keep = true) => {
+    shelf.dataset.open = on ? "1" : "0"; if (keep) memo(SHELF_KEY, on ? "1" : "0");
     document.documentElement.style.setProperty("--shelf-space", on ? "186px" : "66px");
   };
-  setOpen(memo(SHELF_KEY) !== "0" && innerWidth > 700);
+  const home = () => memo(SHELF_KEY) !== "0" && innerWidth > 700 && innerHeight > 560;
+  setOpen(home());
+  /* En el mapa las herramientas van justo debajo: si no sobra pantalla, la
+     estantería se recoge al entrar y vuelve como estaba al salir */
+  tuck = onMap => setOpen(home() && !(onMap && (innerWidth < 1600 || innerHeight < 950)), false);
   shelf.querySelector(".shelf-toggle").addEventListener("click", () => setOpen(shelf.dataset.open !== "1"));
   shelf.addEventListener("click", e => {
     const b = e.target.closest("[data-shelf], [data-book]");

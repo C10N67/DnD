@@ -26,7 +26,7 @@ import { sheetTabsHTML, attackTableHTML, spellTableHTML, handleSheetAct } from "
 import { listEditor, linesToEntries, entriesToLines } from "./list-editor.js";
 import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
-import { mountLibrary } from "./library.js";
+import { mountLibrary, tuckShelf } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
 import { watchCombat, watchKnockouts, watchLevels } from "./efectos.js";
 import { FOE_VIEWS, groupFoes } from "./foes-order.js";
@@ -200,6 +200,7 @@ export function mountDM(root) {
   on(root, "click", "[data-tab]", (e, b) => {
     tab = b.dataset.tab;
     root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+    tuckShelf(tab === "mapa");
     render();
   });
   $("#addBtn", root).addEventListener("click", newCharacter);
@@ -391,6 +392,7 @@ function renderRail() {
   const used = (now && now.used) || {};
   const left = now ? Math.max(0, (now.speed || 30) - (used.move || 0)) : 0;
 
+  const slid = (rail.querySelector(".rail-sub") || {}).scrollLeft || 0;   // en el móvil se desliza
   rail.innerHTML = `${sample ? `<span class="ex-ribbon">${icon("help", 12)}<span>Combate de ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
     <div class="rail-main">
       <div class="round"><b class="tnum">${c.round}</b><span>ronda</span></div>
@@ -426,6 +428,9 @@ function renderRail() {
       <button class="chip" data-act="rollInit">${icon("dice", 14)}<span>Tirar iniciativa</span></button>
       <button class="chip" data-act="addToOrder">${icon("plus", 14)}<span>Añadir al combate</span></button>
     </div>`;
+
+  const strip = rail.querySelector(".rail-sub");
+  strip.scrollLeft = slid;
 
   /* Reordenar la iniciativa arrastrando */
   let from = null;
@@ -2112,7 +2117,12 @@ function secOpen(id, def, set) {
     return v === null ? def : v === "1";
   } catch { return def; }
 }
-function barHidden() { try { return localStorage.getItem(BAR_KEY) === "1"; } catch { return false; } }
+/* Sin haberlo tocado, en un móvil las herramientas empiezan recogidas */
+function barHidden() {
+  let v = null;
+  try { v = localStorage.getItem(BAR_KEY); } catch {}
+  return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
+}
 function setBarHidden(on) {
   try { localStorage.setItem(BAR_KEY, on ? "1" : "0"); } catch {}
   const wrap = document.querySelector("#mapPane .map-wrap");

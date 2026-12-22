@@ -255,7 +255,7 @@ main { padding: 18px max(14px, 2.2vw) 60px; min-width: 0; }
 
 /* ---------- Panel lateral: dados y registro ---------- */
 .dock {
-  position: sticky; top: 57px; height: calc(100vh - 57px);
+  position: sticky; top: 57px; height: calc(100vh - 57px); height: calc(100dvh - 57px);
   display: flex; flex-direction: column;
   border-left: 1px solid var(--edge); background: var(--well);
 }
@@ -318,7 +318,7 @@ main { padding: 18px max(14px, 2.2vw) 60px; min-width: 0; }
 .beast .go input[data-qty] { flex: 0 0 64px; width: 64px; min-width: 0; }
 
 /* ---------- Mapa ---------- */
-.map-wrap { display: grid; grid-template-rows: auto 1fr; gap: 10px; height: calc(100vh - 110px); }
+.map-wrap { display: grid; grid-template-rows: auto 1fr; gap: 10px; height: calc(100vh - 110px); height: calc(100dvh - 110px); }
 .map-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .tool-set { display: flex; flex-wrap: wrap; max-width: 100%; gap: 3px; background: var(--stone); border: 1px solid var(--edge); border-radius: 10px; padding: 3px; }
 .tool-set button { padding: 6px 11px; border-radius: 8px; font-size: 13px; color: var(--dim); font-weight: 600; }
@@ -4414,7 +4414,7 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 /* ---------- A quién apuntas, en el mapa del jugador ---------- */
 .aim-bar {
   position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
-  top: calc(10px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 20px);
+  top: calc(10px + env(safe-area-inset-top, 0px)); width: max-content; max-width: calc(100% - 20px);
   display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
   background: rgba(10, 11, 14, .88); border: 1px solid rgba(255, 255, 255, .1); color: var(--vellum); font-size: 13px;
   pointer-events: none;
@@ -4446,3 +4446,30 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 
 /* El efecto de un ataque en la hoja */
 .hj-wmore .check { flex-basis: auto; }
+
+/* Dados y charla del jugador: llega justo hasta las pestañas, y en pantallas
+   muy bajas se desplaza entero */
+.player-shell.pane-dice { padding: 10px 14px; }
+.pane-dice .dock { overflow-y: auto; }
+.pane-dice .log-wrap { min-height: 72px; }
+@media (max-height: 820px) { .pane-dice .hint-keys { display: none; } }
+/* Lo del turno, en una fila que se desliza: en un móvil se comía media mesa */
+@media (max-width: 700px), (max-height: 560px) {
+  .rail-sub { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .rail-sub::-webkit-scrollbar { display: none; }
+  .rail-sub .turn-tools { flex-wrap: nowrap; flex: none; }
+  .rail-sub > * { flex: none; }
+  .rail-who { width: auto; }
+  /* La cabecera sube con la página y solo se queda el turno: el alto es del mapa */
+  .topbar { position: static; }
+  .rail { top: 0; }
+  .map-wrap { height: calc(100vh - 270px); height: calc(100dvh - 270px); min-height: 340px; }
+}
+@media (max-height: 560px) {
+  .topbar .campaign { display: none; }
+  .shell > .topbar:not(.player-top) { display: flex; flex-wrap: nowrap; min-height: 0; padding-block: 6px; }
+  .rail { position: static; }
+  .map-wrap { height: calc(100vh - 64px); height: calc(100dvh - 64px); min-height: 250px; }
+}
+/* El degradado fijo del fondo obliga a repintar la página entera al rodar */
+@media (pointer: coarse) { body { background-attachment: scroll; } }
