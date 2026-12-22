@@ -311,3 +311,12 @@ test("el jugador marca a su objetivo en su turno, y se suelta al pasarlo", async
   await aim("pc", []);
   assert.ok(eng.doc.session.aims.some(a => a.from === "orco" && a.src === "pick"));
 });
+
+test("en la hoja, cada campo de un ataque tiene un nombre propio", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/js/hoja.js", import.meta.url), "utf8");
+  const row = src.slice(src.indexOf("const weaponRow"), src.indexOf("export function parseHit"));
+  const names = [...row.matchAll(/<(?:input|select|textarea) data-w="(\w+)"/g)].map(m => m[1]);
+  assert.ok(names.includes("fxhit") && names.includes("hit"));
+  assert.deepEqual(names, [...new Set(names)]);
+});

@@ -321,6 +321,17 @@ eso y no solo adaptada:
 - Los botones tienen tamaño de dedo, los campos usan cuerpo 16 para que iOS no
   haga zoom solo al escribir, y se respeta la franja inferior del iPhone.
 - La barra de herramientas del mapa rueda de lado en vez de comerse el tablero.
+- En el launcher, elegir DM, Jugador o Pantalla está junto al botón de entrar.
+- El DM también cabe: en un teléfono las herramientas del mapa empiezan
+  recogidas (botón **Herramientas**) y lo del turno va en una fila que se
+  desliza. En una tableta apaisada empieza plegado el panel de dados y la
+  biblioteca se recoge al entrar en el mapa. Cada aparato recuerda cómo lo dejas.
+
+**Fluidez.** El mapa se pinta como mucho una vez por fotograma, reutiliza lo que
+no cambia (fondo, muros, terreno) mientras lo arrastras o lo amplías y, si el
+aparato va justo, baja un poco la nitidez durante el gesto y la recupera al
+soltar. La lluvia, las llamas y las auras también se aligeran en tabletas y
+teléfonos.
 
 ## Tutorial guiado
 
@@ -667,6 +678,35 @@ para el pícaro (los dados de su nivel), **Castigo divino** para el paladín
 muertos vivientes e infernales) y una casilla de **daño extra** para lo demás.
 Sin objetivo, se tira el golpe y el daño igual.
 
+**El alcance cuenta.** Con los dos en el mismo mapa, la ventana dice a cuántos
+pies está el objetivo y apaga lo que no llega: «No llega: alcanza 5 pies». Si
+se pulsa, avisa («Espada corta no llega a Goblin 1: está a 55 pies y alcanza
+5») y no se tira nada ni se gasta ningún espacio. Los conjuros hacen lo mismo
+con cada objetivo de la lista. A distancia larga (el segundo número de «80/320
+pies») el ataque sale con desventaja. Lo comprueba también el servidor. El DM
+tiene la casilla **Saltarse el alcance** para los casos raros; sin mapa, o con
+alguien fuera de él, no se mide nada.
+
+**Los efectos se ponen y se quitan solos.** Si un ataque o un conjuro deja un
+estado (en llamas, envenenado, encantado, apresado…), Mesa se lo pone al
+objetivo cuando impacta o cuando falla su salvación, y lo retira cuando toca:
+
+- al pasar los **turnos** que dura, contados en los turnos del objetivo o en
+  los de quien lo puso, según diga el texto;
+- al superar la **salvación** que se repite al acabar cada turno;
+- al **recibir daño**, en los que se rompen con un golpe: encantado, dormido y
+  parecidos. Los que solo rompe quien los puso aguantan los golpes de otros;
+- cuando quien lo lanzó **pierde la concentración**, y un agarre, cuando quien
+  agarra queda incapacitado;
+- al **terminar el combate**, los de diez turnos o menos que puso un ataque.
+  Los que haya puesto el DM a mano se quedan.
+
+También respeta las inmunidades, el tamaño máximo («si es Grande o menor») y la
+carrerilla que pida el texto. La etiqueta del estado lleva los turnos que le
+quedan y, al pasar el ratón o pulsarla, de dónde viene y qué lo quita. En la
+hoja, el lápiz de más opciones de cada ataque deja elegir el estado, los
+turnos, la salvación y si se va al recibir daño.
+
 **La tirada la hace el servidor, no tu navegador.** Es lo que permite que un
 jugador ataque a un monstruo sin saber su CA y sin poder decidir por su cuenta
 que ha impactado. Los ataques con salvación ("CD 13 de Destreza") también se
@@ -720,6 +760,19 @@ muerto viviente (hueso) de un infernal (carmesí) o un cieno (verde ácido), y
 la silueta dice cuál es. Dragones y elementales llevan el color de su
 elemento. Al ser siluetas se leen igual a 30 píxeles en el móvil que en la
 tele, que es donde un retrato pintado se convierte en una mancha.
+
+### Ordenar a los enemigos
+
+En **La mesa**, sobre los enemigos hay tres formas de verlos, siempre por orden
+alfabético dentro de cada grupo (Orco 2 va antes que Orco 10):
+
+- **Vivos y derribados**: primero los que siguen en pie.
+- **Combate**: en combate, vistos pero fuera del combate, los que la party aún
+  no ha visto y los derribados.
+- **A a Z**: todos seguidos.
+
+Cada grupo dice cuántos tiene y se pliega con un toque. El aparato recuerda la
+vista y lo que dejas plegado.
 
 ### Fotos de las criaturas
 
@@ -883,6 +936,13 @@ pasa al siguiente al avanzar la iniciativa. **El DM lo ve siempre**; para la
 party y la tele está encendido de serie y se apaga en **Ajustes del mapa →
 Enseñar a la party a quién se apunta**. Lo que se tira en secreto, y las
 criaturas que la party no ve, no se enseñan.
+
+**Los jugadores apuntan en su turno.** Cuando le toca, el jugador pulsa en su
+mapa a la criatura que quiere atacar: sale la flecha para todos y, arriba, a
+quién apunta, a cuántos pies está y un botón **Atacar** que abre sus ataques ya
+dirigidos a ella. Pulsándola otra vez, o con la cruz, la suelta; al acabar el
+turno se suelta sola. Solo puede apuntar a lo que ve. Fuera de combate se puede
+apuntar en cualquier momento.
 
 ### La propuesta de muros aprende de tus planos
 
@@ -1666,6 +1726,7 @@ public/
     schema.js          forma de los datos y migración (lo usan servidor y navegador)
     los.js             muros, luz, visión, distancias y plantillas (compartido)
     attacks.js         leer y lanzar ataques
+    foes-order.js      ordenar y agrupar a los enemigos
     hoja.js            la ficha con el formato de la hoja de personaje de 2024
     dice3d.js          dados en 3D: la escena, las caras y quién los ve
     dice3d-core.js     dados en 3D: forma de cada dado, física y numeración
@@ -1694,6 +1755,7 @@ public/
     voice.js           voz entre aparatos (WebRTC)
     portals.js         cruzar un acceso con varios a la vez
     attacks-core.js    el trozo de los ataques que también usa el servidor
+    ataques-core.js    alcance y efectos: leerlos, cuánto duran y qué los quita
     map.js             el tablero en canvas
     auras.js           la animación de cada estado alrededor de su ficha (fuego, calaveras, corazones…)
     dm.js              vista del DM

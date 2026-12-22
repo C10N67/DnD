@@ -4445,7 +4445,9 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 @media (pointer: coarse) { .foe-view, .foe-head { min-height: 44px; } }
 
 /* El efecto de un ataque en la hoja */
-.hj-wmore .check { flex-basis: auto; }
+.hj-wmore label.check { display: flex; align-items: center; gap: 7px; align-self: end; min-height: 32px; }
+.hj-wmore label.check input { width: 18px; flex: none; }
+.hj-wmore label.check span { white-space: nowrap; }
 
 /* Dados y charla del jugador: llega justo hasta las pestañas, y en pantallas
    muy bajas se desplaza entero */

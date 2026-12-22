@@ -2,6 +2,25 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.32.0",
+      "fecha": "2026-12-22",
+      "titulo": { "es": "Alcance y buena puntería", "en": "Range and good aim" },
+      "resumen": {
+        "es": "Los ataques respetan su alcance, sus efectos duran lo que deben, los jugadores apuntan en su turno y el mapa va fluido en tabletas y teléfonos.",
+        "en": "Attacks respect their range, their effects last as long as they should, players aim on their turn and the map runs smoothly on tablets and phones."
+      },
+      "cambios": [
+        { "tipo": "nuevo", "es": "Si un ataque o un conjuro no llega al objetivo, Mesa avisa y no lo lanza. A distancia larga sale con desventaja, y el DM puede saltarse el alcance.", "en": "If an attack or spell can't reach its target, Mesa says so and doesn't launch it. Long range means disadvantage, and the DM can ignore range." },
+        { "tipo": "nuevo", "es": "Los efectos de los ataques se ponen solos y se quitan solos: al pasar sus turnos, al superar la salvación, al recibir daño los que se rompen con un golpe o al perderse la concentración.", "en": "Attack effects are applied and removed by themselves: when their turns run out, on a successful save, on damage for those a hit breaks, or when concentration is lost." },
+        { "tipo": "nuevo", "es": "En su turno, el jugador toca a un enemigo en el mapa para apuntarle y ataca desde ahí.", "en": "On their turn, players tap an enemy on the map to target it and attack from there." },
+        { "tipo": "nuevo", "es": "Los enemigos se ordenan por vivos y derribados, por combate o de la A a la Z, en grupos que se pliegan.", "en": "Enemies can be sorted by alive and down, by combat or A to Z, in groups that fold." },
+        { "tipo": "mejora", "es": "El mapa se mueve y se amplía mucho más fluido en iPad, tabletas y teléfonos, también con lluvia, fuego o niebla.", "en": "The map pans and zooms far more smoothly on iPads, tablets and phones, also with rain, fire or fog." },
+        { "tipo": "mejora", "es": "Pantallas repasadas de 320 a 3440 píxeles: más sitio para el mapa del DM en tabletas y teléfonos, y nada que tape las herramientas.", "en": "Screens reviewed from 320 to 3440 pixels: more room for the DM's map on tablets and phones, and nothing covering the tools." },
+        { "tipo": "arreglo", "es": "Volver atrás un turno ya no gasta rondas de los estados.", "en": "Going back a turn no longer uses up rounds of conditions." }
+      ],
+      "datos": { "estado": "igual", "es": "Campañas, fichas, mapas e imágenes se conservan tal cual. Los ataques que ya tenías apuntados siguen igual; para que dejen un estado, elígelo en sus opciones.", "en": "Campaigns, sheets, maps and images are kept as they are. Attacks you already had stay the same; to make one leave a condition, choose it in its options." }
+    },
+    {
       "version": "2.31.0",
       "fecha": "2026-12-22",
       "titulo": { "es": "El launcher", "en": "The launcher" },

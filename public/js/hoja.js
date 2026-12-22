@@ -240,7 +240,7 @@ const weaponRow = (a = {}) => {
       <label title="Turnos del objetivo que dura. En blanco, hasta que se lo quiten"><small>Turnos</small><input data-w="turns" type="number" min="0" max="999" value="${fx.n || ""}" placeholder="∞"></label>
       <label title="Si la supera, no le hace efecto"><small>Si falla la salvación</small><input data-w="fxsave" value="${v(fx.save ? `CD ${fx.save.split(" ")[1]} ${SAVE_ABBR[fx.save.split(" ")[0]] || "CON"}` : "")}" placeholder="CD 13 CON"></label>
       <label class="check"><input data-w="again" type="checkbox" ${fx.again ? "checked" : ""}> <span>Repite la salvación al acabar su turno</span></label>
-      <label class="check"><input data-w="hit" type="checkbox" ${fx.hit ? "checked" : ""}> <span>Se va si recibe daño</span></label>
+      <label class="check"><input data-w="fxhit" type="checkbox" ${fx.hit ? "checked" : ""}> <span>Se va si recibe daño</span></label>
       <label><small>Espacio</small><select data-w="level"><option value="0">Sin espacio</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${+a.level === n ? "selected" : ""}>Nivel ${n}</option>`).join("")}</select></label>
       <label><small>Área</small><select data-w="shape">${SHAPE_NAMES.map(([k, l]) => `<option value="${k}" ${a.shape === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label><small>Tamaño (pies)</small><input data-w="size" type="number" step="5" min="0" value="${a.size ?? 20}"></label>
@@ -273,7 +273,7 @@ function readFx(row) {
   const was = old[0] && old[0].id === id ? old[0] : {};
   const n = Math.max(0, Math.trunc(+q("turns").value || 0));
   const first = { ...was, id, n, save: q("fxsave").value.trim() ? parseHit(q("fxsave").value).save : "", again: q("again").checked,
-    hit: q("hit").checked ? was.hit || "any" : "" };
+    hit: q("fxhit").checked ? was.hit || "any" : "" };
   return [first, ...(was.id ? old.slice(1) : [])];
 }
 
@@ -415,6 +415,8 @@ export function mountSheet(host, c) {
     });
   });
   on(host, "click", "[data-del]", (e, b) => b.closest(".hj-tr, .hj-feat").remove());
+  /* Encantado se rompe con un golpe casi siempre: sale marcado, y se puede quitar */
+  on(host, "change", '[data-w="cond"]', (e, b) => { b.closest(".hj-wrow").querySelector('[data-w="fxhit"]').checked = b.value === "encantado"; });
   on(host, "click", "[data-more]", (e, b) => { const m = b.closest(".hj-wrow").querySelector(".hj-wmore"); m.hidden = !m.hidden; });
   on(host, "click", "[data-sp-del]", (e, b) => { const i = book.findIndex(x => x.id === b.dataset.spDel); if (i >= 0) book.splice(i, 1); paintSpells(); });
   on(host, "click", "[data-sp-edit]", (e, b) => {

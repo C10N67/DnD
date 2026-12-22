@@ -126,7 +126,8 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 
 **Personajes y combate**
 - Ficha de 2024 completa y creador de personajes paso a paso.
-- Combate con iniciativa, ataques que se leen solos, estados animados en el mapa (en llamas, envenenado, encantado…) y concentración.
+- Combate con iniciativa, ataques que se leen solos y respetan su alcance, estados animados en el mapa (en llamas, envenenado, encantado…) que se quitan solos cuando toca, y concentración.
+- Los jugadores apuntan a su objetivo en su turno tocándolo en el mapa.
 - Los golpes y conjuros se ven en el tablero: cada tipo de daño tiene su efecto, y los críticos y los fallos, el suyo.
 - Bestiario con 396 criaturas del SRD, fotos propias y homebrew.
 - Conjuros (391), plantillas de área, dados 3D, charla y susurros.
