@@ -2,6 +2,28 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.34.0",
+      "fecha": "2026-12-22",
+      "titulo": { "es": "Siempre en el mismo sitio", "en": "Always in the same place" },
+      "resumen": {
+        "es": "Con un dominio propio, tu mesa tiene siempre la misma dirección de internet y se abre en segundos.",
+        "en": "With your own domain, your table always has the same internet address and opens in seconds."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "Dirección fija con tu dominio en Cloudflare. El DM la configura una vez en «Cómo entrar» y se abre sola al arrancar Mesa. Los pasos están en el manual.",
+          "en": "Fixed address with your domain on Cloudflare. The DM sets it up once in “How to join” and it opens by itself when Mesa starts. The steps are in the manual." },
+        { "tipo": "mejora",
+          "es": "Con la dirección fija, tus jugadores pueden instalar Mesa en el móvil una vez y usarla en todas las sesiones.",
+          "en": "With the fixed address, your players can install Mesa on their phone once and use it for every session." }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual. Si no usas dominio propio, no cambia nada.",
+        "en": "Campaigns, sheets, maps and images are kept exactly as they are. If you don't use your own domain, nothing changes."
+      }
+    },
+    {
       "version": "2.33.0",
       "fecha": "2026-12-22",
       "titulo": { "es": "Mesa, el programa", "en": "Mesa, the program" },

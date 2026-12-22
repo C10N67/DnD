@@ -91,6 +91,18 @@ try {
   assert.notEqual(await Promise.race([otra.fin, wait(20000).then(() => "sigue")]), "sigue");
   bien("abrirla dos veces no arranca dos");
 
+  /* Una dirección fija con una clave inventada: Cloudflare la rechaza de verdad */
+  const falsa = Buffer.from(JSON.stringify({ a: "0".repeat(32), t: "11111111-2222-4333-8444-555555555555", s: Buffer.from("una clave inventada para probar..").toString("base64") })).toString("base64");
+  await api("/api/launcher/tunnel", { key, action: "save", host: "mesa.example.com", token: falsa, auto: false });
+  try {
+    const x = await until("Cloudflare contesta a la clave", async () => { const h = await api("/api/hello"); return h.tunnel.state === "failed" && h; }, 60000);
+    if (/no reconoce la clave/.test(x.tunnel.error)) bien("una clave que no vale se explica al momento");
+    else console.log("  AVISO  Cloudflare rechaza la clave con otro motivo: " + x.tunnel.error);
+  } catch (e) { console.log("  AVISO  sin comprobar la clave: " + e.message); }
+  assert.ok(!readFileSync(path.join(casa, "registro.txt"), "utf8").includes(falsa), "la clave no sale en el registro");
+  await api("/api/launcher/tunnel", { key, action: "forget" });
+  assert.equal(existsSync(path.join(casa, "partidas", "internet.json")), false);
+
   /* Depende de internet y de Cloudflare: se cuenta, pero no tumba la prueba */
   const t2 = Date.now();
   await api("/api/launcher/tunnel", { key, action: "open" });
@@ -107,7 +119,7 @@ try {
     const t1 = Date.now();
     const fuera = await until("responde desde fuera", async () => {
       const [ip] = await publico.resolve4(casa1);
-      return await new Promise((r, no) => https.get({ host: ip, servername: casa1, headers: { Host: casa1 }, path: "/api/hello", timeout: 5000 }, res => { res.resume(); if (res.statusCode === 200) r(true); else no(new Error("HTTP " + res.statusCode)); }).on("error", no).on("timeout", function () { this.destroy(new Error("tarda demasiado")); }));
+      return await new Promise((r, no) => https.get({ host: ip, servername: casa1, headers: { Host: casa1 }, path: "/api/hello", timeout: 5000 }, res => { res.resume(); if (res.statusCode === 200 && res.headers["x-mesa"]) r(true); else no(new Error("HTTP " + res.statusCode)); }).on("error", no).on("timeout", function () { this.destroy(new Error("tarda demasiado")); }));
     }, 50000);
     assert.ok(fuera);
     bien(`se juega por internet; responde ${((Date.now() - t1) / 1000).toFixed(1)} s después de enseñar la dirección`);
