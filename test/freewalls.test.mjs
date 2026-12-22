@@ -1,7 +1,7 @@
 /* Muros libres: trazos que no siguen la cuadrícula y cortan la vista y el
    paso como un muro normal.
 
-   npm test (desde mesa/mesa) */
+   npm test (desde la raíz del repositorio) */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

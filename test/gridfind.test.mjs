@@ -3,7 +3,7 @@
    casillas (que despistan hacia un múltiplo), juntas de baldosa más claras a
    media casilla (que despistan hacia la mitad) y bloques de JPEG.
 
-   npm test (desde mesa/mesa) */
+   npm test (desde la raíz del repositorio) */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

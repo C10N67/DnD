@@ -4,7 +4,7 @@
    levanta paredes, y lo que se mueve (agua, marea, ríos, fuego, niebla)
    llega a Mesa en forma y sin la orilla falsa del borde del plano.
 
-   npm test (desde mesa/mesa) */
+   npm test (desde la raíz del repositorio) */
 
 import test from "node:test";
 import assert from "node:assert/strict";

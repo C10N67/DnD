@@ -5,7 +5,7 @@
    tierra sin lluvia), pasa de uno a otro sin saltos, y cada escenario de la
    forja trae el suyo.
 
-   npm test (desde mesa/mesa) */
+   npm test (desde la raíz del repositorio) */
 
 import test from "node:test";
 import assert from "node:assert/strict";

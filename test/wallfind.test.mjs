@@ -3,7 +3,7 @@
    tinta en el borde del suelo, un tabique entre las salas con una puerta
    blanca en medio, y una mesa dentro de una sala (que no debe dar muros).
 
-   npm test (desde mesa/mesa) */
+   npm test (desde la raíz del repositorio) */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

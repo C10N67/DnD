@@ -1,2 +1,172 @@
-# DnD
-D&amp;D Interactive map to play online or local with DM and players
+# Mesa
+
+**Partidas de D&D en la mesa de siempre, con cada jugador en su móvil.**
+El DM lleva la partida desde el ordenador, cada jugador ve su ficha, sus
+dados y solo el trozo de mapa que su personaje alcanza a ver, y la tele
+enseña el tablero y los turnos.
+
+Sin cuentas, sin suscripciones y sin internet: basta Node.js y el mismo wifi.
+
+**[▶ Probarla ahora en el navegador](https://aleexnager.github.io/DnD/)** — sin instalar nada, con una partida de ejemplo.
+
+![El mapa del DM: una costa hecha con la forja de mapas](docs/img/mapa-dm.webp)
+
+---
+
+## Índice
+
+- [Qué es](#qué-es)
+- [Empezar en dos minutos](#empezar-en-dos-minutos)
+- [Jugar sin estar en la misma casa](#jugar-sin-estar-en-la-misma-casa)
+- [Instalar como aplicación](#instalar-como-aplicación)
+- [Qué trae](#qué-trae)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Desarrollo](#desarrollo)
+- [Manual completo](#manual-completo)
+- [Licencia y créditos](#licencia-y-créditos)
+
+---
+
+## Qué es
+
+Mesa tiene tres vistas de la misma partida:
+
+| Vista | Quién | Qué ve |
+|---|---|---|
+| **DM** | Tú, en el ordenador | Todo: el mapa entero, las fichas, el bestiario, el combate y las herramientas |
+| **Jugador** | Cada jugador, en su móvil | Su ficha, sus dados y lo que su personaje ve en el mapa |
+| **Pantalla** | La tele o el proyector | El tablero con la niebla de guerra, los turnos y las tiradas |
+
+![La entrada: DM, jugador o pantalla](docs/img/entrada.webp)
+
+## Empezar en dos minutos
+
+1. Instala **[Node.js](https://nodejs.org)** (opción LTS). Es lo único que necesitas.
+2. Descarga este repositorio (**Code → Download ZIP**) y descomprímelo.
+3. Doble clic en:
+   - Windows: `Abrir Mesa (Windows).bat`
+   - Mac y Linux: `Abrir Mesa (Mac y Linux).command` (la primera vez: clic derecho → Abrir)
+
+Se abre una ventana con tres datos:
+
+```
+Tú (DM)        http://localhost:8080
+Tus jugadores  http://192.168.1.34:8080
+Código del DM  482193
+```
+
+- **Tú** abres la primera dirección y entras como **DM** con el código.
+- **Tus jugadores** abren la segunda en el móvil (mismo wifi) y entran como **Jugador**.
+- **La tele** abre la misma dirección y elige **Pantalla**.
+
+Deja esa ventana abierta mientras jugáis: es el servidor. Desde una terminal
+es lo mismo con `npm start`.
+
+## Jugar sin estar en la misma casa
+
+Usa **`Jugar por internet`** en lugar de `Abrir Mesa`. La ventana da una
+dirección `https://…trycloudflare.com` que funciona desde cualquier sitio,
+sin VPN ni tocar el router.
+
+- La dirección cambia cada vez que arrancas: pásala al grupo al empezar.
+- Cuando estéis todos, **cierra la mesa** desde el contador de conectados:
+  nadie más puede entrar.
+- La primera vez instala un programa gratuito de Cloudflare (`cloudflared`).
+
+¿No sale la dirección? [Soluciones en el manual](docs/MANUAL.md#si-no-sale-la-dirección-de-internet).
+
+## Instalar como aplicación
+
+Mesa se instala como aplicación (icono propio, sin barra del navegador):
+
+- **Ordenador del DM** (Chrome o Edge): botón *Instalar Mesa como aplicación* en la entrada.
+- **Android**: menú ⋮ → *Instalar aplicación*.
+- **iPhone y iPad**: *Compartir* → *Añadir a pantalla de inicio*.
+
+En los móviles hace falta **HTTPS**. Jugando por internet ya lo tienes; en
+casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación).
+
+## Qué trae
+
+**Mapa y exploración**
+- Niebla de guerra con visión real: muros, puertas, luz, oscuridad y visión en la oscuridad.
+- Planos propios: la cuadrícula y los muros se detectan solos en la imagen, y la propuesta aprende de tus correcciones.
+- Muros a mano alzada, salas que se revelan al entrar, sonido ambiente y accesos entre mapas.
+
+**Forja de mapas**
+- Doce escenarios de partida: casa, taberna, mazmorra, cueva, castillo, barco, mar, costa, pradera con río, bosque, pantano y volcán.
+- Materiales con texturas fotográficas reales, árboles y rocas con relieve, muros de piedra o madera.
+- **Ambiente en directo**: día, atardecer, noche o bajo tierra; lluvia, tormenta, niebla, nieve, incendio o volcán; mar en calma o en temporal. El agua, el fuego, la lluvia y la niebla se mueven.
+
+![Elegir escenario en la forja de mapas](docs/img/escenarios.webp)
+
+**Personajes y combate**
+- Ficha de 2024 completa y creador de personajes paso a paso.
+- Combate con iniciativa, ataques que se leen solos, estados y concentración.
+- Bestiario con 396 criaturas del SRD, fotos propias y homebrew.
+- Conjuros (391), plantillas de área, dados 3D, charla y susurros.
+
+**Para la mesa**
+- Biblioteca del DM con las reglas, libros en PDF y notas.
+- Voz entre aparatos, tutorial guiado y versión en español e inglés.
+
+Todo explicado en el [manual completo](docs/MANUAL.md).
+
+## Estructura del proyecto
+
+```
+├── server.js              servidor: red, disco y reparto a cada aparato
+├── public/                la aplicación (también es la versión de prueba)
+│   ├── index.html
+│   ├── js/                la interfaz, las reglas y el motor del mapa
+│   ├── css/               estilos
+│   ├── tex/               texturas fotográficas de la forja (CC0)
+│   ├── bestiario/ caras/  retratos y fotos de las criaturas
+│   ├── sonidos/           sonido ambiente y música
+│   └── vendor/            librerías de terceros (pdf.js)
+├── test/                  pruebas automáticas
+├── tools/                 guiones para regenerar datos (bestiario, sonidos, retratos)
+├── docs/                  manual completo e imágenes del README
+├── Abrir Mesa (…)         arrancar en casa (Windows / Mac y Linux)
+├── Jugar por internet (…) arrancar para jugar a distancia
+└── EMPIEZA-AQUI.txt       guía rápida para quien descarga el ZIP
+```
+
+Las partidas se guardan en `data/`, junto a `server.js`. La carpeta no se
+sube al repositorio.
+
+## Desarrollo
+
+Sin dependencias: solo Node.js 18 o más moderno.
+
+```bash
+npm start      # arranca el servidor en http://localhost:8080
+npm run dev    # igual, y se reinicia solo al cambiar el código
+npm test       # pruebas automáticas
+```
+
+Opciones útiles: `node server.js --port 3000`, `--pin 123456`,
+`--data ./otra-carpeta`, `--internet`.
+
+Cada cambio en `public/` que llega a `main` publica la versión de prueba en
+GitHub Pages ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)).
+
+## Manual completo
+
+El [manual](docs/MANUAL.md) lo explica todo con detalle. Atajos a lo más consultado:
+
+- [Las tres vistas](docs/MANUAL.md#las-tres-vistas) · [La mesa](docs/MANUAL.md#la-mesa) · [Crear un personaje](docs/MANUAL.md#crear-un-personaje)
+- [Combate](docs/MANUAL.md#combate) · [Bestiario](docs/MANUAL.md#bestiario) · [Conjuros](docs/MANUAL.md#conjuros)
+- [Mapa](docs/MANUAL.md#mapa) · [Forja de mapas](docs/MANUAL.md#forja-de-mapas) · [Lo que se ve en la tele](docs/MANUAL.md#lo-que-se-ve-en-la-tele)
+- [Dónde viven los datos](docs/MANUAL.md#dónde-viven-los-datos) · [Atajos del DM](docs/MANUAL.md#atajos-del-dm) · [Seguridad](docs/MANUAL.md#seguridad-con-nombre-y-apellidos)
+
+## Licencia y créditos
+
+Código bajo licencia [MIT](LICENSE).
+
+- Reglas, conjuros y criaturas: *System Reference Document* 5.1 y 5.2 de Wizards of the Coast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). No incluye texto ni ilustraciones de los manuales oficiales.
+- Retratos del bestiario: [game-icons.net](https://game-icons.net), CC BY 3.0.
+- Texturas de la forja: [Poly Haven](https://polyhaven.com), CC0 (ver [`public/tex/LEEME.txt`](public/tex/LEEME.txt)).
+- Lector de PDF: [pdf.js](https://mozilla.github.io/pdf.js/) de Mozilla, Apache 2.0.
+
+Más detalle en los [créditos del bestiario](docs/MANUAL.md#créditos-del-bestiario) y los [créditos de los libros](docs/MANUAL.md#créditos-de-los-libros).

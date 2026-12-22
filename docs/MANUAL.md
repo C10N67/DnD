@@ -1,4 +1,6 @@
-# Mesa
+# Manual de Mesa
+
+> Este es el manual completo. Para empezar rápido, mira el [README](../README.md).
 
 Partida de D&D en red. Tú llevas la partida desde el ordenador y cada jugador
 abre la suya en el móvil: su ficha, sus dados y el trozo de mazmorra que su

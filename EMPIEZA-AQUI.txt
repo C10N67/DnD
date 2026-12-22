@@ -47,7 +47,7 @@ Lo primero que conviene probar:
 
 Instalarla como aplicación (icono propio, sin barra del navegador):
   en el ordenador del DM, el botón "Instalar Mesa como aplicación" de la entrada.
-  En los móviles hace falta HTTPS: mira "Instalar como aplicación" en el README.
+  En los móviles hace falta HTTPS: mira "Instalar como aplicación" en README.md (o en docs/MANUAL.md, el manual completo).
 
 Otro puerto:   node server.js --port 3000
 Parar:         cierra la ventana negra, o Ctrl+C dentro de ella.
