@@ -73,7 +73,9 @@ async function ponerEnMarcha(rehacer = false) {
   await mkdir(R.partidas, { recursive: true });
   await mkdir(R.fotos, { recursive: true });
   await arrancarServidor();
-  await principal.loadURL(origen() + "/");
+  if (saliendo) return;
+  /* Si la carga no llega a terminar, «did-fail-load» la repite */
+  await principal.loadURL(origen() + "/").catch(e => apuntar("página: " + e.message));
   despierto();
 }
 
@@ -276,6 +278,7 @@ async function parada() {
   await ponerEnMarcha();
 }
 async function fallo(e) {
+  if (saliendo) return;             // cerrar mientras arranca no es un error
   apuntar("fallo: " + (e && e.stack || e));
   if (PRUEBAS) { saliendo = true; await pararServidor(); app.exit(1); return; }
   const { response } = await dialog.showMessageBox({ type: "error", title: "Mesa", message: T.noArranca, detail: `${e && e.message || e}\n\n${T.noArrancaDetalle}`, buttons: [T.reparar, T.verRegistro, T.cerrar], defaultId: 0, cancelId: 2, noLink: true });

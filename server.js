@@ -772,7 +772,7 @@ function wantTunnel(on) {
 const QUICK_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/i;
 
 /* Segundos que se espera a que la dirección funcione (servidor/tunel.js) */
-const TUNNEL_WAIT = Number(process.env.MESA_TUNEL_ESPERA ?? 600) * 1000;
+const TUNNEL_WAIT = Number(process.env.MESA_TUNEL_ESPERA ?? 900) * 1000;
 
 function openTunnel(attempt = 1) {
   const bin = findCloudflared();

@@ -102,8 +102,8 @@ aplicación**, porque es HTTPS. Desde una terminal es
 Lo que conviene saber:
 
 - **La dirección tarda unos minutos en salir.** Cloudflare la da enseguida, pero
-  tarda en activarla (de dos a siete minutos en diciembre de 2026). Mesa entra por
-  ella y la enseña cuando ya funciona. Ábrela un rato antes de jugar. Si en diez
+  tarda en activarla (de dos a ocho minutos en diciembre de 2026). Mesa entra por
+  ella y la enseña cuando ya funciona. Ábrela un rato antes de jugar. Si en quince
   minutos no responde, lo dice y puedes volver a intentarlo.
 - **La dirección cambia cada vez** que arrancas Mesa por internet: se pasa
   por el grupo al empezar la sesión. Una app instalada con la dirección de

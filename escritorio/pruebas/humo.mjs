@@ -96,7 +96,7 @@ try {
   await api("/api/launcher/tunnel", { key, action: "open" });
   await w.js(`document.querySelector('[data-tab="entrar"]').click()`);
   try {
-    const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 620000);
+    const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 920000);
     console.log(`        la dirección tarda ${((Date.now() - t2) / 1000).toFixed(1)} s en salir`);
     await wait(600);
     await w.foto("2-internet");
@@ -148,6 +148,16 @@ try {
   w.fin();
   await cerrar(abierta);
   bien("al volver a abrirla siguen la campaña y la versión");
+
+  /* Cerrar mientras aún está arrancando no es un error */
+  for (const ms of [0, 60, 150, 300, 600]) {
+    abierta = abrir();
+    await until("la ventana existe", async () => (await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json()).some(x => x.type === "page"));
+    await wait(ms);
+    await cerrar(abierta);
+  }
+  assert.ok(!/fallo:/.test(readFileSync(path.join(casa, "registro.txt"), "utf8")));
+  bien("se puede cerrar a medio abrir");
   console.log("\nTodo bien\n");
   process.exit(0);
 } catch (e) {

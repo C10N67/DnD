@@ -2,7 +2,7 @@
 
    cloudflared dice la dirección al momento, pero Cloudflare tarda en dar de
    alta el nombre: minutos, algunos días (medido en diciembre de 2026: de dos a
-   tres, y hay quien cuenta siete). Quien la abre antes recibe un «no existe»
+   ocho). Quien la abre antes recibe un «no existe»
    que su aparato o su router recuerdan un rato. Así que se comprueba sin
    ensuciar ninguna memoria: se pregunta por el nombre a los servidores de
    Cloudflare que lo tienen, y cuando existe se entra por él hasta que responde
@@ -43,7 +43,7 @@ async function enter(host) {
 /* «lista»: ya se puede enseñar. «sin conectar»: cloudflared no llega a Cloudflare.
    «sin nombre»: conectó, pero la dirección no ha funcionado en todo ese rato.
    «parada»: ya no hace falta. */
-export async function addressReady(host, { alive = () => true, joined = () => true, limit = 600000, joinLimit = 45000, blind = 240000,
+export async function addressReady(host, { alive = () => true, joined = () => true, limit = 900000, joinLimit = 45000, blind = 240000,
   names, probe = enter, pause = sleep, now = Date.now } = {}) {
   const start = now(), ask = names === undefined ? await asker() : names;
   let deaf = ask ? 0 : 3, good = 0, exists = false, heard = false;
