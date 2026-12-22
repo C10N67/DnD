@@ -1443,7 +1443,8 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   /* Para bloquear un personaje o un nombre se cuenta también quien acaba de
      irse hace unos segundos: recargar la página no debe dejar el hueco libre. */
   const RELOAD_GRACE = 8000;
-  const active = c => online(c) || Date.now() - (c.seen || 0) < RELOAD_GRACE;
+  /* «waiting»: está en el launcher con su personaje elegido, esperando al DM */
+  const active = c => online(c) || !!c.waiting || Date.now() - (c.seen || 0) < RELOAD_GRACE;
   const holder = (charId, except = null) =>
     [...clients.values()].find(cl => cl !== except && cl.charId === charId && cl.role === "player");
   const sameName = (a, b) => a.trim().toLocaleLowerCase("es") === b.trim().toLocaleLowerCase("es");
@@ -1468,7 +1469,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const busy = h && active(h);
         return {
           id: c.id, name: c.name, className: c.className, race: c.race, level: c.level, color: c.color,
-          avatarId: c.avatarId, taken: !!busy, takenBy: busy ? h.name : ""
+          avatarId: c.avatarId, taken: !!busy, takenBy: busy ? h.name : "", ready: !!busy && !!h.waiting && !online(h)
         };
       })
     };
@@ -1513,11 +1514,11 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   }
 
   /* Lo que se guarda en disco para que reiniciar el servidor no eche a nadie */
-  const saveClients = () => [...clients.entries()].map(([t, c]) => [t, { id: c.id, name: c.name, role: c.role, charId: c.charId, seen: c.seen || Date.now() }]);
+  const saveClients = () => [...clients.entries()].map(([t, c]) => [t, { id: c.id, name: c.name, role: c.role, charId: c.charId, seen: c.seen || Date.now(), ...(c.free ? { free: true } : {}) }]);
   function loadClients(list) {
     for (const [t, c] of Array.isArray(list) ? list : []) {
       if (!t || !c || !ROLES.includes(c.role)) continue;
-      clients.set(t, { ...c, charId: c.charId && findChar(c.charId) ? c.charId : null, online: false });
+      clients.set(t, { ...c, charId: c.charId && findChar(c.charId) ? c.charId : null, online: false, waiting: false });
     }
   }
 

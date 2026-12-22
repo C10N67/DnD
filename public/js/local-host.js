@@ -1,7 +1,7 @@
 /* Mesa sin servidor: el anfitrión de la versión de prueba.
 
    Hace en el navegador lo que server.js hace en Node, con el mismo motor
-   (engine.js): recibe entradas, operaciones e imágenes, reparte a cada
+   (engine.js) y el mismo gestor de campañas (campanas.js): recibe entradas, operaciones e imágenes, reparte a cada
    pestaña lo que le toca ver y guarda la partida. Corre dentro de un
    SharedWorker, así que todas las pestañas del mismo navegador juegan la
    misma partida: el DM en una, la pantalla de la tele en otra.
@@ -10,8 +10,9 @@
    navegador, de donde las sirve el trabajador de fondo (sw.js) como si
    vinieran de /img/. */
 
-import { createEngine } from "./engine.js";
-import { normalizeChar, normalizeMap, edgeKey } from "./schema.js";
+import { createCampaigns } from "./campanas.js";
+import { packGame, unpackGame } from "./paquete.js";
+import { normalizeChar, normalizeMap, edgeKey, emptyDoc } from "./schema.js";
 import { CATALOG_BY_ID } from "./catalog.js";
 import { SPELL_LIBRARY } from "./spells.js";
 
@@ -56,10 +57,10 @@ const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "im
   /* y los documentos de la biblioteca del DM */
   "application/pdf": "pdf", "text/plain": "txt", "text/markdown": "md", "application/json": "json" };
 
-async function storeImage(base, blob) {
+async function storeImage(base, blob, keep = "") {
   const ext = EXT[blob.type];
   if (!ext) throw new Error(String(blob.type).startsWith("audio/") ? "Formato de audio no admitido: usa MP3, OGG, WAV o M4A" : "Formato de archivo no admitido");
-  const id = rid(8) + "." + ext;
+  const id = keep || rid(8) + "." + ext;
   const cache = await caches.open(IMG_CACHE);
   await cache.put(new URL("img/" + id, base).href, new Response(blob, {
     headers: { "Content-Type": blob.type, "Cache-Control": "public, max-age=31536000, immutable" }
@@ -165,46 +166,87 @@ function sampleDoc(doc) {
   return doc;
 }
 
+/* Dos campañas más, para que en el launcher haya entre qué elegir */
+function sampleShelf() {
+  const hero = (name, className, race, level, color, hp, ac, extra = {}) =>
+    normalizeChar({ kind: "pc", name, className, race, level, color, hp, maxHp: hp, ac, speed: 30, ...extra });
+  const game = (title, chars) => { const d = emptyDoc(); d.session.title = title; d.chars = chars; return d; };
+  return [
+    [{ scene: "cripta", emblem: "skull", tagline: "Bajo la abadía hay una corona, y alguien que todavía la lleva puesta." },
+      game("La corona de Vael", [
+        hero("Ysolde", "Paladín", "Humana", 5, "#d8b25a", 44, 18, { str: 17, dex: 10, con: 14, int: 9, wis: 12, cha: 16 }),
+        hero("Quill", "Bardo", "Gnomo", 5, "#c85a9a", 33, 14, { str: 8, dex: 15, con: 13, int: 12, wis: 10, cha: 17 }),
+        hero("Ember", "Brujo", "Tiefling", 5, "#b4432f", 35, 13, { str: 9, dex: 14, con: 14, int: 12, wis: 11, cha: 17 })
+      ])],
+    [{ scene: "tormenta", emblem: "drop", tagline: "El faro lleva tres noches apagado y la marea no baja." },
+      game("Mareas de ceniza", [
+        hero("Nerea", "Druida", "Semielfa", 3, "#4aa0a8", 24, 14, { str: 10, dex: 14, con: 14, int: 12, wis: 16, cha: 12 }),
+        hero("Tovik", "Explorador", "Mediano", 3, "#6f9d4f", 28, 15, { str: 11, dex: 17, con: 13, int: 11, wis: 14, cha: 9 })
+      ])]
+  ];
+}
+
 /* ---------- El anfitrión ---------- */
 export function createHost(base) {
   const ports = new Map();          // testigo -> puerto que recibe el flujo
-  const engine = createEngine({ rid, absorbImages: d => absorbImages(base, d), onPresence: () => presence() });
-  const clients = engine.clients;
+  const watchers = new Map();       // puerto -> { key, token, last }
+  let virgin = false;
+  const table = createCampaigns({
+    rid, absorbImages: d => absorbImages(base, d),
+    storage: {
+      readIndex: () => kvGet("index"), writeIndex: v => kvSet("index", v),
+      readGame: id => kvGet("game:" + id), writeGame: (id, v) => kvSet("game:" + id, v),
+      dropGame: async () => {}, undropGame: async () => {},
+      async readLegacy() {
+        const old = await kvGet("state");
+        if (old && old.doc) return { ...old, pin: "" };
+        virgin = true;
+        return { doc: sampleDoc(emptyDoc()) };
+      }
+    },
+    onPresence: game => presence(game),
+    onKick: (game, c) => { for (const [t, port] of ports) if (table.find(t) === null || (table.find(t) || {}).client === c) { ports.delete(t); port.postMessage({ event: "error" }); } },
+    onClose: (game, c, why) => {
+      for (const [t, port] of ports) if ((table.find(t) || {}).client === c) { ports.delete(t); port.postMessage({ event: "closed", data: { why } }); }
+      game.engine.setOnline(c, false);
+    },
+    onLobby: () => lobbySoon()
+  });
 
   const ready = (async () => {
-    try {
-      const saved = await kvGet("state");
-      if (saved && saved.doc) {
-        const { migrate } = await import("./schema.js");
-        engine.doc = migrate(saved.doc);
-        engine.loadClients(saved.clients);
-      } else engine.doc = sampleDoc(engine.doc);
-    } catch { engine.doc = sampleDoc(engine.doc); }
-    engine.pin = "demo";
+    try { await table.boot(); } catch { await table.create({ title: "Partida de prueba" }, sampleDoc(emptyDoc())); }
+    if (virgin) for (const [meta, doc] of sampleShelf()) table.create(meta, doc);
+    await table.saveAll().catch(() => {});
   })();
 
-  let saveTimer = null;
-  const save = () => {
-    if (saveTimer) return;
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      const doc = engine.doc;
-      kvSet("state", {
-        doc: { ...doc, session: { ...doc.session, alert: null, ping: null } },
-        clients: engine.saveClients()
-      }).catch(() => {});
-    }, 400);
-  };
+  let lobbyTimer = null;
+  function lobbySoon() {
+    if (lobbyTimer) return;
+    lobbyTimer = setTimeout(() => {
+      lobbyTimer = null;
+      for (const [port, w] of watchers) lobbyTo(port, w);
+      for (const [t, port] of ports) {
+        const who = table.find(t);
+        if (who && who.client.role === "dm") port.postMessage({ event: "game", data: { id: who.game.meta.id, live: table.isLive(who.game) } });
+      }
+    }, 60);
+  }
+  function lobbyTo(port, w) {
+    const mine = table.find(w.token);
+    const data = { ...table.lobby(w.key), me: mine ? { campaign: mine.game.meta.id, charId: mine.client.charId } : null }, text = JSON.stringify(data);
+    if (text === w.last) return;
+    w.last = text;
+    port.postMessage({ event: "lobby", data });
+  }
 
-  let pushTimer = null;
-  const push = () => {
-    save();
-    if (pushTimer) return;
-    pushTimer = setTimeout(() => {
-      pushTimer = null;
-      const rev = engine.advance();
+  const push = game => {
+    table.save(game);
+    if (game.pushTimer) return;
+    game.pushTimer = setTimeout(() => {
+      game.pushTimer = null;
+      const engine = game.engine, rev = engine.advance();
       for (const [token, port] of ports) {
-        const c = clients.get(token);
+        const c = engine.clients.get(token);
         if (!c) continue;
         if (c.syncProto !== 2) {
           port.postMessage({ event: "state", data: { rev, doc: engine.snapshot(c) } });
@@ -216,25 +258,27 @@ export function createHost(base) {
       }
     }, 30);
   };
-  const presence = () => {
-    const live = engine.presence();
-    for (const port of ports.values()) port.postMessage({ event: "presence", data: live });
+  const presence = game => {
+    const live = game.engine.presence();
+    for (const [token, port] of ports) if (game.engine.clients.has(token)) port.postMessage({ event: "presence", data: live });
   };
+  const oops = (error, status = 400) => Object.assign(new Error(error), { status });
+  const checked = out => { if (out && out.error) throw oops(out.error, out.status); return out; };
 
   async function handle(port, msg) {
     await ready;
-    const c = msg.token ? clients.get(msg.token) : null;
+    const who = msg.token ? table.find(msg.token) : null;
+    const c = who && who.client, game = who && who.game, engine = game && game.engine;
     switch (msg.kind) {
-      case "hello": return engine.hello();
+      case "hello": { const g = table.live() || [...table.games.values()][0]; return { ...g.engine.hello(), ...table.lobby("") }; }
       case "join": {
-        const out = engine.join(msg.body, { checkPin: false });
-        if (out.error) throw Object.assign(new Error(out.error), { status: out.status });
-        save();
-        return { token: out.token, id: out.client.id, role: out.client.role, charId: out.client.charId };
+        const out = checked(table.join(msg.body, { checkPin: false }));
+        return { token: out.token, id: out.client.id, role: out.client.role, charId: out.client.charId, campaign: out.game.meta.id };
       }
-      case "ping": return !!c;
+      case "ping": return { ok: !!c, playable: !!c && table.canPlay(game, c), campaign: game ? game.meta.id : "" };
       case "stream": {
-        if (!c) throw Object.assign(new Error("sesión caducada"), { status: 401 });
+        if (!c) throw oops("sesión caducada", 401);
+        if (!table.canPlay(game, c)) throw oops("El DM todavía no ha iniciado esta campaña", 409);
         ports.set(msg.token, port);
         engine.setOnline(c, true);
         engine.refresh();
@@ -249,14 +293,14 @@ export function createHost(base) {
         } else {
           port.postMessage({ event: "state", data: { rev: engine.rev, doc: engine.snapshot(c) } });
         }
-        presence();
+        presence(game);
+        lobbySoon();
         return true;
       }
       case "ops": {
-        if (!c) return { status: 401, data: { error: "sesión caducada" } };
-        const out = await engine.run(c, Array.isArray(msg.ops) ? msg.ops : []);
-        if (out.applied) push();
-        return out.error ? { status: 400, data: { error: out.error } } : { status: 200, data: { ok: true, charId: c.charId } };
+        const out = await table.run(msg.token, Array.isArray(msg.ops) ? msg.ops : []);
+        if (out.applied) push(out.game);
+        return out.error ? { status: out.status || 400, data: { error: out.error } } : { status: 200, data: { ok: true, charId: out.client.charId } };
       }
       case "image": {
         if (!c) throw new Error("sesión caducada");
@@ -281,12 +325,58 @@ export function createHost(base) {
       }
       case "leave": {
         ports.delete(msg.token);
-        if (c) engine.setOnline(c, false);
-        presence();
+        if (c) { engine.setOnline(c, false); presence(game); lobbySoon(); }
         return true;
+      }
+      /* ---------- Launcher ---------- */
+      case "launcher": return table.lobby(msg.key);
+      case "launcherStream": {
+        const w = { key: msg.key || "", token: msg.token || "", last: "" };
+        watchers.set(port, w);
+        if (c && c.role === "player") table.setWaiting(c, true);
+        lobbyTo(port, w);
+        return true;
+      }
+      case "launcherStop": {
+        watchers.delete(port);
+        if (c) table.setWaiting(c, false);
+        return true;
+      }
+      case "dmLogin": return { key: table.loginDM("") };
+      case "dmLogout": table.logoutDM(msg.key); return true;
+      case "command": {
+        const out = checked(await table.command(msg.key, msg.body));
+        if (out.titled) push(table.games.get(out.id));
+        return out;
+      }
+      case "release": return table.leave(msg.token);
+      case "exportGame": {
+        const g = table.isDM(msg.key) && table.games.get(msg.opts.id);
+        if (!g) throw oops("Esa campaña ya no existe", 404);
+        const cache = await caches.open(IMG_CACHE);
+        return packGame({ doc: g.engine.doc, meta: g.meta, app: "demo", what: msg.opts.what, mapId: msg.opts.map, readImage: async id => {
+          const res = await cache.match(new URL("img/" + id, base).href);
+          if (!res) return null;
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          let bin = "";
+          for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+          return { mime: res.headers.get("Content-Type"), b64: btoa(bin) };
+        } });
+      }
+      case "importGame": {
+        if (!table.isDM(msg.key)) throw oops("Solo el DM", 403);
+        let raw;
+        try { raw = JSON.parse(msg.text); } catch { throw oops("Ese archivo no es una campaña de Mesa"); }
+        const got = checked(await unpackGame(raw, { saveImage: async (id, mime, b64) => storeImage(base, await (await fetch(`data:${mime};base64,${b64}`)).blob(), id) }));
+        return importInto(got, msg.into, async d => absorbImages(base, d));
       }
       default: throw new Error("Petición desconocida: " + msg.kind);
     }
+  }
+  async function importInto(got, into, absorb) {
+    const out = checked(await table.bring(got, into, absorb));
+    if (out.touched) push(table.games.get(out.id));
+    return out;
   }
 
   return {
