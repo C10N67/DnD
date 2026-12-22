@@ -131,7 +131,7 @@ export function overlayHost(doc = typeof document !== "undefined" ? document : n
 export const OVERLAY_SELECTOR = [
   ".modal-back", ".toasts", ".drawer", ".builder-back", ".tour", ".tour-invite",
   ".shelf", ".tome-back", ".forja", ".token-pop", ".vfx-layer", ".vfx-banner",
-  ".vfx-float", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
+  ".vfx-float", ".vfx-hero", ".vfx-ko", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
 ].join(", ");
 const hasClass = (node, name) => !!(node && node.classList && node.classList.contains
   ? node.classList.contains(name)

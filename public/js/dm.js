@@ -28,7 +28,7 @@ import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
 import { mountLibrary } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
-import { watchCombat } from "./efectos.js";
+import { watchCombat, watchKnockouts } from "./efectos.js";
 import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-example.js";
 import { currentLang } from "./i18n.js";
 import { TIMES, WEATHERS, SEAS, normalizeAtmos } from "./atmos-core.js";
@@ -223,6 +223,7 @@ export function mountDM(root) {
   setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
   render();
   watchCombat({ compact: true });
+  watchKnockouts({ compact: true });
 }
 
 /* Personaje nuevo: el creador paso a paso, o la ficha a mano para un PNJ rápido */
@@ -318,8 +319,21 @@ function noticeStep() {
 }
 
 /* ---------- Pintado ---------- */
+let aimTurn = null;
 function render() {
   if (!doc()) return;
+  /* El objetivo marcado a mano es para el turno en que se marcó: al cambiar
+     de turno se suelta y vuelve a mandar el apuntado automático */
+  const cb = session().combat;
+  const turnNow = cb.on && cb.order.length ? cb.order[cb.index] + ":" + cb.round : null;
+  if (turnNow !== aimTurn) {
+    if (aimTurn !== null && targetId) {
+      targetId = null;
+      if (mapView) mapView.target = null;
+      syncAim();
+    }
+    aimTurn = turnNow;
+  }
   const campaign = $("#campaign");
   if (campaign && document.activeElement !== campaign) {
     const t = session().title;

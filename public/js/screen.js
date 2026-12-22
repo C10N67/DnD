@@ -12,7 +12,7 @@ import { icon } from "./icons.js";
 import { langPicker } from "./i18n.js";
 import { tourButton } from "./tour.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
-import { watchCombat, embers } from "./efectos.js";
+import { watchCombat, watchKnockouts, heroFlight, embers } from "./efectos.js";
 
 let mapView = null;
 let lastRollId = null;
@@ -60,6 +60,7 @@ export function mountScreen(root) {
   $("#ambientSlot", root).replaceWith(ambientToggle("screen"));
   render();
   watchCombat();
+  watchKnockouts();
 
   document.addEventListener("dblclick", e => { if (!e.target.closest("button")) fullscreen(); });
 }
@@ -69,7 +70,7 @@ function fullscreen() {
   else document.documentElement.requestFullscreen().catch(() => {});
 }
 
-let lastTurnId = null;
+let lastTurnId;           // sin definir hasta el primer pintado
 let lastRound = null;
 
 function render() {
@@ -82,15 +83,26 @@ function render() {
   const now = order[combat.index];
   const next = order.length ? order[(combat.index + 1) % order.length] : null;
 
-  const heroes = chars.filter(c => c.kind === "pc");
-  const foes = chars.filter(c => c.kind === "monster");
+  const map = maps[0];
+  /* Quién sale en los laterales.
+     En combate, solo los que pelean, en el orden en que les toca: arriba el
+     que tiene el turno y debajo los que vienen después. Los caídos se quedan,
+     en gris, al final de su bando.
+     Fuera de combate, solo la party que está desplegada en el mapa: quien no
+     ha venido a la sesión no ocupa sitio en la tele. */
+  const queue = order.slice(combat.index).concat(order.slice(0, combat.index));
+  const upFirst = list => [...list.filter(c => c.hp > 0), ...list.filter(c => c.hp <= 0)];
+  const deployed = c => c.mx !== null && c.mapId && (!map || c.mapId === map.id);
+  const heroes = combat.on ? upFirst(queue.filter(c => c.kind === "pc")) : chars.filter(c => c.kind === "pc" && deployed(c));
+  const foes = combat.on ? upFirst(queue.filter(c => c.kind === "monster")) : [];
   const fighting = new Set(order.map(c => c.id));
   const stage = $("#stage");
-  /* Al empezar o acabar el combate las cartas cambian de sitio (de la franja
-     de abajo a la columna de la izquierda): se apunta dónde estaban para que
-     viajen hasta el nuevo en vez de aparecer de golpe. */
+  /* Al empezar o acabar el combate, o al pasar el turno, las cartas cambian
+     de sitio: se apunta dónde estaban para que viajen hasta el nuevo en vez
+     de aparecer de golpe. */
+  const turnKey = now ? now.id + ":" + combat.round : null;
   const switching = stage.classList.contains("fighting") !== combat.on;
-  const before = switching ? cardRects(stage) : null;
+  const before = switching || turnKey !== lastTurnId ? cardRects(stage) : null;
   stage.classList.toggle("fighting", combat.on);
   stage.classList.toggle("no-foes", combat.on && !foes.length);
 
@@ -98,14 +110,22 @@ function render() {
      pantalla. Solo entra con animación cuando cambia de verdad el turno. */
   const bar = $("#turnbar");
   bar.classList.toggle("hidden", !combat.on || !now);
-  const turnKey = now ? now.id + ":" + combat.round : null;
+  const newTurn = combat.on && now && turnKey !== lastTurnId;
   if (combat.on && now) {
     bar.innerHTML = turnBand(now, next, session, combat);
-    if (turnKey !== lastTurnId) {
+    if (newTurn) {
       bar.classList.remove("enter");
       void bar.offsetWidth;
       bar.classList.add("enter");
     }
+  }
+  /* Y su retrato sale al centro y vuelve a su carta. Se pide después de que
+     los demás vigilantes canten lo suyo (ronda nueva, derribo), para salir
+     detrás de ellos y no encima. La primera vez que se pinta no: no es noticia. */
+  if (newTurn && lastTurnId !== undefined) {
+    const who = now;
+    setTimeout(() => heroFlight({ who, find: () => document.querySelector(`.who-card.is-turn[data-id="${CSS.escape(who.id)}"] .avatar`)
+      || document.querySelector(".side .who-card.is-turn .avatar") }), 0);
   }
   lastTurnId = turnKey;
   if (combat.on && combat.round !== lastRound && lastRound !== null) {
@@ -135,7 +155,6 @@ function render() {
     lastRollId = last.id;
   }
 
-  const map = maps[0];
   const wrap = $(".board-wrap");
   if (map) {
     mapView.set({ map, chars, session, you: null });
@@ -172,15 +191,17 @@ function render() {
     hand.querySelector("span").textContent = session.handoutText || "";
   }
 
-  $("#roster").innerHTML = heroes.map(c => whoCard(c, session, {
-    inTurn: now && now.id === c.id, fighting: !combat.on || fighting.has(c.id)
-  })).join("");
+  $("#roster").innerHTML = heroes.length
+    ? heroes.map(c => whoCard(c, session, {
+        inTurn: now && now.id === c.id, fighting: !combat.on || fighting.has(c.id)
+      })).join("")
+    : `<p class="state side-empty">${combat.on ? "Nadie de la party en el combate" : "Nadie desplegado en el mapa"}</p>`;
 
   $("#foes").innerHTML = foes.length
     ? foes.map(c => whoCard(c, session, {
         inTurn: now && now.id === c.id, fighting: fighting.has(c.id)
       })).join("")
-    : `<p class="state" style="padding:8px">Ninguno a la vista</p>`;
+    : `<p class="state side-empty">Ninguno a la vista</p>`;
 
   tweenBars(stage, "screen:");
   fitRails(combat.on, { foes, now, fighting });
@@ -277,6 +298,7 @@ function whoCard(c, session, { inTurn = false, fighting = true } = {}) {
     <div class="who-top">
       ${st ? `<span class="st-av">${portrait}${sigilHTML(st)}</span>` : portrait}
       <div class="who-id">
+        ${inTurn ? `<span class="turn-tag">Le toca</span>` : c.hp <= 0 && fighting ? `<span class="turn-tag fallen">Caído</span>` : ""}
         <b>${esc(c.name)}</b>
         <span class="state">${esc(sub)}</span>
       </div>

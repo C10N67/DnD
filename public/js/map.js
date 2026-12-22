@@ -1623,31 +1623,36 @@ export class MapView {
     const key = [map.id, map.cols, map.rows, map.visible, map.explored, map.fringe].map(v => Array.isArray(v) ? v.length + ":" + v[0] + ":" + v[v.length - 1] : v).join("|");
     let fog = this._fog;
     if (!fog || fog.key !== key || fog.visible !== map.visible || fog.explored !== map.explored) {
-      const W = map.cols + 2, H = map.rows + 2, SUB = 8;
-      const mask = (fog && fog.mask) || document.createElement("canvas");
-      mask.width = W; mask.height = H;
-      const mctx = mask.getContext("2d");
-      const img = mctx.createImageData(W, H);
-      const fringe = new Set(map.fringe || []);
-      for (let y = -1; y <= map.rows; y++) {
-        for (let x = -1; x <= map.cols; x++) {
-          const k = cellKey(x, y);
-          const a = seen.has(k) ? 0 : known.has(k) ? 0.24 : fringe.has(k) ? 0.6 : 1;
-          const i = ((y + 1) * W + (x + 1)) * 4;
-          img.data[i] = 5; img.data[i + 1] = 6; img.data[i + 2] = 10; img.data[i + 3] = Math.round(a * 255);
+      /* La niebla se pinta pegada a lo que se ve. Antes la máscara era de un
+         píxel por casilla y se ampliaba suavizada: el degradado se comía
+         media casilla de lo que no se ve y, junto a un muro, dejaba asomar el
+         otro lado. Ahora cada casilla lleva RES píxeles y el borde se funde
+         solo hacia dentro de la casilla vista (EDGE de su ancho): lo que no
+         se ve queda entero a oscuras, sin llegar a ser un corte seco. */
+      const W = map.cols + 2, H = map.rows + 2, RES = 6, EDGE = 0.3;
+      /* Se recorre solo lo que se ve o se recuerda, de menos a más claro, en
+         vez de preguntar por cada casilla del mapa. */
+      const alpha = new Float32Array(W * H).fill(1);
+      const mark = (keys, v) => {
+        for (const k of keys) {
+          const c = k.indexOf(","), x = +k.slice(0, c), y = +k.slice(c + 1);
+          if (x >= -1 && y >= -1 && x <= map.cols && y <= map.rows) alpha[(y + 1) * W + (x + 1)] = v;
         }
+      };
+      mark(map.fringe || [], 0.6);
+      mark(known, 0.24);
+      mark(seen, 0);
+      const mask = (fog && fog.mask) || document.createElement("canvas");
+      const mctx = mask.getContext("2d");
+      let img = fog && fog.img;
+      if (!img || img.width !== W * RES || img.height !== H * RES) {
+        mask.width = W * RES; mask.height = H * RES;
+        img = mctx.createImageData(W * RES, H * RES);
       }
+      fogMask(alpha, W, H, RES, EDGE, img.data);
       mctx.putImageData(img, 0, 0);
-      const soft = (fog && fog.soft) || document.createElement("canvas");
-      soft.width = W * SUB; soft.height = H * SUB;
-      const sctx = soft.getContext("2d");
-      sctx.clearRect(0, 0, soft.width, soft.height);
-      sctx.imageSmoothingEnabled = true;
-      sctx.imageSmoothingQuality = "high";
-      if ("filter" in sctx) sctx.filter = `blur(${SUB * 0.42}px)`;
-      sctx.drawImage(mask, 0, 0, soft.width, soft.height);
-      if ("filter" in sctx) sctx.filter = "none";
-      fog = this._fog = { key, visible: map.visible, explored: map.explored, mask, soft };
+      const soft = mask;
+      fog = this._fog = { key, visible: map.visible, explored: map.explored, mask, soft, img };
     }
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -2456,6 +2461,88 @@ const PIN_MARKS = {
 };
 
 const ROOM_TONES = [[127, 208, 255], [217, 154, 43], [229, 107, 111], [143, 214, 148], [200, 160, 240], [240, 200, 120]];
+
+/* ---------- Máscara de la niebla ----------
+   De una opacidad por casilla (W×H, con el marco de fuera) a píxeles RGBA,
+   RES por casilla. Solo se calcula píxel a píxel en las casillas que tienen
+   un vecino más oscuro: ahí el borde se funde hacia dentro en EDGE de la
+   casilla. Lo totalmente oscuro ya viene del relleno inicial y el resto de
+   casillas de un solo tono se pintan por filas enteras. Las rampas de cada
+   dirección se calculan una vez por (RES, EDGE). */
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const fogPixel = a => {
+  const A = Math.round(a * 255);
+  return (LITTLE_ENDIAN ? (A << 24) | (10 << 16) | (6 << 8) | 5 : (5 << 24) | (6 << 16) | (10 << 8) | A) >>> 0;
+};
+const FOG_DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+const fogRamps = new Map();
+function fogRamp(RES, EDGE) {
+  const key = RES + ":" + EDGE;
+  let ramps = fogRamps.get(key);
+  if (ramps) return ramps;
+  const ease = t => t >= 1 ? 0 : (1 - t) * (1 - t);
+  const w = FOG_DIRS.map(([oi, oj]) => {
+    const r = new Float32Array(RES * RES);
+    for (let py = 0; py < RES; py++) {
+      for (let px = 0; px < RES; px++) {
+        const u = (px + 0.5) / RES, v = (py + 0.5) / RES;
+        const du = oi < 0 ? u : oi > 0 ? 1 - u : 0, dv = oj < 0 ? v : oj > 0 ? 1 - v : 0;
+        r[py * RES + px] = ease((oi && oj ? Math.hypot(du, dv) : oi ? du : dv) / EDGE);
+      }
+    }
+    return r;
+  });
+  /* Solo los píxeles a los que llega cada borde (con EDGE 0,3 son pocos) */
+  const nz = w.map(r => Uint16Array.from([...r.keys()].filter(p => r[p] > 0)));
+  ramps = { w, nz };
+  fogRamps.set(key, ramps);
+  return ramps;
+}
+export function fogMask(alpha, W, H, RES = 6, EDGE = 0.3, out = null) {
+  const PW = W * RES, len = PW * H * RES;
+  const data = out && out.length === len * 4 ? out : new Uint8ClampedArray(len * 4);
+  const px = new Uint32Array(data.buffer, data.byteOffset, len);
+  px.fill(fogPixel(1));
+  const ramps = fogRamp(RES, EDGE);
+  const nDir = new Uint8Array(8), nVal = new Float32Array(8), cell = new Float32Array(RES * RES);
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const a = alpha[j * W + i];
+      if (a >= 1) continue;
+      let cnt = 0;
+      for (let d = 0; d < 8; d++) {
+        const ni = i + FOG_DIRS[d][0], nj = j + FOG_DIRS[d][1];
+        const n = (ni < 0 || nj < 0 || ni >= W || nj >= H) ? 1 : alpha[nj * W + ni];
+        if (n > a) { nDir[cnt] = d; nVal[cnt] = n; cnt++; }
+      }
+      const base = j * RES * PW + i * RES;
+      if (!cnt) {
+        const v = fogPixel(a);
+        for (let py = 0; py < RES; py++) px.fill(v, base + py * PW, base + py * PW + RES);
+        continue;
+      }
+      /* La casilla de su tono y luego solo los píxeles de la franja del borde */
+      const v = fogPixel(a);
+      for (let py = 0; py < RES; py++) px.fill(v, base + py * PW, base + py * PW + RES);
+      cell.fill(a);
+      for (let k = 0; k < cnt; k++) {
+        const r = ramps.w[nDir[k]], idx = ramps.nz[nDir[k]], n = nVal[k];
+        for (let q = 0; q < idx.length; q++) {
+          const p = idx[q], f = a + (n - a) * r[p];
+          if (f > cell[p]) cell[p] = f;
+        }
+      }
+      for (let k = 0; k < cnt; k++) {
+        const idx = ramps.nz[nDir[k]];
+        for (let q = 0; q < idx.length; q++) {
+          const p = idx[q];
+          px[base + ((p / RES) | 0) * PW + (p % RES)] = fogPixel(cell[p]);
+        }
+      }
+    }
+  }
+  return data;
+}
 
 export const EDGE_CYCLE = { none: "wall", wall: "door", door: "doorOpen", doorOpen: "door" };
 export { cellKey, edgeKey };

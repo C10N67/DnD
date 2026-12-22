@@ -93,6 +93,8 @@ const EN = {
   "Te toca": "Your turn", "Es tu turno": "It's your turn", "ronda": "round", "Ronda": "Round",
   /* Rótulos de cine (efectos.js) */
   "Empieza el combate": "Combat begins", "¡A las armas!": "To arms!", "Fin del combate": "Combat over",
+  "Le toca": "Up now", "Caído": "Down", "¡Derribo!": "Knockout!", "derriba a": "knocks down",
+  "Nadie desplegado en el mapa": "Nobody deployed on the map", "Nadie de la party en el combate": "Nobody from the party in this fight",
   "turno de": "turn of", "después": "next", "después:": "next:",
   "Todavía no tienes personaje": "You don't have a character yet",
   "Quédate con uno de los que ya hay en la mesa o hazte el tuyo.":
