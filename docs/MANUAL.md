@@ -101,6 +101,8 @@ aplicación**, porque es HTTPS. Desde una terminal es
 
 Lo que conviene saber:
 
+- **La dirección tarda en salir**, normalmente menos de un minuto: Mesa espera a
+  que funcione de verdad antes de enseñarla.
 - **La dirección cambia cada vez** que arrancas Mesa por internet: se pasa
   por el grupo al empezar la sesión. Una app instalada con la dirección de
   otro día no encontrará la partida; basta con abrir la nueva.
