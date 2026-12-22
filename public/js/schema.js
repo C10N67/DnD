@@ -856,6 +856,21 @@ export function normalizeLibraryItem(raw = {}) {
   };
 }
 
+/* La primera aparición conserva el id: las referencias ya apuntan a ella. */
+function dedupeIds(list) {
+  const seen = new Set();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    if (typeof item.id !== "string" || !item.id || seen.has(item.id)) {
+      let id = uid();
+      while (seen.has(id)) id = uid();
+      item.id = id;
+    }
+    seen.add(item.id);
+  }
+  return list;
+}
+
 /* Acepta lo nuevo y también las copias de la versión anterior:
    { party, bestiary, maps, activeMapId } o directamente un array de fichas. */
 export function migrate(raw) {
@@ -879,14 +894,17 @@ export function migrate(raw) {
     return normalizeChar(c);
   });
 
-  const maps = (Array.isArray(src.maps) && src.maps.length ? src.maps : [src.map || {}]).map(normalizeMap);
+  dedupeIds(chars);
+  const maps = dedupeIds((Array.isArray(src.maps) && src.maps.length ? src.maps : [src.map || {}]).map(normalizeMap));
   const session = {
     ...SESSION_DEFAULTS,
     ...(src.session || {}),
     combat: { ...SESSION_DEFAULTS.combat, ...((src.session && src.session.combat) || src.combat || {}) }
   };
   session.combat = { on: false, round: 1, index: 0, order: [], ...session.combat };
-  session.combat.order = Array.isArray(session.combat.order) ? session.combat.order : [];
+  session.combat.order = Array.isArray(session.combat.order)
+    ? [...new Set(session.combat.order)]
+    : [];
   session.requests = Array.isArray(session.requests) ? session.requests : [];
   session.ping = null;
   session.aims = [];
@@ -899,15 +917,15 @@ export function migrate(raw) {
   return {
     version: 7,
     chars,
-    bestiary: ownBeasts(src.bestiary),
+    bestiary: dedupeIds(ownBeasts(src.bestiary)),
     portraits: normalizePortraits(src.portraits),
     faceMode: src.faceMode === "icon" ? "icon" : "photo",
     faceChoice: normalizeFaceChoice(src.faceChoice),
     maps,
     session,
     log: Array.isArray(src.log) ? src.log.slice(-150) : [],
-    library: Array.isArray(src.library) ? src.library.slice(0, MAX_LIBRARY).map(normalizeLibraryItem) : [],
-    spellLib: Array.isArray(src.spellLib) ? src.spellLib.slice(0, 400).map(normalizeSpell) : []
+    library: Array.isArray(src.library) ? dedupeIds(src.library.slice(0, MAX_LIBRARY).map(normalizeLibraryItem)) : [],
+    spellLib: Array.isArray(src.spellLib) ? dedupeIds(src.spellLib.slice(0, 400).map(normalizeSpell)) : []
   };
 }
 
