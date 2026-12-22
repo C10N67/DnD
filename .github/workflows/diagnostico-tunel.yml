@@ -1,0 +1,51 @@
+name: Diagnóstico del túnel
+on:
+  push:
+    paths: [".github/workflows/diagnostico-tunel.yml"]
+permissions:
+  contents: read
+jobs:
+  tunel:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        v: ["2026.12.2", "2026.10.0", "2025.11.1"]
+        proto: [quic]
+        include:
+          - { os: windows-latest, v: "2026.12.2", proto: http2 }
+          - { os: ubuntu-latest, v: "2026.12.2", proto: http2 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    steps:
+      - shell: bash
+        env: { V: "${{ matrix.v }}", PROTO: "${{ matrix.proto }}" }
+        run: |
+          set +e +o pipefail
+          F=cloudflared-linux-amd64; [ "$RUNNER_OS" = Windows ] && F=cloudflared-windows-amd64.exe
+          curl -sfL -o cf.exe https://github.com/cloudflare/cloudflared/releases/download/$V/$F || { echo "no existe $V"; exit 0; }
+          chmod +x cf.exe
+          cat > d.mjs <<'J'
+          import { promises as dns } from "node:dns"; import http from "node:http"; import https from "node:https"; import { spawn } from "node:child_process";
+          let pedidos = 0; http.createServer((q, r) => { pedidos++; r.end("hola"); }).listen(18555);
+          const t0 = Date.now(), s = () => ((Date.now() - t0) / 1000).toFixed(0) + "s"; let log = "", U = "";
+          const c = spawn("./cf.exe", ["tunnel", "--no-autoupdate", "--protocol", process.env.PROTO, "--url", "http://127.0.0.1:18555"]);
+          for (const o of [c.stdout, c.stderr]) o.on("data", d => { log += d; const m = log.match(/https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/); if (m && !U) { U = m[0]; console.log(s(), "direccion", U); } });
+          c.on("exit", k => console.log(s(), "cloudflared sale", k));
+          const ns = await dns.resolveNs("trycloudflare.com"), ips = []; for (const n of ns) ips.push(...await dns.resolve4(n));
+          const R = l => { const r = new dns.Resolver({ timeout: 3000, tries: 1 }); r.setServers(l); return r; };
+          const q = (r, h, t) => r.resolve(h, t).then(x => JSON.stringify(x), e => e.code);
+          const raiz = await dns.resolve4("trycloudflare.com").catch(e => e.code);
+          console.log("ns", ns.join(), ips.join(), "raiz", raiz, "www", await q(R(["1.1.1.1"]), "www.trycloudflare.com", "A"));
+          const pide = (ip, h) => new Promise(r => https.get({ host: ip, servername: h, headers: { Host: h }, timeout: 5000 }, x => { let b = ""; x.on("data", d => b += d); x.on("end", () => r(x.statusCode + " " + b.slice(0, 60).replace(/\s+/g, " "))); }).on("error", e => r(e.code || e.message)).on("timeout", function () { this.destroy(new Error("tarda")); }));
+          while (!U && Date.now() - t0 < 30000) await new Promise(r => setTimeout(r, 200));
+          if (U) { const h = new URL(U).hostname; let antes = "";
+            while (Date.now() - t0 < 240000) {
+              const l = "A=" + await q(R(ips.slice(0, 1)), h, "A") + " AAAA=" + await q(R(ips.slice(0, 1)), h, "AAAA") + " otroNS=" + await q(R(ips.slice(-1)), h, "A") + " directo=" + (Array.isArray(raiz) ? await pide(raiz[0], h) : "-") + " cf=" + await pide("104.16.230.132", h) + " pedidos>0=" + (pedidos > 0);
+              if (l !== antes) console.log(s(), l); antes = l;
+              if (/A=\["/.test(l) && Date.now() - t0 > 20000) { console.log(s(), "publico", await q(R(["1.1.1.1"]), h, "A"), await q(R(["8.8.8.8"]), h, "A")); break; }
+              await new Promise(r => setTimeout(r, 5000));
+            } }
+          console.log(s(), "fin, pedidos", pedidos); console.log(log.split("\n").filter(l => /ERR|WRN|Registered|Requesting|Version/.test(l)).join("\n").slice(0, 3000)); c.kill(); process.exit(0);
+          J
+          sed -i 's/^          //' d.mjs; node d.mjs
