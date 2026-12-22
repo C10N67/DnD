@@ -127,6 +127,23 @@ test("versiones y textos", () => {
 });
 
 /* ---------- El servidor, como hijo de la aplicación ---------- */
+test("una dirección que no llega a conectar no se enseña, y se dice por qué", { skip: process.platform === "win32" }, async () => {
+  const falso = path.join(tmp, "cloudflared-mudo"), datos = path.join(tmp, "datos3");
+  await writeFile(falso, `#!/usr/bin/env node
+console.error("INF |  https://nunca-llega-a-conectar.trycloudflare.com  |\\nINF Cannot determine default configuration path. No file [config.yml]\\nERR Failed to dial a quic connection error=\\"timeout: no recent network activity\\"");
+setInterval(() => {}, 1000);
+`);
+  await chmod(falso, 0o755);
+  const h = servidor(datos, { MESA_CLOUDFLARED: falso, MESA_TUNEL_ESPERA: "1" });
+  try {
+    await until(async () => (await fetch(url("/api/hello"))).ok);
+    const { key } = await post("/api/launcher/dm", { pin: codigoDM(datos) });
+    await post("/api/launcher/tunnel", { key, action: "open" });
+    const i = await until(async () => { const x = await (await fetch(url("/api/hello"))).json(); assert.equal(x.publicUrl, ""); return x.tunnel.error && x; }, 12000);
+    assert.match(i.tunnel.error, /No se llega a Cloudflare/);
+  } finally { h.send({ type: "cerrar" }); await Promise.race([h.fin, wait(5000)]); h.kill("SIGKILL"); }
+});
+
 const PORT = 24500 + Math.floor(Math.random() * 1500);
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 const post = async (p, body) => { const r = await fetch(url(p), { method: "POST", body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
@@ -164,7 +181,7 @@ setTimeout(() => console.error("INF |  https://palabras-sueltas-" + v + ".tryclo
 setInterval(() => {}, 1000);
 `);
   await chmod(falso, 0o755);
-  const h = servidor(datos, { MESA_CLOUDFLARED: falso });
+  const h = servidor(datos, { MESA_CLOUDFLARED: falso, MESA_TUNEL_ESPERA: "0" });
   const info = async () => (await fetch(url("/api/hello"))).json();
   try {
     await until(async () => (await info()).title);

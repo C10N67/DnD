@@ -770,11 +770,34 @@ function wantTunnel(on) {
    en los mensajes de error. */
 const QUICK_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/i;
 
+/* La dirección sale antes de existir: Cloudflare tarda unos segundos en dar de
+   alta el nombre, y quien lo abra antes se queda un minuto con el «no existe»
+   guardado en su aparato o en su router. Se pregunta a los servidores de nombres
+   del propio Cloudflare, que no guardan nada, y la dirección se enseña cuando
+   ya funciona. Si no dejan preguntarles, se espera un rato prudente. */
+const TUNNEL_WAIT = Number(process.env.MESA_TUNEL_ESPERA ?? 45) * 1000;
+async function nameReady(host, alive) {
+  const end = Date.now() + TUNNEL_WAIT, pause = ms => new Promise(r => setTimeout(r, ms));
+  let ask = null;
+  try {
+    const servers = [];
+    for (const ns of (await dns.resolveNs("trycloudflare.com")).slice(0, 2)) servers.push(...await dns.resolve4(ns));
+    if (servers.length) { ask = new dns.Resolver({ timeout: 2000, tries: 1 }); ask.setServers(servers); }
+  } catch { /* sin servidores a los que preguntar */ }
+  let deaf = ask ? 0 : 99;
+  while (alive() && Date.now() < end) {
+    if (deaf >= 3) { await pause(Math.min(20000, end - Date.now())); return; }
+    try { if ((await ask.resolve4(host)).length) return; }
+    catch (e) { deaf = e.code === "ENOTFOUND" || e.code === "ENODATA" ? 0 : deaf + 1; }
+    await pause(1000);
+  }
+}
+
 function openTunnel(attempt = 1) {
   const bin = findCloudflared();
   const log = [];
   const run = tunnelRun, mine = () => run === tunnelRun;
-  let child;
+  let child, address = "", joined = false;
   setTunnel({ state: "opening", error: "" });
   try {
     /* 127.0.0.1 y no «localhost»: en Windows «localhost» puede ir por IPv6 y
@@ -787,18 +810,27 @@ function openTunnel(attempt = 1) {
     if (!mine()) return;
     const text = String(chunk);
     for (const line of text.split(/\r?\n/)) if (line.trim()) { log.push(line.trim()); if (log.length > 40) log.shift(); }
+    if (/registered tunnel connection|connection [0-9a-f-]+ registered/i.test(text)) joined = true;
     const m = text.match(QUICK_URL);
-    if (m && !publicUrl) {
-      setTunnel({ state: "open", error: "" }, m[0]);
-      console.log(`
+    if (m && !address) {
+      address = m[0];
+      nameReady(new URL(address).hostname, () => mine() && tunnelChild === child).then(() => {
+        if (!mine() || tunnelChild !== child || child.exitCode !== null) return;
+        /* Hay dirección pero cloudflared no ha llegado a conectar: no sirve */
+        if (!joined && TUNNEL_WAIT) return void child.kill();
+        announce();
+      });
+    }
+  };
+  const announce = () => {
+    setTunnel({ state: "open", error: "" }, address);
+    console.log(`
   ─────────────────────────────────────────────────────────
   Por internet   ${publicUrl}
   Cualquiera con esta dirección puede entrar como jugador:
   pásala solo a tu grupo. Cambia cada vez que abres Mesa.
-  (Puede tardar unos segundos en responder la primera vez.)
   ─────────────────────────────────────────────────────────
 `);
-    }
   };
   child.stdout.on("data", seek);
   child.stderr.on("data", seek);
@@ -852,7 +884,8 @@ const DNS_HELP = `
 /* No se abrió: se dice por qué, con lo que haya contado cloudflared, y se
    reintenta solo cuando tiene pinta de ser pasajero. */
 async function tunnelFailed(log, attempt) {
-  const text = log.join("\n");
+  /* «Cannot determine default configuration path» sale siempre y no es un fallo */
+  const text = log.filter(l => !/Cannot determine default config|\bSettings:/i.test(l)).join("\n");
   const run = tunnelRun;
   const errors = log.filter(l => /\b(ERR|error|failed)\b/i.test(l)).slice(-4);
   let why, help = "", retry = attempt < 4;

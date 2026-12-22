@@ -92,23 +92,25 @@ try {
   bien("abrirla dos veces no arranca dos");
 
   /* Depende de internet y de Cloudflare: se cuenta, pero no tumba la prueba */
+  const t2 = Date.now();
   await api("/api/launcher/tunnel", { key, action: "open" });
   await w.js(`document.querySelector('[data-tab="entrar"]').click()`);
   try {
     const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 60000);
+    console.log(`        la dirección tarda ${((Date.now() - t2) / 1000).toFixed(1)} s en salir`);
     await wait(600);
     await w.foto("2-internet");
     /* Con un DNS público: el de estas máquinas guarda un buen rato el «no existe» */
     const publico = new dns.Resolver({ timeout: 3000, tries: 1 });
     publico.setServers(["1.1.1.1", "8.8.8.8"]);
     const casa1 = new URL(i.publicUrl).hostname;
-    await wait(5000);
+    const t1 = Date.now();
     const fuera = await until("responde desde fuera", async () => {
       const [ip] = await publico.resolve4(casa1);
       return await new Promise((r, no) => https.get({ host: ip, servername: casa1, headers: { Host: casa1 }, path: "/api/hello", timeout: 5000 }, res => { res.resume(); if (res.statusCode === 200) r(true); else no(new Error("HTTP " + res.statusCode)); }).on("error", no).on("timeout", function () { this.destroy(new Error("tarda demasiado")); }));
     }, 50000);
     assert.ok(fuera);
-    bien("se juega por internet: " + i.publicUrl);
+    bien(`se juega por internet; responde ${((Date.now() - t1) / 1000).toFixed(1)} s después de enseñar la dirección`);
   } catch (e) { console.log("  AVISO  sin comprobar el túnel: " + e.message); await w.foto("2-internet"); }
   await api("/api/launcher/tunnel", { key, action: "close" });
 

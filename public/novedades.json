@@ -20,8 +20,8 @@
           "es": "Jugar por internet se abre y se cierra con un botón en «Cómo entrar», sin reiniciar Mesa.",
           "en": "Playing over the internet opens and closes with a button in “How to join”, without restarting Mesa." },
         { "tipo": "mejora",
-          "es": "«Cómo entran tus jugadores» enseña la dirección de internet en cuanto está lista, sin cerrar y volver a abrir.",
-          "en": "“How your players join” shows the internet address as soon as it is ready, without closing and reopening." }
+          "es": "La dirección de internet se enseña cuando ya funciona de verdad. Antes salía unos segundos antes de tiempo, y quien la abría enseguida se quedaba un rato sin poder entrar.",
+          "en": "The internet address shows once it really works. It used to appear a few seconds too early, and anyone opening it right away was locked out for a while." }
       ],
       "datos": {
         "estado": "igual",

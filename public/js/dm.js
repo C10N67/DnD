@@ -2481,7 +2481,7 @@ async function showJoinInfo() {
         ${addr(web)}
         <p class="prose small">Sirve desde casa de cada uno, con datos o con cualquier wifi, y se puede instalar como aplicación. Cualquiera con la dirección puede entrar: pásala solo a tu grupo, y cierra la mesa cuando estéis todos.</p>
       </div>` : t.state === "opening" ? `<div class="join-block"><h4 class="join-h">${icon("globe", 16)}<span>Desde cualquier sitio</span></h4>
-        <p class="prose small"><span>Abriendo la dirección de internet. Aparecerá aquí en unos segundos.</span></p></div>`
+        <p class="prose small"><span>Abriendo la dirección de internet. Aparecerá aquí en cuanto funcione, en menos de un minuto.</span></p></div>`
       : t.state === "failed" ? `<div class="join-block warn"><h4 class="join-h">${icon("globe", 16)}<span>No se ha podido abrir la dirección de internet</span></h4>
         <p class="prose small"><span>${esc(t.error || "")}</span></p>
         <p class="prose small"><span>Mientras, se puede jugar en la misma wifi.</span></p>${openBtn("Volver a intentarlo")}</div>` : ""}

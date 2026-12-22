@@ -47,7 +47,7 @@ export const LAUNCHER_EN = {
   "Espera al DM": "Wait for the DM", "En cuanto inicie la sesión, entras sin tocar nada.": "As soon as the session starts, you're in without touching anything.",
   "Versión de prueba": "Demo version", "en otra pestaña.": "in another tab.", "Todo ocurre en este navegador: abre otra pestaña con el papel de jugador o de pantalla.": "Everything happens in this browser: open another tab as player or screen.",
   "Cualquiera con la dirección puede entrar: pásala solo a tu grupo.": "Anyone with the address can join: share it only with your group.",
-  "Abriendo la dirección de internet. Aparecerá aquí en unos segundos.": "Opening the internet address. It will appear here in a few seconds.",
+  "Abriendo la dirección de internet. Aparecerá aquí en cuanto funcione, en menos de un minuto.": "Opening the internet address. It will show here as soon as it works, in under a minute.",
   "Hay varias redes en este ordenador: la buena suele empezar por 192.168.": "This computer has several networks: the right one usually starts with 192.168.",
   "Para entrar como DM desde otro aparato. No se lo des a tus jugadores.": "To join as DM from another device. Don't give it to your players.",
   "Una frase para el launcher": "A line for the launcher", "Lo que verán tus jugadores antes de entrar": "What your players will see before joining", "Escena": "Scene", "Emblema": "Emblem",
