@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - shell: bash
         run: |
+          set +e +o pipefail
           node escritorio/preparar.mjs
           node -e 'require("http").createServer((q,r)=>r.end("hola")).listen(18555)' &
           ./escritorio/recursos/cloudflared/cloudflared.exe tunnel --no-autoupdate --url http://127.0.0.1:18555 > cf.log 2>&1 &
