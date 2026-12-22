@@ -7,6 +7,7 @@
    los nombres de los personajes, lo que escribe la gente en el chat y las
    notas del DM se quedan como están. */
 import { LAUNCHER_EN, LAUNCHER_PATTERNS } from "./i18n-launcher.js";
+import { COMBAT_EN, combatPatterns } from "./i18n-combate.js";
 
 import { CATALOG } from "./catalog.js";
 
@@ -1514,8 +1515,10 @@ const nm = w => {
   return EN[k] || (m && EN[m[1]] ? `${EN[m[1]]} ${m[2]}` : w);
 };
 for (const [k, v] of Object.entries(LAUNCHER_EN)) if (!(k in EN)) EN[k] = v;
+for (const [k, v] of Object.entries(COMBAT_EN)) if (!(k in EN)) EN[k] = v;
 const PATTERNS = [
   ...LAUNCHER_PATTERNS,
+  ...combatPatterns({ word, nm, one: s => translateOne(s) }),
   /* El rasgo del trasfondo en la ficha: «Creciste… Herramienta: Útiles de calígrafo.» */
   [/^(.+?) Herramienta: (.+)\.$/, (m, a, b) => `${EN[a] || a} Tool: ${EN[b] || b}.`],
   /* «Elegir Mago» en la ficha de detalle del creador */

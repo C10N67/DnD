@@ -11,13 +11,14 @@
      absorbImages(d) saca las imágenes incrustadas de una copia antigua
      onPresence()    avisa de que ha cambiado quién está conectado */
 
-import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe } from "./schema.js";
-import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame } from "./los.js";
+import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe, conditionName } from "./schema.js";
+import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame, feetApart } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
 import { normalizeFx } from "./mapfx.js";
 import { normalizeAtmos } from "./atmos-core.js";
 import { critDamage } from "./attacks-core.js";
+import { attackReach, spellReach, reachCheck, outOfReachText, spellEffects, sizeRank, durationText, normalizeCondInfo } from "./ataques-core.js";
 import { isStockAvatar } from "./catalog.js";
 import { soundsHeard, listenersFor } from "./sound-core.js";
 import "./spells.js";
@@ -403,11 +404,12 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
      temporal, concentración y salvaciones de muerte están escritas una sola vez,
      valen igual para el DM y para los jugadores, y nadie puede saltárselas
      mandando un char.patch a mano. */
-  function applyHp(c, { damage = 0, heal = 0, temp = 0 }) {
+  function applyHp(c, { damage = 0, heal = 0, temp = 0, by = null }) {
     const before = c.hp;
     const out = { concentrationCheck: 0, dropped: false, revived: false };
     if (temp) c.tempHp = Math.max(c.tempHp, Math.trunc(temp));
     if (damage > 0) {
+      hurtBreaks(c, by);
       let rest = Math.trunc(damage);
       if (c.tempHp > 0) { const used = Math.min(c.tempHp, rest); c.tempHp -= used; rest -= used; }
       c.hp = Math.max(0, c.hp - rest);
@@ -424,7 +426,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       if (before <= 0 && c.hp > 0) {
         out.revived = true;
         c.deathOk = 0; c.deathFail = 0;
-        c.conditions = c.conditions.filter(x => x !== "inconsciente");
+        dropConds(c, ["inconsciente"]);
       }
     }
     out.delta = c.hp - before;
@@ -464,10 +466,160 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   const signed = n => (n >= 0 ? "+" : "") + n;
   const concentrationNote = (c, dc, push) => push({ kind: "event",
     text: `${c.name} tiene que superar una salvación de Constitución CD ${dc} o pierde la concentración en ${c.concentration}` });
-  function setCondition(c, id, rounds) {
-    if (!id) return;
-    if (!c.conditions.includes(id)) c.conditions = [...c.conditions, id];
-    if (rounds) c.condMeta = { ...(c.condMeta || {}), [id]: rounds };
+
+  /* ---------- Efectos ----------
+     Un estado que entra por un ataque o un conjuro lleva consigo cuánto dura,
+     de quién es el turno que lo cuenta y qué lo corta (ataques-core.js). Los que
+     pone el DM a mano no llevan nada de eso y se quedan hasta que los quite,
+     salvo «encantado», que se va con un golpe. */
+  /* Lo que pasa mientras se resuelve otra cosa se cuenta después de ella */
+  let afterNotes = [];
+  const later = (text, secret = false) => afterNotes.push({ text, secret });
+  function flushNotes() {
+    for (const n of afterNotes) doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event", text: n.text, ...(n.secret ? { secret: true } : {}) });
+    afterNotes = [];
+  }
+  const condWord = id => conditionName(id).toLowerCase();
+  const words = ids => ids.map(condWord).join(", ");
+  const INCAP = ["incapacitado", "aturdido", "paralizado", "petrificado", "inconsciente"];
+  const currentTurn = () => { const c = doc.session.combat; return c && c.on && c.order.length ? c.order[c.index] : ""; };
+  function dropConds(c, ids) {
+    c.conditions = c.conditions.filter(x => !ids.includes(x));
+    const cut = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !ids.includes(k)));
+    c.condMeta = cut(c.condMeta);
+    c.condInfo = cut(c.condInfo);
+  }
+  /* Los que entraron con el mismo golpe se van juntos */
+  const groupOf = (c, id) => {
+    const g = ((c.condInfo || {})[id] || {}).g;
+    return g ? Object.keys(c.condInfo).filter(k => c.condInfo[k].g === g && c.conditions.includes(k)) : [id];
+  };
+  const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const immuneTo = (c, id) => {
+    const t = fold(c.immunities);
+    return id === "en_llamas" ? /fuego|fire/.test(t.split(";")[0]) : new RegExp("\\b" + fold(id).slice(0, -1)).test(t);
+  };
+  function putCond(c, e, info) {
+    /* Si ya lo tenía puesto sin fecha, un efecto más corto no se lo quita */
+    if (c.conditions.includes(e.id) && !(c.condInfo || {})[e.id] && !(c.condMeta || {})[e.id]) return;
+    dropConds(c, [e.id]);
+    c.conditions = [...c.conditions, e.id];
+    if (e.n) c.condMeta = { ...c.condMeta, [e.id]: e.n };
+    c.condInfo = normalizeCondInfo({ ...c.condInfo, [e.id]: info }, c.conditions);
+    if (INCAP.includes(e.id) && c.concentration) {
+      later(`${c.name} queda ${condWord(e.id)} y pierde la concentración en ${c.concentration}`);
+      c.concentration = "";
+    }
+  }
+  /* Pone los efectos de un golpe o un conjuro. Devuelve lo que ha pasado, ya
+     escrito: «queda envenenado», «es inmune a encantado»… */
+  function addEffects(t, effects, { by, name, save = "", conc = "", secret = false }) {
+    if (t.hp <= 0) return [];
+    const out = [], got = [], g = rid(5), rolls = {};
+    for (const e of effects) {
+      const w = condWord(e.id);
+      if (e.size !== undefined && sizeRank(t.size) > e.size) { out.push(`es demasiado grande para quedar ${w}`); continue; }
+      if (e.notUndead && /muerto viviente|undead/i.test(`${t.sizeType || ""} ${t.type || ""}`)) continue;
+      if (e.hp && t.hp > e.hp) continue;
+      if (e.run && !(((by && by.used) || {}).move >= e.run)) { out.push(`sin ${e.run} pies de carrerilla no queda ${w}`); continue; }
+      if (immuneTo(t, e.id)) { out.push(`es inmune a ${w}`); continue; }
+      const sv = e.save || save;
+      if (e.save) {
+        if (!rolls[e.save]) {
+          const [ab, dc] = e.save.split(" "), r = rollSave(t, ab);
+          rolls[e.save] = { passed: r.total >= +dc };
+          out.push(`salvación de ${ABILITY_ES[ab]} ${r.total}`, r.total >= +dc ? "la supera" : "falla");
+        }
+        if (rolls[e.save].passed) continue;
+      }
+      const dc = sv.split(" ")[1], again = dc ? `${e.ability || sv.split(" ")[0]} ${dc}` : "";
+      const order = doc.session.combat.on ? doc.session.combat.order : [];
+      const of = e.who === "src" && by && order.includes(by.id) ? by.id : "";
+      const at = of && e.at === "start" ? "start" : "";
+      putCond(t, e, {
+        by: by ? by.id : "", side: by ? by.kind : "", name, g, of, at, conc, secret,
+        /* Puesto en mitad del turno que lo cuenta: ese no vale */
+        hold: !at && !!e.n && currentTurn() === (of || t.id),
+        again: e.again ? again : "", hitSave: e.hitSave ? again : "", hit: e.hit, need: e.need, dot: e.dot, next: e.next
+      });
+      got.push(`${w}${e.n && e.n < 600 ? ` (${durationText(e.n, { of, at })})` : ""}`);
+    }
+    if (got.length) out.push(`queda ${got.join(" y ")}`);
+    return out;
+  }
+  /* Al recibir daño: el encantado vuelve en sí, el dormido se despierta, y
+     quien puede repetir la salvación la repite */
+  function hurtBreaks(c, by) {
+    const info = c.condInfo || {};
+    for (const id of [...c.conditions]) {
+      if (!c.conditions.includes(id)) continue;                // se fue con su grupo
+      const i = info[id];
+      const ends = i ? i.hit === "any" || (i.hit === "side" && (!by || !i.side || by.kind === i.side)) : id === "encantado";
+      if (ends) {
+        const ids = groupOf(c, id);
+        dropConds(c, ids);
+        later(`${c.name} recibe daño y deja de estar ${words(ids)}`, i && i.secret);
+      } else if (i && i.hitSave) saveAgain(c, id, i.hitSave, true);
+    }
+  }
+  /* Repetir la salvación. Devuelve true si el estado ha cambiado */
+  function saveAgain(c, id, save, onHit = false) {
+    const i = { ...c.condInfo[id] };
+    const [ab, dc] = save.split(" "), r = rollSave(c, ab), passed = r.total >= +dc;
+    const ids = groupOf(c, id);
+    const head = `${c.name}: salvación de ${ABILITY_ES[ab]} ${r.total}`;
+    if (i.need && !onHit) {
+      i.ok = (i.ok || 0) + (passed ? 1 : 0); i.ko = (i.ko || 0) + (passed ? 0 : 1);
+      const done = passed ? i.ok >= i.need : i.ko >= i.need;
+      if (!done) {
+        c.condInfo = { ...c.condInfo, [id]: i };
+        later(`${head} · ${passed ? "la supera" : "falla"} (${i.ok} a favor, ${i.ko} en contra)`, i.secret);
+        return false;
+      }
+    }
+    if (passed) {
+      dropConds(c, ids);
+      later(`${head} · la supera y deja de estar ${words(ids)}`, i.secret);
+      return true;
+    }
+    if (i.next && !onHit) {
+      dropConds(c, ids);
+      const { next, need, ok, ko, dot, hold, of, at, ...rest } = i;
+      putCond(c, next, { ...rest, again: next.again ? i.again : "", hit: next.hit });
+      later(`${head} · falla y queda ${condWord(next.id)}`, i.secret);
+      return true;
+    }
+    if (i.need && !onHit) c.condInfo = { ...c.condInfo, [id]: { ...i, again: "" } };   // ya no hay más intentos
+    later(`${head} · falla y sigue ${words(ids)}`, i.secret);
+    return false;
+  }
+  /* Los que duran lo que la concentración de otro, y las presas de quien ya
+     no puede sujetar. Se mira después de cada cambio. */
+  function looseEnds() {
+    for (const c of doc.chars) {
+      const info = c.condInfo;
+      if (!info || !Object.keys(info).length) continue;
+      const gone = [], free = [];
+      for (const [id, i] of Object.entries(info)) {
+        if (!c.conditions.includes(id)) { gone.push(id); continue; }
+        const by = i.by ? findChar(i.by) : null;
+        if (i.conc && (!by || by.concentration !== i.conc)) free.push(id);
+        else if (i.by && (id === "agarrado" || (info.agarrado && info.agarrado.g === i.g)) && !i.conc
+          && (!by || by.hp <= 0 || by.conditions.some(x => INCAP.includes(x)))) free.push(id);
+      }
+      if (gone.length || free.length) dropConds(c, [...gone, ...free]);
+      if (free.length) later(`${c.name} deja de estar ${words(free)}`, info[free[0]].secret);
+    }
+  }
+  /* Acabado el combate pasa el minuto: lo que se contaba por turnos se va */
+  function combatOver() {
+    for (const c of doc.chars) {
+      const ids = Object.keys(c.condInfo || {}).filter(id => c.conditions.includes(id) && (c.condMeta || {})[id] && c.condMeta[id] <= 10);
+      if (!ids.length) continue;
+      const secret = c.condInfo[ids[0]].secret;
+      dropConds(c, ids);
+      later(`${c.name}: se le pasa ${words(ids)}`, secret);
+    }
   }
 
   /* Lleva a unas fichas al otro lado de un acceso (otro mapa o el mismo) y
@@ -538,6 +690,14 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       .map(findChar).filter(Boolean).slice(0, Math.max(1, maxTargets));
     const needsTarget = ["attack", "save", "auto", "heal", "sleep", "hit", "temp"].includes(sp.mode);
     if (needsTarget && !targets.length) return "Elige al menos un objetivo";
+    /* Un conjuro que no llega no se lanza: ni gasta el espacio */
+    if (["attack", "save", "auto", "sleep"].includes(sp.mode) && !(client.role === "dm" && op.force)) {
+      const reach = spellReach(sp);
+      for (const t of targets) {
+        const bad = reachCheck(reach, feetApart(doc.maps, caster, t));
+        if (bad && bad.out) return outOfReachText(sp.name, t.name, bad.feet, bad.need);
+      }
+    }
 
     if (sp.level > 0 && hasSlots) {
       const used = [...caster.slotsUsed];
@@ -572,8 +732,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     if (fx.k === "buff") fx.to = (targets.length ? targets : [caster]).map(t => ({ id: t.id }));
     const land = (t, hit = true, crit = false) => { if (fx.to.length < 20) fx.to.push({ id: t.id, hit, crit }); };
     const head = (text, extraFields = {}) => push({ kind: "attack", secret, fx, label: `${caster.name} · ${sp.name}`, text, ...extraFields });
+    const effects = spellEffects(sp);
+    const inflict = t => addEffects(t, effects, { by: caster, name: sp.name, save: `${sp.save || (effects[0] && effects[0].ability) || "con"} ${dc}`, conc: sp.conc ? sp.name : "", secret });
     const hurt = (t, amount, note) => {
-      const r = applyHp(t, { damage: amount });
+      const r = applyHp(t, { damage: amount, by: caster });
       if (r.concentrationCheck) concentrationNote(t, r.concentrationCheck, push);
       return r;
     };
@@ -597,7 +759,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           const r = hurt(t, d.total);
           text += ` · ${d.total} de daño${typeText}${r.dropped ? " y cae" : ""}`;
         }
-        if (hit && sp.cond) { setCondition(t, sp.cond, sp.condRounds); text += ` · queda ${sp.cond}`; }
+        if (hit) for (const x of inflict(t)) text += ` · ${x}`;
         push({ kind: "event", secret, text, detail: detail(atk) });
       }
     } else if (sp.mode === "save") {
@@ -615,7 +777,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           const amount = passed ? (sp.half ? Math.floor(d.total / 2) : 0) : d.total;
           if (amount) { const r = hurt(t, amount); text += ` · ${amount} de daño${r.dropped ? " y cae" : ""}`; }
         }
-        if (!passed && sp.cond) { setCondition(t, sp.cond, sp.condRounds); text += ` · queda ${sp.cond}`; }
+        if (!passed) for (const x of inflict(t)) text += ` · ${x}`;
         if (!passed && sp.failText) text += ` · ${sp.failText}`;
         push({ kind: "event", secret, text });
       }
@@ -647,7 +809,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           passed = sv.total >= dc;
           parts.unshift(`salvación ${sv.total}`, passed ? "la supera" : "falla");
         }
-        if (!passed && sp.cond) { setCondition(t, sp.cond, sp.condRounds); parts.push(`queda ${sp.cond}`); }
+        if (!passed) parts.push(...inflict(t));
         if (!passed && sp.save && sp.failText) parts.push(sp.failText);
         push({ kind: "event", secret, text: `${t.name}: ${parts.join(" · ") || "sin efecto"}` });
       }
@@ -677,8 +839,8 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (t.hp > left) { push({ kind: "event", secret, text: `${t.name} resiste el sueño` }); continue; }
         left -= t.hp;
         land(t);
-        setCondition(t, sp.cond || "inconsciente", sp.condRounds || 10);
-        push({ kind: "event", secret, text: `${t.name} se duerme` });
+        const how = addEffects(t, [{ id: sp.cond || "inconsciente", n: sp.condRounds || 10, hit: "any" }], { by: caster, name: sp.name, conc: sp.conc ? sp.name : "", secret });
+        push({ kind: "event", secret, text: t.conditions.includes(sp.cond || "inconsciente") ? `${t.name} se duerme` : `${t.name}: ${how.join(" · ")}` });
       }
     } else {
       head(`${sp.name} (${lvlText})${targets.length ? " sobre " + targets.map(t => t.name).join(", ") : ""}${sp.desc ? ": " + sp.desc : ""}`);
@@ -693,7 +855,11 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     if (client.role !== "dm" && attacker.id !== client.charId) return "Esa ficha no es tuya";
     const a = normalizeAttack(op.attack);
     const target = op.targetId ? findChar(op.targetId) : null;
-    const mode = ["adv", "dis"].includes(op.mode) ? op.mode : "normal";
+    let mode = ["adv", "dis"].includes(op.mode) ? op.mode : "normal";
+    /* ¿Llega? Con los dos en el mismo mapa se mide. El DM puede saltárselo */
+    const far = target && !(client.role === "dm" && op.force) ? reachCheck(attackReach(a, attacker), feetApart(doc.maps, attacker, target)) : null;
+    if (far && far.out) return outOfReachText(a.name, target.name, far.feet, far.need);
+    if (far && far.long && !a.save) mode = mode === "adv" ? "normal" : "dis";   // a distancia larga, desventaja
     const secret = client.role === "dm" && !!op.secret;
     const push = entry => doc.log.push({ id: rid(6), ts: Date.now(), actor: client.name, ...entry });
 
@@ -715,16 +881,17 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       /* El objetivo tira su salvación: si la supera, la mitad del daño */
       /* Sin daño (un aliento que duerme, una mirada que asusta) se tira igual la
          salvación, para que la mesa sepa si el efecto entra */
+      const inflict = () => addEffects(target, a.effects, { by: attacker, name: a.name, save: `${ability} ${dc}`, secret }).map(x => " · " + x).join("");
       if (target && !dmg) {
-        const sv = rollSave(target, ability);
-        push({ kind: "event", secret, text: `${target.name}: salvación ${sv.total} (${sv.total >= dc ? "la supera" : "falla"})` });
+        const sv = rollSave(target, ability), passed = sv.total >= dc;
+        push({ kind: "event", secret, text: `${target.name}: salvación ${sv.total} (${passed ? "la supera" : "falla"})${passed ? "" : inflict()}` });
       }
       if (target && dmg) {
         const sv = rollSave(target, ability);
         const passed = sv.total >= dc;
-        const amount = passed ? Math.floor(dmg.total / 2) : dmg.total;
-        const r = amount ? applyHp(target, { damage: amount }) : {};
-        push({ kind: "event", secret, text: `${target.name}: salvación ${sv.total} (${passed ? "la supera" : "falla"}) · recibe ${amount} de daño${r.dropped ? " y cae" : ""}` });
+        const amount = passed ? (a.half ? Math.floor(dmg.total / 2) : 0) : dmg.total;
+        const r = amount ? applyHp(target, { damage: amount, by: attacker }) : {};
+        push({ kind: "event", secret, text: `${target.name}: salvación ${sv.total} (${passed ? "la supera" : "falla"}) · recibe ${amount} de daño${r.dropped ? " y cae" : ""}${passed ? "" : inflict()}` });
         if (r.concentrationCheck) concentrationNote(target, r.concentrationCheck, push);
       }
       return null;
@@ -759,6 +926,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     const free = String(ex.extra || "").replace(/\s+/g, "").slice(0, 24);
     if (lands && free && rollT(free)) { formula += (/^[+-]/.test(free) ? "" : "+") + free; extras.push("daño extra " + free); }
     const dmg = lands && formula ? rollT(atk.crit ? critDamage(formula) : formula) : null;
+    if (far && far.long) extras.push("a distancia larga, con desventaja");
     const notes = [...toHit.names.filter(n => !dmgBuffs.includes(n)), ...dmgBuffs, ...extras];
 
     if (target) Object.assign(fx.to[0], { hit, crit: hit && atk.crit });
@@ -773,51 +941,83 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     });
 
     if (dmg && target) {
-      const r = applyHp(target, { damage: dmg.total });
+      const r = applyHp(target, { damage: dmg.total, by: attacker });
       push({ kind: "event", secret, text: `${target.name} ${r.dropped ? "cae" : "encaja el golpe"}` });
       if (r.concentrationCheck) {
         push({ kind: "event", text: `${target.name} tiene que superar una salvación de Constitución CD ${r.concentrationCheck} o pierde la concentración en ${target.concentration}` });
       }
     }
+    if (hit && target && a.effects.length) {
+      const got = addEffects(target, a.effects, { by: attacker, name: a.name, secret });
+      if (got.length) push({ kind: "event", secret, text: `${target.name}: ${got.join(" · ")}` });
+    }
     return null;
   }
 
   /* ---------- Turnos ----------
-     Al cerrarse un turno caducan los estados que se contaban por rondas y se
-     devuelven acción, acción adicional, reacción y movimiento. */
+     Al cerrarse un turno se repiten las salvaciones que tocan y caducan los
+     estados que se contaban por él; al empezar otro se devuelven acción,
+     acción adicional, reacción y movimiento, y hacen daño los que queman. */
+  function tick(id, when) {
+    for (const c of doc.chars) {
+      const over = [];
+      for (const cond of Object.keys(c.condMeta || {})) {
+        const i = (c.condInfo || {})[cond] || {};
+        if ((i.of || c.id) !== id || (i.at || "end") !== when) continue;
+        if (i.hold) { c.condInfo = { ...c.condInfo, [cond]: { ...i, hold: false } }; continue; }
+        const left = Number(c.condMeta[cond]) - 1;
+        if (left <= 0) over.push(cond); else c.condMeta = { ...c.condMeta, [cond]: left };
+      }
+      if (over.length) {
+        const secret = ((c.condInfo || {})[over[0]] || {}).secret;
+        dropConds(c, over);
+        later(`${c.name}: se le pasa ${words(over)}`, secret);
+      }
+    }
+  }
   function endTurn(c) {
     if (!c) return;
-    const meta = { ...(c.condMeta || {}) };
-    const out = [];
-    for (const [id, rounds] of Object.entries(meta)) {
-      const left = Number(rounds) - 1;
-      if (left <= 0) { delete meta[id]; out.push(id); } else meta[id] = left;
+    const done = new Set();
+    if (c.hp > 0) {
+      for (const id of [...c.conditions]) {
+        const i = (c.condInfo || {})[id];
+        if (!i || !i.again || i.hold || !c.conditions.includes(id) || (i.g && done.has(i.g))) continue;
+        if (i.g) done.add(i.g);
+        /* Lo que acaba de empezar («segundo fallo: inconsciente») se cuenta
+           desde el turno que viene */
+        if (saveAgain(c, id, i.again)) for (const k of Object.keys(c.condInfo)) if (i.g && c.condInfo[k].g === i.g) c.condInfo[k].hold = true;
+      }
     }
-    if (out.length) {
-      c.conditions = c.conditions.filter(x => !out.includes(x));
+    tick(c.id, "end");
+  }
+  /* 1d4 de fuego, 6d6 de veneno… Con inmunidad no le hace nada, con
+     resistencia la mitad y con vulnerabilidad el doble. */
+  function sting(c, formula, type, say, secret) {
+    const r = roll(formula), key = fold(type);
+    const has = field => fold(String(c[field] || "").split(";")[0]).includes(key) || (key === "fuego" && /fire/i.test(String(c[field] || "")));
+    const dmg = has("immunities") ? 0 : has("resistances") ? Math.floor(r.total / 2) : has("vulnerabilities") ? r.total * 2 : r.total;
+    const res = applyHp(c, { damage: dmg });
+    doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event", text: `${say(dmg)}${res.dropped ? " y cae" : ""}`, detail: detail(r), ...(secret ? { secret: true } : {}) });
+    if (res.concentrationCheck) {
       doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event",
-        text: `${c.name}: se le pasa ${out.map(x => x).join(", ")}` });
+        text: `${c.name} tiene que superar una salvación de Constitución CD ${res.concentrationCheck} o pierde la concentración en ${c.concentration}` });
     }
-    c.condMeta = meta;
   }
   function startTurn(c, forward = true) {
     if (!c) return;
     c.used = { action: false, bonus: false, reaction: false, move: 0 };
-    /* En llamas: 1d4 de fuego al empezar su turno (2024). Con inmunidad no
-       le hace nada, con resistencia la mitad y con vulnerabilidad el doble.
-       Volver atrás un turno no quema otra vez. */
-    if (forward && c.hp > 0 && (c.conditions || []).includes("en_llamas")) {
-      const r = roll("1d4");
-      const has = field => /fuego|fire/i.test(String(c[field] || "").split(";")[0]);
-      const dmg = has("immunities") ? 0 : has("resistances") ? Math.floor(r.total / 2) : has("vulnerabilities") ? r.total * 2 : r.total;
-      const res = applyHp(c, { damage: dmg });
-      doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event",
-        text: `${c.name} arde: ${dmg} de fuego${res.dropped ? " y cae" : ""}`, detail: detail(r) });
-      if (res.concentrationCheck) {
-        doc.log.push({ id: rid(6), ts: Date.now(), actor: "Mesa", kind: "event",
-          text: `${c.name} tiene que superar una salvación de Constitución CD ${res.concentrationCheck} o pierde la concentración en ${c.concentration}` });
-      }
+    /* Volver atrás un turno no quema otra vez */
+    if (!forward) return;
+    if (c.hp > 0 && (c.conditions || []).includes("en_llamas") && !((c.condInfo || {}).en_llamas || {}).dot) {
+      sting(c, "1d4", "fuego", n => `${c.name} arde: ${n} de fuego`);
     }
+    for (const id of [...(c.conditions || [])]) {
+      const i = (c.condInfo || {})[id];
+      if (!i || !i.dot || c.hp <= 0) continue;
+      const [formula, type] = i.dot.split(" ");
+      sting(c, formula, type, n => id === "en_llamas" ? `${c.name} arde: ${n} de fuego` : `${c.name} sufre ${n} de ${type} por estar ${condWord(id)}`, i.secret);
+    }
+    tick(c.id, "start");
   }
 
   /* ---------- Deshacer ---------- */
@@ -869,6 +1069,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         for (const [k, v] of Object.entries(op.fields || {})) {
           /* Los PX de un personaje los apunta su jugador; los de un monstruo, no */
           if (!dm && PLAYER_LOCKED.has(k) && !(k === "xp" && c.kind === "pc")) continue;
+          if (k === "condInfo") continue;                       // lo lleva el servidor
           c[k] = v;
         }
         /* Las listas de la ficha se guardan ya saneadas, y un texto de antes
@@ -1044,6 +1245,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           for (const id of c.order) { const x = findChar(id); if (x) x.used = { action: false, bonus: false, reaction: false, move: 0 }; }
           startTurn(findChar(c.order[c.index] || c.order[0]));
         }
+        if (wasOn && !(c && c.on)) combatOver();
         break;
       }
       case "bestiary.set":
@@ -1321,10 +1523,16 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const from = String(op.from || "").slice(0, 40);
         const to = [...new Set((Array.isArray(op.to) ? op.to : [op.to]).map(x => String(x || "").slice(0, 40)).filter(Boolean))].slice(0, 12);
         const src = op.src === "pick" ? "pick" : "win";
-        if (!dm && (src === "pick" || !owns(from))) return "Solo apuntas con tu personaje";
+        if (!dm && !owns(from)) return "Solo apuntas con tu personaje";
+        /* El jugador marca a su objetivo en su turno, y solo a quien tiene delante */
+        if (!dm && src === "pick" && to.length) {
+          const c = doc.session.combat;
+          if (c.on && c.order.length && c.order[c.index] !== from) return "Podrás apuntar en tu turno";
+          if (to.length > 1 || to[0] === from || to.some(id => { const t = findChar(id); return !t || t.hidden || (t.kind === "monster" && !t.discovered && !doc.session.revealAll); })) return "No ves a ese objetivo";
+        }
         if (from && !findChar(from)) return "No existe ese personaje";
         if (to.some(id => !findChar(id))) return "No existe ese objetivo";
-        const rest = (doc.session.aims || []).filter(a => !(a.src === src && (src === "pick" || a.from === from)));
+        const rest = (doc.session.aims || []).filter(a => !(a.src === src && (a.from === from || (src === "pick" && (dm || to.length)))));
         doc.session.aims = [...rest, ...to.map(id => ({ from, to: id, src, secret: dm && !!op.secret }))].slice(-24);
         return "SKIP_HISTORY";
       }
@@ -1370,8 +1578,8 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const c = { ...doc.session.combat };
         if (!c.on || !c.order.length) break;
         const ended = c.order[c.index];
-        endTurn(findChar(ended));
         const dir = op.dir === -1 ? -1 : 1;
+        if (dir === 1) endTurn(findChar(ended));               // volver atrás no gasta turnos
         for (let n = 0; n < c.order.length; n++) {
           let i = c.index + dir;
           if (i >= c.order.length) { i = 0; c.round++; }
@@ -1379,6 +1587,8 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
           c.index = i;
           const who = findChar(c.order[i]);
           if (!doc.session.autoSkipDown || !who || who.hp > 0 || who.kind === "pc") break;
+          /* Al caído se le salta, pero lo que duraba hasta su turno se acaba */
+          if (dir === 1) { tick(who.id, "start"); tick(who.id, "end"); }
         }
         doc.session.combat = c;
         const now = findChar(c.order[c.index]);
@@ -1558,8 +1768,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         let err;
         try { err = op && typeof op === "object" ? await apply(client, op) : "Operación no válida"; }
         catch { err = "Operación no válida: " + String(op && op.type).slice(0, 40); }
-        if (err === "SKIP_HISTORY") { applied++; continue; }
-        if (err) return { error: err, applied };
+        if (err === "SKIP_HISTORY") { applied++; afterNotes = []; continue; }
+        if (err) { flushNotes(); return { error: err, applied }; }
+        looseEnds();
+        flushNotes();
         applied++;
       }
       return { error: null, applied };

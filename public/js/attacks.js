@@ -9,6 +9,8 @@ import { el, on, esc, toast, modal } from "./util.js";
 import { store, op, aimAt } from "./net.js";
 import { acOf, normalizeAttack, modOf, parseAttackLine, canSneak, canSmite, sneakDice, buffsFor } from "./schema.js";
 import { critDamage } from "./attacks-core.js";
+import { attackReach, spellReach, reachCheck, outOfReachText } from "./ataques-core.js";
+import { feetApart } from "./los.js";
 import { keyMods } from "./dice-panel.js";
 import { icon } from "./icons.js";
 import { attackChips, spellChips, chipsHTML } from "./chips.js";
@@ -77,7 +79,7 @@ function spendSlot(c, attack) {
 /* ---------- Resolución ---------- */
 /* La tirada la hace el servidor: es el único que conoce la clase de armadura
    del enemigo y los puntos de vida de verdad. Aquí solo se pide. */
-export function resolveAttack({ attacker, attack, target, mode = "normal", secret = false, extras = {} }) {
+export function resolveAttack({ attacker, attack, target, mode = "normal", secret = false, extras = {}, force = false }) {
   if (!spendSlot(attacker, normalizeAttack(attack))) return false;
   const keys = keyMods();
   op("attack.resolve", {
@@ -85,10 +87,17 @@ export function resolveAttack({ attacker, attack, target, mode = "normal", secre
     attack: normalizeAttack(attack),
     targetId: target ? target.id : "",
     mode: keys.mode || mode, secret: secret || (keys.secret && store.session && store.session.role === "dm"),
-    extras
+    extras, ...(force ? { force: true } : {})
   });
   return true;
 }
+
+/* ¿Llega? Con los dos en el mismo mapa: { out, long, need, feet } o null.
+   Se mira con las fichas de ahora, no con las de cuando se abrió la ventana. */
+const fresh = c => (c && ((store.doc && store.doc.chars) || []).find(x => x.id === c.id)) || c;
+export const feetTo = (from, to) => from && to && store.doc ? feetApart(store.doc.maps, fresh(from), fresh(to)) : null;
+export const attackGap = (from, a, to) => reachCheck(attackReach(a, from), feetTo(from, to));
+export const spellGap = (from, sp, to) => ["attack", "save", "auto", "sleep"].includes(sp.mode) ? reachCheck(spellReach(sp), feetTo(from, to)) : null;
 
 /* ---------- Ventana de ataque ---------- */
 /* Los conjuros que sirven para atacar: también salen en la ventana de atacar */
@@ -121,6 +130,7 @@ export function openAttacks(attacker, { targets = [], preselect = null, secret =
         ${targets.map(t => `<option value="${t.id}" ${t.id === targetId ? "selected" : ""}>${esc(t.name)}${t.ac ? " · CA " + acOf(t) : ""}</option>`).join("")}
       </select>
     </div>
+    <p class="atk-dist hidden" id="atkDist"></p>
     <div class="adv" style="margin:10px 0 14px">
       <button type="button" data-m="dis" aria-pressed="false">Desventaja</button>
       <button type="button" data-m="normal" aria-pressed="true">Normal</button>
@@ -140,7 +150,7 @@ export function openAttacks(attacker, { targets = [], preselect = null, secret =
         const dry = left === 0;
         return `<button class="atk ${dry ? "dry" : ""}" data-i="${i}" ${dry ? "disabled" : ""}>
           <b>${esc(a.name)}</b>
-          <small>${esc(attackLabel(a))}</small>${chipsHTML(attackChips(a))}
+          <small>${esc(attackLabel(a))}</small>${chipsHTML(attackChips(a))}<span class="atk-gap"></span>
           ${left !== null ? `<span class="slots-left">${dry ? "sin espacios" : left + " de nivel " + a.level}</span>` : ""}
         </button>`;
       }).join("")}
@@ -151,7 +161,7 @@ export function openAttacks(attacker, { targets = [], preselect = null, secret =
       const dry = left === 0;
       return `<button class="atk spell ${dry ? "dry" : ""}" data-sp="${esc(sp.id)}" ${dry ? "disabled" : ""}>
         <b>${esc(sp.name)}</b><small>${esc([sp.level ? "nivel " + sp.level : "truco", sp.damage ? `${sp.mode === "auto" ? sp.darts + "×" : ""}${sp.damage} ${sp.type}`.trim() : ""].filter(Boolean).join(" · "))}</small>
-        ${chipsHTML(spellChips(sp))}
+        ${chipsHTML(spellChips(sp))}<span class="atk-gap"></span>
         ${left !== null ? `<span class="slots-left">${dry ? "sin espacios" : left + " de nivel " + sp.level + " o más"}</span>` : ""}
       </button>`;
     }).join("")}</div>` : ""}
@@ -163,7 +173,36 @@ export function openAttacks(attacker, { targets = [], preselect = null, secret =
   const m = modal({ title: "Ataques de " + attacker.name, body, wide: true, actions: [{ label: "Cerrar" }],
     onClose: () => { if (!toSpell) aimAt(attacker.id, ""); } });
   aimAt(attacker.id, targetId, { secret });
-  body.querySelector("#atkTarget").addEventListener("change", e => { targetId = e.target.value; aimAt(attacker.id, targetId, { secret }); });
+  /* Los que no llegan se apagan y dicen por qué; el DM puede saltárselo */
+  const isDM = !!(store.session && store.session.role === "dm");
+  let force = false;
+  const theTarget = () => targets.find(t => t.id === targetId) || null;
+  const paintReach = () => {
+    const t = theTarget(), feet = feetTo(attacker, t);
+    let short = 0;
+    const mark = (btn, gap) => {
+      const out = !!(gap && gap.out);
+      if (out) short++;
+      btn.classList.toggle("far", out && !force);
+      btn.setAttribute("aria-disabled", String(btn.disabled || (out && !force)));
+      btn.querySelector(".atk-gap").textContent = out ? `No llega: alcanza ${gap.need} pies` : gap && gap.long ? `Con desventaja: a más de ${gap.need} pies` : "";
+      btn.querySelector(".atk-gap").classList.toggle("bad", out);
+    };
+    body.querySelectorAll("[data-i]").forEach(b => mark(b, t && attackGap(attacker, list[+b.dataset.i], t)));
+    body.querySelectorAll("[data-sp]").forEach(b => mark(b, t && spellGap(attacker, spells.find(x => x.id === b.dataset.sp), t)));
+    const line = body.querySelector("#atkDist");
+    line.classList.toggle("hidden", feet === null);
+    line.innerHTML = feet === null ? "" : `${icon("ruler", 14)}<span>Está a ${feet} pies</span>${isDM && short ? `<label class="check"><input type="checkbox" id="atkForce" ${force ? "checked" : ""}> <span>Saltarse el alcance</span></label>` : ""}`;
+  };
+  body.addEventListener("change", e => { if (e.target.id === "atkForce") { force = e.target.checked; paintReach(); } });
+  body.querySelector("#atkTarget").addEventListener("change", e => { targetId = e.target.value; aimAt(attacker.id, targetId, { secret }); paintReach(); });
+  paintReach();
+  const tooFar = (name, gap) => {
+    if (!gap || !gap.out || force) return false;
+    toast(outOfReachText(name, fresh(theTarget()).name, gap.feet, gap.need), "bad");
+    paintReach();
+    return true;
+  };
   on(body, "click", "[data-m]", (e, b) => {
     mode = b.dataset.m;
     body.querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
@@ -171,19 +210,20 @@ export function openAttacks(attacker, { targets = [], preselect = null, secret =
   /* Un conjuro se lanza en su ventana, con el objetivo de aquí ya marcado */
   on(body, "click", "[data-sp]", (e, b) => {
     const sp = spells.find(x => x.id === b.dataset.sp);
-    if (!sp) return;
+    if (!sp || (theTarget() && tooFar(sp.name, spellGap(attacker, sp, theTarget())))) return;
     toSpell = true;
     m.close();
     openCast(attacker, sp, { ...spellCtx, preselect: s => targetId ? [targetId] : (spellCtx.preselect ? spellCtx.preselect(s) : []) });
   });
   on(body, "click", "[data-i]", (e, b) => {
-    const target = targets.find(t => t.id === targetId) || null;
+    const target = theTarget(), a = list[+b.dataset.i];
+    if (target && tooFar(a.name, attackGap(attacker, a, target))) return;
     const extras = {
       sneak: !!(body.querySelector("#atkSneak") || {}).checked,
       smite: (body.querySelector("#atkSmite") || {}).checked ? Number(body.querySelector("#atkSmiteLv").value) : 0,
       extra: (body.querySelector("#atkExtra").value || "").trim()
     };
-    if (resolveAttack({ attacker, attack: list[+b.dataset.i], target, mode, secret, extras })) m.close();
+    if (resolveAttack({ attacker, attack: a, target, mode, secret, extras, force })) m.close();
   });
 }
 

@@ -27,6 +27,21 @@ function glow(ctx, cx, cy, r0, r1, rgb, a) {
   ctx.beginPath(); ctx.arc(cx, cy, r1, 0, TAU); ctx.fill();
 }
 
+/* Una lengua de fuego ya pintada, por color: crear un degradado por cada una
+   y por fotograma (26 por ficha) se notaba en una tableta */
+const flames = new Map();
+function flame(hot) {
+  let cv = flames.get(hot);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const c = cv.getContext("2d"), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, `rgba(${hot},1)`);
+  g.addColorStop(1, "rgba(255,90,20,0)");
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  flames.set(hot, cv);
+  return cv;
+}
 function heart(ctx, x, y, s) {
   ctx.beginPath();
   ctx.moveTo(x, y + s * 0.8);
@@ -80,13 +95,10 @@ const AURAS = {
         const x = bx + Math.sin(q * 7 + i) * r * 0.08 + (bx - cx) * q * 0.15;
         const y = by - q * r * (1.3 + h(i + 9) * 0.7);
         const s = r * (0.3 + 0.16 * h(i + 5)) * (1 - q * 0.75);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, s);
-        const hot = q < 0.3 ? "255,240,170" : q < 0.6 ? "255,155,40" : "225,65,20";
-        g.addColorStop(0, `rgba(${hot},${0.8 * life(q)})`);
-        g.addColorStop(1, "rgba(255,90,20,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.ellipse(x, y, s * 0.6, s, 0, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.8 * life(q);
+        ctx.drawImage(flame(q < 0.3 ? "255,240,170" : q < 0.6 ? "255,155,40" : "225,65,20"), x - s * 0.6, y - s, s * 1.2, s * 2);
       }
+      ctx.globalAlpha = 1;
       /* Ascuas que saltan */
       for (let i = 0; i < 6; i++) {
         const q = phase(t, 1300, i, 4);

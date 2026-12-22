@@ -38,6 +38,7 @@ uniform vec2 uRes, uView, uSpan, uGrid;
 uniform sampler2D uMask, uAux, uKind;
 uniform float uT;
 uniform int uPass;
+uniform float uBase;
 uniform vec3 uAmb, uSky, uFogColor, uWater;
 uniform float uMinLight, uSat, uLights, uSunAmt, uGlow, uRain, uWet, uWind, uFlash, uFog, uSnow, uAsh, uEmbers, uFire, uSmoke, uSea, uLava, uNight, uHasWater;
 uniform vec2 uSun, uWindDir;
@@ -90,7 +91,7 @@ float waves(vec2 p, vec2 flow, float t) {
 }
 
 void main() {
-  vec2 uv = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes;
+  vec2 uv = vec2(gl_FragCoord.x, uRes.y - (gl_FragCoord.y - uBase)) / uRes;
   vec2 c = uView + uv * uSpan;                    // en casillas
   vec2 pxc = uRes / uSpan;                        // píxeles por casilla
   vec2 tuv = c / uGrid;
@@ -554,11 +555,25 @@ export class Atmos {
     const vx0 = Math.max(0, x), vy0 = Math.max(0, y), vx1 = Math.min(vw, x + cols * cell), vy1 = Math.min(vh, y + rows * cell);
     const w = vx1 - vx0, h = vy1 - vy0;
     if (w < 2 || h < 2) return false;
-    let s = Math.min(dpr, Math.sqrt(this.maxPixels / (w * h)));
+    /* Con el mapa en movimiento (rush) se afloja un poco más: no se distingue */
+    const s = Math.min(dpr, Math.sqrt(this.maxPixels * (this.rush ? 0.5 : 1) / (w * h)), 4096 / 3 / h);
     const rw = Math.max(2, Math.round(w * s)), rh = Math.max(2, Math.round(h * s));
     const cv = this.canvas, gl = this.gl;
-    if (cv.width !== rw || cv.height !== rh) { cv.width = rw; cv.height = rh; }
-    gl.viewport(0, 0, rw, rh);
+    /* Las tres pasadas van en el mismo lienzo, una encima de otra: la tarjeta
+       trabaja una sola vez y al tablero se copia tres. Y si la vista no ha
+       cambiado y acaba de pintarse, vale lo último (una ficha que se desliza
+       pide sesenta fotogramas; la lluvia no los necesita). */
+    const view = [rw, rh, vx0 - x, vy0 - y, cell].join("|");
+    const paint = () => [["multiply", 0], ["lighter", 1], ["source-over", 2]].forEach(([op, i]) => {
+      ctx.save(); ctx.globalCompositeOperation = op; ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(cv, 0, cv.height - (i + 1) * rh, rw, rh, vx0, vy0, w, h);
+      ctx.restore();
+    });
+    if (this._view === view && this._ctx === ctx && now - this._at < (this.lite ? 36 : 24)) { paint(); return true; }
+    this._view = view; this._ctx = ctx; this._at = now;
+    /* El lienzo solo crece (o se rehace si sobra mucho): cambiarlo de tamaño a
+       cada paso del zoom obligaba a pedir memoria nueva cada vez */
+    if (cv.width < rw || cv.height < rh * 3 || cv.width * cv.height > rw * rh * 3 * 4) { cv.width = Math.ceil(rw / 64) * 64; cv.height = Math.min(4096, Math.max(rh * 3, Math.ceil(rh * 3 / 64) * 64)); }
     gl.useProgram(this.prog);
     const u = this.u;
     gl.uniform2f(u.uRes, rw, rh);
@@ -585,23 +600,30 @@ export class Atmos {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[0]);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex[1]);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tex[2]);
-    const pass = (n, op) => {
-      gl.uniform1i(u.uPass, n);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      ctx.save(); ctx.globalCompositeOperation = op; ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(cv, vx0, vy0, w, h);
-      ctx.restore();
-    };
     const t0 = performance.now();
-    pass(0, "multiply");
-    pass(1, "lighter");
-    pass(2, "source-over");
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    for (let n = 0; n < 3; n++) {
+      gl.viewport(0, n * rh, rw, rh);
+      gl.uniform1f(u.uBase, n * rh);
+      gl.uniform1i(u.uPass, n);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    paint();
     const ms = performance.now() - t0;
     this.cost = this.cost ? this.cost * 0.85 + ms * 0.15 : ms;
+    const top = Math.min(this.ceil || 1.4e6, this.lite ? 0.6e6 : 1.4e6);
     if (ms > 90) { this.maxPixels = Math.max(0.1e6, this.maxPixels * 0.35); this.cost = 18; }
     else if (this.cost > 28) { this.maxPixels = Math.max(0.1e6, this.maxPixels * 0.8); this.cost = 18; }
-    else if (this.cost < 9) this.maxPixels = Math.min(1.4e6, this.maxPixels * 1.05);
+    else if (this.cost < 9) this.maxPixels = this.maxPixels * 1.05;
+    this.maxPixels = Math.min(top, this.maxPixels);
+    return true;
+  }
+  /* El tablero avisa de que el aparato no llega: menos resolución, y ese pasa
+     a ser el techo. Devuelve si aún quedaba algo que aflojar. */
+  ease() {
+    if (this.maxPixels <= 0.13e6) return false;
+    this.ceil = this.maxPixels = Math.max(0.12e6, this.maxPixels * 0.6);
     return true;
   }
 }

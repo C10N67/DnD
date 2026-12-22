@@ -26,9 +26,11 @@ import { sheetTabsHTML, attackTableHTML, spellTableHTML, handleSheetAct } from "
 import { listEditor, linesToEntries, entriesToLines } from "./list-editor.js";
 import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
-import { mountLibrary } from "./library.js";
+import { mountLibrary, tuckShelf } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
 import { watchCombat, watchKnockouts, watchLevels } from "./efectos.js";
+import { FOE_VIEWS, groupFoes } from "./foes-order.js";
+import { condPill } from "./chips.js";
 import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-example.js";
 import { currentLang } from "./i18n.js";
 import { TIMES, WEATHERS, SEAS, normalizeAtmos } from "./atmos-core.js";
@@ -198,6 +200,7 @@ export function mountDM(root) {
   on(root, "click", "[data-tab]", (e, b) => {
     tab = b.dataset.tab;
     root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+    tuckShelf(tab === "mapa");
     render();
   });
   $("#addBtn", root).addEventListener("click", newCharacter);
@@ -389,6 +392,7 @@ function renderRail() {
   const used = (now && now.used) || {};
   const left = now ? Math.max(0, (now.speed || 30) - (used.move || 0)) : 0;
 
+  const slid = (rail.querySelector(".rail-sub") || {}).scrollLeft || 0;   // en el móvil se desliza
   rail.innerHTML = `${sample ? `<span class="ex-ribbon">${icon("help", 12)}<span>Combate de ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
     <div class="rail-main">
       <div class="round"><b class="tnum">${c.round}</b><span>ronda</span></div>
@@ -424,6 +428,9 @@ function renderRail() {
       <button class="chip" data-act="rollInit">${icon("dice", 14)}<span>Tirar iniciativa</span></button>
       <button class="chip" data-act="addToOrder">${icon("plus", 14)}<span>Añadir al combate</span></button>
     </div>`;
+
+  const strip = rail.querySelector(".rail-sub");
+  strip.scrollLeft = slid;
 
   /* Reordenar la iniciativa arrastrando */
   let from = null;
@@ -469,7 +476,30 @@ function renderTable() {
     ${shownFoes.length ? `
       <div class="section-title"><h2>Enemigos</h2><span class="line"></span>
         ${monsters.length ? '<button class="btn sm" data-act="clearFoes">Retirar monstruos</button>' : ""}</div>
-      <div class="grid">${shownFoes.map(cardHTML).join("")}</div>` : ""}`;
+      ${foesHTML(monsters)}` : ""}`;
+}
+
+/* Los enemigos, ordenados y por grupos. Cómo se ven lo recuerda este
+   navegador, igual que los grupos que se han plegado. */
+const foePref = (k, d) => { try { return localStorage.getItem("mesa.foes." + k) || d; } catch { return d; } };
+const setFoePref = (k, v) => { try { localStorage.setItem("mesa.foes." + k, v); } catch {} };
+function foesHTML(monsters) {
+  const view = foePref("view", "vida"), shut = foePref("shut", "").split(",");
+  const demo = example ? `<div class="grid">${cardHTML(example.foe)}</div>` : "";
+  if (!monsters.length) return demo;
+  const groups = groupFoes(monsters, view, session().combat);
+  return demo + `
+    <div class="foe-views" role="group" aria-label="Ordenar los enemigos">
+      ${FOE_VIEWS.map(([k, l, i]) => `<button type="button" class="foe-view" data-act="foeView" data-view="${k}" aria-pressed="${view === k}">${icon(i, 15)}<span>${l}</span></button>`).join("")}
+    </div>
+    ${view === "az" ? `<div class="grid">${groups[0].list.map(cardHTML).join("")}</div>` : groups.map(g => {
+      const open = !shut.includes(g.key);
+      return `<section class="foe-group g-${g.key}">
+        <button type="button" class="foe-head" data-act="foeFold" data-group="${g.key}" aria-expanded="${open}">
+          ${icon(g.icon, 16)}<b>${g.title}</b><i class="tnum">${g.list.length}</i><span class="line"></span>${icon(open ? "up" : "down", 16)}</button>
+        ${open ? `<div class="grid">${g.list.map(cardHTML).join("")}</div>` : ""}
+      </section>`;
+    }).join("")}`;
 }
 
 /* Quién lleva este personaje y si está conectado ahora mismo */
@@ -537,7 +567,7 @@ function cardHTML(c) {
       <span class="pill">Velocidad <b>${c.speed}</b></span>
       ${c.concentration ? `<span class="pill conc" data-act="concSave" data-dc="10" title="Tirar la salvación de concentración">Concentrado en ${esc(c.concentration)} · tirar</span>` : ""}
       ${c.exhaustion ? `<span class="pill cond">Agotamiento ${c.exhaustion}</span>` : ""}
-      ${c.conditions.map(id => `<span class="pill cond" title="${esc((CONDITIONS.find(x => x.id === id) || {}).hint || "")}" data-act="dropCond" data-cond="${id}">${esc(conditionName(id))}${(c.condMeta || {})[id] ? " " + c.condMeta[id] + "r" : ""}${icon("close", 11)}</span>`).join("")}
+      ${c.conditions.map(id => condPill(c, id, { act: "dropCond" })).join("")}
       ${c.inspiration ? `<span class="pill tag">${icon("star", 12)}Inspiración</span>` : ""}
       ${!monster && c.claimedBy ? holderPill(c) : ""}
       ${c.mx !== null ? '<span class="pill tag">En el mapa</span>' : ""}
@@ -595,13 +625,20 @@ function bindTable(root) {
     /* Hay acciones que son de la mesa (pasar turno, tirar iniciativa) y otras
        que son de una ficha concreta. Si la segunda llega sin ficha, se deja
        pasar en vez de reventar. */
-    const sinFicha = ["add", "nextTurn", "prevTurn", "rollInit", "addToOrder", "delay", "attackNow", "clearFoes"];
+    const sinFicha = ["add", "nextTurn", "prevTurn", "rollInit", "addToOrder", "delay", "attackNow", "clearFoes", "foeView", "foeFold"];
     if (!c && !sinFicha.includes(act)) return;
     if (c && handleSheetAct(c, act, btn, { mode: currentMode(), secret: isSecret(), spellCtx: dmSpellCtx() })) return;
 
     switch (act) {
       case "sheetTab": cardTabs.set(c.id, btn.dataset.tabId); return render();
       case "add": return newCharacter();
+      case "foeView": setFoePref("view", btn.dataset.view); return render();
+      case "foeFold": {
+        const shut = new Set(foePref("shut", "").split(",").filter(Boolean)), k = btn.dataset.group;
+        shut.has(k) ? shut.delete(k) : shut.add(k);
+        setFoePref("shut", [...shut].join(","));
+        return render();
+      }
       case "fold":
         openCards.has(c.id) ? openCards.delete(c.id) : openCards.add(c.id);
         return render();
@@ -2080,7 +2117,12 @@ function secOpen(id, def, set) {
     return v === null ? def : v === "1";
   } catch { return def; }
 }
-function barHidden() { try { return localStorage.getItem(BAR_KEY) === "1"; } catch { return false; } }
+/* Sin haberlo tocado, en un móvil las herramientas empiezan recogidas */
+function barHidden() {
+  let v = null;
+  try { v = localStorage.getItem(BAR_KEY); } catch {}
+  return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
+}
 function setBarHidden(on) {
   try { localStorage.setItem(BAR_KEY, on ? "1" : "0"); } catch {}
   const wrap = document.querySelector("#mapPane .map-wrap");

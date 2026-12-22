@@ -10,7 +10,7 @@
    que se pueden añadir antes de que el personaje exista. */
 
 import { esc, toast, shrinkImage, imgURL, initials, on } from "./util.js";
-import { ABILITIES, SKILLS, FEATURE_SOURCES, ARMOR_TRAINING, COINS, SIZE_NAMES, SHAPE_NAMES, normalizeAttack, normalizeItem,
+import { CONDITIONS, ABILITIES, SKILLS, FEATURE_SOURCES, ARMOR_TRAINING, COINS, SIZE_NAMES, SHAPE_NAMES, normalizeAttack, normalizeItem,
   normalizeFeature, normalizeSpell, modOf, uid, profForLevel, conditionName } from "./schema.js";
 import { attacksOf } from "./attacks.js";
 import { guessAbility } from "./spells.js";
@@ -222,17 +222,25 @@ export function sheetHTML(c, { isDM = true } = {}) {
 }
 
 /* Filas que se editan dentro de la hoja */
+/* Los que puede dejar un golpe */
+const EFFECT_CONDS = CONDITIONS.filter(x => !["agotamiento", "concentrado", "invisible"].includes(x.id));
 const weaponRow = (a = {}) => {
   const hit = a.save ? `CD ${a.save.split(" ")[1]} ${SAVE_ABBR[a.save.split(" ")[0]] || "DES"}` : (a.name || a.atk ? sign(+a.atk || 0) : "");
-  return `<div class="hj-tr hj-wrow" role="row">
+  const fx = (a.effects || [])[0] || {};
+  return `<div class="hj-tr hj-wrow" role="row" data-fx="${v(JSON.stringify(a.effects || []))}">
     <input data-w="name" value="${v(a.name)}" placeholder="Espada larga" aria-label="Nombre">
     <input data-w="hit" value="${v(hit)}" placeholder="+5 o CD 13 DES" aria-label="Bonificador al ataque o CD">
     <span class="hj-dmg"><input data-w="damage" value="${v(a.damage === "1d6" && !a.name ? "" : a.damage)}" placeholder="1d8+3" aria-label="Daño"><input data-w="type" value="${v(a.type)}" placeholder="cortante" aria-label="Tipo de daño"></span>
     <input data-w="range" value="${v(a.range)}" placeholder="alcance 5 pies" aria-label="Notas: alcance">
     <span class="hj-row-tools">
-      <button type="button" class="icon-btn" data-more title="Espacio de conjuro y área" aria-label="Espacio de conjuro y área">${icon("more", 15)}</button>
+      <button type="button" class="icon-btn" data-more title="Efecto, espacio de conjuro y área" aria-label="Efecto, espacio de conjuro y área">${icon("more", 15)}</button>
       <button type="button" class="icon-btn" data-del title="Quitar" aria-label="Quitar">${icon("close", 15)}</button></span>
-    <div class="hj-wmore" hidden>
+    <div class="hj-wmore" ${fx.id ? "" : "hidden"}>
+      <label><small>Al impactar queda</small><select data-w="cond"><option value="">Sin efecto</option>${EFFECT_CONDS.map(x => `<option value="${x.id}" ${fx.id === x.id ? "selected" : ""}>${x.name}</option>`).join("")}</select></label>
+      <label title="Turnos del objetivo que dura. En blanco, hasta que se lo quiten"><small>Turnos</small><input data-w="turns" type="number" min="0" max="999" value="${fx.n || ""}" placeholder="∞"></label>
+      <label title="Si la supera, no le hace efecto"><small>Si falla la salvación</small><input data-w="fxsave" value="${v(fx.save ? `CD ${fx.save.split(" ")[1]} ${SAVE_ABBR[fx.save.split(" ")[0]] || "CON"}` : "")}" placeholder="CD 13 CON"></label>
+      <label class="check"><input data-w="again" type="checkbox" ${fx.again ? "checked" : ""}> <span>Repite la salvación al acabar su turno</span></label>
+      <label class="check"><input data-w="fxhit" type="checkbox" ${fx.hit ? "checked" : ""}> <span>Se va si recibe daño</span></label>
       <label><small>Espacio</small><select data-w="level"><option value="0">Sin espacio</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${+a.level === n ? "selected" : ""}>Nivel ${n}</option>`).join("")}</select></label>
       <label><small>Área</small><select data-w="shape">${SHAPE_NAMES.map(([k, l]) => `<option value="${k}" ${a.shape === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label><small>Tamaño (pies)</small><input data-w="size" type="number" step="5" min="0" value="${a.size ?? 20}"></label>
@@ -254,6 +262,20 @@ const itemRow = (it = {}) => `<div class="hj-tr hj-irow">
   <input data-i="weight" type="number" min="0" step="0.5" value="${it.weight ?? 0}" class="tnum" aria-label="Peso">
   <button type="button" class="icon-btn" data-del title="Quitar" aria-label="Quitar">${icon("close", 14)}</button>
   <input data-i="note" value="${v(it.note)}" placeholder="Nota" aria-label="Nota" class="hj-inote"></div>`;
+
+/* El efecto de una fila. Lo que el formulario no enseña (tamaño, carrerilla,
+   segundo fallo…) se conserva mientras no se cambie de estado. */
+function readFx(row) {
+  let old = [];
+  try { old = JSON.parse(row.dataset.fx || "[]"); } catch {}
+  const q = k => row.querySelector(`[data-w="${k}"]`), id = q("cond").value;
+  if (!id) return [];
+  const was = old[0] && old[0].id === id ? old[0] : {};
+  const n = Math.max(0, Math.trunc(+q("turns").value || 0));
+  const first = { ...was, id, n, save: q("fxsave").value.trim() ? parseHit(q("fxsave").value).save : "", again: q("again").checked,
+    hit: q("fxhit").checked ? was.hit || "any" : "" };
+  return [first, ...(was.id ? old.slice(1) : [])];
+}
 
 /* «+5», «-1», «CD 13 DES» o «CD 13 Destreza» -> { atk, save } */
 export function parseHit(text) {
@@ -393,6 +415,8 @@ export function mountSheet(host, c) {
     });
   });
   on(host, "click", "[data-del]", (e, b) => b.closest(".hj-tr, .hj-feat").remove());
+  /* Encantado se rompe con un golpe casi siempre: sale marcado, y se puede quitar */
+  on(host, "change", '[data-w="cond"]', (e, b) => { b.closest(".hj-wrow").querySelector('[data-w="fxhit"]').checked = b.value === "encantado"; });
   on(host, "click", "[data-more]", (e, b) => { const m = b.closest(".hj-wrow").querySelector(".hj-wmore"); m.hidden = !m.hidden; });
   on(host, "click", "[data-sp-del]", (e, b) => { const i = book.findIndex(x => x.id === b.dataset.spDel); if (i >= 0) book.splice(i, 1); paintSpells(); });
   on(host, "click", "[data-sp-edit]", (e, b) => {
@@ -436,7 +460,7 @@ export function mountSheet(host, c) {
         const g = k => (r.querySelector(`[data-w="${k}"]`) || {}).value || "";
         const { atk, save } = parseHit(g("hit"));
         return normalizeAttack({ name: g("name").trim(), atk, save, damage: g("damage").trim(), type: g("type").trim(), range: g("range").trim(),
-          level: +g("level") || 0, shape: g("shape"), size: +g("size") || 20 });
+          effects: readFx(r), level: +g("level") || 0, shape: g("shape"), size: +g("size") || 20 });
       }).filter(a => a.name);
       const features = [];
       for (const [box, source] of Object.entries(SOURCE_OF)) {

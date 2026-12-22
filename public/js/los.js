@@ -180,6 +180,12 @@ export function feetChars(map, a, b) {
   return best * (map.feet || 5);
 }
 
+/* Pies entre dos fichas, o null si no están las dos en el mismo mapa */
+export function feetApart(maps, a, b) {
+  const map = (maps || []).find(m => m.id === a.mapId);
+  return map && onMap(a, map) && onMap(b, map) ? feetChars(map, a, b) : null;
+}
+
 /* ---------- Alcance de movimiento ----------
    Hasta dónde llega una ficha con lo que le queda de velocidad, respetando
    muros (rectos y diagonales) y el terreno difícil, que cuesta el doble: cada

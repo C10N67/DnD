@@ -358,7 +358,10 @@ const aimed = new Map();
 export function aimAt(from, to, { secret = false, src = "win" } = {}) {
   const list = (Array.isArray(to) ? to : [to]).filter(Boolean);
   const key = src + ":" + (src === "pick" ? "" : from), sig = JSON.stringify([from, list, !!secret]);
-  if (aimed.get(key) === sig) return;
+  /* El objetivo marcado lo suelta el servidor al pasar el turno: se compara
+     con lo que hay puesto y no solo con lo último que se mandó */
+  const live = src !== "pick" || ((store.doc && store.doc.session.aims) || []).filter(a => a.src === "pick").map(a => a.to).join() === list.join();
+  if (live && aimed.get(key) === sig) return;
   aimed.set(key, sig);
   op("aim.set", { from: from || "", to: list, secret: !!secret, src });
 }

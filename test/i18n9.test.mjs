@@ -52,3 +52,23 @@ test("el registro traduce también el nombre de la criatura", () => {
   assert.equal(tr("Hongo chillón 2: salvación 12 · falla · 7 de daño trueno"), `${shr} 2: save 12 · fails · 7 thunder damage`);
   assert.equal(tr("Turno de Hongo chillón 2"), `${shr} 2's turn`);
 });
+
+test("alcance y efectos se leen en inglés, y no estropean lo de antes", () => {
+  const cases = {
+    "Bastón no llega a Goblin 2: está a 25 pies y alcanza 5": /can't reach Goblin 2: it is 25 feet away and the range is 5/,
+    "Orco 1: queda envenenado (1 turno) y derribado": /^Orc 1: now poisoned \(1 turn\) and prone$/,
+    "Orco: es inmune a envenenado · es demasiado grande para quedar derribado": /^Orc: is immune to poisoned · is too big to be prone$/,
+    "Orco: salvación 5 (falla) · recibe 12 de daño · queda paralizado (10 turnos)": /^Orc: save 5 \(fails\) · takes 12 damage · now paralysed \(10 turns\)$/,
+    "Orco: salvación de Sabiduría 15 · la supera y deja de estar encantado, incapacitado": /^Orc: Wisdom save 15 · succeeds and is no longer charmed, incapacitated$/,
+    "Orco: salvación de Constitución 3 · falla y sigue en llamas": /^Orc: Constitution save 3 · fails and is still burning$/,
+    "Orco recibe daño y deja de estar encantado": /^Orc takes damage and is no longer charmed$/,
+    "Orco deja de estar apresado": /^Orc is no longer restrained$/,
+    "Cael deja de concentrarse en Dormir": /^Cael stops concentrating on Sleep$/,
+    "Orco sufre 7 de veneno por estar envenenado y cae": /^Orc takes 7 poison damage from being poisoned and goes down$/,
+    "Orco: se le pasa envenenado, cegado": /wears? off/,
+    "Goblin 2: salvación 5 · falla · queda incapacitado (1 turno)": /^Goblin 2: save 5 · fails · now incapacitated \(1 turn\)$/,
+    "Mordisco: salvación de Constitución CD 13 para Cael": /Constitution save DC 13 for Cael$/,
+    "Le queda: 9 turnos.": /^Time left: 9 turns\.$/
+  };
+  for (const [es, en] of Object.entries(cases)) assert.match(tr(es), en, es);
+});

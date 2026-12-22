@@ -5,8 +5,10 @@ import { exportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
 import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, clamp, hpExtra, rescueOverlays } from "./util.js";
-import { ABILITIES, SKILLS, CONDITIONS, conditionName, modOf, acOf, acParts, initBonus } from "./schema.js";
-import { store, onState, onStatus, onPresence, op, patchChar, leave } from "./net.js";
+import { ABILITIES, SKILLS, modOf, acOf, acParts, initBonus } from "./schema.js";
+import { store, onState, onStatus, onPresence, op, patchChar, leave, aimAt } from "./net.js";
+import { feetApart } from "./los.js";
+import { condPill } from "./chips.js";
 import { dicePanel, renderLog, throwDice, tellTable } from "./dice-panel.js";
 import { openAttacks, areaAttacks, slotsLeft, shapeLabel } from "./attacks.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
@@ -28,13 +30,59 @@ let lastArea = null;      // la última área de conjuro colocada en el mapa
 let afterArea = null;     // qué hacer cuando se coloque
 
 /* Lo que necesita la ventana de conjuros desde la vista del jugador */
+/* ---------- Apuntar ----------
+   En tu turno (o sin combate) tocas a alguien en el mapa y ese es tu objetivo:
+   se ve la flecha en todas las pantallas y sale elegido al atacar. Al pasar
+   el turno se suelta. */
+let aimId = "", aimWhen = "";
+const turnKey = () => { const c = doc().session.combat; return c.on && c.order.length ? c.order[c.index] + ":" + c.round : ""; };
+const canAim = () => { const c = doc().session.combat; return !c.on || !c.order.length || c.order[c.index] === (me() || {}).id; };
+function myAim() {
+  if (aimId && aimWhen !== turnKey()) aimId = "";
+  const t = aimId && doc().chars.find(x => x.id === aimId);
+  if (aimId && (!t || t.hp <= 0 || t.mx === null)) setAim("");
+  return aimId;
+}
+function setAim(id) {
+  const mine = me();
+  aimId = id; aimWhen = turnKey();
+  if (mine) aimAt(mine.id, id, { src: "pick" });
+  if (mapView) { mapView.target = id || null; mapView.draw(); }
+}
+const feetTo = t => feetApart(doc().maps, me(), t);
+function attackWith(c) {
+  const near = t => { const n = feetTo(t); return n === null ? 1e6 : n; };
+  const rivals = doc().chars.filter(x => x.id !== c.id && x.hp > 0)
+    .sort((a, b) => (a.kind === c.kind) - (b.kind === c.kind) || near(a) - near(b));
+  return openAttacks(c, { targets: rivals, preselect: myAim() || null, spellCtx: spellCtx() });
+}
+/* La barra del objetivo, dentro del tablero para que siga ahí a pantalla completa */
+function paintAim(pane, mine) {
+  const bar = pane.querySelector("#aimBar");
+  if (!bar) return;
+  const id = myAim(), t = id && doc().chars.find(x => x.id === id);
+  if (mapView) mapView.target = id || null;
+  const fight = doc().session.combat.on && canAim() && mine.hp > 0 && mine.mx !== null;
+  const sig = t ? [t.id, t.name, feetTo(t)].join("|") : fight ? "hint" : "";
+  if (bar.dataset.sig === sig) return;
+  bar.dataset.sig = sig;
+  bar.classList.toggle("hidden", !sig);
+  bar.classList.toggle("on", !!t);
+  const feet = t ? feetTo(t) : null;
+  bar.innerHTML = t
+    ? `<span class="aim-who">${icon("target", 16)}<b>${esc(t.name)}</b>${feet !== null ? `<small class="tnum">a ${feet} pies</small>` : ""}</span>
+       <button type="button" class="btn sm primary" data-aim="attack">${withIcon("sword", "Atacar", 15)}</button>
+       <button type="button" class="icon-btn" data-aim="drop" title="Dejar de apuntar" aria-label="Dejar de apuntar">${icon("close", 16)}</button>`
+    : `<span class="aim-who">${icon("target", 16)}<span>Toca a un enemigo para apuntarle</span></span>`;
+}
+
 function spellCtx() {
   return {
     getChar: id => doc().chars.find(x => x.id === id),
     targets: () => doc().chars.filter(x => x.hp > 0 || x.kind === "pc"),
     preselect: sp => {
       if (sp.shape && lastArea && mapView) return mapView.covered(lastArea).map(x => x.id);
-      return sp.mode === "heal" && me() ? [me().id] : [];
+      return sp.mode === "heal" && me() ? [me().id] : myAim() && sp.mode !== "temp" ? [myAim()] : [];
     },
     previewArea: (sp, reopen) => {
       const c = me();
@@ -153,11 +201,12 @@ function render() {
   }
 
   pane.classList.toggle("pane-map", tab === "mapa" && !!mine);
+  pane.classList.toggle("pane-dice", tab === "dados" && !!mine);
   if (!mine) return renderPicker(pane);
   if (tab === "ficha") renderSheet(pane, mine);
   else if (tab === "party") renderParty(pane);
   else if (tab === "mapa") { renderMap(pane, mine); fitMapPane(); }
-  else renderDice(pane);
+  else { renderDice(pane); fitMapPane(); }
   tweenBars(pane, "player:" + tab + ":", switched);
 }
 
@@ -356,7 +405,7 @@ function renderSheet(pane, c, opts = {}) {
 
       <section class="sheet-box cond-box">
         <div class="meta">
-          ${c.conditions.map(id => `<span class="pill cond" title="${esc((CONDITIONS.find(x => x.id === id) || {}).hint || "")}">${esc(conditionName(id))}</span>`).join("")}
+          ${c.conditions.map(id => condPill(c, id)).join("")}
           ${c.exhaustion ? `<span class="pill cond">Agotamiento ${c.exhaustion}</span>` : ""}
           ${c.concentration ? `<span class="pill conc">Concentrado en ${esc(c.concentration)}</span>` : ""}
           ${c.inspiration ? `<span class="pill tag">${icon("star", 12)}Inspiración</span>` : ""}
@@ -555,6 +604,7 @@ function renderMap(pane, mine) {
           <button class="mf follow-me" data-pmap="followMe" aria-pressed="false" aria-label="Mi personaje"
             title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${icon("user", 20)}</button>
         </div>
+        <div class="aim-bar hidden" id="aimBar" aria-live="polite"></div>
       </div>
       </div>`;
     pane.dataset.map = "1";
@@ -579,8 +629,11 @@ function renderMap(pane, mine) {
       onToken: id => {
         const t = doc().chars.find(c => c.id === id);
         if (!t || !mine || mine.mx === null || t.mx === null) return;
-        const pies = Math.max(Math.abs(t.mx - mine.mx), Math.abs(t.my - mine.my)) * (map.feet || 5);
-        toast(`${t.name}: a ${pies} pies`);
+        const yo = me(), pies = feetTo(t);
+        if (!yo || yo.mx === null || t.id === yo.id) return;
+        if (t.memory || t.hp <= 0 || !canAim()) return pies === null ? null : toast(`${t.name}: a ${pies} pies`);
+        setAim(myAim() === t.id ? "" : t.id);
+        paintAim(pane, yo);
       }
     });
     mapView.drawColor = mine.color;
@@ -591,6 +644,12 @@ function renderMap(pane, mine) {
       mapView.tool = b.dataset.ptool === "ping" ? "token" : b.dataset.ptool;
       mapView.pinging = b.dataset.ptool === "ping";
       pane.querySelectorAll("[data-ptool]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    });
+    on(pane, "click", "[data-aim]", (e, b) => {
+      const yo = me();
+      if (b.dataset.aim === "attack" && yo) return attackWith(yo);
+      setAim("");
+      if (yo) paintAim(pane, yo);
     });
     $("#areaBtn", pane).addEventListener("click", () => pickArea(pane));
     $("#areaClear", pane).addEventListener("click", () => {
@@ -625,6 +684,7 @@ function renderMap(pane, mine) {
       }
     });
   }
+  paintAim(pane, mine);
   /* Si el DM quita el dibujo, desaparecen los botones (y se vuelve a mover) */
   const canDraw = doc().session.allowPlayerDraw !== false;
   pane.querySelectorAll('[data-ptool="draw"], [data-ptool="drawErase"]').forEach(b => b.classList.toggle("hidden", !canDraw));
@@ -647,9 +707,12 @@ function renderMap(pane, mine) {
    no pasaba de 760 px de ancho (en un portátil o un iPad, una columna). */
 function fitMapPane() {
   const pane = document.getElementById("pane");
-  if (!pane || !pane.classList.contains("pane-map")) { if (pane) pane.style.height = ""; return; }
-  if (window.scrollY) window.scrollTo(0, 0);
-  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  /* La de los dados mide lo mismo, pero sin contar el teclado: al escribir en
+     la charla es el navegador quien sube el campo */
+  const dice = pane && pane.classList.contains("pane-dice");
+  if (!pane || !(dice || pane.classList.contains("pane-map"))) { if (pane) pane.style.height = ""; return; }
+  if (window.scrollY && !dice) window.scrollTo(0, 0);
+  const vh = window.visualViewport && !dice ? window.visualViewport.height : window.innerHeight;
   const bar = document.querySelector(".tabbar");
   const top = pane.getBoundingClientRect().top + window.scrollY;
   const below = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().height : 0;
@@ -663,7 +726,7 @@ function renderDice(pane) {
     const panel = dicePanel({ isDM: false });
     panel.classList.add("open");
     panel.style.position = "static";
-    panel.style.height = "min(calc(100vh - 190px), calc(100dvh - 190px))";
+    panel.style.height = "100%";
     panel.style.transform = "none";
     panel.style.border = "1px solid var(--edge)";
     panel.style.borderRadius = "14px";
@@ -725,8 +788,7 @@ function bindActions(root) {
         return;
       }
       case "attack": {
-        const rivals = doc().chars.filter(x => x.id !== c.id && x.hp > 0);
-        return openAttacks(c, { targets: rivals, spellCtx: spellCtx() });
+        return attackWith(c);
       }
       case "spells": return openSpellbook(c, spellCtx());
       case "hitDie": {

@@ -226,7 +226,12 @@ export function dicePanel({ isDM = false } = {}) {
     if (window.innerWidth <= 1080) return node.classList.toggle("open");
     fold(!node.classList.contains("collapsed"));
   });
-  try { if (localStorage.getItem(foldKey) === "1") requestAnimationFrame(() => fold(true)); } catch {}
+  /* En una tableta apaisada el DM empieza con el panel plegado: el mapa gana
+     un cuarto de pantalla y los dados siguen a un toque */
+  let kept = null;
+  try { kept = localStorage.getItem(foldKey); } catch {}
+  const small = isDM && innerWidth > 1080 && innerWidth <= 1210 && matchMedia("(pointer: coarse)").matches;
+  if (kept === "1" || (kept === null && small)) requestAnimationFrame(() => fold(true));
   addEventListener("resize", paintFold);
   paintFold();
   node.querySelector("header").addEventListener("click", e => {

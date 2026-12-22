@@ -7,7 +7,7 @@ const HOT_CHAR = new Set([
   "hp", "maxHp", "tempHp", "ac", "tempAc", "initiative", "speed", "size", "sizeType",
   "conditions", "condMeta", "concentration", "exhaustion", "inspiration",
   "deathOk", "deathFail", "slotsUsed", "hitDiceUsed", "resources", "buffs", "used",
-  "hidden", "discovered", "lastSeen", "mapId", "mx", "my", "vision", "light", "reach",
+  "condInfo", "hidden", "discovered", "lastSeen", "mapId", "mx", "my", "vision", "light", "reach",
   "wound", "hpPct", "damageTaken", "memory"
 ]);
 export const isHotCharField = k => HOT_CHAR.has(k);
