@@ -2,6 +2,34 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.33.0",
+      "fecha": "2026-12-22",
+      "titulo": { "es": "Mesa, el programa", "en": "Mesa, the program" },
+      "resumen": {
+        "es": "Mesa ya se instala en Windows como cualquier programa: ventana propia, sin navegador y sin instalar Node. Y jugar por internet es un botón.",
+        "en": "Mesa now installs on Windows like any other program: its own window, no browser and no Node to install. And playing over the internet is a button."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "Instalador de Windows para el DM. Se abre en su ventana, entra como DM sin pedir el código y sigue siendo el servidor de la partida. Tus jugadores entran desde el navegador, como siempre.",
+          "en": "Windows installer for the DM. It opens in its own window, signs in as DM without asking for the code and is still the game's server. Your players join from the browser, as always." },
+        { "tipo": "nuevo",
+          "es": "El programa trae las campañas de tu carpeta de Mesa: personajes, mapas, imágenes y fotos. La carpeta antigua se queda como está.",
+          "en": "The program brings the campaigns from your Mesa folder: characters, maps, images and pictures. The old folder stays as it is." },
+        { "tipo": "nuevo",
+          "es": "Jugar por internet se abre y se cierra con un botón en «Cómo entrar», sin reiniciar Mesa.",
+          "en": "Playing over the internet opens and closes with a button in “How to join”, without restarting Mesa." },
+        { "tipo": "mejora",
+          "es": "«Cómo entran tus jugadores» enseña la dirección de internet en cuanto está lista, sin cerrar y volver a abrir.",
+          "en": "“How your players join” shows the internet address as soon as it is ready, without closing and reopening." }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual. Si sigues abriendo Mesa con los archivos de siempre, no cambia nada.",
+        "en": "Campaigns, sheets, maps and images are kept exactly as they are. If you keep opening Mesa with the usual files, nothing changes."
+      }
+    },
+    {
       "version": "2.32.0",
       "fecha": "2026-12-22",
       "titulo": { "es": "Alcance y buena puntería", "en": "Range and good aim" },

@@ -1,6 +1,10 @@
 MESA — cómo arrancar
 ====================
 
+¿WINDOWS? Lo más fácil es el instalador: ventana propia y sin instalar nada más.
+   https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe
+   Lo que sigue es para Mac, para Linux o para usarla sin instalar.
+
 1. Descomprime esta carpeta entera en cualquier sitio (Escritorio, Documentos...).
    IMPORTANTE: descomprimir de verdad, no abrir el zip "por encima".
 
@@ -28,7 +32,8 @@ MESA — cómo arrancar
    derecha. Tus jugadores ya pueden crear o elegir el suyo. Cuando estéis todos,
    pulsa "Iniciar sesión" y entran solos.
 
-   ¿Cada uno en su casa? Abre en su lugar «Jugar por internet» (Windows o
+   ¿Cada uno en su casa? En el launcher, «Cómo entrar» > «Abrir por internet».
+   O abre en su lugar «Jugar por internet» (Windows o
    Mac y Linux). La ventana dará una dirección https://...trycloudflare.com
    que sirve desde cualquier sitio, sin VPN. Pásala solo a tu grupo y, cuando
    estéis todos, cierra la mesa pulsando el contador de conectados.

@@ -5,7 +5,9 @@ El DM lleva la partida desde el ordenador, cada jugador ve su ficha, sus
 dados y solo el trozo de mapa que su personaje alcanza a ver, y la tele
 enseña el tablero y los turnos.
 
-Sin cuentas, sin suscripciones y sin internet: basta Node.js y el mismo wifi.
+Sin cuentas, sin suscripciones y sin internet: basta el ordenador del DM y el mismo wifi.
+
+**[Descargar Mesa para Windows](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe)** (solo la necesita el DM)
 
 **[▶ Probarla ahora en el navegador](https://aleexnager.github.io/DnD/)** — sin instalar nada, con una partida de ejemplo.
 
@@ -42,6 +44,18 @@ Mesa tiene tres vistas de la misma partida:
 ![El launcher: campañas a la izquierda, personajes a la derecha](docs/img/entrada.webp)
 
 ## Empezar en dos minutos
+
+### En Windows, con el programa
+
+1. Descarga **[Mesa-Instalador.exe](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe)** y ábrelo. No hace falta instalar nada más.
+2. Mesa se abre en su propia ventana y entra como DM. Si ya la usabas, te ofrece **traer tus campañas**.
+3. En **Cómo entrar** están la dirección para la wifi y el botón **Abrir por internet**. Tus jugadores la abren en el navegador del móvil.
+
+La primera vez Windows avisa de que no reconoce el programa, porque no lleva
+una firma de pago: **Más información** y **Ejecutar de todas formas**. Si pregunta
+por la red, permítela en redes privadas: es por donde entran tus jugadores.
+
+### En Mac, en Linux o sin instalar
 
 1. Instala **[Node.js](https://nodejs.org)** (opción LTS). Es lo único que necesitas.
 2. Descarga este repositorio (**Code → Download ZIP**) y descomprímelo.
@@ -88,14 +102,14 @@ Más en el [manual](docs/MANUAL.md#actualizar-mesa).
 
 ## Jugar sin estar en la misma casa
 
-Usa **`Jugar por internet`** en lugar de `Abrir Mesa`. La ventana da una
-dirección `https://…trycloudflare.com` que funciona desde cualquier sitio,
+En el launcher, **Cómo entrar → Abrir por internet**. También puedes arrancar con
+**`Jugar por internet`** en lugar de `Abrir Mesa`. Sale una dirección `https://…trycloudflare.com` que funciona desde cualquier sitio,
 sin VPN ni tocar el router.
 
-- La dirección cambia cada vez que arrancas: pásala al grupo al empezar.
+- La dirección cambia cada vez que la abres: pásala al grupo al empezar.
 - Cuando estéis todos, **cierra la mesa** desde el contador de conectados:
   nadie más puede entrar.
-- La primera vez instala un programa gratuito de Cloudflare (`cloudflared`).
+- Usa un programa gratuito de Cloudflare (`cloudflared`). El de Windows ya lo trae; con los otros archivos se instala la primera vez.
 
 ¿No sale la dirección? [Soluciones en el manual](docs/MANUAL.md#si-no-sale-la-dirección-de-internet).
 
@@ -103,7 +117,7 @@ sin VPN ni tocar el router.
 
 Mesa se instala como aplicación (icono propio, sin barra del navegador):
 
-- **Ordenador del DM** (Chrome o Edge): botón *Instalar Mesa como aplicación* en la entrada.
+- **Ordenador del DM con Windows**: el [programa](#en-windows-con-el-programa). En Mac y Linux (Chrome o Edge), botón *Instalar Mesa como aplicación* en la entrada.
 - **Android**: menú ⋮ → *Instalar aplicación*.
 - **iPhone y iPad**: *Compartir* → *Añadir a pantalla de inicio*.
 
@@ -151,6 +165,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 │   ├── bestiario/ caras/  retratos y fotos de las criaturas
 │   ├── sonidos/           sonido ambiente y música
 │   └── vendor/            librerías de terceros (pdf.js)
+├── escritorio/            el programa de Windows y su instalador (Electron)
 ├── test/                  pruebas automáticas
 ├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos)
 ├── docs/                  manual completo e imágenes del README
@@ -159,8 +174,8 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 └── EMPIEZA-AQUI.txt       guía rápida para quien descarga el ZIP
 ```
 
-Las campañas se guardan en `data/`, junto a `server.js`. La carpeta no se
-sube al repositorio.
+Las campañas se guardan en `data/`, junto a `server.js` (con el programa de
+Windows, en `%APPDATA%\Mesa\partidas`). La carpeta no se sube al repositorio.
 
 ## Desarrollo
 

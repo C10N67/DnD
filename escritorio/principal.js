@@ -145,6 +145,13 @@ app.on("web-contents-created", (e, wc) => {
     else if (k.key === "F5") { wc.reload(); ev.preventDefault(); }
     else if (mando && k.shift && k.key.toLowerCase() === "i") { wc.toggleDevTools(); ev.preventDefault(); }
   });
+  /* Si la página se pide justo cuando el servidor se está reiniciando, Electron
+     se queda en negro: se vuelve a intentar */
+  wc.on("did-fail-load", (ev, codigo, que, url, propia) => {
+    if (!propia || codigo === -3 || saliendo || moviendo || !esMia(url)) return;
+    apuntar(`página: ${que}`);
+    setTimeout(() => { if (!wc.isDestroyed() && !saliendo && !moviendo && servidor) wc.loadURL(url).catch(() => {}); }, 700);
+  });
   /* Copiar y pegar con el botón derecho en los campos de texto */
   wc.on("context-menu", (ev, p) => {
     if (!p.isEditable && !p.selectionText) return;

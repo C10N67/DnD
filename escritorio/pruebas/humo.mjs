@@ -20,7 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function until(que, fn, ms = 30000) {
   const end = Date.now() + ms;
   let ultimo = "";
-  while (Date.now() < end) { try { const x = await fn(); if (x) return x; } catch (e) { ultimo = e.message; } await wait(150); }
+  while (Date.now() < end) { try { const x = await fn(); if (x) return x; } catch (e) { if (e.ya) throw e; ultimo = e.message; } await wait(150); }
   throw new Error(`Se acabó el tiempo: ${que}. ${ultimo}`);
 }
 const bien = que => console.log("  bien  " + que);
@@ -93,10 +93,12 @@ try {
   await api("/api/launcher/tunnel", { key, action: "open" });
   await w.js(`document.querySelector('[data-tab="entrar"]').click()`);
   try {
-    const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw new Error(x.tunnel.error); return x.publicUrl && x; }, 60000);
+    const i = await until("la dirección de internet", async () => { const x = await api("/api/hello"); if (x.tunnel.state === "failed") throw Object.assign(new Error(x.tunnel.error), { ya: true }); return x.publicUrl && x; }, 60000);
     await wait(600);
     await w.foto("2-internet");
-    const fuera = await until("responde desde fuera", async () => (await fetch(i.publicUrl + "/api/hello")).ok, 60000);
+    /* Preguntar antes de que el nombre exista haría que Windows recordase el «no» un buen rato */
+    await wait(10000);
+    const fuera = await until("responde desde fuera", async () => { try { return (await fetch(i.publicUrl + "/api/hello")).ok; } catch (e) { throw new Error(e.cause ? e.cause.message : e.message); } }, 45000);
     assert.ok(fuera);
     bien("se juega por internet: " + i.publicUrl);
   } catch (e) { console.log("  AVISO  sin comprobar el túnel: " + e.message); await w.foto("2-internet"); }
@@ -112,13 +114,16 @@ try {
   ultima = "99.0.0";
   const estado = async (accion, mas = {}) => (await api("/api/launcher/update", { key, action: accion, ...mas })).update;
   assert.equal((await estado("check")).state, "new");
+  t0 = Date.now();
   await estado("install");
   await until("la versión nueva en marcha", async () => {
     const x = await api("/api/launcher?key=" + key);
     if (x.update && x.update.error) { console.log(x.update); throw new Error(x.update.error); }
     return x.version === "99.0.0";
   }, 90000);
-  await until("la ventana vuelve sola", () => w.js(`document.readyState === "complete" && !!document.querySelector('[data-act="new"]')`)).catch(async () => { w = await pagina(); });
+  const vista = `JSON.stringify({ url: location.href, estado: document.readyState, nacio: performance.timeOrigin, textos: document.body ? document.body.innerText.slice(0, 300) : "" })`;
+  await until("la ventana vuelve sola con la versión nueva", () => w.js(`performance.timeOrigin > ${t0} && document.readyState === "complete" && !!document.querySelector('[data-act="new"]') && !!document.querySelector(".lz-update.done")`))
+    .catch(async e => { console.log("La ventana:", await w.js(vista).catch(x => x.message)); await w.foto("fallo"); throw e; });
   bien("se actualiza desde el launcher sin cerrar la aplicación");
   await wait(1500);
   await w.foto("3-actualizada");

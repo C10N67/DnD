@@ -682,8 +682,12 @@ const GATE = {
         ["Demo version", "Everything runs in this browser. Join as DM here and open the Screen in another tab: both play the same game. Your players' phones need the downloaded Mesa."])
     ]),
     sec("campanas", "crown", ["Campañas y actualizaciones", "Lo que hace el DM desde el launcher"], ["Campaigns and updates", "What the DM does from the launcher"], null, [
-      S("#pinField", ["El código del DM", "La primera vez en cada aparato hace falta el código de seis cifras que sale en la ventana donde arrancaste Mesa. Después se recuerda. Tras cinco fallos, ese aparato espera diez minutos."],
-        ["The DM code", "The first time on each device you need the six-digit code shown in the window where you started Mesa. Then it is remembered. After five failures that device waits ten minutes."], "gate.dm"),
+      S("#pinField", ["El código del DM", "La primera vez en cada aparato hace falta el código de seis cifras que sale en la ventana donde arrancaste Mesa. El programa de Windows lo pone solo. Después se recuerda. Tras cinco fallos, ese aparato espera diez minutos."],
+        ["The DM code", "The first time on each device you need the six-digit code shown in the window where you started Mesa. The Windows program fills it in by itself. Then it is remembered. After five failures that device waits ten minutes."], "gate.dm"),
+      S('[data-act="app"]', ["El programa", "La carpeta de tus partidas y la de fotos, **traer partidas** de otra carpeta de Mesa, la pantalla completa y el registro del servidor."],
+        ["The program", "Your games folder and the pictures folder, **bringing games** from another Mesa folder, full screen and the server log."], "gate.dm"),
+      S('[data-tab="entrar"]', ["Cómo entran tus jugadores", "La dirección de la wifi y el botón **Abrir por internet**, para quien juega desde su casa. Se abre y se cierra cuando quieras, sin reiniciar."],
+        ["How your players join", "The wifi address and the **Open over the internet** button, for anyone playing from home. Open and close it whenever you like, without restarting."], "gate.dm"),
       S('[data-act="new"]', ["Nueva campaña", "Ponle nombre, escena y emblema, o tráela de un archivo exportado. Se preparan varias a la vez, cada una en su pestaña del navegador si quieres, y solo una está en directo."],
         ["New campaign", "Give it a name, a scene and an emblem, or import it from an exported file. You can prepare several at once, each in its own browser tab if you like, and only one is live."], "gate.dm"),
       S('[data-tab="campana"]', ["La campaña por dentro", "Su frase, su escena, si la ven los jugadores, y **exportar** la campaña entera, sus personajes o sus mapas para llevarlos a otra versión o a otro ordenador."],
