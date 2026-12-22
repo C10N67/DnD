@@ -165,7 +165,7 @@ export const MEC = {
   "geas": {},
   "glifo-custodio": {"shape": "circle", "size": 20, "upcast": "1d8", "mode": "none"},
   "globo-de-invulnerabilidad": {"shape": "circle", "size": 10},
-  "castigo-abrasador": {"mode": "hit", "damage": "1d6", "type": "fuego", "upcast": "1d6"},
+  "castigo-abrasador": {"mode": "hit", "damage": "1d6", "type": "fuego", "upcast": "1d6", "cond": "en_llamas", "condRounds": 10},
   "castigo-abrumador": {"mode": "hit", "save": "wis", "damage": "4d6", "type": "psíquico", "cond": "aturdido", "upcast": "1d6", "condRounds": 1},
   "golpe-atrapador": {"mode": "hit", "save": "str", "cond": "apresado", "condRounds": 10, "failText": "1d6 perforante al principio de cada turno suyo"},
   "castigo-atronador": {"mode": "hit", "save": "str", "damage": "2d6", "type": "trueno", "cond": "derribado", "upcast": "1d6", "failText": "sale empujada 10 pies"},
