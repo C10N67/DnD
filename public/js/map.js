@@ -84,6 +84,15 @@ export function manualCrop(cols, rows, W, H, zoom) {
 const finitePoint = p => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
 /* El centro no sale del mapa: arrastrando nunca se pierde de vista. */
+/* El centro de la party en un plano: el del recuadro que cubre a todos los
+   personajes que están en él. Sin ninguno, el centro del plano. */
+export function partyFocus(chars, map) {
+  const pcs = (chars || []).filter(c => c.kind === "pc" && c.mapId === map.id && c.mx !== null && c.mx !== undefined);
+  if (!pcs.length) return { x: map.cols / 2, y: map.rows / 2 };
+  const xs = pcs.map(c => c.mx), ys = pcs.map(c => c.my);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2 + 0.5, y: (Math.min(...ys) + Math.max(...ys)) / 2 + 0.5 };
+}
+
 export function clampCenter(center, cols, rows, W, H, zoom) {
   if (!finitePoint(center)) return { x: cols / 2, y: rows / 2 };
   if (!(W > 0) || !(H > 0) || !Number.isFinite(zoom) || zoom <= 0) {
@@ -335,8 +344,11 @@ export class MapView {
       focus = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
     } else if (map.camera === "follow") {
       cropW = Math.min(map.cols, map.followSpan) / (map.partyZoom || 1);
-      const f = this.data.chars.find(c => c.id === (this.data.session && this.data.session.focusId));
-      focus = this.smoothCam(f && f.mx !== null ? { x: f.mx + 0.5, y: f.my + 0.5 } : { x: map.cols / 2, y: map.rows / 2 });
+      const f = this.data.chars.find(c => c.id === (this.data.session && this.data.session.focusId) && c.mapId === map.id);
+      /* Sin nadie a quien seguir (la partida acaba de empezar y nadie se ha
+         movido), la party: antes iba al centro del plano y podía dejarla
+         fuera del encuadre, también en la tele */
+      focus = this.smoothCam(f && f.mx !== null ? { x: f.mx + 0.5, y: f.my + 0.5 } : partyFocus(this.data.chars, map));
       fill = true;
     } else {
       cropW = map.cols / (map.partyZoom || 1);

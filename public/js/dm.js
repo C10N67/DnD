@@ -493,7 +493,7 @@ function cardHTML(c) {
         <b>${esc(c.name)}</b>
         <small>${monster
           ? esc([c.sizeType, c.cr ? "VD " + c.cr : ""].filter(Boolean).join(" · "))
-          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}${!monster && c.subclass ? ` · <span class="st-name">${esc(c.subclass)}</span>` : ""}</small>
+          : esc([c.className, c.race, "nivel " + c.level].filter(Boolean).join(" "))}${!monster && c.subclass ? ` · <span class="st-subname">${esc(c.subclass)}</span>` : ""}</small>
       </div>
       <div class="acts">
         ${monster ? `<button class="icon-btn" data-act="hide" title="${c.hidden ? "Oculto para la party" : "Visible para la party"}">${icon(c.hidden ? "eyeOff" : "eye")}</button>

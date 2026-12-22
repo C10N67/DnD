@@ -110,6 +110,9 @@ export function mountPlayer(root) {
   });
   onState(render);
   onPresence(() => { if (doc() && !me()) render(); });
+  const refit = () => requestAnimationFrame(fitMapPane);
+  window.addEventListener("resize", refit);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", refit);
   bindActions(root);
   root.classList.add("vfx-arrive");
   setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
@@ -141,16 +144,18 @@ function render() {
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
     rescueOverlays(pane);
     pane.innerHTML = "";
+    pane.style.height = "";
     delete pane.dataset.map;
     delete pane.dataset.dice;
     if (mapView) mapView.destroy();
     mapView = null;
   }
 
+  pane.classList.toggle("pane-map", tab === "mapa" && !!mine);
   if (!mine) return renderPicker(pane);
   if (tab === "ficha") renderSheet(pane, mine);
   else if (tab === "party") renderParty(pane);
-  else if (tab === "mapa") renderMap(pane, mine);
+  else if (tab === "mapa") { renderMap(pane, mine); fitMapPane(); }
   else renderDice(pane);
   tweenBars(pane, "player:" + tab + ":", switched);
 }
@@ -526,25 +531,33 @@ function renderMap(pane, mine) {
   }
   if (!pane.dataset.map || !mapView) {
     rescueOverlays(pane);
+    /* Las herramientas, arriba (solo iconos en el móvil); la vista, en
+       botones que flotan sobre el plano, dentro del tablero: así siguen a
+       mano también a pantalla completa */
     pane.innerHTML = `
-      <div class="map-bar sm">
+      <div class="pmap">
+      <div class="map-bar sm pmap-bar">
         <div class="tool-set" id="ptools">
-          <button data-ptool="token" aria-pressed="true">Mover</button>
-          <button data-ptool="measure" aria-pressed="false">Medir</button>
-          <button data-ptool="ping" aria-pressed="false">Señalar</button>
-          <button data-ptool="draw" aria-pressed="false" title="Dibujar sobre el plano: lo ve toda la mesa">${icon("scribble", 15)}Dibujar</button>
-          <button data-ptool="drawErase" aria-pressed="false" title="Borrar uno de tus trazos" aria-label="Borrar un trazo">${icon("eraser", 15)}</button>
+          <button data-ptool="token" aria-pressed="true" title="Mover a tu personaje" aria-label="Mover">${icon("move", 16)}<span class="lbl">Mover</span></button>
+          <button data-ptool="measure" aria-pressed="false" title="Medir distancias" aria-label="Medir">${icon("ruler", 16)}<span class="lbl">Medir</span></button>
+          <button data-ptool="ping" aria-pressed="false" title="Señalar un punto a toda la mesa" aria-label="Señalar">${icon("ping", 16)}<span class="lbl">Señalar</span></button>
+          <button data-ptool="draw" aria-pressed="false" title="Dibujar sobre el plano: lo ve toda la mesa" aria-label="Dibujar">${icon("scribble", 16)}<span class="lbl">Dibujar</span></button>
+          <button data-ptool="drawErase" aria-pressed="false" title="Borrar uno de tus trazos" aria-label="Borrar un trazo">${icon("eraser", 16)}</button>
         </div>
-        <button class="btn sm" id="areaBtn">Mis áreas</button>
-        <button class="btn sm hidden" id="areaClear">Quitar áreas</button>
-        <span class="spacer"></span>
-        <button class="btn sm" data-pmap="out" aria-label="Alejar">−</button>
-        <button class="btn sm" data-pmap="in" aria-label="Acercar">+</button>
-        <button class="btn sm" data-pmap="fit" aria-label="Todo">Todo</button>
-        <button class="btn sm follow-me" data-pmap="followMe" aria-pressed="false"
-          title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${withIcon("user", "Mi personaje", 15)}</button>
+        <button class="btn sm" id="areaBtn" title="Colocar el área de un conjuro para ver a quién coge" aria-label="Mis áreas">${icon("circle", 15)}<span class="lbl">Mis áreas</span></button>
+        <button class="btn sm hidden" id="areaClear" title="Quitar las áreas que has colocado" aria-label="Quitar áreas">${icon("close", 15)}<span class="lbl">Quitar áreas</span></button>
       </div>
-      <div class="board"><canvas id="pcanvas"></canvas></div>`;
+      <div class="board">
+        <canvas id="pcanvas"></canvas>
+        <div class="map-float" role="group" aria-label="Vista del mapa">
+          <button class="mf" data-pmap="in" aria-label="Acercar" title="Acercar">${icon("plus", 20)}</button>
+          <button class="mf" data-pmap="out" aria-label="Alejar" title="Alejar">${icon("minus", 20)}</button>
+          <button class="mf" data-pmap="fit" aria-label="Ver el mapa entero" title="Ver el mapa entero">${icon("fit", 20)}</button>
+          <button class="mf follow-me" data-pmap="followMe" aria-pressed="false" aria-label="Mi personaje"
+            title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${icon("user", 20)}</button>
+        </div>
+      </div>
+      </div>`;
     pane.dataset.map = "1";
     if (mapView) mapView.destroy();
     mapView = new MapView($("#pcanvas", pane), {
@@ -574,7 +587,7 @@ function renderMap(pane, mine) {
     mapView.drawColor = mine.color;
     const board = $(".board", pane);
     const fullBtn = fullscreenButton(board, { onChange: () => mapView.draw() });
-    if (fullBtn) board.appendChild(fullBtn);
+    if (fullBtn) $(".map-float", board).appendChild(fullBtn);
     on(pane, "click", "[data-ptool]", (e, b) => {
       mapView.tool = b.dataset.ptool === "ping" ? "token" : b.dataset.ptool;
       mapView.pinging = b.dataset.ptool === "ping";
@@ -627,6 +640,21 @@ function renderMap(pane, mine) {
   const fm = pane.querySelector('[data-pmap="followMe"]');
   if (fm) fm.setAttribute("aria-pressed", String(!!mapView.followMe));
   mapView.set({ map, chars: doc().chars, session: doc().session, you: mine.id });
+}
+
+/* La pestaña del mapa ocupa justo lo que queda entre la barra de arriba y
+   las pestañas de abajo, en cualquier pantalla. Antes el tablero tenía un
+   alto fijo (en un móvil sobraba o faltaba una franja según el aparato) y
+   no pasaba de 760 px de ancho (en un portátil o un iPad, una columna). */
+function fitMapPane() {
+  const pane = document.getElementById("pane");
+  if (!pane || !pane.classList.contains("pane-map")) { if (pane) pane.style.height = ""; return; }
+  if (window.scrollY) window.scrollTo(0, 0);
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const bar = document.querySelector(".tabbar");
+  const top = pane.getBoundingClientRect().top + window.scrollY;
+  const below = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().height : 0;
+  pane.style.height = Math.max(160, Math.floor(vh - top - below)) + "px";
 }
 
 function renderDice(pane) {

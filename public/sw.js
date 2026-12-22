@@ -14,7 +14,7 @@
    Todas las rutas son relativas al sitio donde vive Mesa: en GitHub Pages es
    una subcarpeta (/DnD/), no la raíz. */
 
-const VERSION = "mesa-2.29.1";
+const VERSION = "mesa-2.29.2";
 const SHELL_CACHE = VERSION + "-app";
 const IMG_CACHE = "mesa-img";
 const IMG_LIMIT = 80;
@@ -86,7 +86,11 @@ self.addEventListener("fetch", event => {
 async function networkFirst(req) {
   const cache = await caches.open(SHELL_CACHE);
   try {
-    const res = await fetch(req);
+    /* «no-cache»: se pregunta siempre al servidor (un 304 si no ha cambiado).
+       Sin esto el navegador podía servir de su propia caché HTTP un módulo
+       viejo junto a otros nuevos y la aplicación no arrancaba («does not
+       provide an export named …»). */
+    const res = await fetch(req, { cache: "no-cache" });
     if (res.ok) cache.put(stripQuery(req), res.clone());
     return res;
   } catch {
