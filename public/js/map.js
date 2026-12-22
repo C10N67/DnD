@@ -66,6 +66,65 @@ function simplify(points, eps) {
   return [...simplify(points.slice(0, idx + 1), eps).slice(0, -1), ...simplify(points.slice(idx), eps)];
 }
 
+export function zoomCrop(cols, rows, cropW, aspect) {
+  let cropH = cropW / aspect;
+  if (cropH > rows) { cropH = rows; cropW = cropH * aspect; }
+  if (cropW > cols) { cropW = cols; cropH = cropW / aspect; }
+  return { cropW, cropH };
+}
+
+/* Zoom 1 es el mapa entero encajado; el recorte puede salirse del mapa */
+export function manualCrop(cols, rows, W, H, zoom) {
+  const fit = Math.min(W / cols, H / rows);
+  const cell = fit * zoom;
+  return { cropW: W / cell, cropH: H / cell, cell };
+}
+
+const finitePoint = p => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
+
+/* El centro no sale del mapa: arrastrando nunca se pierde de vista. */
+export function clampCenter(center, cols, rows, W, H, zoom) {
+  if (!finitePoint(center)) return { x: cols / 2, y: rows / 2 };
+  if (!(W > 0) || !(H > 0) || !Number.isFinite(zoom) || zoom <= 0) {
+    return { x: clamp(center.x, 0, cols), y: clamp(center.y, 0, rows) };
+  }
+  const { cropW, cropH } = manualCrop(cols, rows, W, H, zoom);
+  /* Si el recorte pasa del mapa, el margen se estrecha poco a poco hasta
+     centrarlo, sin saltos al cruzar el umbral. */
+  const mx = Math.round(cols / 2 * clamp((cropW / cols - 0.7) / 0.3, 0, 1) * 1e9) / 1e9;
+  const my = Math.round(rows / 2 * clamp((cropH / rows - 0.7) / 0.3, 0, 1) * 1e9) / 1e9;
+  return { x: clamp(center.x, mx, cols - mx), y: clamp(center.y, my, rows - my) };
+}
+
+export function anchoredCenter(anchor, px, py, W, H, cols, rows, zoom) {
+  if (!(W > 0) || !(H > 0) || !Number.isFinite(zoom) || zoom <= 0
+    || !anchor || !Number.isFinite(anchor.fx) || !Number.isFinite(anchor.fy)
+    || !Number.isFinite(px) || !Number.isFinite(py)) {
+    return clampCenter(anchor && { x: anchor.fx, y: anchor.fy }, cols, rows, W, H, zoom);
+  }
+  const { cell } = manualCrop(cols, rows, W, H, zoom);
+  return clampCenter({
+    x: anchor.fx - (px - W / 2) / cell,
+    y: anchor.fy - (py - H / 2) / cell
+  }, cols, rows, W, H, zoom);
+}
+
+export function zoomForCrop(cols, cropW) {
+  return Number.isFinite(cols) && Number.isFinite(cropW) && cols > 0 && cropW > 0 ? cols / cropW : 1;
+}
+
+export function pinchDistance(a, b) {
+  return Math.max(24, Math.hypot(a.x - b.x, a.y - b.y));
+}
+
+/* deltaMode: 0 píxeles, 1 líneas, 2 páginas */
+export function wheelZoomFactor(deltaY, deltaMode = 0, pageHeight = 400) {
+  if (!Number.isFinite(deltaY)) return 1;
+  const page = Number.isFinite(pageHeight) && pageHeight > 0 ? pageHeight : 400;
+  const px = deltaY * (deltaMode === 1 ? 16 : deltaMode === 2 ? page : 1);
+  return Math.exp(-clamp(px, -250, 250) * 0.0015);
+}
+
 export class MapView {
   constructor(canvas, opts = {}) {
     this.canvas = canvas;
@@ -73,6 +132,10 @@ export class MapView {
     this.mode = opts.mode || "party";        // "dm" | "party"
     this.opts = opts;
     this.zoom = 1;
+    this.manualZoom = false;
+    this._zoomFloor = 1;
+    this._zoomCap = 10;
+    this._cameraZoom = null;
     this.center = null;
     this.tool = "token";
     this.pending = null;                      // plantilla a punto de colocarse
@@ -102,15 +165,29 @@ export class MapView {
     const redraw = () => this.draw();
     this._ro = new ResizeObserver(redraw);
     this._ro.observe(canvas.parentElement || canvas);
-    document.addEventListener("mesa:image", redraw);
+    this._globalListeners = [];
+    const listen = (target, name, fn, opts) => {
+      target.addEventListener(name, fn, opts);
+      this._globalListeners.push([target, name, fn, opts]);
+    };
+    this._listen = listen;
+    listen(document, "mesa:image", redraw);
     /* Una pestaña en segundo plano no recibe fotogramas: al volver, se pinta
        el estado final en vez de seguir una animación congelada. */
-    document.addEventListener("visibilitychange", redraw);
+    listen(document, "visibilitychange", redraw);
     this._base = null;                        // plano y cuadrícula ya pintados
     this.bind();
   }
 
-  destroy() { this._ro.disconnect(); cancelAnimationFrame(this._anim); clearTimeout(this._fxTimer); }
+  destroy() {
+    this._ro.disconnect();
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._anim);
+    this._dead = true;
+    for (const [target, name, fn, opts] of this._globalListeners || [])
+      if (target.removeEventListener) target.removeEventListener(name, fn, opts);
+    this._globalListeners = [];
+    clearTimeout(this._fxTimer);
+  }
 
   /* ¿Se anima el plano? Si el mapa lo pide, el DM no lo ha parado, este
      aparato no lo ha apagado y el sistema no pide menos movimiento. */
@@ -123,7 +200,23 @@ export class MapView {
   }
 
   set(data) {
+    const before = this.data.map;
     this.data = { ...this.data, ...data };
+    const map = this.data.map;
+    if (map && before && map.id !== before.id) {
+      this.center = null;
+      this._cameraZoom = null;
+      this._zoomFloor = this.zoom < 1 ? Math.min(this._zoomFloor || 1, this.zoom) : 1;
+      this._zoomCap = Math.max(10, this.zoom * 1.5);
+      this.pinch = null;
+      this.pan = null;
+      this.tap = null;
+    } else if (map && this.center) {
+      const box = this.canvas.getBoundingClientRect();
+      this.center = finitePoint(this.center)
+        ? clampCenter(this.center, map.cols, map.rows, box.width, box.height, this.zoom)
+        : null;
+    }
     this.noticeChanges();
     this.draw();
   }
@@ -217,17 +310,17 @@ export class MapView {
     if (!map) return null;
 
     const W = box.width, H = box.height;
+    if (!(W > 0) || !(H > 0)) return null;
     const free = this.mode === "dm" || map.playerZoom !== false;
     const aspect = W / H;
-    let cropW, focus, fill = false, room = null;
-    if (this.mode === "dm") {
-      cropW = map.cols / this.zoom;
+    let cropW, focus, fill = false, room = null, manual = false;
+    if (this.manualZoom && free) {
+      manual = true;
+      cropW = manualCrop(map.cols, map.rows, W, H, this.zoom).cropW;
       focus = this.center || { x: map.cols / 2, y: map.rows / 2 };
-      fill = this.zoom > 1;
-    } else if (this.zoom > 1 && free) {
-      cropW = map.cols / this.zoom;
-      focus = this.center || { x: map.cols / 2, y: map.rows / 2 };
-      fill = true;
+    } else if (this.mode === "dm") {
+      cropW = map.cols;
+      focus = { x: map.cols / 2, y: map.rows / 2 };
     } else if (this.followMe && this.data.you && this.data.chars.some(c => c.id === this.data.you && c.mapId === map.id && c.mx !== null)) {
       /* El jugador ha pedido que la cámara siga a su personaje */
       const me = this.data.chars.find(c => c.id === this.data.you);
@@ -254,20 +347,25 @@ export class MapView {
        borde del plano, lo que se mueve es él dentro del encuadre, en vez de
        quedarse el mapa a un lado con una franja negra al otro. */
     let cropH;
-    if (room) {
+    if (manual) {
+      cropH = cropW / aspect;
+    } else if (room) {
       /* La sala entera manda: si para que quepa a lo alto hay que ver más
          ancho que el mapa, se ve, aunque a los lados quede algo de negro */
       cropH = cropW / aspect;
     } else if (fill) {
-      cropH = cropW / aspect;
-      if (cropH > map.rows) { cropH = map.rows; cropW = cropH * aspect; }
-      if (cropW > map.cols) { cropW = map.cols; cropH = cropW / aspect; }
+      ({ cropW, cropH } = zoomCrop(map.cols, map.rows, cropW, aspect));
     } else {
       cropH = cropW * (map.rows / map.cols);
     }
 
-    let cx = clamp(focus.x, cropW / 2, Math.max(cropW / 2, map.cols - cropW / 2));
-    let cy = clamp(focus.y, cropH / 2, Math.max(cropH / 2, map.rows - cropH / 2));
+    let cx, cy;
+    if (manual) {
+      ({ x: cx, y: cy } = clampCenter(focus, map.cols, map.rows, W, H, this.zoom));
+    } else {
+      cx = clamp(focus.x, cropW / 2, Math.max(cropW / 2, map.cols - cropW / 2));
+      cy = clamp(focus.y, cropH / 2, Math.max(cropH / 2, map.rows - cropH / 2));
+    }
     if (room) {
       /* Si el encuadre cabe en el mapa, se arrima al borde sin dejar la sala
          fuera; si es más grande que el mapa, la sala va en el centro */
@@ -276,7 +374,10 @@ export class MapView {
     }
     if (this.mode !== "dm") ({ cx, cy, cropW, cropH } = this.smoothCrop(map, { cx, cy, cropW, cropH }));
     const cell = Math.min(W / cropW, H / cropH);
-    return { W, H, dpr, cell, originX: W / 2 - cx * cell, originY: H / 2 - cy * cell, cols: map.cols, rows: map.rows };
+    const geom = { W, H, dpr, cell, originX: W / 2 - cx * cell, originY: H / 2 - cy * cell, cols: map.cols, rows: map.rows, cx, cy, cropW, cropH, mapId: map.id };
+    this._lastGeom = geom;
+    this._lastGeomKey = this.cameraKey();
+    return geom;
   }
 
   /* Al entrar o salir de una sala encuadrada, la cámara se desliza hasta el
@@ -285,6 +386,10 @@ export class MapView {
   smoothCrop(map, to) {
     const key = map.roomFrame ? `${map.id}:${map.roomFrame.x},${map.roomFrame.y},${map.roomFrame.w},${map.roomFrame.h}` : map.id;
     const t = performance.now(), DUR = 650;
+    if (this.manualZoom) {
+      this._crop = { key, mapId: map.id, from: to, t0: t - DUR, last: to };
+      return to;
+    }
     const g = this._crop;
     if (!g || g.mapId !== map.id || this.still()) {
       this._crop = { key, mapId: map.id, from: to, t0: t - DUR, last: to };
@@ -318,8 +423,8 @@ export class MapView {
   }
 
   toCell(clientX, clientY) {
-    const g = this._geom;
-    if (!g) return null;
+    const g = this.freshGeom();
+    if (!g || !(g.cell > 0) || !Number.isFinite(g.cell)) return null;
     const box = this.canvas.getBoundingClientRect();
     const fx = (clientX - box.left - g.originX) / g.cell;
     const fy = (clientY - box.top - g.originY) / g.cell;
@@ -388,15 +493,25 @@ export class MapView {
   bind() {
     const cv = this.canvas;
     /* El polígono de una plantilla se cierra con Intro y se deja con Esc */
-    document.addEventListener("keydown", e => {
+    this._listen(document, "keydown", e => {
       if (!cv.isConnected || !this.pending || this.pending.kind !== "poly") return;
       if (e.key === "Enter") { e.preventDefault(); this.finishPoly(); }
       if (e.key === "Escape") { this.pending = null; this.draw(); }
     });
     cv.style.touchAction = "none";
     this.touches = new Map();
+    this.pinch = null;
+    this._pinchIds = new Set();
+    /* Sin foco el pointerup puede no llegar y quedarían dedos fantasma */
+    if (typeof window !== "undefined" && window.addEventListener) {
+      this._listen(window, "blur", () => this.resetPointers());
+    }
+    this._listen(document, "visibilitychange", () => {
+      if (document.hidden) this.resetPointers();
+    });
 
-    cv.addEventListener("pointerdown", e => {
+    this._listen(cv, "pointerdown", e => {
+      if (e.pointerType !== "touch" && this.touches.size >= 2) return;
       if (!this.data.map) return;
       const p = this.toCell(e.clientX, e.clientY);
       if (!p) return;
@@ -405,7 +520,13 @@ export class MapView {
 
       if (e.pointerType === "touch") {
         this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (this.touches.size === 2) { this.startPinch(); this.drag = null; this.band = null; return; }
+        if (this.touches.size >= 2) {
+          for (const id of this.touches.keys()) this._pinchIds.add(id);
+          this.cancelGesture();
+          if (this.touches.size === 2) this.startPinch();
+          else this.pinch = null;
+          return this.draw();
+        }
       }
 
       /* Señalar un punto: lo ve toda la mesa */
@@ -533,31 +654,34 @@ export class MapView {
          Sin esto, en el móvil no había forma de recorrer un plano con zoom. */
       const touch = e.pointerType === "touch";
       if (this.mode === "dm" && !touch) {
+        const prev = [...this.selection];
         if (!e.shiftKey) this.selection.clear();
-        this.band = { from: { x: p.fx, y: p.fy }, to: { x: p.fx, y: p.fy } };
+        this.band = { from: { x: p.fx, y: p.fy }, to: { x: p.fx, y: p.fy }, prev };
         cv.setPointerCapture(e.pointerId);
         return this.draw();
       }
       this.tap = {
         x: e.clientX, y: e.clientY, cell: { x: p.x, y: p.y }, moved: false,
-        from: { ...(this.center || { x: map.cols / 2, y: map.rows / 2 }) }
+        from: this.currentCenter()
       };
       cv.setPointerCapture(e.pointerId);
     });
 
-    cv.addEventListener("pointermove", e => {
-      if (e.pointerType === "touch" && this.touches.has(e.pointerId)) {
+    this._listen(cv, "pointermove", e => {
+      if (e.pointerType !== "touch" && this.touches.size >= 2) return;
+      if (e.pointerType === "touch") {
+        if (!this.touches.has(e.pointerId)) return;
         this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.touches.size === 2) return this.movePinch();
+        if (this.touches.size > 2) return;
+        if (this._pinchIds.has(e.pointerId)) return;
       }
       const p = this.toCell(e.clientX, e.clientY);
       if (!p) return;
       if (this.pan) {
-        const g = this._geom;
-        this.center = {
-          x: this.pan.from.x - (e.clientX - this.pan.x) / g.cell,
-          y: this.pan.from.y - (e.clientY - this.pan.y) / g.cell
-        };
+        if (this.beginManualPan(this.pan.from)) {
+          this.center = this.pannedCenter(this.pan.from, e.clientX - this.pan.x, e.clientY - this.pan.y);
+        }
         return this.draw();
       }
       if (this.placing) {
@@ -607,8 +731,7 @@ export class MapView {
         const dx = e.clientX - this.tap.x, dy = e.clientY - this.tap.y;
         if (!this.tap.moved && Math.hypot(dx, dy) < 9) return;   // margen para que un toque siga siendo un toque
         this.tap.moved = true;
-        const g = this._geom;
-        this.center = { x: this.tap.from.x - dx / g.cell, y: this.tap.from.y - dy / g.cell };
+        if (this.beginManualPan(this.tap.from)) this.center = this.pannedCenter(this.tap.from, dx, dy);
         return this.draw();
       }
       if (this.band) { this.band.to = { x: p.fx, y: p.fy }; return this.draw(); }
@@ -639,8 +762,20 @@ export class MapView {
     });
 
     const release = e => {
-      this.touches.delete(e.pointerId);
+      if (e.pointerType !== "touch" && this.touches.size >= 2) return;
+      const wasTouch = this.touches.delete(e.pointerId);
+      const wasPinch = this._pinchIds.delete(e.pointerId);
+      if (wasTouch && this.touches.size === 2) {
+        for (const id of this.touches.keys()) this._pinchIds.add(id);
+        this.cancelGesture();
+        this.startPinch();
+        return;
+      }
       if (this.touches.size < 2) this.pinch = null;
+      if (wasPinch) {
+        if (!this.touches.size) this._pinchIds.clear();
+        return this.draw();
+      }
       if (this.pan) { this.pan = null; return; }
       if (this.placing) {
         this.placing = false;
@@ -703,8 +838,8 @@ export class MapView {
         const y0 = Math.min(b.from.y, b.to.y), y1 = Math.max(b.from.y, b.to.y);
         if (Math.abs(x1 - x0) < 0.4 && Math.abs(y1 - y0) < 0.4) {
           const p = this.toCell(e.clientX, e.clientY);
-          this.opts.onCell && this.opts.onCell(p.x, p.y, e);
-        } else {
+          if (p) this.opts.onCell && this.opts.onCell(p.x, p.y, e);
+        } else if (this.data.map) {
           for (const c of this.data.chars) {
             if (c.mapId !== this.data.map.id || c.mx === null) continue;
             if (c.mx + 0.5 >= x0 && c.mx + 0.5 <= x1 && c.my + 0.5 >= y0 && c.my + 0.5 <= y1) this.selection.add(c.id);
@@ -727,21 +862,33 @@ export class MapView {
         this.draw();
       }
     };
-    cv.addEventListener("pointerup", release);
-    cv.addEventListener("pointercancel", e => {
-      this.touches.delete(e.pointerId);
-      this.pan = this.painting = this.drag = this.band = this.measure = this.tap = this.stroke = null;
-      this.placing = false;
+    this._listen(cv, "pointerup", release);
+    this._listen(cv, "pointercancel", e => {
+      if (e.pointerType !== "touch" && this.touches.size >= 2) return;
+      const wasTouch = this.touches.delete(e.pointerId);
+      const wasPinch = this._pinchIds.delete(e.pointerId);
+      this.cancelGesture();
+      if (wasTouch && this.touches.size === 2) {
+        for (const id of this.touches.keys()) this._pinchIds.add(id);
+        this.startPinch();
+      } else if (this.touches.size < 2) this.pinch = null;
+      if (wasPinch && !this.touches.size) this._pinchIds.clear();
       this.draw();
     });
-    cv.addEventListener("contextmenu", e => e.preventDefault());
-    cv.addEventListener("pointerleave", () => { this.hover = null; this.draw(); });
+    this._listen(cv, "contextmenu", e => e.preventDefault());
+    this._listen(cv, "pointerleave", () => { this.hover = null; this.draw(); });
 
-    cv.addEventListener("wheel", e => {
+    this._listen(cv, "wheel", e => {
+      if (this.touches.size >= 2) { e.preventDefault(); return; }
       if (this.mode !== "dm" && !(this.data.map && this.data.map.playerZoom !== false)) return;
       if (!e.ctrlKey && !e.metaKey && this.mode !== "dm") return;
+      const box = cv.getBoundingClientRect();
+      const factor = wheelZoomFactor(e.deltaY, e.deltaMode, box.height);
+      if (factor === 1) return;
       e.preventDefault();
-      this.setZoom(this.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), this.toCell(e.clientX, e.clientY));
+      const anchor = this.toCell(e.clientX, e.clientY);
+      if (anchor) { anchor.px = e.clientX - box.left; anchor.py = e.clientY - box.top; }
+      this.zoomBy(factor, anchor);
     }, { passive: false });
   }
 
@@ -809,9 +956,112 @@ export class MapView {
     return best;
   }
 
-  startPan(e) {
+  freshGeom() {
     const map = this.data.map;
-    this.pan = { x: e.clientX, y: e.clientY, from: { ...(this.center || { x: map.cols / 2, y: map.rows / 2 }) } };
+    if (!map) return null;
+    const box = this.canvas.getBoundingClientRect();
+    const g = this._geom;
+    if (g && g.mapId === map.id && g.W === box.width && g.H === box.height) return g;
+    if (box.width > 0 && box.height > 0) {
+      const fresh = this.geometry();
+      if (fresh) this._geom = fresh;
+      return fresh;
+    }
+    const last = this._lastGeom;
+    if (!last || last.mapId !== map.id) return null;
+    return this.manualZoom || this._lastGeomKey === this.cameraKey() ? last : null;
+  }
+
+  cameraKey() {
+    const map = this.data.map;
+    if (!map) return "";
+    const room = map.roomFrame;
+    const focusId = this.followMe ? this.data.you
+      : this.data.session && this.data.session.focusId;
+    const focus = (this.data.chars || []).find(c => c.id === focusId);
+    return [map.id, map.cols, map.rows, map.camera, map.followSpan, map.partyZoom, map.playerZoom,
+      room ? `${room.x},${room.y},${room.w},${room.h}` : "",
+      this.followMe ? this.data.you : "",
+      focusId || "",
+      focus ? `${focus.mapId},${focus.mx},${focus.my}` : ""].join("|");
+  }
+
+  currentCenter() {
+    const map = this.data.map;
+    if (!map) return { x: 0, y: 0 };
+    const g = this.freshGeom();
+    if (g && Number.isFinite(g.cx) && Number.isFinite(g.cy)) return { x: g.cx, y: g.cy };
+    return clampCenter(this.center, map.cols, map.rows, 0, 0, 1);
+  }
+
+  effectiveZoom() {
+    const map = this.data.map;
+    if (!map || this.mode === "dm") return this.zoom;
+    if (this.manualZoom && map.playerZoom !== false) return this.zoom;
+    const g = this.freshGeom();
+    if (g && g.cell > 0) {
+      const fit = Math.min(g.W / map.cols, g.H / map.rows);
+      const z = g.cell / fit;
+      this._cameraZoom = { key: this.cameraKey(), zoom: z };
+      return z;
+    }
+    const cached = this._cameraZoom;
+    return cached && cached.key === this.cameraKey() ? cached.zoom : null;
+  }
+
+  zoomBy(factor, anchor) {
+    if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return;
+    const from = this.effectiveZoom();
+    if (!(from > 0)) return;
+    this.setZoom(from * factor, anchor);
+  }
+
+  beginManualPan(from) {
+    if (this.opts && this.opts.screen) return false;
+    if (this.manualZoom) return true;
+    const map = this.data.map;
+    if (!map || (this.mode !== "dm" && map.playerZoom === false)) return false;
+    const eff = this.effectiveZoom();
+    if (!(eff > 0)) return false;
+    if (this.mode !== "dm") {
+      this._zoomFloor = Math.min(1, eff);
+      this._zoomCap = Math.max(10, eff * 1.5);
+    }
+    this.zoom = eff;
+    this.manualZoom = true;
+    if (finitePoint(from)) this.center = { ...from };
+    return true;
+  }
+
+  pannedCenter(from, dx, dy) {
+    const map = this.data.map, g = this.freshGeom();
+    if (!map || !g || !(g.cell > 0)) return this.center;
+    const z = this.effectiveZoom();
+    return clampCenter(
+      { x: from.x - dx / g.cell, y: from.y - dy / g.cell },
+      map.cols, map.rows, g.W, g.H, z > 0 ? z : this.zoom);
+  }
+
+  cancelGesture() {
+    if (this.band && this.band.prev) this.selection = new Set(this.band.prev);
+    this.pan = this.painting = this.drag = this.band = this.measure = null;
+    this.tap = this.stroke = this.wallStroke = null;
+    this.placing = false;
+    this.lastPaint = null;
+    this.diag = null;
+  }
+
+  resetPointers() {
+    if (this.touches) this.touches.clear();
+    if (this._pinchIds) this._pinchIds.clear();
+    this.pinch = null;
+    this.hover = null;
+    this.cancelGesture();
+    this.draw();
+  }
+
+  startPan(e) {
+    this.pan = { x: e.clientX, y: e.clientY, from: this.currentCenter() };
     this.canvas.setPointerCapture(e.pointerId);
   }
 
@@ -819,42 +1069,74 @@ export class MapView {
     const [a, b] = [...this.touches.values()];
     const map = this.data.map;
     this.tap = null;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     this.pinch = {
-      dist: Math.hypot(a.x - b.x, a.y - b.y),
-      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-      zoom: this.zoom,
-      center: { ...(this.center || { x: map.cols / 2, y: map.rows / 2 }) }
+      dist: pinchDistance(a, b),
+      zoom: this.effectiveZoom(),
+      anchor: this.toCell(mid.x, mid.y) || { fx: map.cols / 2, fy: map.rows / 2 }
     };
   }
 
   /* Dos dedos: separar y juntar acerca y aleja, y moverlos a la vez desplaza. */
   movePinch() {
-    if (!this.pinch) return;
+    if (!this.pinch || !(this.pinch.zoom > 0)) return;
     const [a, b] = [...this.touches.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const g = this._geom;
-    this.center = {
-      x: this.pinch.center.x - (mid.x - this.pinch.mid.x) / (g ? g.cell : 40),
-      y: this.pinch.center.y - (mid.y - this.pinch.mid.y) / (g ? g.cell : 40)
+    if (!a || !b) return;
+    const box = this.canvas.getBoundingClientRect();
+    const anchor = {
+      ...this.pinch.anchor,
+      px: (a.x + b.x) / 2 - box.left,
+      py: (a.y + b.y) / 2 - box.top
     };
-    this.setZoom(this.pinch.zoom * (d / this.pinch.dist));
+    this.setZoom(this.pinch.zoom * (pinchDistance(a, b) / this.pinch.dist), anchor);
+  }
+
+  fitZoom() {
+    this._cam = null;
+    this.manualZoom = false;
+    this.zoom = 1;
+    this.center = null;
+    this._zoomFloor = 1;
+    this._zoomCap = 10;
+    this.draw();
+    this.opts.onZoom && this.opts.onZoom(this.zoom);
   }
 
   setZoom(value, anchor) {
-    const free = this.mode === "dm" || (this.data.map && this.data.map.playerZoom !== false);
-    if (!free) return;
-    const z = clamp(value, 1, 10);
+    if (this.opts && this.opts.screen) return;
     const map = this.data.map;
-    if (anchor && z > 1) this.center = { x: anchor.fx, y: anchor.fy };
-    /* Al acercarse sin señalar un punto, la vista se queda donde estaba: así
-       hay un centro concreto sobre el que arrastrar después. */
-    else if (z > 1 && !this.center && map) this.center = { x: map.cols / 2, y: map.rows / 2 };
+    const free = this.mode === "dm" || (map && map.playerZoom !== false);
+    if (!free || !Number.isFinite(value)) return;
+    const fromCamera = this.mode !== "dm" && !this.manualZoom;
+    const eff = fromCamera ? this.effectiveZoom() : null;
+    const floor = this.mode === "dm" ? 1
+      : fromCamera ? (eff > 0 ? Math.min(1, eff) : 1)
+      : Math.min(1, this._zoomFloor || 1);
+    const cap = this.mode === "dm" ? 10
+      : fromCamera ? (eff > 0 ? Math.max(10, eff * 1.5) : 10)
+      : Math.max(10, this._zoomCap || 10);
+    const z = clamp(value, floor, cap);
+    if (fromCamera && eff > 0 && Math.abs(z - eff) < 1e-9 && Math.abs(value - eff) >= 1e-9) return;
+    if (fromCamera) {
+      this._zoomFloor = floor;
+      this._zoomCap = cap;
+    }
+    const seen = this.currentCenter();
     this.zoom = z;
-    if (z <= 1) { this.zoom = 1; this.center = null; }
-    else if (this.center && map) {
-      const w = map.cols / this.zoom, h = w * (map.rows / map.cols);
-      this.center = { x: clamp(this.center.x, w / 2, map.cols - w / 2), y: clamp(this.center.y, h / 2, map.rows - h / 2) };
+    this.manualZoom = true;
+    if (map) {
+      const box = this.canvas.getBoundingClientRect();
+      if (!(box.width > 0) || !(box.height > 0)) {
+        const keep = finitePoint(this.center) ? this.center
+          : anchor && Number.isFinite(anchor.fx) && Number.isFinite(anchor.fy) ? { x: anchor.fx, y: anchor.fy }
+          : seen;
+        this.center = clampCenter(keep, map.cols, map.rows, box.width, box.height, z);
+      } else if (anchor && Number.isFinite(anchor.px) && Number.isFinite(anchor.py)
+        && Number.isFinite(anchor.fx) && Number.isFinite(anchor.fy)) {
+        this.center = anchoredCenter(anchor, anchor.px, anchor.py, box.width, box.height, map.cols, map.rows, z);
+      } else {
+        this.center = clampCenter(seen, map.cols, map.rows, box.width, box.height, z);
+      }
     }
     this.draw();
     this.opts.onZoom && this.opts.onZoom(this.zoom);
@@ -877,6 +1159,7 @@ export class MapView {
 
   /* ---------- Dibujado ---------- */
   draw() {
+    if (this._dead) return;
     this._frame++;
     this._moving = false;
     const g = this._geom = this.geometry();
@@ -1503,7 +1786,7 @@ export class MapView {
   }
 
   tick() {
-    cancelAnimationFrame(this._anim);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._anim);
     this._anim = requestAnimationFrame(() => this.draw());
   }
 

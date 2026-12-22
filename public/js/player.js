@@ -136,6 +136,7 @@ function render() {
     pane.innerHTML = "";
     delete pane.dataset.map;
     delete pane.dataset.dice;
+    if (mapView) mapView.destroy();
     mapView = null;
   }
 
@@ -240,6 +241,8 @@ function renderAsks(mine) {
 /* Elegir personaje desde dentro: los que lleva alguien conectado salen
    ocupados y no se pueden coger. */
 function renderPicker(pane) {
+  if (mapView) { mapView.destroy(); mapView = null; }
+  delete pane.dataset.map;
   const pcs = doc().chars.filter(c => c.kind === "pc");
   const heldBy = id => (store.presence.find(p => p.charId === id && p.role === "player" && p.id !== store.session.id) || {}).name;
   pane.innerHTML = `
@@ -500,6 +503,8 @@ function renderMap(pane, mine) {
   const map = doc().maps[0];
   if (!map) {
     pane.innerHTML = '<div class="empty"><h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>';
+    if (mapView) mapView.destroy();
+    delete pane.dataset.map;
     mapView = null;
     return;
   }
@@ -516,14 +521,15 @@ function renderMap(pane, mine) {
         <button class="btn sm" id="areaBtn">Mis áreas</button>
         <button class="btn sm hidden" id="areaClear">Quitar áreas</button>
         <span class="spacer"></span>
-        <button class="btn sm" data-pmap="out">−</button>
-        <button class="btn sm" data-pmap="in">+</button>
-        <button class="btn sm" data-pmap="fit">Todo</button>
+        <button class="btn sm" data-pmap="out" aria-label="Alejar">−</button>
+        <button class="btn sm" data-pmap="in" aria-label="Acercar">+</button>
+        <button class="btn sm" data-pmap="fit" aria-label="Todo">Todo</button>
         <button class="btn sm follow-me" data-pmap="followMe" aria-pressed="false"
           title="Encendido, la cámara se queda en tu personaje. Apagado, sigue la acción, como en la tele.">${withIcon("user", "Mi personaje", 15)}</button>
       </div>
       <div class="board"><canvas id="pcanvas"></canvas></div>`;
     pane.dataset.map = "1";
+    if (mapView) mapView.destroy();
     mapView = new MapView($("#pcanvas", pane), {
       mode: "party",
       onMove: (id, x, y) => {
@@ -564,10 +570,21 @@ function renderMap(pane, mine) {
 
     on(pane, "click", "[data-pmap]", (e, b) => {
       const what = b.dataset.pmap;
-      if (what === "in") mapView.setZoom(mapView.zoom * 1.3);
-      if (what === "out") mapView.setZoom(mapView.zoom / 1.3);
-      if (what === "fit") mapView.setZoom(1);
+      if (what === "in") mapView.zoomBy(1.3);
+      if (what === "out") mapView.zoomBy(1 / 1.3);
+      if (what === "fit") mapView.fitZoom();
       if (what === "followMe") {
+        const yo = doc().chars.find(c => c.id === mine.id);
+        const enMapa = yo && yo.mx !== null && doc().maps[0] && yo.mapId === doc().maps[0].id;
+        if (!mapView.followMe && !enMapa) {
+          mapView.fitZoom();
+          mapView.followMe = true;
+          try { localStorage.setItem("mesa.followMe", "1"); } catch {}
+          b.setAttribute("aria-pressed", "true");
+          toast("Tu personaje no está en este mapa");
+          return;
+        }
+        mapView.fitZoom();
         mapView.followMe = !mapView.followMe;
         try { localStorage.setItem("mesa.followMe", mapView.followMe ? "1" : "0"); } catch {}
         b.setAttribute("aria-pressed", String(mapView.followMe));
