@@ -1,0 +1,39 @@
+/* Cuándo se enseña la dirección de internet (servidor/tunel.js), con un reloj de mentira */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { addressReady } from "../servidor/tunel.js";
+
+function mundo({ nombre = 0, entra = 0, dns = true, web = true, conecta = 0 }) {
+  let t = 0;
+  const vistas = [];
+  return { get t() { return t; }, vistas, opciones: {
+    now: () => t, pause: async ms => { t += ms; }, joined: () => t >= conecta,
+    names: dns ? async () => t >= nombre : async () => null,
+    probe: async () => { vistas.push(t); return web ? t >= entra : null; }
+  } };
+}
+
+test("espera a que exista el nombre y a que se entre de verdad", async () => {
+  const m = mundo({ nombre: 150000, entra: 190000 });
+  assert.equal(await addressReady("x", m.opciones), "lista");
+  assert.ok(m.t >= 190000 && m.t < 200000, String(m.t));
+  assert.ok(m.vistas[0] >= 150000, "no se entra antes de que exista el nombre: Cloudflare recordaría el fallo");
+});
+test("si la red no deja preguntar por el nombre, basta con entrar", async () => {
+  const m = mundo({ dns: false, entra: 100000 });
+  assert.equal(await addressReady("x", m.opciones), "lista");
+  assert.ok(m.t >= 100000 && m.t < 125000, String(m.t));
+});
+test("si no deja comprobar nada, se da por buena tras cuatro minutos", async () => {
+  const m = mundo({ dns: false, web: false });
+  assert.equal(await addressReady("x", m.opciones), "lista");
+  assert.ok(m.t >= 240000 && m.t < 260000, String(m.t));
+});
+test("un nombre que no llega nunca, un túnel que no conecta y uno que ya no se quiere", async () => {
+  assert.equal(await addressReady("x", mundo({ nombre: Infinity }).opciones), "sin nombre");
+  assert.equal(await addressReady("x", mundo({ entra: Infinity }).opciones), "sin nombre");
+  const m = mundo({ conecta: Infinity });
+  assert.equal(await addressReady("x", m.opciones), "sin conectar");
+  assert.ok(m.t <= 46000);
+  assert.equal(await addressReady("x", { ...mundo({}).opciones, alive: () => false }), "parada");
+});

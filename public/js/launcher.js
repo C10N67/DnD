@@ -24,6 +24,8 @@ const ROLES = [["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", 
 const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["dragon", "Ojo del dragón", "lava"], ["bosque", "Bosque lunar", "bosque-oscuro"],
   ["tormenta", "Faro en la tormenta", "tormenta"], ["cripta", "Cripta", "cripta"], ["portal", "Portal", "magia"]];
 const EMBLEMS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
+/* La aplicación de escritorio (escritorio/puente.cjs) deja aquí lo que sabe hacer */
+const desk = typeof window !== "undefined" ? window.mesaEscritorio || null : null;
 const memo = {
   get: k => { try { return localStorage.getItem("mesa.lz." + k) || ""; } catch { return ""; } },
   set: (k, v) => { try { localStorage.setItem("mesa.lz." + k, v); } catch { /* modo privado */ } }
@@ -66,7 +68,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     <main class="lz-stage">
       <header class="lz-top">
         <nav class="lz-tabs" role="tablist"></nav>
-        <div class="lz-tools"><button class="lz-tool" data-act="sound"></button><button class="lz-tool" data-act="still"></button><span id="lzTour"></span><span class="lz-lang" id="gateLang"></span></div>
+        <div class="lz-tools"><button class="lz-tool" data-act="sound"></button><button class="lz-tool" data-act="still"></button>${desk ? `<button class="lz-tool" data-act="app" title="La aplicación" aria-label="La aplicación" aria-haspopup="menu">${icon("gear", 18)}</button>` : ""}<span id="lzTour"></span><span class="lz-lang" id="gateLang"></span></div>
       </header>
       <div class="lz-notice" role="alert"></div>
       <section class="lz-body" id="lzBody"></section>
@@ -399,13 +401,15 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   }
   function joinHTML() {
     const i = S.info, tun = i.tunnel || {}, addrs = isLocal && i.addresses && i.addresses.length ? i.addresses : [address()];
+    const host = S.role === "dm" && i.dm;
     const row = a => `<div class="addr-row"><code class="addr" data-keep>${esc(a)}</code><button class="btn sm" data-copy="${esc(a)}">${withIcon("copy", "Copiar", 16)}</button></div>`;
     return `<div class="lz-page"><h2 class="lz-h">Cómo entrar</h2>
       <ol class="lz-steps"><li><b>Abre la dirección</b><span>En el móvil, la tableta o el ordenador de cada uno. No hay que instalar nada.</span></li><li><b>Pon tu nombre y elige personaje</b><span>O créalo con el asistente. Se puede hacer días antes, sin esperar a nadie.</span></li><li><b>Espera al DM</b><span>En cuanto inicie la sesión, entras sin tocar nada.</span></li></ol>
       ${DEMO ? `<div class="lz-box"><h3>${icon("tv", 17)}<span>Versión de prueba</span></h3><p>Todo ocurre en este navegador: abre otra pestaña con el papel de jugador o de pantalla.</p>${row(address() + "/")}</div>` : `
-      ${i.publicUrl ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3>${row(i.publicUrl)}<p>Cualquiera con la dirección puede entrar: pásala solo a tu grupo.</p></div>`
-        : tun.state === "opening" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3><p>Abriendo la dirección de internet. Aparecerá aquí en unos segundos.</p></div>`
-        : tun.state === "failed" ? `<div class="lz-box warn"><h3>${icon("globe", 17)}<span>No se ha podido abrir la dirección de internet</span></h3><p>${esc(tun.error || "")}</p></div>` : ""}
+      ${i.publicUrl ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3>${row(i.publicUrl)}<p>Cualquiera con la dirección puede entrar: pásala solo a tu grupo.</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-close">Dejar de compartir</button></div>` : ""}</div>`
+        : tun.state === "opening" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3><p>Abriendo la dirección de internet. Cloudflare suele tardar unos minutos en activarla. Aparecerá aquí en cuanto funcione.</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-close">Cancelar</button></div>` : ""}</div>`
+        : tun.state === "failed" ? `<div class="lz-box warn"><h3>${icon("globe", 17)}<span>No se ha podido abrir la dirección de internet</span></h3><p>${esc(tun.error || "")}</p>${host ? `<div class="lz-btns"><button class="btn sm" data-act="net-open">Volver a intentarlo</button></div>` : ""}</div>`
+        : host && location.protocol === "http:" ? `<div class="lz-box"><h3>${icon("globe", 17)}<span>Desde cualquier sitio</span></h3><p>Para que alguien juegue desde su casa o con datos. Crea una dirección que sirve mientras Mesa esté abierta. Tarda unos minutos: ábrela un rato antes de jugar.</p><div class="lz-btns"><button class="btn primary" data-act="net-open">${withIcon("globe", "Abrir por internet", 17)}</button></div></div>` : ""}
       <div class="lz-box"><h3>${icon("wifi", 17)}<span>En la misma wifi</span></h3>${addrs.map(row).join("")}${addrs.length > 1 ? `<p>Hay varias redes en este ordenador: la buena suele empezar por 192.168.</p>` : ""}</div>
       ${S.role === "dm" && i.pin ? `<div class="lz-box"><h3>${icon("key", 17)}<span>Código del DM</span></h3><p>Para entrar como DM desde otro aparato. No se lo des a tus jugadores.</p>${row(i.pin)}</div>` : ""}`}</div>`;
   }
@@ -513,6 +517,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     await launcher.command({ type: "start", id: c.id });
     await go(await dmSeat(c.id));
   });
+  let autoDM = false;
   const doLogin = pin => guard(async () => { await launcher.login(pin); listen(); });
 
   /* Al empezar la sesión con todo listo, cuenta atrás y dentro */
@@ -619,6 +624,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   const setField = fields => launcher.command({ type: "patch", id: S.camp, fields }).catch(oops);
   function run(act, b) {
     const c = camp();
+    if (desk && act.startsWith("app-")) return void desk.hacer(act.slice(4));
     switch (act) {
       case "play": return doPlay();
       case "screen": return doScreen();
@@ -627,8 +633,11 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "login": { const p = $("#pin", app); return DEMO ? doLogin("") : p && p.focus(); }
       case "party": ui.panelHead.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }); app.classList.remove("nudge"); void app.offsetWidth; app.classList.add("nudge"); return;
       case "more": return menu(b, c.live
-        ? [["newtab", "expand", "Abrir en otra pestaña"], ["tele", "tv", "Abrir la pantalla de la party"], ["stop", "exit", "Terminar la sesión"]]
-        : [["prep", "gear", "Preparar sin abrirla"], ["newtab", "expand", "Preparar en otra pestaña"], ["tele", "tv", "Probar la pantalla de la party"]]);
+        ? [["newtab", "expand", desk ? "Abrir en otra ventana" : "Abrir en otra pestaña"], ["tele", "tv", "Abrir la pantalla de la party"], ["stop", "exit", "Terminar la sesión"]]
+        : [["prep", "gear", "Preparar sin abrirla"], ["newtab", "expand", desk ? "Preparar en otra ventana" : "Preparar en otra pestaña"], ["tele", "tv", "Probar la pantalla de la party"]]);
+      case "net-open": return guard(async () => { await launcher.tunnel("open"); });
+      case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox("Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
+      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"]]);
       case "newtab": return void window.open(`./?role=dm&c=${encodeURIComponent(S.camp)}`, "_blank");
       case "tele": return void window.open(`./?role=screen${c.live ? "" : "&c=" + encodeURIComponent(S.camp)}`, "_blank", "popup,width=1280,height=720");
       case "stop": return guard(async () => { if (await confirmBox("Tus jugadores volverán al launcher. La partida queda guardada como está.", { danger: false, okLabel: "Terminar la sesión" })) await launcher.command({ type: "stop" }); });
@@ -650,7 +659,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "hold": return clearCount();
       case "up-check": return guard(async () => { await launcher.update("check"); });
       case "up-install": return guard(async () => { await launcher.update("install"); });
-      case "up-force": return guard(async () => { if (await confirmBox("Lo que sale en la lista se perderá en la versión nueva. La copia de seguridad se guarda en data/copias.", { okLabel: "Actualizar igualmente" })) await launcher.update("install", { force: true }); });
+      case "up-force": return guard(async () => { if (await confirmBox("Lo que sale en la lista se perderá en la versión nueva. La copia de seguridad queda junto a tus partidas, en la carpeta copias.", { okLabel: "Actualizar igualmente" })) await launcher.update("install", { force: true }); });
       case "up-cancel": return guard(async () => { await launcher.update("cancel"); });
       case "up-later": memo.set("later", (S.info.update.latest || {}).version || ""); S.tab = "resumen"; return paint();
       case "up-seen": return guard(async () => { await launcher.update("seen"); });
@@ -728,6 +737,8 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     S.info = info; S.ready = true; S.offline = false;
     was = new Map(info.campaigns.map(c => [c.id, c.live]));
     if (dmKey() && !info.dm) setDMKey("");
+    /* En la aplicación, quien la abre es el DM: ella misma pone el código */
+    if (desk && !autoDM) { autoDM = true; if (!info.dm) desk.codigo().then(pin => pin && doLogin(pin)).catch(() => {}); }
     if (first && S.role !== "dm") { const live = liveCamp(); if (live) S.camp = live.id; }
     choose();
     /* Un asiento que el servidor ya no conoce no sirve de nada */

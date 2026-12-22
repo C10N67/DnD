@@ -7,8 +7,8 @@ abre la suya en el móvil: su ficha, sus dados y el trozo de mazmorra que su
 personaje alcanza a ver. En la tele puedes poner una tercera pantalla con el
 mapa y los turnos.
 
-No necesita instalar nada más que Node.js, no tiene dependencias y funciona sin
-internet: basta con que todos estéis en el mismo wifi.
+En Windows se instala como cualquier programa; en Mac y Linux basta Node.js.
+Funciona sin internet: basta con que todos estéis en el mismo wifi.
 
 ## Probarla sin instalar nada
 
@@ -25,14 +25,44 @@ recibir a tus jugadores desde sus teléfonos: para eso hace falta el servidor,
 que es lo de abajo. En Chrome para Android, que no comparte la partida entre
 pestañas, cada pestaña lleva la suya.
 
-## Arrancarla
+## El programa de Windows
+
+Descarga **[Mesa-Instalador.exe](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe)** y ábrelo.
+No pide permisos de administrador ni necesita Node.js. Solo lo usa el DM: su
+ordenador sigue siendo el servidor y los jugadores entran desde el navegador.
+
+- **Avisos de la primera vez.** El instalador no lleva firma de pago y Windows
+  dice que no lo reconoce: **Más información** y **Ejecutar de todas formas**. Al
+  abrirse, el cortafuegos puede preguntar por la red: permítela en **redes
+  privadas**, o tus jugadores no podrán entrar por la wifi.
+- **Tus campañas de antes.** La primera vez te pregunta si ya usabas Mesa. Elige
+  la carpeta donde está `Abrir Mesa (Windows).bat` y copia campañas, imágenes y
+  fotos. La carpeta antigua no se toca. Se puede hacer más tarde desde el botón
+  de la rueda del launcher: las partidas que hubiera se guardan aparte.
+- **El botón de la rueda**, arriba en el launcher: carpeta de las partidas,
+  carpeta de fotos, traer partidas, pantalla completa (`F11`) y el registro del
+  servidor, que es lo que antes salía en la ventana negra.
+- **La tele** se abre en otra ventana que puedes llevar al segundo monitor.
+- **Con una partida en directo** el ordenador no se duerme, y al cerrar la
+  ventana pregunta antes. Siempre guarda antes de salir.
+- **Actualizar** es igual que siempre, desde el launcher. De tarde en tarde
+  puede salir un instalador nuevo del propio programa: te avisa, y se instala
+  encima sin tocar nada.
+- **Dónde está todo**: `%APPDATA%\Mesa`. Dentro, `partidas` (lo que en la otra
+  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalar el programa
+  no borra esa carpeta. Si el puerto 8080 está ocupado, usa el siguiente libre.
+
+Si no arranca, el botón **Reparar** vuelve a poner los archivos del juego sin
+tocar las partidas.
+
+## Arrancarla sin instalar
 
 1. Instala **Node.js** una vez, desde <https://nodejs.org> (opción LTS).
 2. Doble clic en `Abrir Mesa (Windows).bat` o en `Abrir Mesa (Mac y Linux).command`.
    Desde una terminal es `npm start`.
 
-Para jugar cada uno desde su casa, en vez de esos dos archivos usa los de
-**Jugar por internet** (más abajo).
+Para jugar cada uno desde su casa, pulsa **Cómo entrar → Abrir por internet** en
+el launcher, o arranca con los archivos de **Jugar por internet** (más abajo).
 
 La ventana que se abre te dice tres cosas:
 
@@ -71,6 +101,10 @@ aplicación**, porque es HTTPS. Desde una terminal es
 
 Lo que conviene saber:
 
+- **La dirección tarda unos minutos en salir.** Cloudflare la da enseguida, pero
+  tarda en activarla (de dos a siete minutos en diciembre de 2026). Mesa entra por
+  ella y la enseña cuando ya funciona. Ábrela un rato antes de jugar. Si en diez
+  minutos no responde, lo dice y puedes volver a intentarlo.
 - **La dirección cambia cada vez** que arrancas Mesa por internet: se pasa
   por el grupo al empezar la sesión. Una app instalada con la dirección de
   otro día no encontrará la partida; basta con abrir la nueva.
@@ -1661,7 +1695,8 @@ enseñaría por dónde ha venido.
 
 ## Dónde viven los datos
 
-En la carpeta `data/` junto al programa: `campanas.json` con la lista de
+En la carpeta `data/` junto al programa (con el instalador de Windows,
+`%APPDATA%\Mesa\partidas`): `campanas.json` con la lista de
 campañas, `campanas/` con un archivo por cada una, `images/` con los planos y los
 retratos, `copias/` con las copias de antes de actualizar, y `wallmodel.json` con lo que ha aprendido la
 propuesta de muros y los planos con los que se enseñó. Se guarda solo, unas décimas después de cada
@@ -1700,6 +1735,13 @@ servidor/
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
+  tunel.js             comprueba que la dirección de internet funciona antes de enseñarla
+escritorio/            el programa de Windows (Electron); lleva sus propias dependencias
+  principal.js         la ventana, el servidor como proceso aparte y el cierre
+  nucleo.js            dónde va cada cosa: instalar el juego, traer partidas, puerto libre
+  puente.cjs           lo único de la aplicación que ve la página
+  preparar.mjs         junta el juego y cloudflared para el instalador
+  pruebas/humo.mjs     usa el programa instalado como un DM (corre en Windows en GitHub)
 public/
   novedades.json       las notas del parche de cada versión
   index.html           el documento; la interfaz la monta el JavaScript
@@ -1785,7 +1827,8 @@ data/                  la partida y las imágenes (se crea al arrancar)
 
 ## Seguridad, con nombre y apellidos
 
-- El rol de DM pide un código que solo sale en tu terminal.
+- El rol de DM pide un código que solo sale en tu terminal o, con el programa de Windows, en tu
+  launcher.
 - Cada jugador solo puede tocar su ficha, y solo puede mover su token a
   casillas que su party ve; el servidor lo comprueba, no el navegador.
 - Lo que un jugador no debe saber no se le manda: ni la CA de un monstruo, ni

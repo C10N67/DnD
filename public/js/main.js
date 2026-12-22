@@ -86,7 +86,7 @@ function paintInstall() {
   const box = document.getElementById("install");
   if (!box) return;
   let html = "";
-  if (standalone()) html = "";
+  if (standalone() || window.mesaEscritorio) html = "";
   else if (installPrompt) html = `<button class="btn" id="installBtn">Instalar Mesa como aplicación</button>`;
   else if (isIOS() && window.isSecureContext) html = `<p class="prose">Para tenerla como aplicación: botón <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>.</p>`;
   else if (!window.isSecureContext) html = `<p class="prose">Para instalar Mesa como aplicación en este aparato hace falta entrar por HTTPS. Mira «Instalar como aplicación» en el README.</p>`;
@@ -103,7 +103,8 @@ function paintInstall() {
   });
 }
 
-if ("serviceWorker" in navigator && window.isSecureContext) {
+/* En la aplicación de escritorio el servidor está siempre: no hace falta caché */
+if ("serviceWorker" in navigator && window.isSecureContext && !window.mesaEscritorio) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 

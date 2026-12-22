@@ -7,7 +7,7 @@ import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, i
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
-import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher } from "./net.js";
+import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
 import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
@@ -2468,38 +2468,53 @@ async function showJoinInfo() {
   const info = await lobby().catch(() => ({}));
   let addrs = [location.origin];
   if (local && info.addresses && info.addresses.length) addrs = info.addresses;
-  const web = info.publicUrl || (!local && location.protocol === "https:" ? location.origin : "");
   const addr = a => `<div class="addr-row"><code class="addr" data-keep>${esc(a)}</code>
       <button class="btn sm" data-copy="${esc(a)}" title="Copiar">${withIcon("copy", "Copiar", 16)}</button></div>`;
-  const t = info.tunnel || {};
-  const tunnelNote = !web && t.state === "opening"
-    ? `<div class="join-block"><h4 class="join-h">${icon("globe", 16)}<span>Desde cualquier sitio</span></h4>
-        <p class="prose small"><span>Abriendo la dirección de internet… Vuelve a abrir esta ventana en unos segundos.</span></p></div>`
-    : !web && t.state === "failed"
-      ? `<div class="join-block warn"><h4 class="join-h">${icon("globe", 16)}<span>No se ha podido abrir la dirección de internet</span></h4>
-          <p class="prose small"><span>${esc(t.error || "")}</span></p>
-          <p class="prose small"><span>La ventana del servidor cuenta el detalle. Mientras, se puede jugar en la misma wifi.</span></p></div>`
-      : "";
-  const body = el(`<div class="join-info">
-    ${tunnelNote}
-    ${web ? `<div class="join-block">
-      <h4 class="join-h">${icon("globe", 16)}<span>Desde cualquier sitio</span></h4>
-      ${addr(web)}
-      <p class="prose small">Sirve desde casa de cada uno, con datos o con cualquier wifi, y se puede instalar como aplicación. Cualquiera con la dirección puede entrar: pásala solo a tu grupo, y cierra la mesa cuando estéis todos.</p>
-    </div>` : ""}
-    <div class="join-block">
-      <h4 class="join-h">${icon("wifi", 16)}<span>${web ? "En la misma wifi" : "En la misma wifi que este ordenador"}</span></h4>
-      ${addrs.map(addr).join("")}
-      ${addrs.length > 1 ? `<p class="prose small">Hay varias redes en este ordenador: la buena suele empezar por 192.168.</p>` : ""}
-    </div>
-    <p class="prose small">${icon("user", 14)}<span>En la entrada eligen <b>Jugador</b>, escriben su nombre y se quedan con su personaje.</span></p>
-    ${web || t.state === "opening" || t.state === "failed" ? "" : `<p class="prose small">${icon("globe", 14)}<span>Para jugar cada uno desde su casa, arranca Mesa con «Jugar por internet». Lo explica el README.</span></p>`}
-  </div>`);
+  const body = el(`<div class="join-info"></div>`);
+  const paint = info => {
+    const web = info.publicUrl || (!local && location.protocol === "https:" ? location.origin : "");
+    const t = info.tunnel || {}, off = !web && t.state !== "opening" && t.state !== "failed";
+    const canOpen = !DEMO && location.protocol === "http:";
+    const openBtn = label => canOpen ? `<p><button class="btn ${off ? "primary" : ""}" data-net="open">${withIcon("globe", label, 16)}</button></p>` : "";
+    body.innerHTML = `${web ? `<div class="join-block">
+        <h4 class="join-h">${icon("globe", 16)}<span>Desde cualquier sitio</span></h4>
+        ${addr(web)}
+        <p class="prose small">Sirve desde casa de cada uno, con datos o con cualquier wifi, y se puede instalar como aplicación. Cualquiera con la dirección puede entrar: pásala solo a tu grupo, y cierra la mesa cuando estéis todos.</p>
+      </div>` : t.state === "opening" ? `<div class="join-block"><h4 class="join-h">${icon("globe", 16)}<span>Desde cualquier sitio</span></h4>
+        <p class="prose small"><span>Abriendo la dirección de internet. Cloudflare suele tardar unos minutos en activarla. Aparecerá aquí en cuanto funcione.</span></p></div>`
+      : t.state === "failed" ? `<div class="join-block warn"><h4 class="join-h">${icon("globe", 16)}<span>No se ha podido abrir la dirección de internet</span></h4>
+        <p class="prose small"><span>${esc(t.error || "")}</span></p>
+        <p class="prose small"><span>Mientras, se puede jugar en la misma wifi.</span></p>${openBtn("Volver a intentarlo")}</div>` : ""}
+      <div class="join-block">
+        <h4 class="join-h">${icon("wifi", 16)}<span>${web ? "En la misma wifi" : "En la misma wifi que este ordenador"}</span></h4>
+        ${addrs.map(addr).join("")}
+        ${addrs.length > 1 ? `<p class="prose small">Hay varias redes en este ordenador: la buena suele empezar por 192.168.</p>` : ""}
+      </div>
+      <p class="prose small">${icon("user", 14)}<span>En la entrada eligen <b>Jugador</b>, escriben su nombre y se quedan con su personaje.</span></p>
+      ${off && canOpen ? `<div class="join-block"><h4 class="join-h">${icon("globe", 16)}<span>¿Alguien juega desde su casa?</span></h4>
+        <p class="prose small"><span>Crea una dirección que sirve desde cualquier sitio mientras Mesa esté abierta. Tarda unos minutos: ábrela un rato antes de jugar.</span></p>${openBtn("Abrir por internet")}</div>` : ""}`;
+    return t.state === "opening";
+  };
+  paint(info);
+  /* Mientras se abre, se vuelve a preguntar hasta que haya dirección o motivo */
+  const follow = async () => {
+    while (body.isConnected) {
+      await new Promise(r => setTimeout(r, 2000));
+      const now = await lobby().catch(() => null);
+      if (now && body.isConnected && !paint(now)) return;
+    }
+  };
+  on(body, "click", "[data-net]", async (e, b) => {
+    b.disabled = true;
+    try { await launcher.tunnel("open"); paint({ ...info, publicUrl: "", tunnel: { state: "opening" } }); follow(); }
+    catch (err) { b.disabled = false; toast(err.message, "bad"); }
+  });
   on(body, "click", "[data-copy]", async (e, b) => {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast("Dirección copiada", "good"); }
     catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); }
   });
   modal({ title: "Cómo entran tus jugadores", body, actions: [{ label: "Entendido", tone: "primary" }] });
+  if ((info.tunnel || {}).state === "opening") follow();
 }
 
 /* La tele de la mesa: una sesión aparte, que el DM gobierna desde aquí. */
@@ -2514,7 +2529,7 @@ function openScreenPanel() {
     <div class="screen-open">
       <button type="button" class="btn primary" data-open="window">Abrir en una ventana aparte</button>
       ${"getScreenDetails" in window ? `<button type="button" class="btn" data-open="other">Abrir en el otro monitor</button>` : ""}
-      <button type="button" class="btn" data-open="tab">Abrir en otra pestaña</button>
+      <button type="button" class="btn" data-open="tab">${window.mesaEscritorio ? "Abrir en otra ventana" : "Abrir en otra pestaña"}</button>
     </div>
     <p class="prose" style="font-size:12px;margin:0 0 14px">
       Para la tele: arrastra esa ventana al monitor o al proyector, o compártela
