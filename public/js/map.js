@@ -13,6 +13,7 @@ import { getAtmos } from "./atmos.js";
 import { isPlain, atmosParams } from "./atmos-core.js";
 import { drawGlyph } from "./icons.js";
 import { translateLine } from "./i18n.js";
+import { auraBack, auraFront } from "./auras.js";
 
 const COLORS = {
   void: "#0a0c0e",
@@ -1162,6 +1163,7 @@ export class MapView {
     if (this._dead) return;
     this._frame++;
     this._moving = false;
+    this._aura = false;
     const g = this._geom = this.geometry();
     const ctx = this.ctx;
     const { map, chars, session } = this.data;
@@ -1187,6 +1189,8 @@ export class MapView {
     /* Lo que se mueve en el plano (agua, marea, fuego, niebla): encima del
        plano y debajo de la niebla de guerra, así lo no visto no se mueve */
     const fxOn = this.fxOn(map), now = performance.now() / 1000;
+    /* Las auras de los estados siguen el mismo interruptor que el plano */
+    this._fxNow = fxOn;
     let animating = false;
     const hasFx = !!(map.fx && map.fx.length), plain = isPlain(map.atmos);
     const A = hasFx || !plain ? getAtmos("map") : null;
@@ -1535,10 +1539,11 @@ export class MapView {
       this.tick();
     }
     if (this._moving) this.tick();
-    /* El plano animado no necesita los 60 fotogramas: unos 24 bastan y
-       dejan respirar al aparato. Si ya hay otra animación, va con ella. */
+    /* El plano animado y las auras de los estados no necesitan los 60
+       fotogramas: unos 24 bastan y dejan respirar al aparato. Un solo
+       temporizador para los dos, y si ya hay otra animación, van con ella. */
     clearTimeout(this._fxTimer);
-    if (animating && !this._moving) this._fxTimer = setTimeout(() => this.tick(), map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather) ? 33 : 42);
+    if ((animating || this._aura) && !this._moving) this._fxTimer = setTimeout(() => this.tick(), animating && map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather) ? 33 : 42);
   }
 
   baseLayer(g, map) {
@@ -2125,6 +2130,11 @@ export class MapView {
       }
     }
 
+    /* Estados: el halo de cada uno va debajo de la ficha (fuego, veneno…) */
+    const conds = c.conditions || [];
+    const auras = conds.length && g.cell > 18 && !memory && !down;
+    if (auras) auraBack(ctx, conds, cx, cy, r, this._fxNow ? t : 0);
+
     /* Luz que lleva encima */
     if (c.light && this.data.map.dark) {
       const rad = c.light * g.cell;
@@ -2262,7 +2272,9 @@ export class MapView {
        Caben tres; a partir de ahí la última dice cuántos faltan, porque con
        cinco marcas diminutas no se distingue ninguna. Los puntos rojos de
        antes obligaban a abrir la ficha para saber qué le pasaba a quién. */
-    const conds = c.conditions || [];
+    /* …y sus partículas por encima (llamas, calaveras, corazones). Se
+       mueven a un ritmo tranquilo, no a 60 fotogramas: ver draw() */
+    if (auras && this._fxNow && auraFront(ctx, conds, cx, cy, r, t)) this._aura = true;
     if (conds.length && g.cell > 18) this.conditionBadges(ctx, g, conds, cx, cy, r);
 
     /* Nombre */
@@ -2340,6 +2352,16 @@ const COND_MARKS = {
     ctx.moveTo(x, y + s * 0.8);
     ctx.bezierCurveTo(x - s * 1.4, y - s * 0.2, x - s * 0.4, y - s * 1.1, x, y - s * 0.3);
     ctx.bezierCurveTo(x + s * 0.4, y - s * 1.1, x + s * 1.4, y - s * 0.2, x, y + s * 0.8);
+    ctx.fill();
+  },
+  /* llama */
+  en_llamas: (ctx, x, y, s) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y - s);
+    ctx.bezierCurveTo(x + s * 0.35, y - s * 0.45, x + s * 0.95, y - s * 0.1, x + s * 0.6, y + s * 0.65);
+    ctx.quadraticCurveTo(x, y + s * 1.05, x - s * 0.6, y + s * 0.65);
+    ctx.bezierCurveTo(x - s * 0.9, y + s * 0.1, x - s * 0.45, y - s * 0.2, x - s * 0.2, y - s * 0.45);
+    ctx.quadraticCurveTo(x - s * 0.05, y - s * 0.1, x, y - s);
     ctx.fill();
   },
   /* onda tachada */

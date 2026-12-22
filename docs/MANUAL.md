@@ -215,7 +215,7 @@ partida. Al cambiarlo, la página se recarga sola y no se pierde nada.
 
 El inglés se aplica sobre la interfaz ya escrita en español, con un
 diccionario. Se traducen los botones, los rótulos, los avisos, las pistas de las
-herramientas, los dieciséis estados con su explicación, las dieciocho
+herramientas, los diecisiete estados con su explicación, las dieciocho
 habilidades, lo que escribe el programa en el registro y **el bestiario que
 viene de fábrica** (también las criaturas ya puestas en el mapa con su número,
 «Hongo chillón 2» sale «Shrieker Fungus 2», en el rótulo del mapa, el globo,
@@ -371,6 +371,21 @@ una red para apresado, una gota para envenenado, un rayo para paralizado. Caben
 tres chapitas en arco sobre la ficha y, si hay más, la última dice cuántas
 faltan, porque cinco marcas diminutas no se distinguen desde el otro lado de la
 mesa.
+
+Además, mientras dura, cada estado **se ve alrededor de la ficha**, animado:
+la criatura **en llamas** arde, la **envenenada** suelta calaveras verdes y
+moradas, la **encantada** echa corazones, la **aturdida** ve estrellitas, la
+**paralizada** chisporrotea, la **cegada** lleva una venda, la **inconsciente**
+duerme (Z z z), la **petrificada** se vuelve de piedra, la **apresada** queda
+envuelta en enredaderas y la **concentrada** tiene runas girando. Se ven hasta
+tres a la vez. Para no calentar el móvil, el mapa se repinta unas 24 veces por
+segundo y solo mientras hay alguna; con «reducir movimiento» queda solo el
+halo, quieto.
+
+**En llamas** (regla de 2024): al empezar cada uno de sus turnos, Mesa le quita
+sola 1d4 de fuego (la mitad si resiste el fuego, nada si es inmune, el doble si
+es vulnerable) y lo apunta en el registro. Se apaga quitándole el estado; con
+una acción puede tirarse al suelo para apagarse (queda derribado).
 
 Cada estado puede llevar **una duración en rondas**: al cerrarse el turno de
 quien lo sufre, la cuenta baja sola y el estado se cae solo cuando toca, con
@@ -1173,7 +1188,7 @@ encendidas. Las flechas del pie (o `←` `→`) pasan de sección con su paso de
 página, `Esc` lo cierra y cada libro recuerda por dónde ibas. La flecha de la
 estantería la guarda y deja solo un botón «Biblioteca» para la vista limpia.
 
-Vienen **cuatro libros de serie**, que no se pueden quitar:
+Vienen **cinco libros de serie**, que no se pueden quitar:
 
 - **Reglas de D&D**: la historia de las ediciones (de la caja blanca de 1974 a
   la revisión de 2024), lo esencial de la quinta edición, una sección para las
@@ -1188,6 +1203,20 @@ Vienen **cuatro libros de serie**, que no se pueden quitar:
   Las fórmulas se tiran con un clic, como en el resto de Mesa.
 - **Bestiario**: las criaturas de Mesa y las tuyas, por tipo (aberraciones,
   bestias, dragones…) con la ficha completa, y un índice por desafío.
+- **Objetos y dotes**: los **322 objetos mágicos** y las **17 dotes** del SRD
+  5.2.1. Las dotes (de origen, generales, estilos de combate y dones épicos)
+  van traducidas enteras. Los objetos van por tipo (armaduras, escudos, armas,
+  munición, pociones, pergaminos, anillos, varas, bastones, varitas y objetos
+  maravillosos), cada uno con su rareza, si pide sintonización y un resumen en
+  castellano, con el texto completo del SRD en inglés plegado debajo; más un
+  índice por rareza para repartir tesoros. En inglés, el libro sale entero en
+  inglés. Se rehace con `node tools/objetos-srd.mjs` desde el paquete
+  `@opencharacter/5e-srd-5.2` (los resúmenes están en `tools/objetos-es.json`).
+
+En el **creador de personajes**, cada mejora de característica (niveles 4, 8,
+12…) se puede cambiar por una **dote del SRD**: Agarrador desde el nivel 4 y
+los dones épicos desde el 19, con su +1 a la característica que permitan
+(hasta 20, o 30 los dones). La dote queda en los rasgos de la ficha.
 
 **Buscar** no distingue mayúsculas ni tildes («bola de fuego», «dragon rojo»),
 marca lo encontrado y lleva a la sección; se puede buscar en todo el libro o
@@ -1560,6 +1589,7 @@ public/
     portals.js         cruzar un acceso con varios a la vez
     attacks-core.js    el trozo de los ataques que también usa el servidor
     map.js             el tablero en canvas
+    auras.js           la animación de cada estado alrededor de su ficha (fuego, calaveras, corazones…)
     dm.js              vista del DM
     player.js          vista del jugador
     screen.js          pantalla de la party
@@ -1574,7 +1604,7 @@ public/
     tour-example.js    las fichas de ejemplo del tutorial (solo en la pantalla del DM)
     estilos.js         los estilos de personaje: clase, especie, subclase y su CSS
     estilos-galeria.js la galería de estilos del menú ⋯
-    libros/            los cuatro libros de serie (reglas, jugador, conjuros, bestiario);
+    libros/            los cinco libros de serie (reglas, jugador, conjuros, bestiario, objetos y dotes);
                        conjuros-lista.js (los 391), conjuros-mec.js (cómo se
                        resuelve cada uno y su nombre en inglés), conjuros-en.js y
                        jugador-en.js (los textos en inglés, que solo se cargan en inglés)

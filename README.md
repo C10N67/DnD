@@ -102,12 +102,12 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 
 **Personajes y combate**
 - Ficha de 2024 completa y creador de personajes paso a paso.
-- Combate con iniciativa, ataques que se leen solos, estados y concentración.
+- Combate con iniciativa, ataques que se leen solos, estados animados en el mapa (en llamas, envenenado, encantado…) y concentración.
 - Bestiario con 396 criaturas del SRD, fotos propias y homebrew.
 - Conjuros (391), plantillas de área, dados 3D, charla y susurros.
 
 **Para la mesa**
-- Biblioteca del DM con las reglas, libros en PDF y notas.
+- Biblioteca del DM con las reglas, los objetos mágicos y las dotes del SRD, libros en PDF y notas.
 - Voz entre aparatos, tutorial guiado y versión en español e inglés.
 
 Todo explicado en el [manual completo](docs/MANUAL.md).
@@ -125,7 +125,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 │   ├── sonidos/           sonido ambiente y música
 │   └── vendor/            librerías de terceros (pdf.js)
 ├── test/                  pruebas automáticas
-├── tools/                 guiones para regenerar datos (bestiario, sonidos, retratos)
+├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos)
 ├── docs/                  manual completo e imágenes del README
 ├── Abrir Mesa (…)         arrancar en casa (Windows / Mac y Linux)
 ├── Jugar por internet (…) arrancar para jugar a distancia

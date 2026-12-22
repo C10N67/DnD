@@ -25,7 +25,9 @@ export const BUILTIN = [
   { id: "b-conjuros", title: "Compendio de conjuros", spine: "Conjuros", subtitle: "Todos los conjuros por nivel", color: "#3d2766", rune: 2,
     load: () => import("./libros/conjuros.js").then(m => m.spellsBook()) },
   { id: "b-bestiario", title: "Bestiario", subtitle: "Criaturas por tipo, con su ficha completa", color: "#2c4722", rune: 3,
-    load: () => import("./libros/bestiario.js").then(m => m.bestiaryBook(store.doc ? store.doc.bestiary : [])) }
+    load: () => import("./libros/bestiario.js").then(m => m.bestiaryBook(store.doc ? store.doc.bestiary : [])) },
+  { id: "b-objetos", title: "Objetos y dotes", spine: "Objetos", subtitle: "Objetos mágicos y dotes del SRD", color: "#5b4a1e", rune: 4,
+    load: () => import("./libros/objetos.js").then(m => m.itemsBook()) }
 ];
 const COVERS = ["#6b3a2a", "#6d2318", "#1d3d5c", "#3d2766", "#2c4722", "#5b4a1e", "#3a3f44", "#702f4f"];
 

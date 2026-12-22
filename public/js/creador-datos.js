@@ -191,6 +191,52 @@ export const ORIGIN_FEATS = {
   "Atacante salvaje": "Una vez por turno, tiras dos veces el daño de un arma y te quedas con el mayor."
 };
 
+/* Las dotes del SRD 5.2.1 (CC BY 4.0), traducidas enteras. «cat»: origen,
+   general, estilo de combate o don épico. Las que dan +1 a una característica
+   dicen a cuáles («abil»; vacío = a cualquiera) y hasta dónde («max»). Las
+   generales y los dones se eligen en el creador en lugar de una mejora de
+   característica; los estilos de combate los dan las clases. */
+export const SRD_FEATS = [
+  { id: "mejora-caracteristica", name: "Mejora de característica", en: "Ability Score Improvement", cat: "general", level: 4,
+    text: "Aumenta en 2 una característica a tu elección, o en 1 dos características a tu elección. Ninguna puede pasar de 20. Se puede elegir más de una vez." },
+  { id: "alerta", name: "Alerta", en: "Alert", cat: "origen",
+    text: "Competencia en iniciativa: al tirar la iniciativa, sumas tu bonificador por competencia. Intercambio de iniciativa: justo después de tirarla, puedes cambiar tu iniciativa por la de un aliado dispuesto del mismo combate, salvo que alguno de los dos esté incapacitado." },
+  { id: "iniciado-magia", name: "Iniciado en la magia", en: "Magic Initiate", cat: "origen",
+    text: "Dos trucos: aprendes dos trucos de la lista del clérigo, del druida o del mago; Inteligencia, Sabiduría o Carisma es tu característica para lanzarlos (la eliges al tomar la dote). Conjuro de nivel 1: eliges uno de la misma lista; lo tienes siempre preparado y puedes lanzarlo una vez sin gastar espacio (lo recuperas al terminar un descanso largo), además de con tus espacios. Cambio de conjuros: al subir de nivel puedes cambiar uno por otro del mismo nivel y la misma lista. Se puede elegir más de una vez, con una lista distinta cada vez." },
+  { id: "atacante-salvaje", name: "Atacante salvaje", en: "Savage Attacker", cat: "origen",
+    text: "Una vez por turno, cuando impactas a un objetivo con un arma, puedes tirar dos veces los dados de daño del arma y quedarte con la tirada que prefieras." },
+  { id: "habilidoso", name: "Habilidoso", en: "Skilled", cat: "origen",
+    text: "Ganas competencia en cualquier combinación de tres habilidades o herramientas a tu elección. Se puede elegir más de una vez." },
+  { id: "agarrador", name: "Agarrador", en: "Grappler", cat: "general", level: 4, abil: ["str", "dex"], max: 20, req: "Fuerza o Destreza 13+",
+    text: "Mejora de característica: +1 a Fuerza o Destreza, hasta 20. Golpear y agarrar: cuando impactas con un golpe sin armas como parte de la acción de Atacar en tu turno, puedes usar a la vez la opción de daño y la de agarrar, una vez por turno. Ventaja al atacar: tienes ventaja en las tiradas de ataque contra una criatura que tengas agarrada. Luchador rápido: no gastas movimiento adicional al arrastrar a una criatura agarrada de tu tamaño o menor." },
+  { id: "tiro-con-arco", name: "Tiro con arco", en: "Archery", cat: "estilo",
+    text: "+2 a las tiradas de ataque con armas a distancia." },
+  { id: "defensa", name: "Defensa", en: "Defense", cat: "estilo",
+    text: "+1 a la clase de armadura mientras llevas armadura ligera, media o pesada." },
+  { id: "armas-grandes", name: "Combate con armas grandes", en: "Great Weapon Fighting", cat: "estilo",
+    text: "Al tirar el daño de un ataque con un arma cuerpo a cuerpo que empuñas con las dos manos, cualquier 1 o 2 en un dado de daño cuenta como 3. El arma tiene que ser a dos manos o versátil." },
+  { id: "dos-armas", name: "Combate con dos armas", en: "Two-Weapon Fighting", cat: "estilo",
+    text: "Cuando haces el ataque adicional por usar un arma ligera, puedes sumar tu modificador de característica a su daño si no lo sumabas ya." },
+  { id: "don-proeza", name: "Don de la proeza en combate", en: "Boon of Combat Prowess", cat: "don", level: 19, abil: [], max: 30,
+    text: "Mejora de característica: +1 a una característica, hasta 30. Puntería sin igual: cuando fallas una tirada de ataque, puedes acertar en su lugar. No puedes volver a usarlo hasta el principio de tu siguiente turno." },
+  { id: "don-viaje-dimensional", name: "Don del viaje dimensional", en: "Boon of Dimensional Travel", cat: "don", level: 19, abil: [], max: 30,
+    text: "Mejora de característica: +1 a una característica, hasta 30. Pasos parpadeantes: justo después de hacer la acción de Atacar o la de Magia, puedes teletransportarte hasta 30 pies a un espacio libre que veas." },
+  { id: "don-destino", name: "Don del destino", en: "Boon of Fate", cat: "don", level: 19, abil: [], max: 30,
+    text: "Mejora de característica: +1 a una característica, hasta 30. Mejorar el destino: cuando tú u otra criatura a 60 pies superáis o falláis una prueba de d20, puedes tirar 2d4 y sumar o restar el total a la tirada. No puedes volver a usarlo hasta que tires iniciativa o termines un descanso corto o largo." },
+  { id: "don-ofensiva", name: "Don de la ofensiva irresistible", en: "Boon of Irresistible Offense", cat: "don", level: 19, abil: ["str", "dex"], max: 30,
+    text: "Mejora de característica: +1 a Fuerza o Destreza, hasta 30. Superar defensas: el daño contundente, perforante y cortante que haces siempre ignora la resistencia. Golpe abrumador: cuando sacas un 20 en el d20 de una tirada de ataque, haces daño adicional igual a la puntuación de la característica que subió esta dote, del mismo tipo que el del ataque." },
+  { id: "don-recuperar-conjuros", name: "Don de recuperar conjuros", en: "Boon of Spell Recall", cat: "don", level: 19, abil: ["int", "wis", "cha"], max: 30, req: "Rasgo de lanzamiento de conjuros",
+    text: "Mejora de característica: +1 a Inteligencia, Sabiduría o Carisma, hasta 30. Lanzamiento libre: cuando lanzas un conjuro con un espacio de nivel 1 a 4, tira 1d4; si sale el mismo número que el nivel del espacio, no lo gastas." },
+  { id: "don-espiritu-nocturno", name: "Don del espíritu nocturno", en: "Boon of the Night Spirit", cat: "don", level: 19, abil: [], max: 30,
+    text: "Mejora de característica: +1 a una característica, hasta 30. Fundirse con las sombras: en penumbra u oscuridad, con una acción adicional te vuelves invisible; deja de serlo en cuanto haces una acción, una acción adicional o una reacción. Forma sombría: en penumbra u oscuridad tienes resistencia a todo el daño salvo el psíquico y el radiante." },
+  { id: "don-vision-verdadera", name: "Don de la visión verdadera", en: "Boon of Truesight", cat: "don", level: 19, abil: [], max: 30,
+    text: "Mejora de característica: +1 a una característica, hasta 30. Visión verdadera: tienes visión verdadera de 60 pies." }
+];
+/* Las que se pueden elegir en vez de una mejora de característica de ese nivel */
+export const featsAtLevel = L => SRD_FEATS.filter(f => (f.cat === "general" || f.cat === "don") && f.id !== "mejora-caracteristica" && L >= (f.level || 1));
+const featOf = v => typeof v === "string" && v.startsWith("feat:") ? SRD_FEATS.find(f => f.id === v.slice(5)) || null : null;
+export { featOf };
+
 /* Los trasfondos del Manual del jugador de 2024 (habilidades, dote de origen y
    herramienta), más uno a medida */
 export const BACKGROUNDS = [
@@ -355,8 +401,18 @@ export function finalScores(choice) {
   const sp = SPECIES.find(s => s.id === choice.speciesId) || {};
   const out = {};
   for (const k of ABIL_KEYS) out[k] = (Number(choice.base && choice.base[k]) || 10) + ((sp.bonus || {})[k] || 0) + ((choice.free || []).includes(k) ? 1 : 0);
-  /* Mejoras de característica: +1 y +1 (o +2 si se repite), hasta 20 */
-  for (const pair of choice.asi || []) for (const k of pair || []) if (ABIL_KEYS.includes(k) && out[k] < 20) out[k] += 1;
+  /* Mejoras de característica: +1 y +1 (o +2 si se repite), hasta 20. Si en
+     su lugar se eligió una dote («feat:agarrador», «str»), su +1 a la
+     característica que permita, hasta su máximo (20, o 30 los dones). */
+  for (const pair of choice.asi || []) {
+    const feat = featOf((pair || [])[0]);
+    if (feat) {
+      const k = pair[1];
+      if (ABIL_KEYS.includes(k) && feat.max && (!feat.abil || !feat.abil.length || feat.abil.includes(k)) && out[k] < feat.max) out[k] += 1;
+      continue;
+    }
+    for (const k of pair || []) if (ABIL_KEYS.includes(k) && out[k] < 20) out[k] += 1;
+  }
   return out;
 }
 
@@ -415,6 +471,8 @@ export function buildCharacter(choice) {
     ...(bg.feat ? [{ name: bg.feat, text: ORIGIN_FEATS[bg.feat] || "", source: "Dote" }] : []),
     ...asiLevels(cls, level).map((L, i) => {
       const pair = (choice.asi || [])[i] || [];
+      const feat = featOf(pair[0]);
+      if (feat) return { name: `${feat.name} (nivel ${L})`, text: feat.text + (feat.max && ABIL_NAME[pair[1]] ? ` Elegida: +1 a ${ABIL_NAME[pair[1]]}.` : ""), source: "Dote" };
       const txt = pair[0] && pair[0] === pair[1] ? `+2 a ${ABIL_NAME[pair[0]]}` : pair.filter(Boolean).map(k => `+1 a ${ABIL_NAME[k]}`).join(" y ");
       return { name: `Mejora de característica (nivel ${L})`, text: txt || "Sin repartir todavía.", source: "Dote" };
     })
