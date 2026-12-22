@@ -13,12 +13,14 @@ export const isRelay = process.env.MESA_RELEVO === "1" && typeof process.send ==
 const AGAIN = 75;                 // «me acabo de actualizar: arráncame de nuevo»
 const START_LIMIT = 60 * 1000;
 
-export function createRelay({ script, args, onMessage = () => {} }) {
+/* onAsk: lo que el proceso nuevo le pide al guardián (abrir o cerrar el túnel) */
+export function createRelay({ script, args, onMessage = () => {}, onAsk = () => {} }) {
   let child = null, lastTold = null;
   if (isRelay) {
     process.on("message", onMessage);
-    /* Si el guardián desaparece, no se queda un servidor huérfano */
-    process.on("disconnect", () => process.kill(process.pid, "SIGTERM"));
+    /* Si el guardián desaparece, no se queda un servidor huérfano. Con emit y
+       no con kill: en Windows una señal a sí mismo lo mata sin dejarle guardar */
+    process.on("disconnect", () => process.emit("SIGTERM"));
   }
 
   function launch(undo, canUndo) {
@@ -26,7 +28,9 @@ export function createRelay({ script, args, onMessage = () => {} }) {
     child = fork(script, args, { stdio: ["inherit", "inherit", "inherit", "ipc"], execArgv: process.execArgv, env: { ...process.env, MESA_RELEVO: "1" } });
     const timer = setTimeout(() => { if (!ready) { killed = true; child.kill("SIGKILL"); } }, START_LIMIT);
     child.on("message", m => {
-      if (!m || m.type !== "listo") return;
+      if (!m) return;
+      if (m.type === "pide") return onAsk(m);
+      if (m.type !== "listo") return;
       ready = true;
       clearTimeout(timer);
       if (lastTold) child.send(lastTold, () => {});
@@ -49,6 +53,7 @@ export function createRelay({ script, args, onMessage = () => {} }) {
     ready() { if (isRelay) process.send({ type: "listo" }); },
     /* Lo que el nuevo tiene que saber del viejo: la dirección del túnel */
     tell(msg) { lastTold = msg; if (child && child.connected) child.send(msg, () => {}); },
+    ask(msg) { if (process.connected) process.send({ ...msg, type: "pide" }, () => {}); },
     takeOver(undo) {
       if (isRelay) return process.exit(AGAIN);
       launch(undo, true);
@@ -56,7 +61,7 @@ export function createRelay({ script, args, onMessage = () => {} }) {
     /* Al cerrar: si ya manda el proceso nuevo, es él quien guarda y termina */
     busy(sig) {
       if (!child) return false;
-      if (sig === "SIGTERM") child.kill("SIGTERM");
+      if (sig === "SIGTERM") { if (child.connected) child.send({ type: "cerrar" }, () => {}); else child.kill("SIGTERM"); }
       return true;
     }
   };

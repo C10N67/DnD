@@ -276,6 +276,7 @@
 .lz-steps span { font-size: 13px; color: var(--dim); line-height: 1.45; }
 .lz-box { padding: 16px 18px; border-radius: 12px; background: rgba(10, 13, 15, .92); border: 1px solid rgba(255, 255, 255, .08); margin-bottom: 12px; }
 .lz-box h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 10px; } .lz-box p { font-size: 13px; color: var(--dim); margin: 8px 0 0; }
+.lz-box .addr-row { margin-left: 0; } .lz-box .addr-row:last-child { margin-bottom: 0; } .lz-box p + .addr-row, .lz-box .lz-btns { margin-top: 12px; }
 .lz-box.warn { border-color: rgba(230, 154, 40, .5); }
 .lz-form { display: grid; grid-template-columns: 1fr 1.5fr; gap: 14px; padding: 16px 18px 8px; border-radius: 12px; background: rgba(10, 13, 15, .92); }
 .lz-scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

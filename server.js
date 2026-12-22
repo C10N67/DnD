@@ -9,6 +9,8 @@
    tocar el router. Necesita el programa «cloudflared» instalado o junto a
    este archivo.
 
+   También se puede abrir y cerrar desde el launcher, sin reiniciar.
+
    Con --sin-novedades (o MESA_SIN_NOVEDADES=1) no pregunta a GitHub si hay
    una versión nueva: Mesa no sale a internet para nada.
 
@@ -57,6 +59,9 @@ const TRASH = path.join(DATA, "papelera");
 const WALL_MODEL_FILE = path.join(DATA, "wallmodel.json");   // lo aprendido de planos corregidos
 const CERT = process.env.MESA_CERT || arg("cert", "");
 const KEY = process.env.MESA_KEY || arg("key", "");
+/* La aplicación de escritorio arranca este servidor como hijo suyo y le habla
+   por el canal de Node (escritorio/principal.js) */
+const IN_APP = process.env.MESA_APP === "1" && typeof process.send === "function";
 const INTERNET = argv.includes("--internet") || process.env.MESA_INTERNET === "1";
 const QUIET_NEWS = argv.includes("--sin-novedades") || process.env.MESA_SIN_NOVEDADES === "1";
 const APP_VERSION = JSON.parse(readFileSync(path.join(HERE, "package.json"), "utf8")).version;
@@ -437,6 +442,17 @@ const handler = async (req, res) => {
       return json(res, 200, { update: updater.view() });
     }
 
+    /* Abrir o cerrar la dirección de internet sin reiniciar Mesa */
+    if (p === "/api/launcher/tunnel" && req.method === "POST") {
+      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
+      if (secure) return json(res, 400, { error: "Mesa ya está en HTTPS con tu certificado: no hace falta el túnel" });
+      const open = body.action === "open";
+      if (isRelay) relay.ask({ what: "tunel", open });     // el túnel es del guardián
+      else wantTunnel(open);
+      return json(res, 200, { ok: true });
+    }
+
     if (p === "/api/leave" && req.method === "POST") {
       const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
       return json(res, 200, { ok: table.leave(body.token) });
@@ -726,11 +742,28 @@ const setTunnel = (next, address = publicUrl) => {
   relay.tell({ type: "tunel", publicUrl, tunnel });
 };
 function findCloudflared() {
+  const given = process.env.MESA_CLOUDFLARED;      // el que trae la aplicación de escritorio
+  if (given && existsSync(given)) return given;
   const local = path.join(HERE, process.platform === "win32" ? "cloudflared.exe" : "cloudflared");
   return existsSync(local) ? local : "cloudflared";
 }
 /* Estado del túnel, que también ve el DM en «Cómo entran mis jugadores» */
 let tunnel = { state: INTERNET ? "opening" : "off", error: "" };
+/* El proceso de cloudflared y si el DM lo quiere abierto. Cada apertura lleva
+   su número: lo que llegue tarde de una anterior se ignora. */
+let tunnelChild = null, tunnelRun = 0;
+function wantTunnel(on) {
+  if (on) {
+    if (tunnel.state === "opening" || tunnel.state === "open") return;
+    tunnelRun++;
+    return openTunnel();
+  }
+  tunnelRun++;
+  const old = tunnelChild;
+  tunnelChild = null;
+  setTunnel({ state: "off", error: "" }, "");
+  if (old) { try { old.kill(); } catch {} }
+}
 
 /* La dirección de un túnel rápido es «palabras-sueltas.trycloudflare.com».
    «api.trycloudflare.com» NO lo es: es a quien se le pide el túnel, y sale
@@ -740,15 +773,18 @@ const QUICK_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.c
 function openTunnel(attempt = 1) {
   const bin = findCloudflared();
   const log = [];
+  const run = tunnelRun, mine = () => run === tunnelRun;
   let child;
   setTunnel({ state: "opening", error: "" });
   try {
     /* 127.0.0.1 y no «localhost»: en Windows «localhost» puede ir por IPv6 y
        Mesa escucha en IPv4, y el túnel daría error 502 aunque abriera. */
-    child = spawn(bin, ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${PORT}`], { stdio: ["ignore", "pipe", "pipe"] });
+    child = spawn(bin, ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${PORT}`], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   } catch { return tunnelMissing(); }
-  child.on("error", err => { if (err.code === "ENOENT") tunnelMissing(); else tunnelFailed([err.message], attempt).catch(() => {}); });
+  tunnelChild = child;
+  child.on("error", err => { if (!mine()) return; if (err.code === "ENOENT") tunnelMissing(); else tunnelFailed([err.message], attempt).catch(() => {}); });
   const seek = chunk => {
+    if (!mine()) return;
     const text = String(chunk);
     for (const line of text.split(/\r?\n/)) if (line.trim()) { log.push(line.trim()); if (log.length > 40) log.shift(); }
     const m = text.match(QUICK_URL);
@@ -767,12 +803,13 @@ function openTunnel(attempt = 1) {
   child.stdout.on("data", seek);
   child.stderr.on("data", seek);
   child.on("exit", code => {
+    if (!mine()) return;
     const had = publicUrl;
-    setTunnel(tunnel, "");
+    setTunnel(had ? { state: "opening", error: "" } : tunnel, "");
     if (had) {
       console.log("  El túnel de internet se ha cerrado" + (code ? ` (código ${code})` : "") + ". Reintentando…");
-      setTimeout(() => openTunnel(1), 3000);
-    } else if (code !== null) tunnelFailed(log, attempt).catch(() => {});
+      setTimeout(() => { if (mine()) openTunnel(1); }, 3000);
+    } else tunnelFailed(log, attempt).catch(() => {});
   });
   process.on("exit", () => { try { child.kill(); } catch {} });
 }
@@ -816,6 +853,7 @@ const DNS_HELP = `
    reintenta solo cuando tiene pinta de ser pasajero. */
 async function tunnelFailed(log, attempt) {
   const text = log.join("\n");
+  const run = tunnelRun;
   const errors = log.filter(l => /\b(ERR|error|failed)\b/i.test(l)).slice(-4);
   let why, help = "", retry = attempt < 4;
   if (/429|too many requests/i.test(text)) why = "Cloudflare limita cuántos túneles rápidos se piden seguidos. Suele bastar con esperar un minuto.";
@@ -823,7 +861,7 @@ async function tunnelFailed(log, attempt) {
   else if (/lookup|no such host|getaddrinfo|name resolution/i.test(text)) {
     const verdict = await dnsCheck();
     if (verdict === "filtered") {
-      why = "Tu DNS (el del router, el operador o el antivirus) bloquea los túneles de Cloudflare. Cambia el DNS a 1.1.1.1: la ventana del servidor explica cómo.";
+      why = "Tu DNS (el del router, el operador o el antivirus) bloquea los túneles de Cloudflare. Cambia el DNS a 1.1.1.1: " + (IN_APP ? "lo explica el registro del servidor, en el botón de la aplicación." : "la ventana del servidor explica cómo.");
       help = attempt === 1 ? DNS_HELP : "";
       retry = false;          // no se arregla solo: hace falta cambiar el DNS
     } else if (verdict === "offline") {
@@ -834,6 +872,7 @@ async function tunnelFailed(log, attempt) {
   }
   else if (/dial tcp|i\/o timeout|timeout|connection refused|connectex|network is unreachable|tls|certificate|x509/i.test(text)) why = "No se llega a Cloudflare desde este ordenador. Suele ser el antivirus o el cortafuegos bloqueando cloudflared, una red que lo prohíbe (trabajo, universidad, residencia) o falta de conexión.";
   else why = "cloudflared se ha cerrado sin dar una dirección.";
+  if (run !== tunnelRun) return;            // entre tanto lo han cerrado
   setTunnel({ state: retry ? "opening" : "failed", error: why });
   console.log(`
   No se ha podido abrir el túnel de internet (intento ${attempt} de 4).
@@ -842,7 +881,7 @@ ${errors.length ? "\n  Lo que dice cloudflared:\n" + errors.map(l => "    " + l.
   if (retry) {
     const wait = [0, 5, 20, 60][attempt];
     console.log(`  Se vuelve a intentar en ${wait} segundos. Mesa sigue funcionando en tu wifi.\n`);
-    setTimeout(() => openTunnel(attempt + 1), wait * 1000);
+    setTimeout(() => { if (run === tunnelRun) openTunnel(attempt + 1); }, wait * 1000);
   } else {
     console.log(`  Mesa sigue funcionando en tu wifi. Cuando lo arregles, vuelve a abrir «Jugar por internet».
 `);
@@ -870,7 +909,8 @@ const updater = createUpdater({
   saveAll: () => table.saveAll(),
   handOver: undo => handOver(undo)
 });
-const relay = createRelay({ script: path.join(HERE, "server.js"), args: argv, onMessage: m => { if (m && m.type === "tunel") { publicUrl = m.publicUrl; tunnel = m.tunnel; lobbySoon(); } } });
+const relay = createRelay({ script: path.join(HERE, "server.js"), args: argv, onMessage: m => { if (m && m.type === "tunel") { publicUrl = m.publicUrl; tunnel = m.tunnel; lobbySoon(); } },
+  onAsk: m => { if (m.what === "tunel") wantTunnel(!!m.open); } });
 
 /* Se guarda todo, se cierra la puerta y arranca la versión nueva en el mismo
    puerto. Los aparatos conectados vuelven a entrar solos: su sesión está en
@@ -912,10 +952,18 @@ ${Object.keys(faces.fotos).length ? `  Fotos propias de las criaturas: ${Object.
 });
 
 /* Al cerrar (Ctrl+C, o el sistema parando el proceso) se guarda lo último */
+let closing = false;
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, async () => {
     if (relay.busy(sig)) return;          // ya manda el proceso nuevo: él guarda
+    if (closing) return;
+    closing = true;
     try { await table.saveAll(); } catch (e) { console.error("No se pudo guardar:", e.message); }
     process.exit(0);
   });
 }
+/* La aplicación de escritorio pide cerrar con un mensaje: en Windows no hay
+   señales y matar el proceso perdería lo último. Si la aplicación desaparece
+   de golpe, también se guarda y se termina. */
+if (IN_APP || isRelay) process.on("message", m => { if (m && m.type === "cerrar") process.emit("SIGTERM"); });
+if (IN_APP && !isRelay) process.on("disconnect", () => process.emit("SIGTERM"));
