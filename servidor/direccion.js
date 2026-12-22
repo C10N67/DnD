@@ -64,8 +64,13 @@ export function mergeFixed(old, body) {
   return { fixed: { host, key, auto: body.auto !== false } };
 }
 
-/* ¿Dice cloudflared que la clave no vale? No se arregla reintentando. */
-export const keyRefused = text => /invalid tunnel secret|token is not valid|unauthorized|tunnel (not found|.*has been deleted)/i.test(text);
+/* ¿Dice cloudflared que la clave no vale? No se arregla reintentando.
+   «Failed to get tunnel» es lo que contesta Cloudflare si no conoce el túnel. */
+export const keyRefused = text => /failed to get tunnel|invalid tunnel secret|token is not valid|unauthorized|tunnel (not found|.*has been deleted)/i.test(text);
+/* Con cloudflared aún en marcha se espera a que lo repita: uno suelto puede ser
+   un tropiezo de Cloudflare */
+export const refusedTwice = log => log.filter(l => /register tunnel error/i.test(l) && keyRefused(l)).length >= 2;
+export const KEY_REFUSED = "Cloudflare no reconoce la clave de la dirección fija. Cópiala otra vez desde Cloudflare.";
 
 const WHY = {
   otra: () => "Esa clave ya se está usando en otro ordenador con Mesa. Cada DM necesita su propio túnel y su clave.",

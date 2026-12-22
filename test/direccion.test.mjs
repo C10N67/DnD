@@ -9,7 +9,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fixedReady, keyRefused, LOCAL_PORT, LOCAL_SERVICE, mergeFixed, parseHost, parseKey, readFixed, verdictOf, whyNot, writeFixed } from "../servidor/direccion.js";
+import { fixedReady, keyRefused, LOCAL_PORT, LOCAL_SERVICE, mergeFixed, parseHost, parseKey, readFixed, refusedTwice, verdictOf, whyNot, writeFixed } from "../servidor/direccion.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const KEY = Buffer.from(JSON.stringify({ a: "0".repeat(32), t: "11111111-2222-3333-4444-555555555555", s: Buffer.from("no es un secreto de verdad").toString("base64") })).toString("base64");
@@ -50,6 +50,11 @@ test("cada fallo tiene su explicación", async () => {
   for (const v of ["otra", "sin nombre", "sin ruta", "sin mesa", "permiso"]) assert.ok(whyNot(v, "mesa.ejemplo.com"));
   assert.ok(whyNot("sin mesa").includes(LOCAL_SERVICE));
   assert.ok(keyRefused('ERR Register tunnel error from server side error="Unauthorized: Invalid tunnel secret"'));
+  /* Lo que contestó Cloudflare de verdad a una clave inventada */
+  const real = '2026-12-22T16:32:44Z ERR Register tunnel error from server side error="Failed to get tunnel" connIndex=0 event=0 ip=198.41.200.13';
+  assert.ok(keyRefused(real));
+  assert.equal(refusedTwice([real.replace("Register tunnel error from server side", "failed to serve incoming request"), real]), false);
+  assert.ok(refusedTwice([real, real]));
   assert.ok(!keyRefused("INF Registered tunnel connection"));
 
   let t = 0;
@@ -65,7 +70,8 @@ test("guardar, abrir, reconocerse por la puerta local y olvidar", { skip: proces
   const PORT = 26500 + Math.floor(Math.random() * 1500);
   await writeFile(falso, `#!/usr/bin/env node
 require("fs").writeFileSync(${JSON.stringify(visto)}, JSON.stringify({ args: process.argv.slice(2), clave: process.env.TUNNEL_TOKEN || "" }));
-if (process.env.RECHAZA || require("fs").existsSync(${JSON.stringify(path.join(tmp, "rechaza"))})) console.error('ERR Register tunnel error from server side error="Unauthorized: Invalid tunnel secret"');
+if (require("fs").existsSync(${JSON.stringify(path.join(tmp, "rechaza"))})) for (let i = 0; i < 2; i++) console.error('ERR Register tunnel error from server side error="Failed to get tunnel" connIndex=0');
+if (require("fs").existsSync(${JSON.stringify(path.join(tmp, "sale"))})) { console.error("Provided Tunnel token is not valid."); process.exit(1); }
 setInterval(() => {}, 1000);
 `);
   await chmod(falso, 0o755);
@@ -107,6 +113,12 @@ setInterval(() => {}, 1000);
     assert.equal((await guarda({ token: "" })).status, 200);
     const mal = await until(async () => { const x = await pide("/api/hello"); return x.tunnel.state === "failed" && x; });
     assert.match(mal.tunnel.error, /no reconoce la clave/);
+
+    /* Y si cloudflared se cierra solo por eso, tampoco se reintenta */
+    await rm(path.join(tmp, "rechaza"));
+    await writeFile(path.join(tmp, "sale"), "1");
+    assert.equal((await guarda({ token: "" })).status, 200);
+    assert.match((await until(async () => { const x = await pide("/api/hello"); return x.tunnel.state === "failed" && x; })).tunnel.error, /no reconoce la clave/);
 
     assert.equal((await pide("/api/launcher/tunnel", { body: { key, action: "forget" } })).status, 200);
     assert.equal((await pide("/api/launcher?key=" + key)).fixed, null);

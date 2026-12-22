@@ -99,7 +99,6 @@ try {
     if (/no reconoce la clave/.test(x.tunnel.error)) bien("una clave que no vale se explica al momento");
     else console.log("  AVISO  Cloudflare rechaza la clave con otro motivo: " + x.tunnel.error);
   } catch (e) { console.log("  AVISO  sin comprobar la clave: " + e.message); }
-  console.log(readFileSync(path.join(casa, "registro.txt"), "utf8").split("\n").slice(-25).join("\n"));
   assert.ok(!readFileSync(path.join(casa, "registro.txt"), "utf8").includes(falsa), "la clave no sale en el registro");
   await api("/api/launcher/tunnel", { key, action: "forget" });
   assert.equal(existsSync(path.join(casa, "partidas", "internet.json")), false);

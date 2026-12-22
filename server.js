@@ -39,7 +39,7 @@ import { createCampaigns } from "./public/js/campanas.js";
 import { createUpdater } from "./servidor/actualizador.js";
 import { createRelay, isRelay } from "./servidor/relevo.js";
 import { addressReady } from "./servidor/tunel.js";
-import { fixedReady, keyRefused, LOCAL_PORT, mergeFixed, readFixed, whyNot, writeFixed } from "./servidor/direccion.js";
+import { fixedReady, KEY_REFUSED, keyRefused, LOCAL_PORT, mergeFixed, readFixed, refusedTwice, whyNot, writeFixed } from "./servidor/direccion.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -848,7 +848,7 @@ function openTunnel(attempt = 1) {
     const text = String(chunk);
     for (const line of text.split(/\r?\n/)) if (line.trim()) { log.push(line.trim()); if (log.length > 40) log.shift(); }
     if (/registered tunnel connection|connection [0-9a-f-]+ registered/i.test(text)) joined = true;
-    if (own) return void (!joined && keyRefused(text) && giveUp("Cloudflare no reconoce la clave de la dirección fija. Cópiala otra vez desde Cloudflare."));
+    if (own) return void (!joined && refusedTwice(log) && giveUp(KEY_REFUSED));
     const m = text.match(QUICK_URL);
     if (m && !address) {
       address = m[0];
@@ -938,7 +938,8 @@ async function tunnelFailed(log, attempt) {
   const run = tunnelRun;
   const errors = log.filter(l => /\b(ERR|error|failed)\b/i.test(l)).slice(-4);
   let why, help = "", retry = attempt < 4;
-  if (/429|too many requests/i.test(text)) why = "Cloudflare limita cuántos túneles rápidos se piden seguidos. Suele bastar con esperar un minuto.";
+  if (fixed && keyRefused(text)) { why = KEY_REFUSED; retry = false; }
+  else if (/429|too many requests/i.test(text)) why = "Cloudflare limita cuántos túneles rápidos se piden seguidos. Suele bastar con esperar un minuto.";
   else if (!fixed && /config|ingress|credentials/i.test(text)) why = "cloudflared ha encontrado un archivo de configuración propio (carpeta .cloudflared de tu usuario) que no deja abrir el túnel rápido. Renómbralo o bórralo y vuelve a probar.";
   else if (/lookup|no such host|getaddrinfo|name resolution/i.test(text)) {
     const verdict = await dnsCheck();
