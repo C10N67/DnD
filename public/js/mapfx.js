@@ -26,13 +26,16 @@
 
 export const FX_KINDS = ["water", "tide", "river", "fire", "pulse", "fog", "mist", "smoke", "mask", "cover", "lava"];
 const CLOUDS = ["fog", "mist", "smoke"];
-const MAX_FX = 300, MAX_POINTS = 8000;
+const MAX_FX = 300, MAX_POINTS = 30000, MAX_LOOP = 4000;
 
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || "")) ? v : d);
 const r2 = v => Math.round(v * 100) / 100;
-const pts = (list, max) => (Array.isArray(list) ? list : []).slice(0, max)
+/* Un trazo con demasiados puntos se aclara (uno de cada n) en vez de
+   cortarse: un lazo cortado se cerraría con una recta que no existe */
+const thin = (list, max) => { const a = Array.isArray(list) ? list : []; if (a.length <= max) return a; const n = Math.ceil(a.length / Math.max(1, max)); return a.filter((_, i) => i % n === 0); };
+const pts = (list, max) => thin(list, max)
   .filter(p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1]))
   .map(p => [r2(+p[0]), r2(+p[1])]);
 
@@ -46,7 +49,8 @@ export function normalizeFx(list) {
     if (k === "water" || k === "tide" || k === "mask" || k === "cover" || k === "lava") {
       const loops = [];
       for (const l of Array.isArray(raw.loops) ? raw.loops.slice(0, 200) : []) {
-        const p = pts(l, Math.min(1500, budget));
+        if (budget < 3) break;
+        const p = pts(l, Math.min(MAX_LOOP, budget));
         if (p.length < (k === "tide" ? 2 : 3)) continue;
         budget -= p.length;
         loops.push(p);
@@ -56,7 +60,7 @@ export function normalizeFx(list) {
         : k === "tide" ? { k, loops, color: color(raw.color, "#ffffff"), a: clampN(num(raw.a, 1), 0.1, 1) }
         : { k, loops });
     } else if (k === "river") {
-      const p = pts(raw.points, Math.min(600, budget));
+      const p = pts(raw.points, Math.min(600, Math.max(2, budget)));
       if (p.length < 2) continue;
       budget -= p.length;
       out.push({ k, points: p, w: clampN(num(raw.w, 1.5), 0.2, 8), color: color(raw.color, "#4a7f95") });
@@ -69,7 +73,8 @@ export function normalizeFx(list) {
         color: color(raw.color, k === "smoke" ? "#6f6a66" : k === "mist" ? "#c9d6e3" : "#dfe4ea"),
         d: clampN(num(raw.d, 0.6), 0.05, 1), v: clampN(num(raw.v, 1), 0, 4) });
     }
-    if (budget <= 0) break;
+    /* Sin presupuesto se dejan de lado solo los trazos: los fuegos, las luces
+       y las zonas de niebla no pesan y siguen entrando */
   }
   return out;
 }

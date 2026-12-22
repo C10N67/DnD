@@ -911,11 +911,16 @@ export class MapView {
       /* El ambiente con la tarjeta gráfica: agua, luz, lluvia, niebla... */
       A.setScene(map.fx || [], map.cols, map.rows);
       A.setAtmos(map.atmos);
-      if (!fxOn && this._frozen === undefined) this._frozen = now;
-      if (fxOn) this._frozen = undefined;
+      const lights = this.tokenLights(chars, map, !dm ? this.visSet(map) : null);
+      /* Solo se repinta sin parar si algo se mueve: agua, fuego, una antorcha
+         o un tiempo que cae o avanza. Una noche despejada sin luces, no. */
+      const weather = map.atmos && map.atmos.weather;
+      const live = fxOn && (hasFx || lights.length > 0 || (weather && weather !== "clear" && weather !== "cloudy"));
+      if (!live && this._frozen === undefined) this._frozen = now;
+      if (live) this._frozen = undefined;
       A.render(ctx, { x: X(0), y: Y(0), cell: g.cell, cols: map.cols, rows: map.rows, vw: g.W, vh: g.H, dpr: g.dpr, minLight: dm && !preview ? 0.45 : 0 },
-        fxOn ? now : this._frozen, this.tokenLights(chars, map, !dm ? this.visSet(map) : null));
-      animating = fxOn || A.moving;
+        live ? now : this._frozen, lights);
+      animating = live || A.moving;
     } else {
       if (fxOn && hasFx) {
         ctx.save();

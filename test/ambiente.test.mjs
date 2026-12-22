@@ -90,3 +90,22 @@ test("cada escenario trae su ambiente; el volcán, su lava", () => {
   const d = F.normalizeDesign({ atmos: { time: "night", weather: "snow" } });
   assert.equal(d.atmos.weather, "snow");
 });
+
+test("un plano enorme no pierde fuegos ni niebla, y la costa larga no se corta", async () => {
+  const { normalizeFx } = await import("../public/js/mapfx.js");
+  const ring = [...Array(9000)].map((_, i) => [50 + Math.cos(i / 9000 * Math.PI * 2) * 40, 50 + Math.sin(i / 9000 * Math.PI * 2) * 40]);
+  const fx = normalizeFx([{ k: "water", loops: [ring] }, { k: "tide", loops: [ring, ring, ring] }, { k: "mask", loops: [ring, ring] },
+    { k: "fire", x: 1, y: 1 }, { k: "fog", x: 1, y: 1, w: 3, h: 3 }]);
+  assert.ok(fx.some(f => f.k === "fire") && fx.some(f => f.k === "fog"), fx.map(f => f.k).join(","));
+  /* Aclarado, no cortado: el último punto sigue junto al primero */
+  const w = fx.find(f => f.k === "water").loops[0];
+  assert.ok(w.length <= 4000);
+  assert.ok(Math.hypot(w[0][0] - w[w.length - 1][0], w[0][1] - w[w.length - 1][1]) < 1);
+});
+
+test("el motor cabe en los móviles con pocos uniformes", async () => {
+  const { capacity } = await import("../public/js/atmos.js");
+  const fits = v => { const c = capacity(v); return c.lights * 2 + c.zones * 2 + 30 <= v; };
+  assert.ok(fits(64) && fits(128) && fits(224));
+  assert.deepEqual(capacity(1024), { lights: 48, zones: 12 });
+});

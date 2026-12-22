@@ -21,10 +21,18 @@
 import { atmosParams, lerpParams } from "./atmos-core.js";
 
 const MAX_LIGHTS = 48, MAX_ZONES = 12;
+/* Cuántas luces y zonas caben en el aparato: los móviles más justos solo
+   dan 64 vectores uniformes al sombreador (unos 30 se van en lo demás) */
+export function capacity(vectors) {
+  const free = Math.max(0, (vectors || 16) - 32);
+  const zones = Math.max(2, Math.min(MAX_ZONES, Math.floor(free / 8)));
+  const lights = Math.max(4, Math.min(MAX_LIGHTS, Math.floor((free - zones * 2) / 2)));
+  return { lights, zones };
+}
 
 const VERT = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
-const FRAG = `
+const fragSource = (MAX_LIGHTS, MAX_ZONES) => `
 precision highp float;
 uniform vec2 uRes, uView, uSpan, uGrid;
 uniform sampler2D uMask, uAux, uKind;
@@ -474,7 +482,9 @@ export class Atmos {
   init() {
     const gl = this.gl;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; } return s; };
-    const v = sh(gl.VERTEX_SHADER, VERT), f = sh(gl.FRAGMENT_SHADER, FRAG);
+    const cap = capacity(gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS));
+    this.nl = cap.lights; this.nz = cap.zones;
+    const v = sh(gl.VERTEX_SHADER, VERT), f = sh(gl.FRAGMENT_SHADER, fragSource(this.nl, this.nz));
     if (!v || !f) return false;
     const p = this.prog = gl.createProgram();
     gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
@@ -504,6 +514,10 @@ export class Atmos {
   setScene(fx, cols, rows) {
     if (!this.ok) return;
     if (this.scene && this.scene.fx === fx && this.scene.cols === cols && this.scene.rows === rows) return;
+    /* Una copia nueva de la misma lista (llega cada vez que el mapa se
+       reenvía) no rehace las máscaras: solo si cambia lo que dice */
+    const sig = cols + "x" + rows + ":" + JSON.stringify(fx || []);
+    if (this.scene && this.scene.sig === sig) { this.scene.fx = fx; return; }
     const gl = this.gl, mk = buildMasks(fx || [], cols, rows);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[0]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mk.W, mk.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, mk.mask);
@@ -511,7 +525,7 @@ export class Atmos {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mk.W, mk.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, mk.aux);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tex[2]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mk.W, mk.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, mk.kind);
-    this.scene = { fx, cols, rows, ...sceneLists(fx || []), hasWater: mk.hasWater, water: hex3(mk.waterColor) };
+    this.scene = { fx, sig, cols, rows, ...sceneLists(fx || []), hasWater: mk.hasWater, water: hex3(mk.waterColor) };
   }
   /* El ambiente cambia: se pasa de uno a otro en dos segundos y medio */
   setAtmos(atmos, now = performance.now()) {
@@ -561,11 +575,11 @@ export class Atmos {
     gl.uniform2fv(u.uSun, P.sun); gl.uniform2fv(u.uWindDir, P.windDir);
     /* Las luces más cercanas al centro de lo que se ve */
     const cx = (vx0 + w / 2 - x) / cell, cy = (vy0 + h / 2 - y) / cell;
-    const lights = [...this.scene.lights, ...extra].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, MAX_LIGHTS);
-    const L = new Float32Array(MAX_LIGHTS * 4), LC = new Float32Array(MAX_LIGHTS * 4);
+    const lights = [...this.scene.lights, ...extra].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, this.nl);
+    const L = new Float32Array(this.nl * 4), LC = new Float32Array(this.nl * 4);
     lights.forEach((l, i) => { L.set([l.x, l.y, l.r, l.kind + (l.m ? 10 : 0)], i * 4); LC.set([...l.c, l.s || 0], i * 4); });
     gl.uniform4fv(u.uL, L); gl.uniform4fv(u.uLC, LC); gl.uniform1i(u.uNL, lights.length);
-    const Z = new Float32Array(MAX_ZONES * 4), ZP = new Float32Array(MAX_ZONES * 4), zones = this.scene.zones.slice(0, MAX_ZONES);
+    const Z = new Float32Array(this.nz * 4), ZP = new Float32Array(this.nz * 4), zones = this.scene.zones.slice(0, this.nz);
     zones.forEach((z, i) => { Z.set([z.x, z.y, z.w, z.h], i * 4); ZP.set([z.kind, z.d, z.v || 1, z.ell ? 1 : 0], i * 4); });
     gl.uniform4fv(u.uZ, Z); gl.uniform4fv(u.uZP, ZP); gl.uniform1i(u.uNZ, zones.length);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[0]);
