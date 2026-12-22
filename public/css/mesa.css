@@ -4399,3 +4399,50 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
   *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .map-float { background: rgba(10, 11, 14, .9); }
 }
+
+/* ---------- Alcance en la ventana de atacar ---------- */
+.atk-dist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: 13px; color: var(--dim); }
+.atk-dist .ico { margin-right: -8px; }
+.atk-gap { display: block; margin-top: 4px; font-size: 12px; color: var(--accent-soft); }
+.atk-gap:empty { display: none; }
+.atk-gap.bad, .cast-targets .far { color: var(--danger-text); font-style: normal; }
+.atk.far { opacity: .62; }
+
+/* Lo que le queda a un estado */
+.cond-left { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-weight: 700; }
+
+/* ---------- A quién apuntas, en el mapa del jugador ---------- */
+.aim-bar {
+  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
+  top: calc(10px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 20px);
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
+  background: rgba(10, 11, 14, .88); border: 1px solid rgba(255, 255, 255, .1); color: var(--vellum); font-size: 13px;
+  pointer-events: none;
+}
+.aim-bar.hidden { display: none; }
+.aim-bar.on { border-color: var(--danger-line); pointer-events: auto; padding: 5px 6px 5px 12px; }
+.aim-who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.aim-who .ico { flex: none; color: var(--danger-text); }
+.aim-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.aim-who small { flex: none; color: var(--dim); }
+.aim-bar .btn, .aim-bar .icon-btn { flex: none; }
+@media (pointer: coarse) { .aim-bar .btn, .aim-bar .icon-btn { min-height: 44px; min-width: 44px; } }
+
+/* ---------- Enemigos por grupos ---------- */
+.foe-views { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.foe-view {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; font-size: 13px;
+  border: 1px solid var(--edge); border-radius: 4px; color: var(--dim); background: var(--stone);
+}
+.foe-view[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-soft); background: var(--accent-wash); }
+.foe-group { margin-bottom: 16px; }
+.foe-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 8px; color: var(--vellum); text-align: left; }
+.foe-head b { font-size: 14px; font-weight: 600; }
+.foe-head i { font-style: normal; font-size: 12px; color: var(--dim); }
+.foe-head .line { flex: 1; height: 1px; background: var(--edge); }
+.foe-head .ico { flex: none; color: var(--dim); }
+.foe-group.g-fight .foe-head .ico:first-child, .foe-group.g-up .foe-head .ico:first-child { color: var(--danger-text); }
+@media (pointer: coarse) { .foe-view, .foe-head { min-height: 44px; } }
+
+/* El efecto de un ataque en la hoja */
+.hj-wmore .check { flex-basis: auto; }

@@ -790,7 +790,9 @@ export class MapView {
         return this.draw();
       }
 
-      if (token && !this.canDrag(token)) {
+      /* En el DM responde al momento. En lo demás se espera a soltar: el dedo
+         puede haber empezado encima de una ficha para arrastrar el mapa */
+      if (token && !this.canDrag(token) && this.mode === "dm") {
         this.opts.onToken && this.opts.onToken(token.id, e);
         return;
       }
@@ -809,7 +811,7 @@ export class MapView {
       }
       this.tap = {
         x: e.clientX, y: e.clientY, cell: { x: p.x, y: p.y }, moved: false,
-        from: this.currentCenter()
+        token: token ? token.id : "", from: this.currentCenter()
       };
       cv.setPointerCapture(e.pointerId);
     });
@@ -970,6 +972,7 @@ export class MapView {
         this.tap = null;
         if (!t.moved) {
           if (this.pinging && this.opts.onPing) this.opts.onPing(t.cell.x, t.cell.y);
+          else if (t.token) this.opts.onToken && this.opts.onToken(t.token, e);
           else if (this.mode === "dm") this.opts.onCell && this.opts.onCell(t.cell.x, t.cell.y, e);
           else if (this.data.you && this.opts.onMove) {
             const me = this.data.chars.find(c => c.id === this.data.you);

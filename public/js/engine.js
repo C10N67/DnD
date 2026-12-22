@@ -1523,10 +1523,16 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const from = String(op.from || "").slice(0, 40);
         const to = [...new Set((Array.isArray(op.to) ? op.to : [op.to]).map(x => String(x || "").slice(0, 40)).filter(Boolean))].slice(0, 12);
         const src = op.src === "pick" ? "pick" : "win";
-        if (!dm && (src === "pick" || !owns(from))) return "Solo apuntas con tu personaje";
+        if (!dm && !owns(from)) return "Solo apuntas con tu personaje";
+        /* El jugador marca a su objetivo en su turno, y solo a quien tiene delante */
+        if (!dm && src === "pick" && to.length) {
+          const c = doc.session.combat;
+          if (c.on && c.order.length && c.order[c.index] !== from) return "Podrás apuntar en tu turno";
+          if (to.length > 1 || to[0] === from || to.some(id => { const t = findChar(id); return !t || t.hidden || (t.kind === "monster" && !t.discovered && !doc.session.revealAll); })) return "No ves a ese objetivo";
+        }
         if (from && !findChar(from)) return "No existe ese personaje";
         if (to.some(id => !findChar(id))) return "No existe ese objetivo";
-        const rest = (doc.session.aims || []).filter(a => !(a.src === src && (src === "pick" || a.from === from)));
+        const rest = (doc.session.aims || []).filter(a => !(a.src === src && (a.from === from || (src === "pick" && (dm || to.length)))));
         doc.session.aims = [...rest, ...to.map(id => ({ from, to: id, src, secret: dm && !!op.secret }))].slice(-24);
         return "SKIP_HISTORY";
       }

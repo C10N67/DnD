@@ -9,7 +9,8 @@
 
 import { icon } from "./icons.js";
 import { esc } from "./util.js";
-import { conditionName } from "./schema.js";
+import { conditionName, CONDITIONS } from "./schema.js";
+import { durationText } from "./ataques-core.js";
 
 const SAVE = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
 const SAVE_LONG = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
@@ -56,7 +57,27 @@ const shapeChip = (shape, size) => {
   return chip("area", ico, feet ? `${word} ${feet} pies` : word, `De área: ${desc}`);
 };
 
-const condChip = id => chip("cond", "spiral", conditionName(id), `Puede dejarlo ${conditionName(id).toLowerCase()}`);
+const condChip = (id, e = {}) => chip("cond", id === "en_llamas" ? "fire" : "spiral", conditionName(id),
+  `Puede dejarlo ${conditionName(id).toLowerCase()}${e.n ? ` (${durationText(e.n, { of: e.who === "src", at: e.at })})` : ""}`);
+
+/* Un estado puesto: cuánto le queda y, al pasar por encima, quién lo puso y
+   qué lo quita. Con «act», se pulsa para quitarlo. */
+export function condPill(c, id, { act = "" } = {}) {
+  const info = (c.condInfo || {})[id] || {}, n = (c.condMeta || {})[id];
+  const left = durationText(n, info);
+  const save = s => `${SAVE_LONG[s.split(" ")[0]]} CD ${s.split(" ")[1]}`;
+  const why = [
+    (CONDITIONS.find(x => x.id === id) || {}).hint,
+    info.name ? `Por ${info.name}.` : "",
+    left ? `Le queda: ${left}.` : "",
+    info.again ? `Al acabar su turno repite la salvación de ${save(info.again)}.` : "",
+    info.hitSave ? "Si recibe daño, repite la salvación." : "",
+    info.hit === "any" || (id === "encantado" && !c.condInfo?.[id]) ? "Se va si recibe daño." : info.hit === "side" ? "Se va si le hace daño quien lo puso o los suyos." : "",
+    info.conc ? "Dura lo que la concentración de quien lo lanzó." : "",
+    info.dot ? `Al empezar su turno recibe ${info.dot}.` : ""
+  ].filter(Boolean).join("\n");
+  return `<span class="pill cond" title="${esc(why)}" ${act ? `data-act="${act}" data-cond="${esc(id)}"` : ""}>${esc(conditionName(id))}${n ? `<i class="cond-left tnum">${icon("hourglass", 11)}${n >= 600 ? Math.round(n / 600) + " h" : n}</i>` : ""}${act ? icon("close", 11) : ""}</span>`;
+}
 
 /* Un conjuro ya normalizado (schema.js normalizeSpell) */
 export function spellChips(sp) {
@@ -92,7 +113,8 @@ export function attackChips(a) {
     const [ab, dc] = a.save.split(" ");
     out.push(chip("roll", "shield", SAVE[ab] || "DES", `Salvación de ${SAVE_LONG[ab] || "Destreza"} CD ${dc}`));
   }
-  if (a.cond) out.push(condChip(a.cond));
+  const fx = a.effects && a.effects.length ? a.effects : a.cond ? [{ id: a.cond }] : [];
+  for (const e of fx) out.push(condChip(e.id, e));
   return out;
 }
 

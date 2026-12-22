@@ -11,6 +11,8 @@ import { icon, withIcon } from "./icons.js";
 import { keyMods } from "./dice-panel.js";
 import { rollable } from "./rollable.js";
 import { spellChips, chipsHTML } from "./chips.js";
+import { spellGap, feetTo } from "./attacks.js";
+import { outOfReachText } from "./ataques-core.js";
 
 const ABIL = { int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
 const SAVE = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -314,6 +316,16 @@ export function openCast(c, sp, ctx = {}) {
   const pre = new Set([...(ctx.preselect ? ctx.preselect(sp) : [])]);
   const maxFor = lvl => sp.targets + sp.targetsUp * Math.max(0, lvl - sp.level);
   const needsTarget = sp.mode !== "none";
+  /* Primero los ya elegidos; si hace daño, los rivales antes que los tuyos; y
+     siempre el más cercano delante */
+  const harms = ["attack", "save", "auto", "sleep", "hit"].includes(sp.mode);
+  const near = t => { const n = feetTo(c, t); return n === null ? 1e6 : n; };
+  targets.sort((a, b) => pre.has(b.id) - pre.has(a.id) || (harms ? (a.kind === c.kind) - (b.kind === c.kind) : 0) || near(a) - near(b));
+  /* Lo lejos que está cada uno, y si el conjuro no le llega */
+  const gapOf = t => {
+    const feet = feetTo(c, t), gap = spellGap(c, sp, t);
+    return feet === null || t.id === c.id ? "" : gap && gap.out ? ` <em class="far">a ${feet} pies, no llega</em>` : `, a ${feet} pies`;
+  };
 
   const body = el(`<div class="cast">
     ${chipsHTML(spellChips(sp), "cast-chips")}
@@ -329,8 +341,9 @@ export function openCast(c, sp, ctx = {}) {
       ${sp.shape && ctx.previewArea ? `<button type="button" class="btn sm" id="castArea">${withIcon("target", "Colocar el área en el mapa", 15)}</button>` : ""}</div>
     <div class="cast-targets">${targets.map(t => `<label class="pick-row"><input type="checkbox" value="${t.id}" ${pre.has(t.id) ? "checked" : ""}>
       <span class="avatar sm" style="--tone:${esc(t.color)}">${esc((t.name || "?").slice(0, 2).toUpperCase())}</span>
-      <span><b>${esc(t.name)}</b><small>${t.kind === "pc" ? "personaje" : "criatura"}</small></span></label>`).join("") || `<p class="prose small"><span>No hay nadie a la vista en el mapa.</span></p>`}</div>` : ""}
-    ${ctx.isDM ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="castSecret"> En secreto</label>` : ""}
+      <span><b>${esc(t.name)}</b><small>${t.kind === "pc" ? "personaje" : "criatura"}${gapOf(t)}</small></span></label>`).join("") || `<p class="prose small"><span>No hay nadie a la vista en el mapa.</span></p>`}</div>` : ""}
+    ${ctx.isDM ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="castSecret"> En secreto</label>
+      ${targets.some(t => { const g = spellGap(c, sp, t); return g && g.out; }) ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="castForce"> <span>Saltarse el alcance</span></label>` : ""}` : ""}
   </div>`);
   let mode = "normal";
   const slotSel = body.querySelector("#castSlot");
@@ -358,7 +371,10 @@ export function openCast(c, sp, ctx = {}) {
         if (needsTarget && !ids.length) { toast("Elige al menos un objetivo", "bad"); return false; }
         const max = maxFor(slot);
         if (ids.length > max) { toast(`Este conjuro llega a ${max} objetivo${max > 1 ? "s" : ""}`, "bad"); return false; }
-        op("spell.cast", { casterId: c.id, spellId: sp.id, slot, targets: ids, mode: keyMods().mode || mode,
+        const force = !!(host.querySelector("#castForce") && host.querySelector("#castForce").checked);
+        const short = !force && targets.find(t => { const g = ids.includes(t.id) && spellGap(c, sp, t); return g && g.out; });
+        if (short) { const g = spellGap(c, sp, short); toast(outOfReachText(sp.name, short.name, g.feet, g.need), "bad"); return false; }
+        op("spell.cast", { ...(force ? { force: true } : {}), casterId: c.id, spellId: sp.id, slot, targets: ids, mode: keyMods().mode || mode,
           secret: !!(host.querySelector("#castSecret") && host.querySelector("#castSecret").checked) });
       } }
     ]

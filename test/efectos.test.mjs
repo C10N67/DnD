@@ -280,3 +280,34 @@ test("un navegador no puede colar datos raros en los efectos", async () => {
   await eng.run(DM, [{ type: "char.patch", id: "orco", fields: { condInfo: { cegado: { again: "con 1" } } } }]);
   assert.equal(c("orco").condInfo.cegado.again, undefined);
 });
+
+test("los enemigos se ordenan y se agrupan", async () => {
+  const { groupFoes } = await import("../public/js/foes-order.js");
+  const m = (name, hp, extra) => ({ id: name, name, hp, discovered: true, ...extra });
+  const list = [m("Orco 10", 5), m("orco 2", 5), m("Ánima", 0), m("Zombi", 0), m("Bruja", 5, { discovered: false }), m("Espía", 5, { hidden: true })];
+  const view = (v, combat) => groupFoes(list, v, combat).map(g => [g.key, g.list.map(c => c.name).join()]);
+  assert.deepEqual(view("az"), [["all", "Ánima,Bruja,Espía,orco 2,Orco 10,Zombi"]]);
+  assert.deepEqual(view("vida"), [["up", "Bruja,Espía,orco 2,Orco 10"], ["down", "Ánima,Zombi"]]);
+  assert.deepEqual(view("combate", { on: true, order: ["orco 2", "Zombi"] }),
+    [["fight", "orco 2"], ["seen", "Orco 10"], ["unseen", "Bruja,Espía"], ["down", "Ánima,Zombi"]]);
+  assert.deepEqual(view("combate", { on: false, order: ["orco 2"] })[0], ["seen", "orco 2,Orco 10"]);
+  assert.deepEqual(groupFoes([], "vida"), []);
+});
+
+/* ---------- Apuntar ---------- */
+test("el jugador marca a su objetivo en su turno, y se suelta al pasarlo", async () => {
+  const { eng, step } = mesa({ lobo: { hidden: true } });
+  const aim = (from, to, who = ANA) => eng.run(who, [{ type: "aim.set", from, to, src: "pick" }]);
+  assert.equal((await aim("pc", ["orco"])).error, null);
+  assert.deepEqual(eng.doc.session.aims.map(a => [a.from, a.to, a.src]), [["pc", "orco", "pick"]]);
+  assert.match((await aim("pc", ["lobo"])).error, /No ves/, "oculto por el DM");
+  assert.match((await aim("orco", ["pc"])).error, /tu personaje/);
+  assert.match((await aim("pc", ["pc"])).error, /No ves/);
+  await step();
+  assert.ok(!eng.doc.session.aims.some(a => a.src === "pick"));
+  assert.match((await aim("pc", ["orco"])).error, /en tu turno/);
+  /* El DM marca; que el jugador suelte lo suyo no le quita la marca */
+  await aim("orco", ["pc"], DM);
+  await aim("pc", []);
+  assert.ok(eng.doc.session.aims.some(a => a.from === "orco" && a.src === "pick"));
+});
