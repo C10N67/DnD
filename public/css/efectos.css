@@ -1,0 +1,169 @@
+/* Mesa: los momentos y el tacto de la interfaz (efectos.js)
+   Va después de mesa.css. Solo se mueven transform, opacity y clip-path;
+   con «reducir movimiento» el JavaScript no crea los momentos y lo de aquí
+   se queda en fundidos. */
+
+@font-face { font-family: "Grenze Gotisch"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../fonts/grenze.woff2) format("woff2"); }
+
+:root {
+  --display: "Grenze Gotisch", "Roboto", serif;
+  --out: cubic-bezier(.23, 1, .32, 1);
+  --inout: cubic-bezier(.77, 0, .175, 1);
+}
+.vfx-sky { position: fixed; inset: 0; width: 100%; height: 100%; }
+.vfx-draw { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: vfx-draw .7s var(--inout) forwards; }
+.vfx-draw.b { stroke-width: 1.5; animation-delay: .1s; opacity: .7; }
+@keyframes vfx-draw { to { stroke-dashoffset: 0; } }
+
+/* La banda se abre desde una línea de luz */
+.vfx-band { position: absolute; left: 0; right: 0; top: 50%; height: min(46vh, 400px); margin-top: calc(min(46vh, 400px) / -2); background: linear-gradient(90deg, transparent, rgba(6, 7, 9, .93) 22%, rgba(6, 7, 9, .93) 78%, transparent); animation: vfx-open var(--dur, 2.5s) both; }
+.vfx-band::before, .vfx-band::after { content: ""; position: absolute; left: 8%; right: 8%; height: 2px; background: linear-gradient(90deg, transparent, var(--tone) 28%, #fff 50%, var(--tone) 72%, transparent); }
+.vfx-band::before { top: 0; } .vfx-band::after { bottom: 0; }
+@keyframes vfx-open {
+  0% { clip-path: inset(50% 0); opacity: 1; animation-timing-function: var(--out); }
+  16%, 84% { clip-path: inset(0); opacity: 1; animation-timing-function: var(--out); }
+  100% { clip-path: inset(49.6% 0); opacity: 0; }
+}
+.vfx-banner, .vfx-ko { --tone: #f0cf8c; --deep: rgba(200, 155, 74, .6); position: fixed; inset: 0; z-index: 85; pointer-events: none; display: grid; place-items: center; }
+.vfx-banner.blood, .vfx-ko.blood { --tone: #ff9b8a; --deep: rgba(220, 60, 50, .65); }
+.vfx-banner-in { position: relative; display: grid; justify-items: center; align-content: center; gap: 10px; min-height: min(40vh, 340px); min-width: min(40vh, 340px); text-align: center; animation: vfx-leave var(--dur, 2.5s) var(--out) both; }
+@keyframes vfx-leave { 0%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.03); } }
+.vfx-banner small, .vfx-banner span { position: relative; font: 600 clamp(14px, 1.7vw, 22px)/1.2 var(--sans); color: var(--vellum); animation: vfx-up .5s var(--out) .42s both; }
+.vfx-banner b { position: relative; font: 700 clamp(56px, 10vw, 148px)/.95 var(--display); color: var(--tone); text-shadow: 0 0 44px var(--deep), 0 4px 0 rgba(0, 0, 0, .55); animation: vfx-stamp .5s var(--out) .3s both; }
+@keyframes vfx-up { from { opacity: 0; transform: translateY(14px); } }
+@keyframes vfx-stamp { from { opacity: 0; transform: scale(1.35); } }
+/* Dos espadas que chocan */
+.k-start small { display: none; }
+.k-start .vfx-banner-in { align-content: end; padding-bottom: min(3vh, 26px); }
+.vfx-sword { position: absolute; top: 24%; left: 50%; width: min(8vh, 68px); margin: calc(min(8vh, 68px) * -2.5) 0 0 calc(min(8vh, 68px) / -2); }
+.vfx-sword svg { display: block; width: 100%; }
+.vfx-sword.l { transform: rotate(52deg); animation: vfx-swordl .42s cubic-bezier(.6, 0, .3, 1) both; }
+.vfx-sword.r { transform: rotate(-52deg) scaleX(-1); animation: vfx-swordr .42s cubic-bezier(.6, 0, .3, 1) both; }
+@keyframes vfx-swordl { from { opacity: 0; transform: translateX(-46vw) rotate(-30deg); } 70% { opacity: 1; transform: rotate(58deg); } }
+@keyframes vfx-swordr { from { opacity: 0; transform: translateX(46vw) rotate(30deg) scaleX(-1); } 70% { opacity: 1; transform: rotate(-58deg) scaleX(-1); } }
+/* El medallón de la ronda y el escudo del final */
+.vfx-medal { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tone); }
+.vfx-medal svg { width: min(40vh, 340px); }
+.vfx-ticks { stroke: currentColor; stroke-width: 2.5; transform-origin: 100px 100px; animation: vfx-tick 1.5s var(--out) both; }
+@keyframes vfx-tick { from { opacity: 0; transform: rotate(-80deg); } }
+.vfx-banner.k-round b { font-size: clamp(90px, 21vh, 190px); line-height: .8; } .vfx-banner.compact.k-round b { font-size: 62px; }
+.vfx-banner.k-round small { font-size: clamp(15px, 1.8vw, 24px); }
+.vfx-shield { color: var(--tone); } .vfx-shield svg { width: min(11vh, 90px); display: block; }
+.vfx-shield .vfx-draw { stroke-width: 4; } .vfx-shield .b { stroke-width: 7; opacity: 1; animation-delay: .4s; animation-duration: .35s; }
+.vfx-banner.k-end b { font-size: clamp(42px, 7vw, 100px); }
+/* En la vista del DM: arriba y pequeño */
+.vfx-banner.compact, .vfx-ko.compact { --dur: 1.9s; place-items: start center; padding-top: 84px; }
+.compact .vfx-band { top: 84px; margin: 0 auto; width: min(560px, 94vw); height: 128px; background: rgba(9, 11, 13, .96); box-shadow: 0 18px 44px rgba(0, 0, 0, .5); }
+.vfx-banner.compact .vfx-banner-in { min-height: 128px; gap: 3px; } .vfx-banner.compact b { font-size: 50px; } .vfx-banner.compact small, .vfx-banner.compact span { font-size: 13px; }
+.vfx-banner.compact.k-start .vfx-banner-in { padding-bottom: 14px; }
+.compact .vfx-sword { top: 6px; width: 22px; margin: -55px 0 0 -11px; } .compact .vfx-medal svg { width: 118px; opacity: .5; } .compact .vfx-shield svg { width: 24px; }
+
+/* Derribo: el retrato partido en dos */
+.vfx-ko { --dur: 3s; }
+.vfx-ko-in { position: relative; display: flex; align-items: center; gap: clamp(22px, 4vw, 64px); padding: 0 16px; animation: vfx-leave var(--dur) var(--out) both; }
+.vfx-ko-split { position: relative; width: clamp(110px, 25vh, 240px); aspect-ratio: 1; flex: none; animation: vfx-up .4s var(--out) both; }
+.vfx-ko-split > div { position: absolute; inset: 0; }
+.vfx-ko-face { width: 100%; height: 100%; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: var(--tone); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .25); }
+.vfx-ko-face img, .vfx-ko-by img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vfx-ko-split .h1 { clip-path: polygon(0 0, 100% 0, 100% 26%, 0 74%); animation: vfx-half1 1s var(--out) .5s both; }
+.vfx-ko-split .h2 { clip-path: polygon(0 74%, 100% 26%, 100% 100%, 0 100%); animation: vfx-half2 1s var(--out) .5s both; }
+.vfx-ko-split .vfx-ko-face { animation: vfx-ash .7s ease .55s both; }
+@keyframes vfx-half1 { from { transform: none; } to { transform: translate(-9%, -8%) rotate(-3deg); } }
+@keyframes vfx-half2 { from { transform: none; } to { transform: translate(8%, 9%) rotate(4deg); } }
+@keyframes vfx-ash { from { filter: none; } to { filter: grayscale(.9) brightness(.6); } }
+.vfx-ko-slash { position: absolute; left: -35%; right: -35%; top: calc(50% - 4px); height: 8px; border-radius: 50%; background: linear-gradient(90deg, transparent, #fff 25% 75%, transparent); box-shadow: 0 0 26px 4px var(--deep); animation: vfx-cut .55s var(--out) .38s both; }
+@keyframes vfx-cut { 0% { transform: rotate(-25.6deg) scaleX(0) translateX(-50%); opacity: 1; } 45% { transform: rotate(-25.6deg); opacity: 1; } 100% { transform: rotate(-25.6deg) scaleY(.1); opacity: 0; } }
+.vfx-ko-mid { min-width: 0; max-width: 56vw; }
+.vfx-ko-mid small { display: block; font: 600 clamp(15px, 1.8vw, 24px)/1 var(--sans); color: var(--tone); animation: vfx-up .4s var(--out) .15s both; }
+.vfx-ko-mid .whom { display: block; margin: 6px 0 14px; font: 700 clamp(40px, 7vw, 100px)/.95 var(--display); color: #fff6e6; overflow-wrap: anywhere; text-shadow: 0 0 36px var(--deep); animation: vfx-stamp .45s var(--out) .5s both; }
+.vfx-ko-mid p { display: flex; align-items: center; gap: 10px; margin: 0; font-size: clamp(14px, 1.6vw, 21px); color: var(--dim); animation: vfx-up .4s var(--out) .75s both; } .vfx-ko-mid p b { color: var(--vellum); }
+.vfx-ko-by { width: 2.2em; height: 2.2em; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--tone); flex: none; }
+.vfx-ko-by .vfx-initials { font-size: .9em; }
+.vfx-ko.compact { --dur: 2.2s; } .vfx-ko.compact .vfx-ko-in { height: 128px; gap: 20px; } .vfx-ko.compact .vfx-ko-split { width: 78px; } .vfx-ko.compact .whom { font-size: 38px; margin: 3px 0 7px; } .vfx-ko.compact small, .vfx-ko.compact p { font-size: 13px; } .vfx-ko.compact .vfx-initials { font-size: 26px; } .vfx-ko.compact .vfx-ko-by .vfx-initials { font-size: 11px; }
+
+/* Tu turno, en el móvil */
+.vfx-turn { position: fixed; inset: 0; z-index: 85; pointer-events: none; display: grid; place-items: center; align-content: center; gap: 16px; background: radial-gradient(circle at 50% 46%, rgba(4, 5, 7, .78), transparent 68%); animation: vfx-fade 1.7s ease both; }
+@keyframes vfx-fade { 0% { opacity: 0; } 9%, 76% { opacity: 1; } 100% { opacity: 0; } }
+.vfx-turn-face { position: relative; width: 148px; height: 148px; color: #ffd27f; animation: vfx-in .45s var(--out) both; }
+.vfx-turn-face > img, .vfx-turn-face > .vfx-initials { width: 128px; height: 128px; margin: 10px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--tone); font-size: 46px; }
+.vfx-turn-face svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+@keyframes vfx-in { from { opacity: 0; transform: scale(.82); } }
+.vfx-turn b { font: 700 60px/1 var(--display); color: #ffe9bd; text-shadow: 0 0 34px rgba(224, 172, 84, .8), 0 3px 0 rgba(0, 0, 0, .5); animation: vfx-stamp .42s var(--out) .14s both; }
+
+/* Subir de nivel */
+.vfx-level { position: fixed; inset: 0; z-index: 85; pointer-events: none; display: grid; place-items: center; overflow: hidden; background: rgba(4, 5, 7, .66); animation: vfx-fade 3s ease both; }
+.vfx-rays { position: absolute; left: 50%; top: 50%; width: 160vmax; height: 160vmax; margin: -80vmax; background: repeating-conic-gradient(rgba(255, 224, 138, .16) 0 7deg, transparent 7deg 18deg); -webkit-mask: radial-gradient(circle, #000 0, transparent 46%); mask: radial-gradient(circle, #000 0, transparent 46%); animation: vfx-rays 3s linear both; }
+@keyframes vfx-rays { from { transform: rotate(0) scale(.7); } to { transform: rotate(26deg); } }
+.vfx-pillar { position: absolute; top: 0; bottom: 0; left: 50%; width: min(46vw, 380px); margin-left: calc(min(46vw, 380px) / -2); background: linear-gradient(90deg, transparent, rgba(255, 236, 178, .5), rgba(255, 252, 238, .75), rgba(255, 236, 178, .5), transparent); transform-origin: 50% 100%; animation: vfx-pillar 1.5s var(--out) both; }
+@keyframes vfx-pillar { 0% { transform: scale(.3, 0); opacity: 1; } 35% { transform: none; opacity: 1; } 100% { transform: scaleX(.15); opacity: 0; } }
+.vfx-level-in { position: relative; display: grid; justify-items: center; gap: 12px; }
+.vfx-level-face { width: min(26vh, 200px); aspect-ratio: 1; border-radius: 22px; overflow: hidden; display: grid; place-items: center; background: var(--tone); box-shadow: 0 0 0 4px #ffe08a, 0 0 90px rgba(255, 214, 110, .8); animation: vfx-lift .8s var(--out) .15s both; }
+.vfx-level-face img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes vfx-lift { from { opacity: 0; transform: translateY(70px) scale(.9); } }
+.vfx-level small { font-size: 20px; color: var(--vellum); animation: vfx-up .4s var(--out) .55s both; }
+.vfx-level b { font: 700 clamp(62px, 11vw, 140px)/.9 var(--display); color: #ffe9bd; text-shadow: 0 0 50px rgba(255, 200, 90, .9), 0 4px 0 rgba(0, 0, 0, .5); animation: vfx-stamp .5s var(--out) .65s both; }
+
+/* El retrato que sale al centro, con la letra del launcher */
+.vfx-hero-txt b, .vfx-hero-txt small { text-transform: none; letter-spacing: 0; }
+.vfx-hero-txt b { font: 700 clamp(44px, 7vw, 104px)/1 var(--display); } .vfx-hero-txt small { font-size: clamp(15px, 1.7vw, 22px); }
+
+/* ---------- La letra de Mesa ----------
+   Los nombres propios (la mesa, quien juega, las ventanas) van en Grenze;
+   los números y los textos, en la de siempre. */
+.brand h1, .modal header h2, .sheet-head h2, .tb-name b, .card .id b, .hs-id h2, .handout span { font-family: var(--display); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.brand h1 { font-size: 30px; line-height: 1; color: #f3dca8; }
+.modal header h2 { font-size: 26px; line-height: 1; }
+.card .id b { font-size: 23px; line-height: 1.05; } .tb-name b { font-size: clamp(32px, 3vw, 52px); }
+
+/* ---------- El tacto ---------- */
+.btn, .icon-btn, .chip, .die, .tool-set button, .tabs button, .tabbar button, .pick, .atk, .turn, .menu-item, .choice {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .2s ease, transform .16s var(--out), opacity .2s ease; }
+.btn:active, .chip:active, .tool-set button:active, .pick:active, .atk:active, .menu-item:active, .choice:active { transform: scale(.97); }
+.icon-btn:active, .die:active { transform: scale(.93); }
+
+/* La raya de la barra de abajo se desliza a la pestaña elegida */
+.tabbar::before { content: ""; position: absolute; top: -1px; left: 0; height: 3px; width: 25%; background: linear-gradient(90deg, transparent, #ffd27f 22% 78%, transparent); box-shadow: 0 0 14px rgba(255, 200, 110, .7); transition: transform .28s var(--inout); pointer-events: none; }
+.tabbar:has(> :nth-child(3):last-child)::before { width: 33.333%; } .tabbar:has(> :nth-child(5):last-child)::before { width: 20%; }
+.tabbar:has(> :nth-child(2)[aria-selected="true"])::before { transform: translateX(100%); } .tabbar:has(> :nth-child(3)[aria-selected="true"])::before { transform: translateX(200%); }
+.tabbar:has(> :nth-child(4)[aria-selected="true"])::before { transform: translateX(300%); } .tabbar:has(> :nth-child(5)[aria-selected="true"])::before { transform: translateX(400%); }
+.tabbar button[aria-selected="true"] { box-shadow: none; }
+.tabbar button .ico { transition: transform .24s var(--out); } .tabbar button[aria-selected="true"] .ico { transform: translateY(-2px) scale(1.12); }
+
+/* Un golpe enciende la barra de vida antes de que baje */
+.bar { position: relative; }
+.bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; }
+[data-flash].hurt .bar::after { animation: bar-lit .5s var(--out); } [data-flash].healed .bar::after { background: #a9f0b2; animation: bar-lit .7s var(--out); }
+@keyframes bar-lit { from { opacity: .95; } }
+.bar i.bad { animation: bar-low 1.5s ease-in-out infinite; }
+@keyframes bar-low { 50% { opacity: .6; } }
+
+/* Las ventanas llegan con algo más de cuerpo */
+@media (min-width: 701px) { .modal, .modal.wide { animation: modal-land .28s var(--out) both; } }
+@keyframes modal-land { from { opacity: 0; transform: translateY(18px) scale(.965); } }
+.modal header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: linear-gradient(90deg, var(--accent), #ffe3a3 50%, var(--accent)); transform-origin: 0 50%; animation: vfx-line .55s var(--out) .06s both; pointer-events: none; }
+.modal header { position: relative; }
+@keyframes vfx-line { from { transform: scaleX(0); } }
+@media (max-width: 700px) { .modal header { position: sticky; } }
+
+@media (hover: hover) and (pointer: fine) {
+  .card { transition: box-shadow .25s ease, border-color .25s ease, opacity .3s ease, transform .25s var(--out); }
+  .card:not(.down):hover { transform: translateY(-3px); }
+  .icon-btn:hover .ico { transform: scale(1.12); } .icon-btn .ico { transition: transform .18s var(--out); }
+  .die:hover { transform: translateY(-2px); } .die:hover:active { transform: scale(.93); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vfx-banner, .vfx-ko, .vfx-turn, .vfx-level, .vfx-sky { display: none; }
+  .modal header::after, .bar::after, .bar i.bad { animation: none !important; }
+  .card:hover, .die:hover, .btn:active, .icon-btn:active { transform: none !important; }
+}
+
+/* El DM en una campaña que aún no está en directo */
+.banner.prep { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent-soft); }
+.banner.prep > span { display: inline-flex; align-items: center; gap: 8px; }
+.banner.prep.hidden { display: none; }
+
+/* El creador, con la misma letra */
+.bd-head h2 span { font: 600 23px/1 var(--display); text-transform: none; letter-spacing: .01em; }
+.bd-hub-head h3, .bd-hero h3 { font-family: var(--display); font-weight: 600; letter-spacing: 0; }
+.bd-hub-head h3 { font-size: clamp(26px, 3.4vw, 38px); }

@@ -45,6 +45,7 @@ Código del DM  482193
 Tú entras por la primera dirección y eliges «DM» con ese código. Tus jugadores
 abren la segunda en su móvil, eligen «Jugador» y se quedan con su personaje.
 La tele o el proyector entran por la misma dirección y eligen «Pantalla».
+Cuando pulsas **Iniciar sesión**, entran todos.
 
 Esa ventana tiene que quedarse abierta mientras jugáis: es el servidor.
 
@@ -116,6 +117,78 @@ Con [Tailscale](https://tailscale.com) instalado en todos los aparatos, la
 dirección de la máquina del DM en esa red funciona tal cual y no cambia
 nunca; a cambio, cada jugador tiene que instalarlo.
 
+## El launcher
+
+Lo primero que se abre es el launcher. A la **izquierda** están las campañas, a
+la **derecha** los personajes de la que tengas elegida y en medio su portada, con
+el botón grande que hace lo que toca en cada momento.
+
+**Si eres jugador**, elige campaña, pulsa un personaje para verlo en grande y
+quédatelo, o usa **Crear personaje** o **Traer mi ficha**. Se puede hacer días
+antes de la sesión. Con el personaje elegido, el botón dice «Esperando al DM»; al
+empezar sale una cuenta atrás y entras solo.
+
+**Si eres el DM**, el código se pide una vez en cada aparato. Después:
+
+- **Nueva** crea una campaña con su nombre, su frase, una de las seis escenas
+  animadas y un emblema, o la trae de un archivo. Caben 24.
+- **Iniciar sesión** la pone en directo. Solo hay una en directo: si había otra,
+  sus jugadores vuelven al launcher y su partida queda guardada.
+- **Preparar sin abrirla** (en la flecha junto al botón) entra a trabajar en ella
+  sin que nadie la vea. Con **Preparar en otra pestaña** puedes tener varias
+  abiertas, incluso mientras juegas otra. Dentro, una franja te recuerda que está
+  en preparación y te deja iniciarla.
+- En la pestaña **Campaña** cambias su portada, la escondes (**Solo la veo yo**),
+  la duplicas, la mandas a la papelera o la exportas.
+- **⋯ → Terminar la sesión** guarda y devuelve a todos al launcher. **⋯ → Volver
+  al launcher** solo te lleva a ti; la sesión sigue.
+
+La **Pantalla** no tiene nada que elegir: espera con la escena puesta y se
+enciende sola cuando empieza la sesión.
+
+Arriba se puede poner el sonido de la escena o pararla. Con «reducir movimiento»
+activado en el sistema, las escenas se quedan quietas.
+
+### Llevar una campaña de una versión a otra
+
+En **Campaña → Llevar y traer** se exporta en un solo archivo `.json`:
+
+- **La campaña entera**: personajes, mapas, bestiario propio, biblioteca,
+  conjuros retocados, imágenes y sonidos.
+- **Solo los personajes** o **solo los mapas**, para meterlos en otra campaña.
+
+Al traerlo, Mesa compara campo a campo lo que había con lo que ha quedado. Si
+algo no cabe en esa versión, lo dice con nombre y apellidos en vez de perderlo en
+silencio. También entran las copias antiguas y los archivos de personajes.
+
+## Actualizar Mesa
+
+Mesa mira al arrancar, y cada media hora, si en la rama `main` de su repositorio
+hay algo más nuevo. No manda ningún dato tuyo, y nada se instala solo: al DM le
+sale un aviso en el launcher y, en **Novedades**, las **notas del parche** de lo
+que le falta por instalar. Cada versión cuenta qué hay nuevo, qué mejora, qué se
+arregla y **qué pasa con tus datos**: si siguen igual, si se convierten solos o si
+hay algo que revisar a mano.
+
+Con **Actualizar ahora**:
+
+1. Se descarga la versión nueva en una carpeta aparte.
+2. El código nuevo abre una copia de tus campañas y compara. Si algo de una ficha
+   o un mapa se fuera a perder, **se para y te enseña la lista**. Tú decides.
+3. Se guarda una copia de seguridad en `data/copias`.
+4. Se cambian los archivos y Mesa se reinicia. Quien esté conectado vuelve a
+   entrar sin hacer nada.
+5. Si la versión nueva no arranca, vuelve la anterior.
+
+Nunca se tocan `data/`, `fotos/` ni `cloudflared`. Si la carpeta es un clon de
+git, la actualización es un avance de `main`; con cambios sin guardar o en otra
+rama, Mesa lo explica y no toca nada. Para que no pregunte a GitHub, arráncala
+con `--sin-novedades`.
+
+**Desde la 2.30 o una anterior** el primer salto es a mano, porque el
+actualizador nace en la 2.31: descarga el ZIP, descomprímelo en otra carpeta y
+copia dentro tu carpeta `data`. La partida que tenías será tu primera campaña.
+
 ## Instalar como aplicación
 
 Mesa es una **aplicación web instalable** (PWA): se abre en su propia ventana,
@@ -125,7 +198,7 @@ derecho o pulsación larga en el icono).
 
 - **En el ordenador del DM** (Chrome o Edge), entrando por
   `http://localhost:8080`: icono de instalar en la barra de direcciones, o el
-  botón **Instalar Mesa como aplicación** de la pantalla de entrada.
+  botón **Instalar Mesa como aplicación** del launcher.
 - **En Android**: menú ⋮ → *Instalar aplicación*.
 - **En iPhone y iPad** (Safari): *Compartir* → *Añadir a pantalla de inicio*.
 
@@ -161,7 +234,7 @@ en blanco.
 
 ## Jugadores, personajes y sesiones
 
-- **Cada personaje lo lleva una sola persona.** En la entrada, los que ya
+- **Cada personaje lo lleva una sola persona.** En el launcher, los que ya
   lleva alguien conectado salen apagados y con su nombre; no se pueden elegir.
   Desde dentro tampoco se le puede quitar el personaje a nadie.
 - **No puede haber dos personas conectadas con el mismo nombre** (da igual
@@ -1499,8 +1572,18 @@ medio deslizar.
 
 ### Movimiento
 
-Las animaciones son pocas y con intención: solo se mueve lo que acaba de
-cambiar. **La tirada** es el momento de la mesa: en el registro y en la tele el
+**Los golpes se ven en el mapa.** Un ataque cuerpo a cuerpo hace que la ficha
+embista y deje un tajo; uno a distancia vuela hasta su objetivo; un conjuro de
+área revienta en su sitio. Cada tipo de daño tiene su dibujo (fuego, frío,
+relámpago, veneno, necrótico, radiante…), igual que las curas, el sueño y los
+ánimos. Un **crítico** sacude el tablero y un **fallo** lo dice. Donde ruedan los
+dados 3D, el golpe espera a que se paren.
+
+**Los momentos grandes** tienen su escena: las espadas al empezar el combate, el
+medallón de cada ronda, el retrato partido de quien cae, el aviso de que te toca y
+la subida de nivel. En la vista del DM salen en pequeño, sin tapar nada.
+
+Lo demás es con intención: solo se mueve lo que acaba de cambiar. **La tirada** es el momento de la mesa: en el registro y en la tele el
 número cae girando y se asienta; un **crítico** suelta un aro verde y brilla, y
 una **pifia** tiembla en rojo. Solo se anima la entrada que acaba de llegar,
 nunca las anteriores al repintar. Las fichas **se deslizan** de casilla a casilla (y la cámara que sigue
@@ -1508,7 +1591,7 @@ a un personaje lo acompaña sin saltos); al empezar un turno, un **aro dorado**
 se abre una vez desde la ficha de quien actúa; un golpe deja un **halo rojo** y
 una cura uno verde, en el mapa y en su carta, y las barras de vida bajan
 deslizándose. Las ventanas, el bestiario y las pestañas entran con un fundido
-corto. Nada se anima en bucle, así que la tele no gasta de más, y quien tenga
+corto. Quien tenga
 activado «reducir movimiento» en su sistema no ve nada que se desplace, gire
 o tiemble: lo nuevo aparece con un fundido y los colores (el verde del
 crítico, el rojo del golpe) siguen diciendo qué ha pasado.
@@ -1518,8 +1601,9 @@ enseñaría por dónde ha venido.
 
 ## Dónde viven los datos
 
-En la carpeta `data/` junto al programa: `mesa.json` con la partida, `images/`
-con los planos y los retratos, y `wallmodel.json` con lo que ha aprendido la
+En la carpeta `data/` junto al programa: `campanas.json` con la lista de
+campañas, `campanas/` con un archivo por cada una, `images/` con los planos y los
+retratos, `copias/` con las copias de antes de actualizar, y `wallmodel.json` con lo que ha aprendido la
 propuesta de muros y los planos con los que se enseñó. Se guarda solo, unas décimas después de cada
 cambio, y sobrevive a que cierres la ventana.
 
@@ -1551,14 +1635,29 @@ En la pantalla de la party, doble clic entra y sale de pantalla completa.
 
 ```
 server.js              servidor: red, disco y reparto a cada aparato
+servidor/
+  actualizador.js      mira si hay versión nueva en main, la comprueba y la instala
+  comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
+  relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
+  tar.js               desempaqueta la descarga
 public/
+  novedades.json       las notas del parche de cada versión
   index.html           el documento; la interfaz la monta el JavaScript
   manifest.webmanifest lo que hace falta para instalarla como aplicación
   sw.js                trabajador de fondo: guarda el código y las imágenes
   icons/               iconos de la aplicación (normal, «maskable» y Apple)
   css/mesa.css         estilos
+  css/launcher.css     estilos del launcher
+  css/efectos.css      los momentos de combate y la respuesta de la interfaz
   js/
-    main.js            entrada a la partida y reparto de vistas
+    main.js            arranque y reparto de vistas
+    launcher.js        el launcher: campañas, personajes, notas del parche y actualizar
+    escenas.js         las seis escenas animadas del launcher (WebGL)
+    campanas.js        varias campañas a la vez (lo usan el servidor y la versión de prueba)
+    paquete.js         exportar, importar y comparar qué se queda por el camino
+    combatefx.js       cómo se dibuja cada golpe y cada conjuro en el mapa
+    efectos.js         chispas, rótulos, derribos, turno y subida de nivel
+    i18n-launcher.js   el inglés del launcher
     net.js             conexión, reconexión y envío de operaciones
     engine.js          las reglas de la partida (lo usan el servidor y la versión de prueba)
     local.js           versión de prueba: habla con la partida que corre en el navegador

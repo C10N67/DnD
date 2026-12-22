@@ -24,6 +24,10 @@ MESA — cómo arrancar
    Abre la primera dirección en tu navegador y entra como DM con ese código.
    Pasa la segunda dirección a tus amigos (tienen que estar en el mismo wifi).
 
+   Se abre el launcher: tus campañas a la izquierda y sus personajes a la
+   derecha. Tus jugadores ya pueden crear o elegir el suyo. Cuando estéis todos,
+   pulsa "Iniciar sesión" y entran solos.
+
    ¿Cada uno en su casa? Abre en su lugar «Jugar por internet» (Windows o
    Mac y Linux). La ventana dará una dirección https://...trycloudflare.com
    que sirve desde cualquier sitio, sin VPN. Pásala solo a tu grupo y, cuando
@@ -33,8 +37,14 @@ MESA — cómo arrancar
 4. Para la tele o el proyector: ⋯ > Pantalla de la party > Abrir la pantalla aquí.
    Entra con su propia sesión, no toca nada de la partida, y tiene su botón de salir.
 
-5. El idioma (español o inglés) se elige por persona: en la pantalla de entrada,
+5. El idioma (español o inglés) se elige por persona: en el launcher,
    arriba a la derecha si eres jugador, o en ⋯ > Idioma si eres el DM.
+
+6. ACTUALIZAR: cuando haya una versión nueva te saldrá un aviso en el launcher,
+   con sus notas y un botón. Se guarda copia de todo antes.
+
+   ¿VIENES DE UNA VERSIÓN ANTERIOR A LA 2.31? Esta vez es a mano: copia tu
+   carpeta "data" de la carpeta vieja a esta. Tu partida será tu primera campaña.
 
 Lo primero que conviene probar:
   · Ajustes del mapa > "Recordar lo explorado": el plano se destapa solo según camináis.
@@ -46,7 +56,7 @@ Lo primero que conviene probar:
   · En la charla, el botón del bocadillo: eliges a quién susurrar.
 
 Instalarla como aplicación (icono propio, sin barra del navegador):
-  en el ordenador del DM, el botón "Instalar Mesa como aplicación" de la entrada.
+  en el ordenador del DM, el botón "Instalar Mesa como aplicación" del launcher.
   En los móviles hace falta HTTPS: mira "Instalar como aplicación" en README.md (o en docs/MANUAL.md, el manual completo).
 
 Otro puerto:   node server.js --port 3000

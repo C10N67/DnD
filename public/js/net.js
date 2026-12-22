@@ -13,52 +13,88 @@ const ROLE_ORDER = ["dm", "player", "screen"];
 export const store = {
   session: null,      // { token, id, role, charId, name }
   doc: null,
+  game: null,                    // solo el DM: { id, live }
   presence: [],
   online: false
 };
 
-const listeners = { state: [], presence: [], status: [], rtc: [] };
+const listeners = { state: [], presence: [], status: [], rtc: [], game: [] };
 export const onState = fn => listeners.state.push(fn);
 export const onRtc = fn => listeners.rtc.push(fn);
 export const onPresence = fn => listeners.presence.push(fn);
 export const onStatus = fn => listeners.status.push(fn);
+/* Solo el DM: { id, live }, si esta campaña está en directo o se prepara */
+export const onGame = fn => listeners.game.push(fn);
 const emit = (kind, payload) => listeners[kind].forEach(fn => fn(payload));
 
+/* ---------- Sesiones ----------
+   Dos sitios. En la pestaña (sessionStorage), la partida en la que está: al
+   recargar vuelve a ella sin pasar por el launcher, y el DM puede tener una
+   campaña en cada pestaña. En el aparato (localStorage), un asiento por
+   campaña y papel, para volver otro día al mismo personaje. */
+const TAB_KEY = "mesa.tab";
+const read = (box, key) => { try { const v = JSON.parse(box().getItem(key) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } };
+const write = (box, key, v) => { try { if (v) box().setItem(key, JSON.stringify(v)); else box().removeItem(key); } catch { /* modo privado */ } };
+const local = () => localStorage, tab = () => sessionStorage;
+const seatKey = s => `${s.campaign || ""}/${s.role}`;
+
 function allSessions() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SESSION_KEY) || "{}");
-    return raw && typeof raw === "object" ? raw : {};
-  } catch { return {}; }
+  const raw = read(local, SESSION_KEY) || {};
+  /* Hasta la 2.30 había una sesión por papel, sin campaña */
+  for (const r of ROLE_ORDER) if (raw[r] && raw[r].token) { raw["/" + r] = raw[r]; delete raw[r]; }
+  return raw;
 }
-
-export function savedSession(role) {
+export const tabSession = role => { const s = read(tab, TAB_KEY); return s && s.token && (!role || s.role === role) ? s : null; };
+export function savedSeat(campaign, role) {
   const all = allSessions();
-  if (role) return all[role] || null;
-  for (const r of ROLE_ORDER) if (all[r]) return all[r];
-  return null;
+  return all[`${campaign}/${role}`] || all["/" + role] || null;
+}
+export function saveSeat(s) {
+  const all = allSessions();
+  delete all["/" + s.role];
+  all[seatKey(s)] = s;
+  write(local, SESSION_KEY, all);
+}
+export function forgetSeat(s) {
+  if (!s) return;
+  const all = allSessions();
+  for (const [k, v] of Object.entries(all)) if (v && v.token === s.token) delete all[k];
+  write(local, SESSION_KEY, all);
 }
 
-export function saveSession(s) {
+/* Entrar en la partida con esta sesión: la pestaña se queda con ella */
+export function useSession(s) {
   store.session = s;
-  const all = allSessions();
-  all[s.role] = s;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(all));
+  write(tab, TAB_KEY, s);
+  if (s.role !== "screen") saveSeat(s);
 }
 
-/* Salir: se olvida esta sesión y se vuelve al menú, sin el ?role pegado en la
-   dirección para que se puedan elegir los tres papeles otra vez. */
+/* Salir: esta pestaña vuelve al launcher, sin el ?role pegado en la
+   dirección. El asiento se conserva: el personaje sigue elegido. */
 export function leave() {
-  forgetSession();
+  write(tab, TAB_KEY, null);
   location.href = "./";
 }
 
-export function forgetSession(role) {
-  const which = role || (store.session && store.session.role);
-  const all = allSessions();
-  if (which) delete all[which]; 
-  localStorage.setItem(SESSION_KEY, JSON.stringify(all));
-  if (!role || !store.session || store.session.role === which) store.session = null;
+/* La sesión ya no vale: se olvida del todo */
+export function forgetSession() {
+  if (store.session) forgetSeat(store.session);
+  write(tab, TAB_KEY, null);
+  store.session = null;
 }
+/* De vuelta al launcher; la tele, a esperar la siguiente sesión */
+const goHome = why => {
+  const tv = store.session && store.session.role === "screen";
+  try { if (why) sessionStorage.setItem("mesa.notice", why); } catch {}
+  write(tab, TAB_KEY, null);
+  const to = tv ? "./?role=screen" : "./";
+  if (new URL(to, location.href).href === location.href) location.reload(); else location.href = to;
+};
+
+/* La llave del DM en este aparato: con ella el launcher no vuelve a pedir el código */
+const DM_KEY = "mesa.dm";
+export const dmKey = () => { try { return localStorage.getItem(DM_KEY) || ""; } catch { return ""; } };
+export const setDMKey = k => { try { if (k) localStorage.setItem(DM_KEY, k); else localStorage.removeItem(DM_KEY); } catch {} };
 
 /* ---------- Transporte ----------
    Lo normal es hablar con el servidor de Node por HTTP. En la versión de
@@ -82,9 +118,11 @@ const http = {
     if (!res.ok) throw new Error(data.error || "No se pudo entrar");
     return data;
   },
-  /* true: sesión viva · false: el servidor ya no la conoce · null: no contesta */
+  /* { ok, playable, campaign }, o null si el servidor no contesta. «ok» a
+     false: ya no conoce esa sesión. «playable» a false: su campaña no está en
+     directo. */
   async ping(token) {
-    try { return (await fetch("api/ping?token=" + encodeURIComponent(token))).ok; } catch { return null; }
+    try { return await (await fetch("api/ping?token=" + encodeURIComponent(token))).json(); } catch { return null; }
   },
   stream(token, on, slow) {
     /* Por POST, no en la URL: cientos de versiones reventaban el límite de cabeceras. */
@@ -97,6 +135,7 @@ const http = {
       es.addEventListener("state", e => on.state(JSON.parse(e.data)));
       es.addEventListener("presence", e => on.presence(JSON.parse(e.data)));
       es.addEventListener("rtc", e => on.rtc && on.rtc(JSON.parse(e.data)));
+      for (const k of ["closed", "game", "version"]) es.addEventListener(k, e => on[k] && on[k](JSON.parse(e.data)));
       es.onerror = () => { es.close(); if (!closed) on.error(); };
     };
     const entries = Object.entries(slow || {});
@@ -144,25 +183,77 @@ const http = {
     const res = await fetch("api/rtc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, to, data }) });
     return res.ok;
   },
-  leave() {}
+  leave() {},
+  /* ---------- Launcher ---------- */
+  launcher: key => call("api/launcher?key=" + encodeURIComponent(key || "")),
+  launcherStream({ key, token }, on) {
+    let es = null, closed = false, timer = null;
+    const open = () => {
+      es = new EventSource(`api/launcher/stream?key=${encodeURIComponent(key || "")}&token=${encodeURIComponent(token || "")}`);
+      es.addEventListener("lobby", e => on.lobby(JSON.parse(e.data)));
+      es.addEventListener("relevo", () => on.relay && on.relay());
+      es.onerror = () => { es.close(); if (closed) return; on.lost && on.lost(); timer = setTimeout(open, 1500); };
+    };
+    open();
+    return () => { closed = true; clearTimeout(timer); if (es) es.close(); };
+  },
+  dmLogin: pin => call("api/launcher/dm", { pin }),
+  dmLogout: key => call("api/launcher/dm", { key, leave: true }),
+  command: (key, body) => call("api/launcher/op", { ...body, key }),
+  update: (key, body) => call("api/launcher/update", { ...body, key }),
+  exportGame: (key, { id, what = "todo", map = "" }) => call(`api/launcher/export?key=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&what=${what}&map=${encodeURIComponent(map)}`),
+  async importGame(key, text, into = "") {
+    const res = await fetch(`api/launcher/import?key=${encodeURIComponent(key)}&into=${encodeURIComponent(into)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: text });
+    return answer(res);
+  },
+  release: token => call("api/leave", { token })
 };
+async function answer(res) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || "No se pudo completar"), { status: res.status });
+  return data;
+}
+async function call(url, body) {
+  return answer(await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }));
+}
 
 let transportP = null;
 const transport = () => transportP || (transportP = DEMO ? import("./local.js").then(m => m.localTransport()) : Promise.resolve(http));
 
-export async function join({ name, role, pin, charId }) {
-  const data = await (await transport()).join({ name, role, pin, charId });
-  saveSession({ ...data, name });
-  return data;
+/* Entrar en una campaña. Con «lobby», solo en su antesala: el personaje queda
+   elegido y el launcher espera a que el DM empiece. No cambia de sesión. */
+export async function join({ name, role, pin, charId, campaign, lobby = false }) {
+  const data = await (await transport()).join({ name, role, pin, charId, campaign, lobby, dmKey: dmKey() });
+  return { ...data, name };
 }
-
 export async function lobby() {
   return (await transport()).hello();
 }
-
 export async function ping(token) {
   return (await transport()).ping(token);
 }
+/* Las peticiones del launcher, con la llave del DM puesta */
+export const launcher = {
+  get: async () => (await transport()).launcher(dmKey()),
+  /* Devuelve al momento cómo cerrarlo, aunque el transporte aún se esté cargando */
+  stream(token, on) {
+    let close = null, off = false;
+    transport().then(t => { if (!off) close = t.launcherStream({ key: dmKey(), token }, on); });
+    return () => { off = true; if (close) close(); };
+  },
+  async login(pin) { const { key } = await (await transport()).dmLogin(pin); setDMKey(key); return key; },
+  async logout() { const k = dmKey(); setDMKey(""); if (k) await (await transport()).dmLogout(k).catch(() => {}); },
+  command: async body => (await transport()).command(dmKey(), body),
+  update: async (action, extra = {}) => (await transport()).update(dmKey(), { action, ...extra }),
+  exportGame: async opts => (await transport()).exportGame(dmKey(), opts),
+  importGame: async (text, into) => (await transport()).importGame(dmKey(), text, into),
+  release: async token => (await transport()).release(token),
+  ops: async (token, ops) => {
+    const { status, data } = await (await transport()).ops(token, ops);
+    if (status >= 400) throw Object.assign(new Error(data.error || "No se pudo aplicar el cambio"), { status });
+    return data;
+  }
+};
 
 /* ---------- Flujo de estado ---------- */
 let closeStream = null;
@@ -172,7 +263,7 @@ let slowVersions = {};
 let slowToken = null;
 /* El registro que ya tiene este aparato: el servidor solo manda lo nuevo */
 let logCache = [];
-
+let serverVersion = "";
 
 export async function connect() {
   if (!store.session) return;
@@ -203,6 +294,17 @@ export async function connect() {
       store.presence = list;
       emit("presence", store.presence);
     },
+    /* El DM ha terminado la sesión o ha abierto otra campaña */
+    closed({ why }) {
+      closeStream && closeStream();
+      goHome(store.session.role === "screen" ? "" : why === "moved" ? "El DM ha abierto otra campaña." : "El DM ha terminado la sesión.");
+    },
+    game(info) { store.game = info; emit("game", info); },
+    /* Mesa se ha actualizado con la partida abierta: se carga el código nuevo */
+    version({ version }) {
+      if (serverVersion && serverVersion !== version) { location.reload(); return; }
+      serverVersion = version;
+    },
     error() {
       if (store.online) { store.online = false; emit("status", false); }
       retry = Math.min(retry + 1, 8);
@@ -210,10 +312,11 @@ export async function connect() {
       setTimeout(async () => {
         // Si el servidor se reinició, el testigo ya no vale y hay que volver a entrar
         const alive = await t.ping(store.session.token);
-        if (alive === false) {
-          try { sessionStorage.setItem("mesa.notice", "Tu sesión ha terminado: el DM te ha sacado de la mesa o la partida ha empezado de cero."); } catch {}
-          forgetSession(); location.reload(); return;
+        if (alive && !alive.ok) {
+          forgetSession();
+          return goHome("Tu sesión ha terminado: el DM te ha sacado de la mesa o la partida ha empezado de cero.");
         }
+        if (alive && !alive.playable) return goHome(store.session.role === "screen" ? "" : "El DM ha terminado la sesión.");
         connect();
       }, Math.min(4000, 400 * retry));
     }
@@ -268,7 +371,7 @@ async function flush() {
   const mine = inFlight = Date.now();
   try {
     const { status, data } = await (await transport()).ops(store.session.token, ops);
-    if (status === 401) { forgetSession(); location.reload(); return; }
+    if (status === 401) { forgetSession(); goHome(""); return; }
     if (status >= 400) toast(data.error || "No se pudo aplicar el cambio", "bad");
   } catch {
     toast("Sin conexión con la partida", "bad");
@@ -301,7 +404,7 @@ export async function uploadImage(blob) {
 /* Al cerrar la pestaña, en la versión de prueba se avisa para que no se quede
    como conectada (por HTTP lo nota el servidor solo). */
 addEventListener("pagehide", () => {
-  if (transportP && store.session) transportP.then(t => t.leave(store.session.token));
+  if (transportP && store.session && store.online) transportP.then(t => t.leave(store.session.token));
 });
 
 /* Atajos de uso frecuente */

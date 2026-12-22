@@ -25,7 +25,7 @@ jobs:
 
       - name: Comprobar que el código carga
         run: |
-          for f in server.js public/sw.js public/js/*.js; do node --check "$f"; done
+          for f in server.js servidor/*.js public/sw.js public/js/*.js; do node --check "$f"; done
 
       - name: Subir public/ a gh-pages
         env:

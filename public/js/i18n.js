@@ -6,6 +6,7 @@
    lo que coincide *exactamente* con una entrada del diccionario, de modo que
    los nombres de los personajes, lo que escribe la gente en el chat y las
    notas del DM se quedan como están. */
+import { LAUNCHER_EN, LAUNCHER_PATTERNS } from "./i18n-launcher.js";
 
 import { CATALOG } from "./catalog.js";
 
@@ -1512,7 +1513,9 @@ const nm = w => {
   const k = String(w).trim(), m = /^(.+?) (\d{1,3})$/.exec(k);
   return EN[k] || (m && EN[m[1]] ? `${EN[m[1]]} ${m[2]}` : w);
 };
+for (const [k, v] of Object.entries(LAUNCHER_EN)) if (!(k in EN)) EN[k] = v;
 const PATTERNS = [
+  ...LAUNCHER_PATTERNS,
   /* El rasgo del trasfondo en la ficha: «Creciste… Herramienta: Útiles de calígrafo.» */
   [/^(.+?) Herramienta: (.+)\.$/, (m, a, b) => `${EN[a] || a} Tool: ${EN[b] || b}.`],
   /* «Elegir Mago» en la ficha de detalle del creador */

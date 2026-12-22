@@ -77,7 +77,7 @@ export function quickRandom({ place = false } = {}) {
   return fresh;
 }
 
-export function openBuilder({ onManual, place = false } = {}) {
+export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const st = {
     step: "inicio", seen: new Set(["inicio", "clase"]), pick: null, suggest: [],
     classId: "", classSkills: [], speciesId: "", free: [], extraSkills: [],
@@ -702,8 +702,13 @@ export function openBuilder({ onManual, place = false } = {}) {
     }
   });
 
-  function create() {
+  async function create() {
     const fresh = normalizeChar({ ...buildCharacter(choice()), id: uid() });
+    /* Desde el launcher la ficha la manda él, que aún no hay partida abierta */
+    if (onCreate) {
+      try { await onCreate(fresh); close(); } catch (err) { toast(err.message, "bad"); }
+      return;
+    }
     const spot = place && spotFor(fresh);
     op("char.add", { char: spot ? { ...fresh, ...spot } : fresh });
     toast(fresh.name + " se sienta a la mesa", "good");

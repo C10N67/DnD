@@ -14,6 +14,7 @@ import { isPlain, atmosParams } from "./atmos-core.js";
 import { drawGlyph } from "./icons.js";
 import { translateLine } from "./i18n.js";
 import { auraBack, auraFront } from "./auras.js";
+import { startFx, impactOf, lungeOf, drawCombat, waitsForDice, whenDown } from "./combatefx.js";
 
 const COLORS = {
   void: "#0a0c0e",
@@ -166,6 +167,8 @@ export class MapView {
     this._abs = new Map();                    // id -> vida más temporal, para la cifra del golpe
     this._frame = 0;
     this._pulse = null;                       // aro que se abre al empezar un turno
+    this._runs = [];                          // golpes y conjuros en marcha (combatefx.js)
+    this._told = null;                        // entradas del registro ya vistas
     this._floats = [];                        // «−7» y «+5» que suben desde la ficha
     this._born = new Map();                   // id -> cuándo apareció, para que entre creciendo
     this._lastNow = undefined;
@@ -241,6 +244,9 @@ export class MapView {
   noticeChanges() {
     const { chars, session } = this.data;
     const t = performance.now();
+    this.noticeCombat(t);
+    /* El golpe se nota cuando llega, no cuando sale */
+    const blow = id => (this._runs || []).filter(r => r.at === t && r.to.some(x => x.id === id)).pop() || null;
     for (const c of chars || []) {
       const hp = (c.hpPct !== undefined ? c.hpPct : c.hp) + (c.tempHp || 0) / 1000;
       const before = this._hp.get(c.id);
@@ -250,20 +256,68 @@ export class MapView {
       if (before === undefined || hp === before) continue;
       /* Cae: el golpe que le deja a cero se nota más que los demás */
       const fell = was !== undefined && was > 0 && c.hp <= 0;
-      this._marks.set(c.id, { kind: fell ? "down" : hp < before ? "hurt" : "heal", t0: t });
+      const run = blow(c.id), off = run ? impactOf(run, c.id) : 0, at = run ? run.t0 + off : t, full = c.hpPct !== undefined ? 100 : Math.max(1, c.maxHp || 1);
+      this._marks.set(c.id, { kind: fell ? "down" : hp < before ? "hurt" : "heal", t0: at, off, run, was: Math.max(0, Math.min(100, before / full * 100)) });
       /* La cifra solo si quien mira sabe la vida de verdad: el DM, o la party
          con sus personajes. De un monstruo, la party no sabe cuánto le quitan. */
       const exact = c.hpPct === undefined && (this.mode === "dm" || c.kind === "pc");
       const delta = was === undefined ? 0 : abs - was;
       if (exact && delta) {
-        this._floats = this._floats.filter(f => f.id !== c.id || t - f.t0 > 250);
-        this._floats.push({ id: c.id, text: (delta < 0 ? "−" : "+") + Math.abs(delta), hurt: delta < 0, t0: t });
+        this._floats = this._floats.filter(f => f.id !== c.id || f.word || t - f.t0 > 250);
+        this._floats.push({ id: c.id, text: (delta < 0 ? "−" : "+") + Math.abs(delta), hurt: delta < 0, t0: at, off, run });
       }
     }
     const combat = session && session.combat;
     const nowId = combat && combat.on && combat.order.length ? combat.order[combat.index] : null;
     if (this._lastNow !== undefined && nowId && nowId !== this._lastNow) this._pulse = { id: nowId, t0: t };
     this._lastNow = nowId;
+  }
+
+  /* Lo que el registro trae de nuevo: cada ataque se pone en marcha una vez.
+     Lo que ya estaba al entrar, o lo que llega con la pestaña escondida, no. */
+  noticeCombat(t) {
+    const log = this.data.log;
+    if (!log) return;
+    const fresh = this._told ? log.filter(e => e.fx && !this._told.has(e.id)) : [];
+    this._told = new Set(log.filter(e => e.fx).map(e => e.id));
+    const map = this.data.map;
+    if (!map || this.still()) { this._runs = []; return; }
+    const spot = id => { const c = (this.data.chars || []).find(x => x.id === id); if (!c || c.mapId !== map.id || c.mx === null || c.mx === undefined) return null; const n = footprint(c) / 2; return { x: c.mx + n, y: c.my + n }; };
+    for (const e of fresh.slice(-6)) {
+      const run = startFx(e.fx, spot, t);
+      if (!run.to.some(x => spot(x.id))) continue;
+      run.at = t;
+      const shakes = [];
+      this._runs.push(run);
+      if (waitsForDice(e)) {
+        run.t0 = Infinity;
+        whenDown(e.id, () => {
+          const now = performance.now();
+          run.t0 = now;
+          for (const x of [...this._marks.values(), ...this._floats]) if (x.run === run) x.t0 = now + x.off;
+          shakes.forEach(([d, k]) => this.shake(d, k));
+          this.draw();
+        });
+      }
+      const word = (x, text, kind) => this._floats.push({ id: x.id, text: translateLine(text), word: kind, t0: run.t0 + x.at, off: x.at, run });
+      for (const x of run.to) {
+        if (run.k !== "melee" && run.k !== "shot") break;
+        if (x.crit) { word(x, "¡Crítico!", "crit"); shakes.push([x.at, 1]); }
+        else if (x.hit === false) word(x, "Falla", "miss");
+      }
+      if (run.k === "area") shakes.push([run.fly, .6]);
+      if (run.t0 === t) shakes.forEach(([d, k]) => this.shake(d, k));
+    }
+  }
+  /* El tablero tiembla un instante con los golpes gordos */
+  shake(delay, force) {
+    const p = Math.max(2, Math.min(7, (this._geom ? this._geom.cell : 40) * .09)) * force;
+    if (this.canvas.animate) this.canvas.animate([0, -1, .8, -.55, .35, 0].map((k, i) => ({ transform: `translate(${k * p}px, ${(i % 2 ? k : -k) * p * .6}px)` })), { duration: 260, delay, easing: "linear" });
+  }
+  combatFx(ctx, g, drawn, t, X, Y) {
+    if (!this._runs.length) return;
+    this._runs = this.still() ? [] : this._runs.filter(r => drawCombat(ctx, r, drawn, g.cell, t, (x, y) => [X(x), Y(y)]));
+    if (this._runs.some(r => r.t0 !== Infinity)) this._moving = true;
   }
 
   /* Las fichas se deslizan de casilla a casilla en vez de saltar. Si una
@@ -1467,6 +1521,14 @@ export class MapView {
         this._glide.set(c.id, { fx: x, fy: y, tx: x, ty: y, t0: t, mapId: c.mapId, frame: this._frame });
         pos = { x, y };
       } else pos = this.glide(c, x, y, t);
+      /* Quien pega cuerpo a cuerpo se echa encima de su objetivo y vuelve */
+      for (const run of this._runs) {
+        if (run.from !== c.id) continue;
+        const l = lungeOf(run, t), o = l && chars.find(q => q.id === l.id);
+        if (!o || o.mx === null || o.mx === undefined) continue;
+        const half = (footprint(o) - footprint(c)) / 2, dx = o.mx + half - pos.x, dy = o.my + half - pos.y, d = Math.hypot(dx, dy) || 1, far = Math.min(.55, d * .45) * l.k;
+        pos = { x: pos.x + dx / d * far, y: pos.y + dy / d * far };
+      }
       const born = this._born.get(c.id);
       const grow = born === undefined ? 1 : Math.min(1, (t - born) / 380);
       if (grow < 1) {
@@ -1489,6 +1551,7 @@ export class MapView {
       }
     }
     this.aims(ctx, g, drawn, t);
+    this.combatFx(ctx, g, drawn, t, X, Y);
     this.floats(ctx, g, drawn, t);
 
     /* Recuadro de selección */
@@ -1774,24 +1837,25 @@ export class MapView {
       const at = drawn.get(f.id);
       if (!at) continue;
       const k = (t - f.t0) / DUR;
+      if (k < 0) continue;
       /* Salta un poco más grande, se asienta y sube frenando */
       const pop = k < 0.15 ? 0.6 + (k / 0.15) * 0.6 : 1.2 - Math.min(0.2, (k - 0.15) * 0.8);
-      const y = at.cy - at.r - size * 0.4 - (1 - Math.pow(1 - k, 2)) * g.cell * 0.9;
+      const y = at.cy - at.r - size * (f.word === "crit" ? 1.35 : 0.4) - (1 - Math.pow(1 - k, 2)) * g.cell * 0.9;
       ctx.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
       ctx.save();
       ctx.translate(at.cx, y);
-      ctx.scale(pop, pop);
+      ctx.scale(f.word ? pop * .72 : pop, f.word ? pop * .72 : pop);
       ctx.lineWidth = Math.max(3, size * 0.18);
       ctx.strokeStyle = "rgba(8,9,12,.9)";
       ctx.strokeText(f.text, 0, 0);
-      ctx.fillStyle = f.hurt ? "#ff6b6b" : "#8fe39a";
-      ctx.shadowColor = f.hurt ? "rgba(255,60,60,.8)" : "rgba(120,230,140,.8)";
+      ctx.fillStyle = f.word === "crit" ? "#ffd27f" : f.word ? "#cfd5da" : f.hurt ? "#ff6b6b" : "#8fe39a";
+      ctx.shadowColor = f.word === "crit" ? "rgba(255,190,80,.9)" : f.word ? "rgba(0,0,0,.6)" : f.hurt ? "rgba(255,60,60,.8)" : "rgba(120,230,140,.8)";
       ctx.shadowBlur = size * 0.5;
       ctx.fillText(f.text, 0, 0);
       ctx.restore();
     }
     ctx.restore();
-    this._moving = true;
+    if (this._floats.some(f => f.t0 !== Infinity)) this._moving = true;
   }
 
   /* Las fichas que llevan luz (una antorcha) alumbran a su alrededor; solo
@@ -2109,12 +2173,14 @@ export class MapView {
     const r = span * (tiny ? 0.26 : 0.4);
     let cx = X(x) + span / 2;
     const cy = Y(y) + span / 2;
-    const down = c.hp <= 0;
+    const early = !!mark && t < mark.t0 && !this.still();    // el golpe aún va por el aire
+    const down = c.hp <= 0 && !(early && mark.kind === "down");
+    if (early && mark.t0 !== Infinity) this._moving = true;
 
     /* Golpe o cura: un halo rojo o verde que se apaga en medio segundo. El
        golpe además sacude la ficha; la cura suelta unas motas que suben; y
        el golpe que la tumba abre una onda roja con ascuas. */
-    if (mark && !this.still()) {
+    if (mark && !early && !this.still()) {
       const life = mark.kind === "down" ? 1100 : mark.kind === "heal" ? 900 : 650;
       const k = (t - mark.t0) / life;
       if (k >= 1) this._marks.delete(c.id);
@@ -2260,7 +2326,17 @@ export class MapView {
        decidido enseñarla (en cuyo caso el servidor manda el porcentaje). */
     const showRing = this.mode === "dm" || c.kind === "pc" || c.hpPct !== undefined;
     if (showRing && !down) {
-      const p = c.hpPct !== undefined ? c.hpPct : pct(c);
+      let p = c.hpPct !== undefined ? c.hpPct : pct(c);
+      if (early) p = mark.was;
+      else if (mark && mark.was !== undefined && !this.still()) {
+        /* Lo perdido se queda en claro un momento y se recoge */
+        const q = Math.max(0, Math.min(1, ((t - mark.t0) / 650 - .3) / .7)), gone = p + (mark.was - p) * (1 - q * q * (3 - 2 * q));
+        const lo = Math.min(p, gone), hi = Math.max(p, gone);
+        if (hi - lo > .4) {
+          if (mark.kind === "heal") p = gone;
+          else { ctx.beginPath(); ctx.arc(cx, cy, r + Math.max(2, g.cell * 0.055), -Math.PI / 2 + Math.PI * 2 * lo / 100, -Math.PI / 2 + Math.PI * 2 * hi / 100); ctx.lineWidth = Math.max(2, g.cell * 0.09); ctx.strokeStyle = "#ffe9e0"; ctx.stroke(); }
+        }
+      }
       ctx.beginPath();
       ctx.arc(cx, cy, r + Math.max(2, g.cell * 0.055), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p / 100));
       ctx.lineWidth = Math.max(2, g.cell * 0.09);

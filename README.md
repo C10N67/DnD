@@ -17,6 +17,8 @@ Sin cuentas, sin suscripciones y sin internet: basta Node.js y el mismo wifi.
 
 - [Qué es](#qué-es)
 - [Empezar en dos minutos](#empezar-en-dos-minutos)
+- [El launcher y las campañas](#el-launcher-y-las-campañas)
+- [Actualizar](#actualizar)
 - [Jugar sin estar en la misma casa](#jugar-sin-estar-en-la-misma-casa)
 - [Instalar como aplicación](#instalar-como-aplicación)
 - [Qué trae](#qué-trae)
@@ -37,7 +39,7 @@ Mesa tiene tres vistas de la misma partida:
 | **Jugador** | Cada jugador, en su móvil | Su ficha, sus dados y lo que su personaje ve en el mapa |
 | **Pantalla** | La tele o el proyector | El tablero con la niebla de guerra, los turnos y las tiradas |
 
-![La entrada: DM, jugador o pantalla](docs/img/entrada.webp)
+![El launcher: campañas a la izquierda, personajes a la derecha](docs/img/entrada.webp)
 
 ## Empezar en dos minutos
 
@@ -55,12 +57,34 @@ Tus jugadores  http://192.168.1.34:8080
 Código del DM  482193
 ```
 
-- **Tú** abres la primera dirección y entras como **DM** con el código.
-- **Tus jugadores** abren la segunda en el móvil (mismo wifi) y entran como **Jugador**.
+- **Tú** abres la primera dirección, eliges **DM** y escribes el código (solo la primera vez en cada aparato).
+- **Tus jugadores** abren la segunda en el móvil (mismo wifi), eligen **Jugador** y se quedan con un personaje o lo crean.
 - **La tele** abre la misma dirección y elige **Pantalla**.
+- Cuando estéis, pulsas **Iniciar sesión** y todos entran solos.
 
 Deja esa ventana abierta mientras jugáis: es el servidor. Desde una terminal
 es lo mismo con `npm start`.
+
+## El launcher y las campañas
+
+- **Campañas a la izquierda, personajes a la derecha.** Cada campaña tiene sus fichas, sus mapas, su escena animada y su emblema.
+- **Varias a la vez.** Prepara las que quieras, cada una en su pestaña si te viene bien, e inicia la que toque. Las demás no las ve nadie.
+- **Personajes antes de la sesión.** Los jugadores crean o eligen el suyo días antes, sin esperar al DM.
+- **Llevar y traer.** La campaña entera, solo los personajes o solo los mapas, en un archivo con sus imágenes dentro.
+
+## Actualizar
+
+Cuando hay una versión nueva en `main`, el DM lo ve en el launcher con las
+**notas del parche** y un botón, **Actualizar ahora**. Mesa guarda una copia de
+seguridad, comprueba con el código nuevo que tus campañas caben enteras (si algo
+se fuera a perder, se para y te dice qué), instala y se reinicia. Si la versión
+nueva no arranca, vuelve sola a la anterior.
+
+> **Si vienes de la 2.30 o anterior**, este primer salto es a mano: descarga el
+> ZIP, descomprímelo en otra carpeta y copia dentro tu carpeta `data`. Tu
+> partida será tu primera campaña.
+
+Más en el [manual](docs/MANUAL.md#actualizar-mesa).
 
 ## Jugar sin estar en la misma casa
 
@@ -103,6 +127,7 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 **Personajes y combate**
 - Ficha de 2024 completa y creador de personajes paso a paso.
 - Combate con iniciativa, ataques que se leen solos, estados animados en el mapa (en llamas, envenenado, encantado…) y concentración.
+- Los golpes y conjuros se ven en el tablero: cada tipo de daño tiene su efecto, y los críticos y los fallos, el suyo.
 - Bestiario con 396 criaturas del SRD, fotos propias y homebrew.
 - Conjuros (391), plantillas de área, dados 3D, charla y susurros.
 
@@ -116,6 +141,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 
 ```
 ├── server.js              servidor: red, disco y reparto a cada aparato
+├── servidor/              actualizador, comprobación de datos y relevo al reiniciar
 ├── public/                la aplicación (también es la versión de prueba)
 │   ├── index.html
 │   ├── js/                la interfaz, las reglas y el motor del mapa
@@ -132,7 +158,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 └── EMPIEZA-AQUI.txt       guía rápida para quien descarga el ZIP
 ```
 
-Las partidas se guardan en `data/`, junto a `server.js`. La carpeta no se
+Las campañas se guardan en `data/`, junto a `server.js`. La carpeta no se
 sube al repositorio.
 
 ## Desarrollo
@@ -146,7 +172,12 @@ npm test       # pruebas automáticas
 ```
 
 Opciones útiles: `node server.js --port 3000`, `--pin 123456`,
-`--data ./otra-carpeta`, `--internet`.
+`--data ./otra-carpeta`, `--internet`, `--sin-novedades` (no pregunta a GitHub
+si hay versión nueva).
+
+Al publicar una versión, sube el número en `package.json` y en `public/sw.js` y
+escribe sus notas en `public/novedades.json` (en español e inglés, y con lo que
+pasa con los datos). Una prueba comprueba que los tres coinciden.
 
 Cada cambio en `public/` que llega a `main` publica la versión de prueba en
 GitHub Pages ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)).
@@ -155,7 +186,7 @@ GitHub Pages ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)).
 
 El [manual](docs/MANUAL.md) lo explica todo con detalle. Atajos a lo más consultado:
 
-- [Las tres vistas](docs/MANUAL.md#las-tres-vistas) · [La mesa](docs/MANUAL.md#la-mesa) · [Crear un personaje](docs/MANUAL.md#crear-un-personaje)
+- [Las tres vistas](docs/MANUAL.md#las-tres-vistas), [El launcher](docs/MANUAL.md#el-launcher) · [La mesa](docs/MANUAL.md#la-mesa) · [Crear un personaje](docs/MANUAL.md#crear-un-personaje)
 - [Combate](docs/MANUAL.md#combate) · [Bestiario](docs/MANUAL.md#bestiario) · [Conjuros](docs/MANUAL.md#conjuros)
 - [Mapa](docs/MANUAL.md#mapa) · [Forja de mapas](docs/MANUAL.md#forja-de-mapas) · [Lo que se ve en la tele](docs/MANUAL.md#lo-que-se-ve-en-la-tele)
 - [Dónde viven los datos](docs/MANUAL.md#dónde-viven-los-datos) · [Atajos del DM](docs/MANUAL.md#atajos-del-dm) · [Seguridad](docs/MANUAL.md#seguridad-con-nombre-y-apellidos)

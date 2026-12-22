@@ -22,9 +22,10 @@ export async function localTransport() {
 
   let seq = 0;
   const waiting = new Map();
-  let streamOn = null;
+  let streamOn = null, lobbyOn = null;
   port.onmessage = e => {
     const m = e.data || {};
+    if (m.event === "lobby") return lobbyOn && lobbyOn.lobby(m.data);
     if (m.event && streamOn) return streamOn[m.event] && streamOn[m.event](m.data);
     const w = waiting.get(m.reply);
     if (!w) return;
@@ -56,6 +57,19 @@ export async function localTransport() {
     },
     wallData: token => ask("wallmodel", { token }),
     saveWallData: (token, fields) => ask("wallmodelSet", { token, fields }),
-    leave: token => { port.postMessage({ kind: "leave", token }); }
+    leave: token => { port.postMessage({ kind: "leave", token }); },
+    launcher: key => ask("launcher", { key }),
+    launcherStream({ key, token }, on) {
+      lobbyOn = on;
+      ask("launcherStream", { key, token }).catch(() => {});
+      return () => { lobbyOn = null; port.postMessage({ kind: "launcherStop", token }); };
+    },
+    dmLogin: pin => ask("dmLogin", { pin }),
+    dmLogout: key => ask("dmLogout", { key }),
+    command: (key, body) => ask("command", { key, body }),
+    update: () => Promise.resolve({ update: null }),
+    exportGame: (key, opts) => ask("exportGame", { key, opts }),
+    importGame: (key, text, into) => ask("importGame", { key, text, into }),
+    release: token => ask("release", { token })
   };
 }

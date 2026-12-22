@@ -201,12 +201,12 @@ export const SCENES = {
   },
   /* Entrada */
   "gate.dm": () => {
-    const prev = ($("[data-role][aria-pressed=true]") || {}).dataset;
+    const prev = ($("[data-role][aria-checked=true]") || {}).dataset;
     click('[data-role="dm"]');
     return () => prev && click(`[data-role="${prev.role}"]`);
   },
   "gate.player": () => {
-    const prev = ($("[data-role][aria-pressed=true]") || {}).dataset;
+    const prev = ($("[data-role][aria-checked=true]") || {}).dataset;
     click('[data-role="player"]');
     return () => prev && click(`[data-role="${prev.role}"]`);
   }
@@ -458,7 +458,7 @@ const DM = {
         ["Who is here", "Everyone connected with their role and character. **Release** frees the character for someone else; the barred circle **kicks** (their device returns to the entrance). Below, who disconnected while holding a character."], "dm.presence"),
       S('.modal [data-menu="screen"]', ["Pantalla de la party", "Abre la tele o el proyector en una ventana aparte, en el otro monitor o en otra pestaña, y elige qué enseña: el mapa, la vida exacta de la party, lo heridos que están los enemigos o el mapa sin niebla."],
         ["Party screen", "Opens the TV or projector view in a separate window, on the other monitor or in another tab, and chooses what it shows: the map, the party's exact HP, how hurt enemies are, or the map without fog."]),
-      S('.modal [data-menu="link"]', ["Cómo entran tus jugadores", "La dirección para la misma wifi y, si arrancaste con «Jugar por internet», la de internet, con botón para copiarla. En la entrada eligen **Jugador**, escriben su nombre y cogen su personaje."],
+      S('.modal [data-menu="link"]', ["Cómo entran tus jugadores", "La dirección para la misma wifi y, si arrancaste con «Jugar por internet», la de internet, con botón para copiarla. En el launcher eligen **Jugador**, escriben su nombre y cogen su personaje."],
         ["How your players join", "The address for the same wifi and, if you started with “Play over the internet”, the internet one, with a copy button. On the entrance screen they pick **Player**, type their name and take their character."]),
       S('.modal [data-menu="handout"]', ["Enseñar una imagen", "Un mapa del tesoro, una carta, el retrato del villano: sale a pantalla completa en la tele y en todos los móviles. Una barra arriba te recuerda que la estás enseñando y la guarda con un clic. Los jugadores pueden **cerrarla** para mirar el mapa y **reabrirla** con el botón «Imagen del DM» mientras la sigas enseñando; al guardarla, se les va."],
         ["Show a picture", "A treasure map, a letter, the villain's portrait: it fills the TV and every phone. A bar at the top reminds you it is showing and hides it with one click."]),
@@ -468,6 +468,8 @@ const DM = {
         ["Game backups", "**Save backup** downloads a file with the whole game; **Load a backup** replaces it with one from a file. Handy before a big session or to move to another computer."]),
       S('.modal [data-menu="charsOut"]', ["Llevar personajes a otra campaña", "**Exportar personajes** guarda en un archivo uno, varios o toda la party, con la ficha entera (conjuros, equipo, ataques, rasgos, notas) y su retrato. **Importar personajes** los mete en otra partida como fichas nuevas, sin colocar y sin pisar a nadie (si se llaman igual, se numeran). Cada jugador puede además exportar la suya y traerla al entrar."],
         ["Taking characters to another campaign", "**Export characters** saves one, several or the whole party to a file, with the full sheet (spells, gear, attacks, features, notes) and portrait. **Import characters** brings them into another game as new sheets, unplaced and overwriting nobody (same names get a number). Each player can also export their own and bring it when joining."]),
+      S('.modal [data-menu="stop"], .modal [data-menu="live"]', ["La sesión y el launcher", "**Volver al launcher** te lleva a tus campañas sin cortar nada. **Terminar la sesión** guarda y devuelve a los jugadores a su launcher. En una campaña que solo estás preparando sale **Iniciar sesión**, y hasta que la pulses nadie la ve."],
+        ["The session and the launcher", "**Back to the launcher** takes you to your campaigns without interrupting anything. **End the session** saves and sends players back to their launcher. In a campaign you are only preparing you get **Start session**, and nobody sees it until you press it."]),
       S('.modal [data-menu="styles"]', ["Estilos de personaje", "La galería con los doce estilos, uno por clase. Elige una especie y una subclase en cada uno para ver cómo cambian. No hay que configurar nada: cada personaje toma el suyo de su ficha."],
         ["Character styles", "The gallery of the twelve styles, one per class. Pick a species and a subclass on each to see how they change. Nothing to set up: every character takes theirs from their sheet."]),
       S(".modal .menu-item.static", ["Idioma y salir", "El idioma cambia solo en este aparato. **Salir de la sesión** te devuelve a la entrada; la partida sigue guardada."],
@@ -652,30 +654,42 @@ const SCREEN = {
    La entrada
    ====================================================================== */
 const GATE = {
-  id: "gate", role: "gate", icon: "key", label: ["Entrada", "Entrance"],
-  where: ["la pantalla de entrada", "the entrance screen"],
-  intro: ["Cómo se entra a una partida: el papel de cada uno, el código del DM, elegir personaje e instalar Mesa.",
-    "How to join a game: each person's role, the DM code, picking a character and installing Mesa."],
-  invite: ["Un recorrido corto por la entrada.", "A short tour of the entrance."],
+  id: "gate", role: "gate", icon: "key", label: ["Launcher", "Launcher"],
+  where: ["el launcher", "the launcher"],
+  intro: ["Tus campañas a la izquierda, sus personajes a la derecha, y en medio el botón de jugar, las notas del parche y las actualizaciones.",
+    "Your campaigns on the left, their characters on the right, and in between the play button, the patch notes and the updates."],
+  invite: ["Un recorrido corto por el launcher.", "A short tour of the launcher."],
   sections: [
-    sec("entrar", "key", ["Entrar a la partida", "Papel, nombre, código y personaje"], ["Joining the game", "Role, name, code and character"], null, [
-      S(null, ["Bienvenida", "Mesa es una mesa de D&D en red: el DM lleva la partida en su ordenador, cada jugador su personaje en el móvil y la tele enseña el mapa a todos. Aquí eliges cómo entras."],
-        ["Welcome", "Mesa is a networked D&D table: the DM runs the game on a computer, each player their character on a phone and the TV shows the map to everyone. Here you choose how you join."]),
-      S(".gate .roles", ["Cómo entras", "**DM**: llevas la partida. **Jugador**: llevas un personaje. **Pantalla**: la tele o el proyector de la mesa."],
+    sec("entrar", "key", ["Entrar a la partida", "Campaña, papel y personaje"], ["Joining the game", "Campaign, role and character"], null, [
+      S(null, ["Bienvenida", "Mesa es una mesa de D&D en red: el DM lleva la partida en su ordenador, cada jugador su personaje en el móvil y la tele enseña el mapa a todos. Desde aquí se prepara todo antes de empezar."],
+        ["Welcome", "Mesa is a networked D&D table: the DM runs the game on a computer, each player their character on a phone and the TV shows the map to everyone. Everything is prepared here before you start."]),
+      S(".lz-rail", ["Las campañas", "Cada una con sus personajes, sus mapas y su escena. El punto que late es la que está en directo; las demás esperan a que el DM las inicie."],
+        ["The campaigns", "Each with its characters, maps and scene. The pulsing dot marks the live one; the rest wait for the DM to start them."]),
+      S(".lz-roles", ["Cómo entras", "**DM**: llevas la partida. **Jugador**: llevas un personaje. **Pantalla**: la tele o el proyector de la mesa."],
         ["How you join", "**DM**: you run the game. **Player**: you play a character. **Screen**: the table's TV or projector."]),
-      S(".gate #name", ["Tu nombre", "Como te llaman en la mesa. Se recuerda en este aparato."],
+      S("#name", ["Tu nombre", "Como te llaman en la mesa. Se recuerda en este aparato."],
         ["Your name", "What the table calls you. It is remembered on this device."]),
-      S(".gate #pinField:not(.hidden)", ["El código del DM", "Para entrar como DM hace falta el código de seis cifras que sale en la ventana donde arrancaste Mesa. Tras cinco fallos, ese aparato espera diez minutos. En la versión de prueba no hace falta."],
-        ["The DM code", "To join as DM you need the six-digit code shown in the window where you started Mesa. After five failures that device waits ten minutes. The demo does not need it."], "gate.dm"),
-      S(".gate #picker", ["Tu personaje", "Elige tu personaje (los que lleva otra persona salen ocupados) o **Todavía no tengo** para crearlo dentro."],
-        ["Your character", "Choose your character (those someone else holds show as taken) or **I don't have one yet** to create it inside."], "gate.player"),
-      S(".gate #go", ["Entrar", "Si algo falla, se dice justo encima del botón. [[Intro]] también entra."],
-        ["Join", "If something fails it is said right above the button. [[Enter]] joins too."]),
-      S(".gate #install:not(.hidden)", ["Instalar como aplicación", "Mesa se puede instalar en el móvil o el ordenador y abrir como una app."],
+      S("#picker", ["Los personajes", "Los de la campaña elegida. Pulsa uno para verlo en grande y quedártelo; los que lleva otra persona salen con su nombre. Tu elección se guarda aunque la sesión no haya empezado."],
+        ["The characters", "Those of the chosen campaign. Press one to see it large and take it; those someone else holds show their name. Your choice is kept even if the session hasn't started."], "gate.player"),
+      S(".lz-create", ["Crear personaje", "Abre el creador paso a paso. Puedes hacerlo días antes: cuando el DM empiece, el personaje ya estará en la campaña."],
+        ["Create a character", "Opens the step-by-step creator. You can do it days ahead: when the DM starts, the character will already be in the campaign."], "gate.player"),
+      S("#go", ["El botón grande", "Hace lo que toca: **Jugar**, **Iniciar sesión**, **Continuar**. Si la sesión aún no ha empezado, espera, y cuando el DM la inicia una cuenta atrás te mete dentro."],
+        ["The big button", "Does what fits the moment: **Play**, **Start session**, **Continue**. If the session hasn't started it waits, and when the DM starts it a countdown takes you in."]),
+      S("#gateLang", ["Idioma", "Español o inglés, en este aparato."], ["Language", "Spanish or English, on this device."]),
+      S("#install:not(.hidden)", ["Instalar como aplicación", "Mesa se puede instalar en el móvil o el ordenador y abrir como una app."],
         ["Install as an app", "Mesa can be installed on a phone or computer and opened like an app."]),
-      S(".gate #gateLang", ["Idioma", "Español o inglés, en este aparato."], ["Language", "Spanish or English, on this device."]),
-      S(".gate .demo-note", ["Versión de prueba", "Todo corre en este navegador. Entra como DM aquí y abre la Pantalla en otra pestaña: juegan la misma partida. Para los móviles de tus jugadores hace falta descargar Mesa."],
+      S(".demo-note", ["Versión de prueba", "Todo corre en este navegador. Entra como DM aquí y abre la Pantalla en otra pestaña: juegan la misma partida. Para los móviles de tus jugadores hace falta descargar Mesa."],
         ["Demo version", "Everything runs in this browser. Join as DM here and open the Screen in another tab: both play the same game. Your players' phones need the downloaded Mesa."])
+    ]),
+    sec("campanas", "crown", ["Campañas y actualizaciones", "Lo que hace el DM desde el launcher"], ["Campaigns and updates", "What the DM does from the launcher"], null, [
+      S("#pinField", ["El código del DM", "La primera vez en cada aparato hace falta el código de seis cifras que sale en la ventana donde arrancaste Mesa. Después se recuerda. Tras cinco fallos, ese aparato espera diez minutos."],
+        ["The DM code", "The first time on each device you need the six-digit code shown in the window where you started Mesa. Then it is remembered. After five failures that device waits ten minutes."], "gate.dm"),
+      S('[data-act="new"]', ["Nueva campaña", "Ponle nombre, escena y emblema, o tráela de un archivo exportado. Se preparan varias a la vez, cada una en su pestaña del navegador si quieres, y solo una está en directo."],
+        ["New campaign", "Give it a name, a scene and an emblem, or import it from an exported file. You can prepare several at once, each in its own browser tab if you like, and only one is live."], "gate.dm"),
+      S('[data-tab="campana"]', ["La campaña por dentro", "Su frase, su escena, si la ven los jugadores, y **exportar** la campaña entera, sus personajes o sus mapas para llevarlos a otra versión o a otro ordenador."],
+        ["Inside the campaign", "Its tagline, its scene, whether players see it, and **exporting** the whole campaign, its characters or its maps to take them to another version or computer."], "gate.dm"),
+      S('[data-tab="novedades"]', ["Notas del parche y actualizar", "Cada versión con sus novedades, mejoras y arreglos, y qué pasa con tus datos. Cuando hay una versión nueva sale el botón **Actualizar ahora**: guarda una copia, comprueba que tus campañas caben y se reinicia sola."],
+        ["Patch notes and updating", "Each version with what is new, improved and fixed, and what happens to your data. When there is a new version the **Update now** button shows: it saves a backup, checks that your campaigns fit and restarts by itself."])
     ])
   ]
 };

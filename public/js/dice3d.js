@@ -16,6 +16,7 @@ import { store, onState } from "./net.js";
 import { shapeOf, simulate, labelsFor, expand, norm, dot, sub, cross } from "./dice3d-core.js";
 import { burstFrom, edgeFlash } from "./efectos.js";
 import { overlayHost } from "./util.js";
+import { setRoller, diceDown } from "./combatefx.js";
 
 let THREE = null;
 const loadThree = async () => THREE || (THREE = await import("../vendor/three/three.module.min.js"));
@@ -170,8 +171,8 @@ export function showRoll(entry) {
   if (!entry || !Array.isArray(entry.dice) || !entry.dice.length) return;
   /* Con la pestaña escondida no se anima (el navegador para las animaciones
      y saltaría tarde, al volver): la tirada ya está en el registro */
-  if (typeof document !== "undefined" && document.hidden) return;
-  if (queue.length >= 2) queue.shift();
+  if (typeof document !== "undefined" && document.hidden) return diceDown(entry.id);
+  if (queue.length >= 2) diceDown(queue.shift().id);
   queue.push(entry);
   if (!busy) next();
 }
@@ -180,6 +181,7 @@ async function next() {
   if (!entry) { busy = false; return; }
   busy = true;
   try { await play(entry); } catch (err) { console.warn("Dados 3D:", err && err.stack); }
+  diceDown(entry.id);
   next();
 }
 
@@ -222,6 +224,7 @@ async function play(entry) {
   dice.forEach((d, i) => { if (d.x) meshes[i].material.forEach(m => { m.opacity = 0.35; }); });
   renderer.render(sc, camera);
   showResult(label, entry);
+  diceDown(entry.id);
   await wait(3000);
   canvas.classList.remove("on");
   label.classList.remove("on");
@@ -265,6 +268,7 @@ export function startDice3D({ role, quiet = () => false } = {}) {
   /* three.js se trae en segundo plano al poco de entrar: así la primera
      tirada no espera a descargarlo en una tele o un portátil lentos */
   setTimeout(() => { loadThree().catch(() => {}); }, 2500);
+  setRoller(e => !document.hidden && !!(e.dice && e.dice.length) && !(role === "dm" && e.by !== "dm" && quiet()));
   const seen = new Set();
   let ready = false;
   /* Lo que ya estaba en el registro al entrar no se tira otra vez */
