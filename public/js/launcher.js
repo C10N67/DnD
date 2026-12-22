@@ -442,6 +442,8 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   const myName = () => $("#name", app).value.trim();
   async function needName() {
     if (myName()) return myName();
+    const old = seat();
+    if (old && old.name) { $("#name", app).value = old.name; saveName(); return old.name; }
     return new Promise((yes, no) => {
       let ok = false;
       const body = el(`<div><label class="field"><span>Como te llaman en la mesa</span><input maxlength="24" autocomplete="nickname"></label></div>`);

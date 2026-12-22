@@ -128,6 +128,19 @@ test("ve la versión nueva, la instala y sigue la partida donde estaba", { timeo
   assert.equal(child.exitCode, null, "la ventana sigue abierta");
 });
 
+test("un archivo importado no puede colar una página web entre las imágenes", async () => {
+  const { key } = await post("/api/launcher/dm", { pin: "4321" });
+  const bad = "aaaaaaaaaaaaaaaa.html", good = "bbbbbbbbbbbbbbbb.webp", b64 = Buffer.from("<script>1</script>").toString("base64");
+  const res = await fetch(url("/api/launcher/import?into=&key=" + key), { method: "POST", body: JSON.stringify({ mesa: "mesa-campana", contenido: "todo",
+    doc: { chars: [{ kind: "pc", name: "Mala", avatarId: bad }, { kind: "pc", name: "Buena", avatarId: good }], maps: [] },
+    imagenes: { [bad]: { mime: "image/webp", b64 }, [good]: { mime: "image/webp", b64 }, "cccccccccccccccc.html": { mime: "text/html", b64 } } }) });
+  const { id } = await res.json();
+  const files = await readdir(path.join(app, "data", "images"));
+  assert.ok(files.includes(good));
+  assert.deepEqual(files.filter(f => !/\.webp$/.test(f)), []);
+  await post("/api/launcher/op", { key, type: "remove", id });
+});
+
 test("si la versión nueva perdería algo, se para y lo cuenta", { timeout: 90000 }, async () => {
   /* Una versión que ya no sabe qué es el inventario */
   await release("99.1.0", { "public/js/schema.js": s => s.replace("export function migrate(raw) {", "export function migrate(raw) {\n  const d = migrate0(raw); d.chars.forEach(c => { delete c.items; }); return d;\n}\nfunction migrate0(raw) {") });

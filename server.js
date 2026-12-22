@@ -415,7 +415,8 @@ const handler = async (req, res) => {
       const got = await unpackGame(raw, { saveImage: async (id, mime, b64) => {
         const ext = UPLOAD_TYPES[mime];
         if (!ext) return "";
-        const name = /^[0-9a-f]{16}\.[a-z0-9]{2,5}$/.test(id) ? id : rid(8) + "." + ext;
+        /* La extensión la decide el tipo, no el archivo: un «.html» no entra */
+        const name = /^[0-9a-f]{16}$/.test(id.split(".")[0]) && id.split(".")[1] === ext ? id : rid(8) + "." + ext;
         if (!existsSync(path.join(IMAGES, name))) await writeFile(path.join(IMAGES, name), Buffer.from(b64, "base64"));
         return name;
       } });

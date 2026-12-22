@@ -388,3 +388,6 @@
   .lz *, .lz *::before, .lz *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
   .lz-hero, .lz-rail, .lz-panel, .lz-top, .lz-emblem, .lz-ink, .lz-here, .lz-card { transition-property: opacity, color, background-color !important; }
 }
+
+/* Las filas entran desde la derecha: que no ensanchen la página en el móvil */
+.lz-panel { overflow-x: clip; }
