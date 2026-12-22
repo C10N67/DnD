@@ -21,7 +21,7 @@ import { icon, withIcon } from "./icons.js";
 import { tourButton, inviteTour } from "./tour.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
 import { currentLang } from "./i18n.js";
-import { watchCombat, watchKnockouts, edgeFlash, burstFrom } from "./efectos.js";
+import { watchCombat, watchKnockouts, watchLevels, yourTurn, edgeFlash } from "./efectos.js";
 
 let tab = "ficha";
 let lastArea = null;      // la última área de conjuro colocada en el mapa
@@ -119,6 +119,7 @@ export function mountPlayer(root) {
   render();
   watchCombat();
   watchKnockouts();
+  watchLevels({ only: () => store.session.charId || null });
 }
 
 let hadChar = null;
@@ -179,9 +180,7 @@ function noticeTurn(mine) {
   }
   if (mineTurn && nowId !== lastTurnId) {
     if (navigator.vibrate) navigator.vibrate([90, 60, 90]);
-    toast("Te toca", "good");
-    edgeFlash("gold");
-    requestAnimationFrame(() => burstFrom(flash, { count: 18, power: 0.7 }));
+    if (!yourTurn(mine)) toast("Te toca", "good");
   }
   lastTurnId = nowId;
 }
@@ -639,7 +638,7 @@ function renderMap(pane, mine) {
   if (mapView.followMe === undefined) { try { mapView.followMe = localStorage.getItem("mesa.followMe") === "1"; } catch { mapView.followMe = false; } }
   const fm = pane.querySelector('[data-pmap="followMe"]');
   if (fm) fm.setAttribute("aria-pressed", String(!!mapView.followMe));
-  mapView.set({ map, chars: doc().chars, session: doc().session, you: mine.id });
+  mapView.set({ map, chars: doc().chars, session: doc().session, log: doc().log, you: mine.id });
 }
 
 /* La pestaña del mapa ocupa justo lo que queda entre la barra de arriba y

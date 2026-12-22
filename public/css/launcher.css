@@ -3,13 +3,6 @@
    Solo se mueven transform y opacity; todo lo que entra lo hace frenando, y
    con «reducir movimiento» quedan los fundidos. */
 
-@font-face { font-family: "Grenze Gotisch"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../fonts/grenze.woff2) format("woff2"); }
-
-:root {
-  --display: "Grenze Gotisch", "Roboto", serif;
-  --out: cubic-bezier(.23, 1, .32, 1);
-  --inout: cubic-bezier(.77, 0, .175, 1);
-}
 .lz-host { min-height: 100%; display: block; }
 .lz {
   --rail: 96px; --panel: 316px;

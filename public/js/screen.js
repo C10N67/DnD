@@ -12,7 +12,7 @@ import { icon } from "./icons.js";
 import { langPicker } from "./i18n.js";
 import { tourButton } from "./tour.js";
 import { styleOf, styleLabel, fxHTML, sigilHTML, ensureStyles } from "./estilos.js";
-import { watchCombat, watchKnockouts, heroFlight, embers } from "./efectos.js";
+import { watchCombat, watchKnockouts, watchLevels, heroFlight, embers } from "./efectos.js";
 
 let mapView = null;
 let lastRollId = null;
@@ -61,6 +61,7 @@ export function mountScreen(root) {
   render();
   watchCombat();
   watchKnockouts();
+  watchLevels();
 
   document.addEventListener("dblclick", e => { if (!e.target.closest("button")) fullscreen(); });
 }
@@ -157,7 +158,7 @@ function render() {
 
   const wrap = $(".board-wrap");
   if (map) {
-    mapView.set({ map, chars, session, you: null });
+    mapView.set({ map, chars, session, log: doc().log, you: null });
     /* Con el plano entero a la vista, el hueco toma la forma del mapa: así no
        quedan franjas negras ni arriba ni a los lados. Siguiendo a alguien, el
        hueco manda y el encuadre se adapta. */

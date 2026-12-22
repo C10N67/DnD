@@ -563,7 +563,15 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     }
 
     const lvlText = sp.level === 0 ? "truco" : `nivel ${slot}`;
-    const head = (text, extraFields = {}) => push({ kind: "attack", secret, label: `${caster.name} · ${sp.name}`, text, ...extraFields });
+    /* Lo que el tablero dibuja: de quién sale, a quién llega y cómo (combatefx.js) */
+    const fx = {
+      k: { attack: sp.melee ? "melee" : "shot", auto: "shot", save: "area", hit: "melee", heal: "heal", temp: "temp", sleep: "sleep" }[sp.mode] || "buff",
+      from: caster.id, to: [], t: sp.type, m: 1
+    };
+    if (fx.k === "area") Object.assign(fx, { s: sp.shape, z: Math.round(sp.size / 5), wave: ["cone", "line"].includes(sp.shape) || sp.size === 0 && targets.length === 1 });
+    if (fx.k === "buff") fx.to = (targets.length ? targets : [caster]).map(t => ({ id: t.id }));
+    const land = (t, hit = true, crit = false) => { if (fx.to.length < 20) fx.to.push({ id: t.id, hit, crit }); };
+    const head = (text, extraFields = {}) => push({ kind: "attack", secret, fx, label: `${caster.name} · ${sp.name}`, text, ...extraFields });
     const hurt = (t, amount, note) => {
       const r = applyHp(t, { damage: amount });
       if (r.concentrationCheck) concentrationNote(t, r.concentrationCheck, push);
@@ -582,6 +590,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const t = targets[i % targets.length];
         const atk = rollT(withBuffs(caster, "attack", "1d20" + signed(atkBonus)).formula, op.mode === "adv" || op.mode === "dis" ? op.mode : "normal");
         const hit = atk.crit || (!atk.fumble && atk.total >= (acOf(t) || 10));
+        land(t, hit, atk.crit);
         let text = `${t.name}: ${atk.total}${atk.crit ? " · ¡CRÍTICO!" : atk.fumble ? " · pifia" : hit ? " · impacta" : " · falla"}`;
         if (hit && damage) {
           const d = rollT(atk.crit ? critDamage(damage) : damage);
@@ -600,6 +609,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       for (const t of targets) {
         const sv = rollSave(t, sp.save || "dex");
         const passed = sv.total >= dc;
+        land(t, !passed || !!(d && sp.half));
         let text = `${t.name}: salvación ${sv.total} · ${passed ? "la supera" : "falla"}`;
         if (d) {
           const amount = passed ? (sp.half ? Math.floor(d.total / 2) : 0) : d.total;
@@ -615,6 +625,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       const per = new Map();
       for (let i = 0; i < darts; i++) {
         const t = targets[i % targets.length];
+        land(t);
         per.set(t, (per.get(t) || 0) + rollT(sp.damage || "1d4+1").total);
       }
       for (const [t, amount] of per) {
@@ -628,6 +639,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       for (const t of targets) {
         /* «Orco: salvación 12 · falla · 7 de daño trueno · queda derribado» */
         const parts = [];
+        land(t);
         if (damage) { const d = rollT(damage); const r = hurt(t, d.total); parts.push(`${d.total} de daño${typeText}${r.dropped ? " y cae" : ""}`); }
         let passed = false;
         if (sp.save) {
@@ -644,6 +656,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       head(`${sp.name} (${lvlText}): ${formula} de vida temporal`);
       for (const t of targets) {
         const h = rollT(formula);
+        land(t);
         applyHp(t, { temp: Math.max(1, h.total) });
         push({ kind: "event", secret, text: `${t.name} gana ${Math.max(1, h.total)} de vida temporal`, detail: detail(h) });
       }
@@ -652,6 +665,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       head(`${sp.name} (${lvlText}): cura ${formula}`);
       for (const t of targets) {
         const h = rollT(formula);
+        land(t);
         const r = applyHp(t, { heal: Math.max(1, h.total) });
         push({ kind: "event", secret, text: `${t.name} recupera ${r.delta} de vida${r.revived ? " y vuelve en sí" : ""}`, detail: detail(h) });
       }
@@ -662,6 +676,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       for (const t of [...targets].filter(t => t.hp > 0 && !t.conditions.includes("inconsciente")).sort((a, b) => a.hp - b.hp)) {
         if (t.hp > left) { push({ kind: "event", secret, text: `${t.name} resiste el sueño` }); continue; }
         left -= t.hp;
+        land(t);
         setCondition(t, sp.cond || "inconsciente", sp.condRounds || 10);
         push({ kind: "event", secret, text: `${t.name} se duerme` });
       }
@@ -682,12 +697,17 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     const secret = client.role === "dm" && !!op.secret;
     const push = entry => doc.log.push({ id: rid(6), ts: Date.now(), actor: client.name, ...entry });
 
+    /* Lo que el tablero dibuja. A distancia es lo que llega a más de tres casillas */
+    const reach = Math.max(0, ...(a.range.match(/\d+/g) || []).map(Number));
+    const fx = { k: a.save ? "area" : reach > 15 || /distancia|ranged/i.test(a.range) ? "shot" : "melee", from: attacker.id, to: target ? [{ id: target.id, hit: true, crit: false }] : [], t: a.type };
+    if (a.save) Object.assign(fx, { s: a.shape, z: Math.round(a.size / 5), wave: a.shape !== "circle" });
+
     if (a.save) {
       const [ability, dcText] = a.save.split(" ");
       const dc = Number(dcText) || 10;
       const dmg = a.damage && a.damage !== "0" ? rollT(a.damage) : null;
       push({
-        kind: "attack", secret, label: `${attacker.name} · ${a.name}`,
+        kind: "attack", secret, ...(target ? { fx } : {}), label: `${attacker.name} · ${a.name}`,
         text: `${a.name}: salvación de ${ABILITY_ES[ability] || ability.toUpperCase()} CD ${dc}${target ? " para " + target.name : ""}` +
           (dmg ? ` · ${dmg.total} de daño${a.type ? " " + a.type : ""}` : ""),
         total: dmg ? dmg.total : 0, detail: dmg ? detail(dmg) : ""
@@ -741,9 +761,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     const dmg = lands && formula ? rollT(atk.crit ? critDamage(formula) : formula) : null;
     const notes = [...toHit.names.filter(n => !dmgBuffs.includes(n)), ...dmgBuffs, ...extras];
 
+    if (target) Object.assign(fx.to[0], { hit, crit: hit && atk.crit });
     /* Al jugador no se le dice la CA, solo si ha entrado o no. */
     push({
-      kind: "attack", secret, label: `${attacker.name} · ${a.name}`,
+      kind: "attack", secret, ...(target ? { fx } : {}), label: `${attacker.name} · ${a.name}`,
       text: `${a.name}${target ? " contra " + target.name : ""}: ${atk.total}` +
         (target ? (atk.crit ? " · ¡CRÍTICO!" : atk.fumble ? " · pifia" : hit ? " · impacta" : " · falla") : "") +
         (dmg ? ` · ${dmg.total} de daño${a.type ? " " + a.type : ""}` : ""),

@@ -28,7 +28,7 @@ import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
 import { mountLibrary } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
-import { watchCombat, watchKnockouts } from "./efectos.js";
+import { watchCombat, watchKnockouts, watchLevels } from "./efectos.js";
 import { exampleChars, exampleCombat, isExample, EXAMPLE_MARK } from "./tour-example.js";
 import { currentLang } from "./i18n.js";
 import { TIMES, WEATHERS, SEAS, normalizeAtmos } from "./atmos-core.js";
@@ -224,6 +224,7 @@ export function mountDM(root) {
   render();
   watchCombat({ compact: true });
   watchKnockouts({ compact: true });
+  watchLevels({ compact: true });
 }
 
 /* Personaje nuevo: el creador paso a paso, o la ficha a mano para un PNJ rápido */
@@ -1635,7 +1636,7 @@ function renderMap() {
   const at = normalizeAtmos(map.atmos);
   pane.querySelectorAll("[data-atmos]").forEach(x => { if (document.activeElement !== x) x.value = at[x.dataset.atmos]; });
   pane.querySelectorAll("[data-aquick]").forEach(b => { const q = ATMOS_QUICK[+b.dataset.aquick][1]; b.setAttribute("aria-pressed", String(Object.keys(q).every(k => at[k] === q[k]))); });
-  mapView.set({ map, chars: chars(), session: session(), you: null });
+  mapView.set({ map, chars: chars(), session: session(), log: doc().log, you: null });
 }
 
 /* Ambientes de un toque para la partida */
