@@ -3850,8 +3850,8 @@ body.screen .dice3d-result small { font-size: 16px; }
 .card.st::before, .card.st::after { content: ""; position: absolute; width: 12px; height: 12px; z-index: 2; pointer-events: none; }
 .card.st::before { top: 5px; left: 5px; border-top: 1px solid var(--st-a); border-left: 1px solid var(--st-a); opacity: .8; }
 .card.st::after { bottom: 5px; right: 5px; border-bottom: 1px solid var(--st-a); border-right: 1px solid var(--st-a); opacity: .6; }
-.card.st .id small .st-name { color: var(--st-a); }
-.st-dark .id small .st-name { filter: brightness(1.15); }
+.card.st .id small .st-subname { color: var(--st-a); }
+.st-dark .id small .st-subname { filter: brightness(1.15); }
 
 /* Cabecera clara (paladines, clérigos…): peltre y oro, letra oscura */
 .st-light .st-surface, .st-light.st-surface { color: #27241c; }
@@ -4288,3 +4288,85 @@ body:has(.shelf[data-open="1"]) main { padding-bottom: 210px; }
 .face-mode button[aria-pressed="true"] { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold-soft, #e0bd76); }
 .face-mode button img { width: 16px; height: 16px; border-radius: 50%; }
 .pt-face { margin: 0 0 4px; justify-content: center; flex-wrap: wrap; }
+
+/* ============================================================
+   Pantallas de todos los tamaños: el mapa del jugador a todo el
+   ancho y alto libres, con la vista en botones que flotan sobre
+   el plano; las tablas de la ficha, legibles en un móvil.
+   ============================================================ */
+
+/* El alto lo calcula player.js según el aparato; aquí, todo el ancho */
+.player-shell.pane-map { max-width: none; display: flex; flex-direction: column; padding: 8px 10px 0; }
+.pane-map .pmap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.player-shell.pane-map .board { flex: 1; height: auto; min-height: 140px; }
+.pane-map .map-bar.sm { padding: 0; }
+.pmap-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.pmap-bar .tool-set button { min-height: 40px; }
+
+/* La vista, al alcance del pulgar y también a pantalla completa */
+.map-float {
+  position: absolute; z-index: 4;
+  right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  display: grid; gap: 6px; padding: 5px; border-radius: 12px;
+  background: rgba(10, 11, 14, .72); border: 1px solid rgba(255, 255, 255, .08);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.map-float .mf, .map-float .board-full {
+  position: static; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 9px;
+  color: var(--vellum); background: rgba(30, 33, 38, .9); border: 1px solid var(--edge);
+}
+.map-float .mf:hover, .map-float .board-full:hover { border-color: var(--accent); }
+.map-float [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.map-float .hidden { display: none; }
+@media (pointer: coarse) { .map-float .mf, .map-float .board-full { width: 44px; height: 44px; } }
+
+/* En el móvil, la barra de herramientas solo con iconos: cabe entera sin
+   tener que hacerla rodar de lado */
+@media (max-width: 600px) {
+  .pmap-bar { flex-wrap: nowrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; gap: 6px; }
+  .pmap-bar .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pmap-bar .tool-set button { padding: 6px 9px; min-width: 42px; justify-content: center; }
+  .pmap-bar .btn { padding: 6px 10px; min-width: 42px; justify-content: center; }
+  .player-shell.pane-map { padding: 6px 6px 0; }
+}
+/* En horizontal en un móvil hay poco alto: las herramientas en columna a la
+   izquierda del plano, las pestañas de abajo más bajas y la vista en fila */
+@media (max-height: 500px) and (orientation: landscape) {
+  .map-float { grid-auto-flow: column; }
+  .pane-map .pmap { flex-direction: row; }
+  .pmap-bar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow-y: auto; overflow-x: visible;
+    padding: 0; -webkit-mask-image: none; mask-image: none; scrollbar-width: none; }
+  .pmap-bar .tool-set { flex-direction: column; flex-wrap: nowrap; }
+  .pmap-bar .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pmap-bar .tool-set button, .pmap-bar .btn { min-width: 44px; justify-content: center; padding: 6px; }
+  .player-shell.pane-map { padding: 6px 8px 0; }
+  .tabbar button { padding: 6px 0 7px; font-size: 10px; }
+}
+
+/* La ficha: el nombre se parte por las palabras, no por las letras */
+.sheet-id h2 { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 520px) {
+  .sheet-head { flex-wrap: wrap; row-gap: 8px; }
+  .sheet-head .sheet-id { flex: 1 1 calc(100% - 96px); }
+  .sheet-id h2 { font-size: clamp(18px, 5.6vw, 22px); }
+  .sheet-head > .btn { margin-left: auto; }
+}
+
+/* Ataques y conjuros: con poco ancho, el nombre arriba entero y los botones
+   de tirar debajo. Las columnas fijas dejaban el nombre en una letra por
+   línea en un Android de 360 px. */
+.sheet-panel { container-type: inline-size; container-name: sheetpanel; }
+@container sheetpanel (max-width: 480px) {
+  .atk-table .st-head { display: none; }
+  .atk-table .st-row, .spell-table .st-row {
+    grid-template-columns: auto auto auto 1fr;
+    grid-template-areas: "name name name name" "range hit eff cast";
+    row-gap: 8px; column-gap: 8px; padding: 10px 4px;
+  }
+  .atk-table .st-row > .st-name { grid-area: name; }
+  .atk-table .st-row > :nth-child(2) { grid-area: range; justify-self: start; text-align: left; }
+  .atk-table .st-row > :nth-child(3) { grid-area: hit; }
+  .atk-table .st-row > :nth-child(4) { grid-area: eff; }
+  .atk-table .st-row > .st-cast { grid-area: cast; justify-self: end; }
+  .atk-table .st-pill { min-width: 56px; }
+}

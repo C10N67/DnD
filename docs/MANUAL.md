@@ -995,6 +995,13 @@ Cada jugador tiene en su mapa el botón **Mi personaje**: encendido, su cámara
 se queda centrada en **su** personaje aunque el DM lleve la acción a otro sitio;
 apagado, sigue la acción como la tele. Se recuerda en su aparato.
 
+En el aparato del jugador el mapa ocupa **todo el ancho y el alto libres**,
+del móvil al portátil, y los botones de la vista (acercar, alejar, mapa
+entero, **Mi personaje** y pantalla completa) flotan sobre el plano, a mano
+también a pantalla completa. En el móvil, las herramientas van solo con
+iconos; en horizontal, en una columna a la izquierda. Si la cámara sigue la
+acción y todavía no hay a quién seguir, encuadra a la party.
+
 ### Forja de mapas
 
 **Mapa → Forja de mapas** (también en los ajustes del mapa) abre un editor de

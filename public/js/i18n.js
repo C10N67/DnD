@@ -390,6 +390,10 @@ const EN = {
   "Forma del área": "Shape of the area", "Forma del área de efecto": "Shape of the area of effect",
   "Tamaño del área en pies": "Size of the area in feet", "Tamaño del área, en pies": "Size of the area, in feet",
   "Nivel de conjuro": "Spell level", "Mis áreas": "My areas", "Quitar áreas": "Clear areas",
+  "Ver el mapa entero": "Show the whole map", "Mover a tu personaje": "Move your character",
+  "Vista del mapa": "Map view", "Señalar un punto a toda la mesa": "Ping a spot for the whole table",
+  "Colocar el área de un conjuro para ver a quién coge": "Place a spell area to see who it catches",
+  "Quitar las áreas que has colocado": "Remove the areas you placed",
   "Ver un área sobre el mapa": "See an area on the map",
   "Solo lo verás tú. Colócalo donde quieras y decide; para lanzarlo de verdad, usa «Atacar» en tu ficha.":
     "Only you will see it. Put it where you like and decide; to actually cast it, use \u201cAttack\u201d on your sheet.",
