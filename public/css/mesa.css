@@ -4392,3 +4392,10 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
   .atk-table .st-row > .st-cast { grid-area: cast; justify-self: end; }
   .atk-table .st-pill { min-width: 56px; }
 }
+
+/* En tabletas y móviles, sin desenfoque detrás: con el mapa animado debajo se
+   recalculaba en cada fotograma y era de lo que más frenaba en un iPad */
+@media (pointer: coarse) {
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .map-float { background: rgba(10, 11, 14, .9); }
+}

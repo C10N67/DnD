@@ -46,6 +46,58 @@ function image(id) {
   return img;
 }
 
+/* ---------- Ir fluido en una tableta ----------
+   Un iPad tiene pantalla de portátil y mucho menos con qué pintarla. Aquí van
+   los recortes: menos píxeles si el lienzo es enorme, retratos ya recortados
+   y casillas seguidas pintadas de una vez. */
+const isTouch = () => { try { return window.matchMedia("(pointer: coarse)").matches; } catch { return false; } };
+const MAX_PIXELS = { touch: 4e6, desk: 9e6 };
+
+/* El retrato, ya recortado en círculo y a su tamaño: recortar y encoger una
+   foto por ficha y por fotograma era de lo más caro en Safari */
+const faces = new Map();
+function face(id, img, px) {
+  let size = 32;
+  while (size < px && size < 512) size *= size % 3 ? 1.5 : 4 / 3;   // 32, 48, 64, 96, 128…
+  const key = id + "|" + size;
+  let cv = faces.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = cv.height = size;
+  const c = cv.getContext("2d");
+  c.beginPath(); c.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); c.clip();
+  c.imageSmoothingQuality = "high";
+  /* Recortada como «cubrir»: una foto que no es cuadrada no se deforma */
+  const k = Math.max(size / img.naturalWidth, size / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+  c.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+  if (faces.size > 120) faces.delete(faces.keys().next().value);
+  faces.set(key, cv);
+  return cv;
+}
+
+/* De una lista de casillas «x,y» a tiras horizontales [x, y, ancho]: un
+   rectángulo por tira en vez de uno por casilla */
+export function cellRuns(keys) {
+  const rows = new Map();
+  for (const k of keys) {
+    const c = k.indexOf(","), x = +k.slice(0, c), y = +k.slice(c + 1);
+    (rows.get(y) || rows.set(y, []).get(y)).push(x);
+  }
+  const out = [];
+  for (const [y, xs] of rows) {
+    xs.sort((a, b) => a - b);
+    let from = xs[0], last = xs[0];
+    for (let i = 1; i <= xs.length; i++) {
+      if (xs[i] === last || xs[i] === last + 1) { last = xs[i]; continue; }
+      out.push([from, y, last - from + 1]);
+      from = last = xs[i];
+    }
+  }
+  return out;
+}
+const sameList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
+const memoOne = fn => { let args = null, out; return (...now) => { if (!args || now.length !== args.length || now.some((v, i) => v !== args[i])) { out = fn(...now); args = now; } return out; }; };
+
 /* Distancia de un punto a un segmento */
 function segDist(px, py, a, b) {
   const vx = b[0] - a[0], vy = b[1] - a[1];
@@ -174,6 +226,11 @@ export class MapView {
     this._lastNow = undefined;
     this._seenMemo = { map: null, chars: null, reveal: null, seen: null };
     this._cam = null;                         // cámara que sigue a alguien, suavizada
+    this.lite = isTouch();                    // tableta o móvil: sin sombras y con menos píxeles
+    this._dprCap = 2;                         // nitidez máxima; baja sola si el aparato no llega
+    this._lag = 1;
+    this._runsOf = new Map();                 // tiras de casillas ya calculadas, por lista
+    this._known = memoOne(list => new Set(list || []));
 
     const redraw = () => this.draw();
     this._ro = new ResizeObserver(redraw);
@@ -200,6 +257,16 @@ export class MapView {
       if (target.removeEventListener) target.removeEventListener(name, fn, opts);
     this._globalListeners = [];
     clearTimeout(this._fxTimer);
+    clearTimeout(this._settle);
+  }
+
+  /* Pedir que se repinte en el próximo fotograma. El dedo y el ratón mandan
+     varios avisos por fotograma: pintar en cada uno era la mitad del tirón.
+     Quien pregunte antes por la geometría la recibe ya al día. */
+  redraw() {
+    this._stale = true;
+    if (typeof requestAnimationFrame !== "function" || (typeof document !== "undefined" && document.hidden)) return this.draw();
+    this.tick();
   }
 
   /* ¿Se anima el plano? Si el mapa lo pide, el DM no lo ha parado, este
@@ -216,6 +283,12 @@ export class MapView {
     const before = this.data.map;
     this.data = { ...this.data, ...data };
     const map = this.data.map;
+    /* Lo que se ve llega entero en cada aviso: si dice lo mismo, vale la lista
+       de antes y con ella todo lo que ya estaba pintado */
+    if (map && before && map !== before && map.id === before.id) {
+      for (const k of ["visible", "fringe"]) if (sameList(map[k], before[k])) map[k] = before[k];
+      for (const k of ["hints", "shapes", "drawings", "portals", "pins", "sounds"]) if (map[k] !== before[k] && JSON.stringify(map[k]) === JSON.stringify(before[k])) map[k] = before[k];
+    }
     if (map && before && map.id !== before.id) {
       this.center = null;
       this._cameraZoom = null;
@@ -357,7 +430,13 @@ export class MapView {
   dmSight(map, chars, reveal) {
     const m = this._seenMemo;
     if (m.map !== map || m.chars !== chars || m.reveal !== reveal) {
-      this._seenMemo = { map, chars, reveal, seen: reveal ? null : visibleCells({ chars }, map) };
+      /* Cada aviso trae fichas y mapa nuevos, pero casi nunca cambia lo que
+         decide la vista: dónde están los personajes, su luz y los muros */
+      const key = [map.id, map.cols, map.rows, map.dark, map.radius, map.diagonals,
+        ...(chars || []).filter(c => c.kind === "pc" && c.mapId === map.id).map(c => [c.id, c.mx, c.my, c.hp > 0, c.size, c.sizeType, c.vision, c.light].join())].join("|");
+      const parts = [map.edges, map.walls, map.cells, map.vis, map.rooms];
+      const same = m.parts && !reveal && m.seen && m.key === key && parts.every((v, i) => v === m.parts[i]);
+      this._seenMemo = { map, chars, reveal, key, parts, seen: reveal ? null : same ? m.seen : visibleCells({ chars }, map) };
     }
     return this._seenMemo.seen;
   }
@@ -366,7 +445,8 @@ export class MapView {
   geometry() {
     const { map } = this.data;
     const box = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const want = Math.min(2, window.devicePixelRatio || 1), area = box.width * box.height;
+    const dpr = area > 0 ? Math.min(want, Math.max(Math.min(1, want), Math.min(this._dprCap || 2, Math.sqrt((this.lite ? MAX_PIXELS.touch : MAX_PIXELS.desk) / area)))) : want;
     if (this.canvas.width !== Math.round(box.width * dpr) || this.canvas.height !== Math.round(box.height * dpr)) {
       this.canvas.width = Math.round(box.width * dpr);
       this.canvas.height = Math.round(box.height * dpr);
@@ -749,19 +829,19 @@ export class MapView {
         if (this.beginManualPan(this.pan.from)) {
           this.center = this.pannedCenter(this.pan.from, e.clientX - this.pan.x, e.clientY - this.pan.y);
         }
-        return this.draw();
+        return this.redraw();
       }
       if (this.placing) {
         const dx = p.fx - this.pending.x, dy = p.fy - this.pending.y;
         if (Math.hypot(dx, dy) > 0.3 && !["circle", "square", "ring"].includes(this.pending.kind)) {
           this.pending.angle = Math.atan2(dy, dx);
         }
-        return this.draw();
+        return this.redraw();
       }
       if (this.measure) {
         if (this.measure.done) return;   // ya se soltó: la medida se queda quieta
         this.measure.to = { x: p.x, y: p.y };
-        return this.draw();
+        return this.redraw();
       }
       if (this.painting === "diag") { this.diagonalTo(p); return; }
       if (this.painting === "eraseFree" || (this.painting === "erase" && this.freeWallAt(p.fx, p.fy))) {
@@ -776,7 +856,7 @@ export class MapView {
           const last = ws.points[ws.points.length - 1];
           if (Math.hypot(p.fx - last[0], p.fy - last[1]) > 0.05) ws.points.push([p.fx, p.fy]);
         }
-        return this.draw();
+        return this.redraw();
       }
       if (this.painting === "cell" || this.painting === "layer") {
         this.paintAt(p);
@@ -790,7 +870,7 @@ export class MapView {
         const last = this.stroke.points[this.stroke.points.length - 1];
         if (Math.hypot(p.fx - last[0], p.fy - last[1]) > 0.06) {
           this.stroke.points.push([p.fx, p.fy]);
-          this.draw();
+          this.redraw();
         }
         return;
       }
@@ -799,9 +879,9 @@ export class MapView {
         if (!this.tap.moved && Math.hypot(dx, dy) < 9) return;   // margen para que un toque siga siendo un toque
         this.tap.moved = true;
         if (this.beginManualPan(this.tap.from)) this.center = this.pannedCenter(this.tap.from, dx, dy);
-        return this.draw();
+        return this.redraw();
       }
-      if (this.band) { this.band.to = { x: p.fx, y: p.fy }; return this.draw(); }
+      if (this.band) { this.band.to = { x: p.fx, y: p.fy }; return this.redraw(); }
       if (this.drag) {
         if (this.drag.at.x !== p.x || this.drag.at.y !== p.y) {
           this.drag.at = { x: p.x, y: p.y };
@@ -809,23 +889,23 @@ export class MapView {
           const who = this.data.chars.find(c => c.id === this.drag.id);
           this.drag.ok = !(who && this.drag.group.length === 1
             && fits(this.data.map, this.data.chars, who, p.x, p.y));
-          this.draw();
+          this.redraw();
         }
         return;
       }
       /* El polígono: el lado que falta sigue al puntero */
       if (this.pending && this.pending.kind === "poly") {
         if (this.pending.started) this.pending.hover = [this.snap(p.fx) - this.pending.x, this.snap(p.fy) - this.pending.y];
-        return this.draw();
+        return this.redraw();
       }
       /* La plantilla va pegada al cursor hasta que se suelta con un clic */
       if (this.pending) {
         this.pending.x = this.snap(p.fx);
         this.pending.y = this.snap(p.fy);
-        return this.draw();
+        return this.redraw();
       }
       const key = p.x + "," + p.y;
-      if (this.hover !== key) { this.hover = key; this.draw(); }
+      if (this.hover !== key) { this.hover = key; this.redraw(); }
     });
 
     const release = e => {
@@ -943,7 +1023,7 @@ export class MapView {
       this.draw();
     });
     this._listen(cv, "contextmenu", e => e.preventDefault());
-    this._listen(cv, "pointerleave", () => { this.hover = null; this.draw(); });
+    this._listen(cv, "pointerleave", () => { if (this.hover === null) return; this.hover = null; this.redraw(); });
 
     this._listen(cv, "wheel", e => {
       if (this.touches.size >= 2) { e.preventDefault(); return; }
@@ -1028,10 +1108,10 @@ export class MapView {
     if (!map) return null;
     const box = this.canvas.getBoundingClientRect();
     const g = this._geom;
-    if (g && g.mapId === map.id && g.W === box.width && g.H === box.height) return g;
+    if (!this._stale && g && g.mapId === map.id && g.W === box.width && g.H === box.height) return g;
     if (box.width > 0 && box.height > 0) {
       const fresh = this.geometry();
-      if (fresh) this._geom = fresh;
+      if (fresh) { this._geom = fresh; this._stale = false; }
       return fresh;
     }
     const last = this._lastGeom;
@@ -1205,7 +1285,7 @@ export class MapView {
         this.center = clampCenter(seen, map.cols, map.rows, box.width, box.height, z);
       }
     }
-    this.draw();
+    this.redraw();
     this.opts.onZoom && this.opts.onZoom(this.zoom);
   }
 
@@ -1228,7 +1308,10 @@ export class MapView {
   draw() {
     if (this._dead) return;
     this._frame++;
-    this._drawnAt = performance.now();
+    const began = performance.now();
+    this.pace(began);
+    this._drawnAt = began;
+    this._stale = false;
     this._moving = false;
     this._aura = false;
     this._ambient = false;
@@ -1251,8 +1334,16 @@ export class MapView {
        mientras no cambien el encuadre ni el plano: al arrastrar fichas o al
        pasar el ratón ya no se reescala el mapa entero a cada fotograma. */
     if (!this.canvas.width || !this.canvas.height) return;   // pestaña oculta: no hay nada que pintar
-    ctx.drawImage(this.baseLayer(g, map), 0, 0);
-    ctx.scale(g.dpr, g.dpr);
+    /* Mientras se arrastra o se acerca el mapa cambia todo el encuadre en cada
+       fotograma: se copia de un plano ya encogido, y en cuanto se para se
+       repinta con toda su nitidez. */
+    const cam = [this.canvas.width, this.canvas.height, g.cell, g.originX, g.originY].join("|");
+    if (this._camKey && this._camKey !== cam && this._camMap === map.id) this._fastUntil = began + 130;
+    this._camKey = cam; this._camMap = map.id;
+    const fast = began < (this._fastUntil || 0);
+    if (fast) this.quickBase(ctx, g, map);
+    else ctx.drawImage(this.baseLayer(g, map), 0, 0);
+    ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
 
     /* Lo que se mueve en el plano (agua, marea, fuego, niebla): encima del
        plano y debajo de la niebla de guerra, así lo no visto no se mueve */
@@ -1266,6 +1357,7 @@ export class MapView {
       /* El ambiente con la tarjeta gráfica: agua, luz, lluvia, niebla... */
       A.setScene(map.fx || [], map.cols, map.rows);
       A.setAtmos(map.atmos);
+      A.lite = this.lite; A.rush = fast;
       const lights = this.tokenLights(chars, map, !dm ? this.visSet(map) : null);
       /* Solo se repinta sin parar si algo se mueve: agua, fuego, una antorcha
          o un tiempo que cae o avanza. Una noche despejada sin luces, no. */
@@ -1298,75 +1390,50 @@ export class MapView {
 
     /* Qué se ve */
     let seen = null;
-    const known = new Set(map.explored || []);
+    const known = this._known ? this._known(map.explored) : new Set(map.explored || []);
     if (dm) {
       seen = this.dmSight(map, chars, !!(session && session.revealAll));
     } else {
-      seen = map.visible ? new Set(map.visible) : null;
-    }
-
-    if (seen && preview) {
-      for (let y = 0; y < map.rows; y++) for (let x = 0; x < map.cols; x++) {
-        const k = cellKey(x, y);
-        if (seen.has(k)) continue;
-        ctx.fillStyle = known.has(k) ? "rgba(4,5,9,.55)" : "rgba(4,5,9,.94)";
-        ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
-      }
-    } else if (seen) {
-      if (dm) {
-        ctx.fillStyle = COLORS.sight;
-        seen.forEach(k => {
-          const [x, y] = k.split(",").map(Number);
-          ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
-        });
-      } else {
-        this.fogLayer(ctx, g, map, seen, known, X, Y);
-      }
-    }
-
-    /* Terreno pintado: niebla, oscuridad y luces fijas */
-    const mist = [];
-    for (const [k, kind] of Object.entries(map.cells || {})) {
-      const [x, y] = k.split(",").map(Number);
-      if (asParty && seen && !seen.has(k) && !known.has(k)) continue;
-      const px = X(x), py = Y(y);
-      if (kind === "fog") {
-        ctx.fillStyle = fxOn ? "rgba(168,178,196,.2)" : "rgba(168,178,196,.30)";
-        ctx.fillRect(px, py, g.cell + 0.5, g.cell + 0.5);
-        if (fxOn) mist.push([x, y]);
-      } else if (kind === "dark") {
-        ctx.fillStyle = dm ? "rgba(4,5,9,.62)" : "rgba(4,5,9,.9)";
-        ctx.fillRect(px, py, g.cell + 0.5, g.cell + 0.5);
-      } else if (kind === "lit") {
-        const cx = px + g.cell / 2, cy = py + g.cell / 2;
-        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, g.cell * 1.1);
-        grad.addColorStop(0, "rgba(255,206,130,.35)");
-        grad.addColorStop(1, "rgba(255,206,130,0)");
-        ctx.fillStyle = grad;
-        ctx.fillRect(px - g.cell, py - g.cell, g.cell * 3, g.cell * 3);
-      }
+      seen = this.visSet(map);
     }
 
     /* La niebla pintada por el DM se mece (solo se ve: estorbar, ya estorbaba) */
-    if (mist.length) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
-      ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
-      drawCellMist(ctx, mist, now);
-      ctx.restore();
-      animating = true;
+    if (fxOn && map.cells) {
+      const mist = this.cellsOf(map.cells).fog.filter(([x, y]) => !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y))));
+      if (mist.length) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
+        ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
+        drawCellMist(ctx, mist, now);
+        ctx.restore();
+        animating = true;
+      }
     }
 
-    /* Terreno difícil: rayado en diagonal, que se lee sin tapar el plano */
-    const rough = Object.keys(map.rough || {});
-    if (rough.length && g.cell > 5) {
-      this.roughMarks(ctx, g, rough, X, Y, dm ? null : seen, known);
+    /* Todo lo quieto que va entre el plano y las fichas (vista, terreno,
+       muros, áreas, chinchetas) se pinta una vez en su propia capa y se copia
+       mientras no cambie. Con lluvia o en combate se repinta treinta veces por
+       segundo, y aquí estaba casi todo el gasto. */
+    const still = { map, seen, known, dm, preview, asParty, fxOn };
+    if (fast) this.decor(ctx, g, still, X, Y);
+    else {
+      const parts = [map.edges, map.walls, map.cells, map.rough, map.vis, map.rooms, map.shapes, map.portals, map.pins, map.sounds, map.drawings, map.hints, map.fringe, seen, known];
+      const key = [cam, map.id, dm, preview, fxOn, this.tool === "sound"].join("|"), L = this._decor;
+      let cv = L && L.cv;
+      if (!L || L.key !== key || parts.some((v, i) => v !== L.parts[i])) {
+        cv = cv || document.createElement("canvas");
+        if (cv.width !== this.canvas.width || cv.height !== this.canvas.height) { cv.width = this.canvas.width; cv.height = this.canvas.height; }
+        const o = cv.getContext("2d");
+        o.setTransform(1, 0, 0, 1, 0, 0);
+        o.clearRect(0, 0, cv.width, cv.height);
+        o.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+        this.decor(o, g, still, X, Y);
+        this._decor = { cv, key, parts };
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(cv, 0, 0);
+      ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
     }
-
-    /* Lo que solo ve el DM: salas que se revelan al entrar, y lo que ha
-       decidido enseñar u ocultar a mano */
-    if (dm && !preview) this.dmLayers(ctx, g, map, X, Y);
-
     /* Alcance de movimiento mientras se arrastra */
     if (this.drag && this.drag.range) {
       ctx.fillStyle = COLORS.reach;
@@ -1375,115 +1442,19 @@ export class MapView {
         ctx.fillRect(X(x) + 1, Y(y) + 1, g.cell - 2, g.cell - 2);
       }
     }
-
-    /* Plantillas de área */
-    for (const s of map.shapes || []) {
-      if (!dm && !s.party) continue;
-      this.shape(ctx, g, s, X, Y);
-    }
     for (const s of this.localShapes) this.shape(ctx, g, s, X, Y);
     if (this.pending) this.shape(ctx, g, this.pending, X, Y, true);
-
-    /* Muros y puertas */
-    const thick = Math.max(2, g.cell * 0.12);
-    for (const [key, type] of Object.entries(map.edges || {})) {
-      const [x, y, dir] = key.split(",");
-      const cx = Number(x), cy = Number(y);
-      if (asParty && seen && !seen.has(cellKey(cx, cy)) && !known.has(cellKey(cx, cy))
-        && !seen.has(cellKey(cx - (dir === "v" ? 1 : 0), cy - (dir === "h" ? 1 : 0)))) continue;
-      let x1, y1, x2, y2;
-      if (dir === "v") { x1 = X(cx); y1 = Y(cy); x2 = X(cx); y2 = Y(cy + 1); }
-      else if (dir === "d") { x1 = X(cx); y1 = Y(cy); x2 = X(cx + 1); y2 = Y(cy + 1); }
-      else if (dir === "a") { x1 = X(cx + 1); y1 = Y(cy); x2 = X(cx); y2 = Y(cy + 1); }
-      else { x1 = X(cx); y1 = Y(cy); x2 = X(cx + 1); y2 = Y(cy); }
-      if (type === "door" || type === "doorOpen") {
-        /* Puerta: un bloque sobre el borde, macizo si está cerrada y hueco si
-           está abierta. Igual en recto que en diagonal. */
-        const len = Math.hypot(x2 - x1, y2 - y1), w = Math.max(4, g.cell * 0.2);
-        ctx.save();
-        ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
-        ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
-        ctx.lineWidth = Math.max(1.5, g.cell * 0.05);
-        ctx.strokeStyle = COLORS.door;
-        ctx.fillStyle = type === "door" ? COLORS.door : "rgba(20,16,10,.55)";
-        ctx.beginPath();
-        ctx.roundRect(-len * 0.42, -w / 2, len * 0.84, w, w * 0.25);
-        ctx.fill(); ctx.stroke();
-        if (type === "door") {   // la junta de las hojas, para que se lea como puerta
-          ctx.strokeStyle = "rgba(30,20,10,.7)";
-          ctx.beginPath(); ctx.moveTo(0, -w / 2 + 1); ctx.lineTo(0, w / 2 - 1); ctx.stroke();
-        }
-        ctx.restore();
-        continue;
-      }
-      ctx.lineWidth = thick;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = type === "window" ? COLORS.doorOpen : COLORS.wall;
-      ctx.setLineDash(type === "window" ? [thick, thick * 1.6] : []);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    /* Muros libres, con los mismos colores que los de la cuadrícula (a los
-       jugadores solo les llegan los que ya conocen) */
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = thick;
-    for (const w of map.walls || []) {
-      const type = w.type || "wall";
-      ctx.strokeStyle = type === "door" ? COLORS.door : type === "doorOpen" ? COLORS.doorOpen : COLORS.wall;
-      ctx.setLineDash(type === "doorOpen" ? [thick, thick * 1.6] : type === "window" ? [thick * 0.6, thick] : []);
-      ctx.beginPath();
-      w.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    ctx.strokeStyle = COLORS.wall;
     if (this.wallStroke) {
       ctx.save();
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(2, g.cell * 0.12);
+      ctx.strokeStyle = COLORS.wall;
       ctx.globalAlpha = 0.75;
       ctx.beginPath();
       this.wallStroke.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
       ctx.stroke();
       ctx.restore();
     }
-
-    /* Accesos a otros mapas */
-    for (const p of map.portals || []) {
-      if (asParty && seen && !seen.has(cellKey(p.x, p.y)) && !known.has(cellKey(p.x, p.y))) continue;
-      const cx = X(p.x) + g.cell / 2, cy = Y(p.y) + g.cell / 2;
-      ctx.save();
-      /* El DM ve adónde lleva un pasadizo dentro del mismo mapa */
-      if (dm && (!p.toMap || p.toMap === map.id) && p.toX !== null && p.toY !== null) {
-        const ax = X(p.toX) + g.cell / 2, ay = Y(p.toY) + g.cell / 2;
-        ctx.strokeStyle = "rgba(136,120,216,.7)";
-        ctx.lineWidth = Math.max(1.2, g.cell * 0.04);
-        ctx.setLineDash([g.cell * 0.15, g.cell * 0.12]);
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ax, ay); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath(); ctx.arc(ax, ay, g.cell * 0.28, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.strokeStyle = "#8878d8";
-      ctx.fillStyle = "rgba(136,120,216,.22)";
-      ctx.lineWidth = Math.max(1.5, g.cell * 0.06);
-      ctx.beginPath();
-      ctx.roundRect(X(p.x) + 2, Y(p.y) + 2, g.cell - 4, g.cell - 4, g.cell * 0.2);
-      ctx.fill(); ctx.stroke();
-      if (g.cell > 16) drawGlyph(ctx, "stairs", cx, cy, g.cell * 0.62, "#cfc7ee");
-      ctx.restore();
-    }
-
-    /* Chinchetas: una placa con su marca. Las que solo ve el DM van en morado
-       y con el borde a rayas, pero igual de sólidas: antes se quedaban en un
-       emoji translúcido que casi no se veía sobre un plano oscuro. */
-    for (const pin of map.pins || []) {
-      if (asParty && !pin.party) continue;
-      this.pinBadge(ctx, g, pin, X, Y);
-    }
-    if (dm && !preview) for (const s of map.sounds || []) this.soundBadge(ctx, g, s, X, Y, this.tool === "sound");
-
-    /* Dibujos a mano alzada, y el que se está haciendo ahora */
-    for (const d of map.drawings || []) this.stroke2d(ctx, g, d.points, d.color, d.width, X, Y, dm && !d.party);
     if (this.stroke) this.stroke2d(ctx, g, this.stroke.points, this.drawColor || "#e0bd76", this.drawWidth || 0.08, X, Y, false);
 
     /* Fichas */
@@ -1615,7 +1586,9 @@ export class MapView {
       ctx.restore();
       this._moving = true;
     }
-    if (this._moving) this.tick();
+    clearTimeout(this._settle);
+    if (fast) this._settle = setTimeout(() => this.tick(), 150);
+    if (this._moving) { this._want = 17; this.tick(); }
     /* El plano animado y las auras de los estados no necesitan los 60
        fotogramas: unos 24 bastan y dejan respirar al aparato. Un solo
        temporizador para los dos, y si ya hay otra animación, van con ella. */
@@ -1623,20 +1596,249 @@ export class MapView {
     if (this._moving) return;
     /* Solo la flecha de apuntado y el aro del turno: a 30 fotogramas justos,
        contados con el refresco de la pantalla (uno de cada dos a 60 Hz) */
-    if (this._ambient && !animating && !this._aura) return this.ambientTick();
-    if (animating || this._aura || this._ambient)
-      this._fxTimer = setTimeout(() => this.tick(), this._ambient || (animating && map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather)) ? 33 : 42);
+    if (this._ambient && !animating && !this._aura) { this._want = 34; return this.ambientTick(); }
+    if (animating || this._aura || this._ambient) {
+      const every = this._ambient || (animating && map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather)) ? 33 : 42;
+      this._want = every + 12;                // el temporizador más lo que falte para el siguiente fotograma
+      this._fxTimer = setTimeout(() => this.tick(), Math.max(4, every - (performance.now() - began)));
+    }
+  }
+
+  /* Lo quieto que va encima del plano, en el orden de siempre */
+  decor(ctx, g, { map, seen, known, dm, preview, asParty, fxOn }, X, Y) {
+    if (seen && preview) {
+      for (let y = 0; y < map.rows; y++) for (let x = 0; x < map.cols; x++) {
+        const k = cellKey(x, y);
+        if (seen.has(k)) continue;
+        ctx.fillStyle = known.has(k) ? "rgba(4,5,9,.55)" : "rgba(4,5,9,.94)";
+        ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
+      }
+    } else if (seen) {
+      if (dm) {
+        ctx.fillStyle = COLORS.sight;
+        for (const [x, y, n] of this.runs(seen)) ctx.fillRect(X(x), Y(y), g.cell * n + 0.5, g.cell + 0.5);
+      } else {
+        this.fogLayer(ctx, g, map, seen, known, X, Y);
+      }
+    }
+
+    /* Terreno pintado: niebla, oscuridad y luces fijas */
+    const shown = (x, y) => !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)));
+    const land = this.cellsOf(map.cells || {});
+    ctx.fillStyle = fxOn ? "rgba(168,178,196,.2)" : "rgba(168,178,196,.30)";
+    for (const [x, y] of land.fog) if (shown(x, y)) ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
+    ctx.fillStyle = dm ? "rgba(4,5,9,.62)" : "rgba(4,5,9,.9)";
+    for (const [x, y] of land.dark) if (shown(x, y)) ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
+    for (const [x, y] of land.lit) {
+      if (!shown(x, y)) continue;
+      const px = X(x), py = Y(y), cx = px + g.cell / 2, cy = py + g.cell / 2;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, g.cell * 1.1);
+      grad.addColorStop(0, "rgba(255,206,130,.35)");
+      grad.addColorStop(1, "rgba(255,206,130,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(px - g.cell, py - g.cell, g.cell * 3, g.cell * 3);
+    }
+
+    /* Terreno difícil: rayado en diagonal, que se lee sin tapar el plano */
+    const rough = Object.keys(map.rough || {});
+    if (rough.length && g.cell > 5) {
+      this.roughMarks(ctx, g, rough, X, Y, dm ? null : seen, known);
+    }
+
+    /* Lo que solo ve el DM: salas que se revelan al entrar, y lo que ha
+       decidido enseñar u ocultar a mano */
+    if (dm && !preview) this.dmLayers(ctx, g, map, X, Y);
+
+    /* Plantillas de área */
+    for (const s of map.shapes || []) {
+      if (!dm && !s.party) continue;
+      this.shape(ctx, g, s, X, Y);
+    }
+
+    /* Muros y puertas */
+    const thick = Math.max(2, g.cell * 0.12), solid = [], glass = [];
+    for (const [key, type] of Object.entries(map.edges || {})) {
+      const [x, y, dir] = key.split(",");
+      const cx = Number(x), cy = Number(y);
+      if (X(cx + 1) < -g.cell || Y(cy + 1) < -g.cell || X(cx) > g.W + g.cell || Y(cy) > g.H + g.cell) continue;   // fuera de la pantalla
+      if (asParty && seen && !seen.has(cellKey(cx, cy)) && !known.has(cellKey(cx, cy))
+        && !seen.has(cellKey(cx - (dir === "v" ? 1 : 0), cy - (dir === "h" ? 1 : 0)))) continue;
+      let x1, y1, x2, y2;
+      if (dir === "v") { x1 = X(cx); y1 = Y(cy); x2 = X(cx); y2 = Y(cy + 1); }
+      else if (dir === "d") { x1 = X(cx); y1 = Y(cy); x2 = X(cx + 1); y2 = Y(cy + 1); }
+      else if (dir === "a") { x1 = X(cx + 1); y1 = Y(cy); x2 = X(cx); y2 = Y(cy + 1); }
+      else { x1 = X(cx); y1 = Y(cy); x2 = X(cx + 1); y2 = Y(cy); }
+      if (type === "door" || type === "doorOpen") {
+        /* Puerta: un bloque sobre el borde, macizo si está cerrada y hueco si
+           está abierta. Igual en recto que en diagonal. */
+        const len = Math.hypot(x2 - x1, y2 - y1), w = Math.max(4, g.cell * 0.2);
+        ctx.save();
+        ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+        ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
+        ctx.lineWidth = Math.max(1.5, g.cell * 0.05);
+        ctx.strokeStyle = COLORS.door;
+        ctx.fillStyle = type === "door" ? COLORS.door : "rgba(20,16,10,.55)";
+        ctx.beginPath();
+        ctx.roundRect(-len * 0.42, -w / 2, len * 0.84, w, w * 0.25);
+        ctx.fill(); ctx.stroke();
+        if (type === "door") {   // la junta de las hojas, para que se lea como puerta
+          ctx.strokeStyle = "rgba(30,20,10,.7)";
+          ctx.beginPath(); ctx.moveTo(0, -w / 2 + 1); ctx.lineTo(0, w / 2 - 1); ctx.stroke();
+        }
+        ctx.restore();
+        continue;
+      }
+      (type === "window" ? glass : solid).push(x1, y1, x2, y2);
+    }
+    /* Los muros rectos, todos de un trazo */
+    ctx.lineWidth = thick;
+    ctx.lineCap = "round";
+    for (const [list, tone, dash] of [[solid, COLORS.wall, []], [glass, COLORS.doorOpen, [thick, thick * 1.6]]]) {
+      if (!list.length) continue;
+      ctx.strokeStyle = tone;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      for (let i = 0; i < list.length; i += 4) { ctx.moveTo(list[i], list[i + 1]); ctx.lineTo(list[i + 2], list[i + 3]); }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    /* Muros libres, con los mismos colores que los de la cuadrícula (a los
+       jugadores solo les llegan los que ya conocen) */
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = thick;
+    for (const w of map.walls || []) {
+      const type = w.type || "wall";
+      ctx.strokeStyle = type === "door" ? COLORS.door : type === "doorOpen" ? COLORS.doorOpen : COLORS.wall;
+      ctx.setLineDash(type === "doorOpen" ? [thick, thick * 1.6] : type === "window" ? [thick * 0.6, thick] : []);
+      ctx.beginPath();
+      w.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    /* Accesos a otros mapas */
+    for (const p of map.portals || []) {
+      if (asParty && seen && !seen.has(cellKey(p.x, p.y)) && !known.has(cellKey(p.x, p.y))) continue;
+      const cx = X(p.x) + g.cell / 2, cy = Y(p.y) + g.cell / 2;
+      ctx.save();
+      /* El DM ve adónde lleva un pasadizo dentro del mismo mapa */
+      if (dm && (!p.toMap || p.toMap === map.id) && p.toX !== null && p.toY !== null) {
+        const ax = X(p.toX) + g.cell / 2, ay = Y(p.toY) + g.cell / 2;
+        ctx.strokeStyle = "rgba(136,120,216,.7)";
+        ctx.lineWidth = Math.max(1.2, g.cell * 0.04);
+        ctx.setLineDash([g.cell * 0.15, g.cell * 0.12]);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ax, ay); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(ax, ay, g.cell * 0.28, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = "#8878d8";
+      ctx.fillStyle = "rgba(136,120,216,.22)";
+      ctx.lineWidth = Math.max(1.5, g.cell * 0.06);
+      ctx.beginPath();
+      ctx.roundRect(X(p.x) + 2, Y(p.y) + 2, g.cell - 4, g.cell - 4, g.cell * 0.2);
+      ctx.fill(); ctx.stroke();
+      if (g.cell > 16) drawGlyph(ctx, "stairs", cx, cy, g.cell * 0.62, "#cfc7ee");
+      ctx.restore();
+    }
+
+    /* Chinchetas: una placa con su marca. Las que solo ve el DM van en morado
+       y con el borde a rayas, pero igual de sólidas: antes se quedaban en un
+       emoji translúcido que casi no se veía sobre un plano oscuro. */
+    for (const pin of map.pins || []) {
+      if (asParty && !pin.party) continue;
+      this.pinBadge(ctx, g, pin, X, Y);
+    }
+    if (dm && !preview) for (const s of map.sounds || []) this.soundBadge(ctx, g, s, X, Y, this.tool === "sound");
+
+    /* Dibujos a mano alzada, y el que se está haciendo ahora */
+    for (const d of map.drawings || []) this.stroke2d(ctx, g, d.points, d.color, d.width, X, Y, dm && !d.party);
+  }
+
+  /* Tiras de casillas, calculadas una vez por lista */
+  runs(set) {
+    if (!this._runsOf.has(set)) { if (this._runsOf.size > 6) this._runsOf.clear(); this._runsOf.set(set, cellRuns(set)); }
+    return this._runsOf.get(set);
+  }
+  cellsOf(cells) {
+    if (this._cellsOf && this._cellsOf.cells === cells) return this._cellsOf;
+    const out = this._cellsOf = { cells, fog: [], dark: [], lit: [] };
+    for (const [k, kind] of Object.entries(cells)) if (out[kind]) out[kind].push(k.split(",").map(Number));
+    return out;
+  }
+
+  /* ¿Llega el aparato? Se compara lo que tarda cada fotograma con lo que
+     debería. Si va retrasado un rato, primero se afloja el ambiente (agua,
+     lluvia, niebla: es suave y no se nota) y después la nitidez del lienzo. */
+  pace(now) {
+    const want = this._want, dt = now - (this._drawnAt || 0);
+    this._want = 0;
+    if (!want || dt > 600) return;
+    this._lag = this._lag * 0.9 + Math.min(4, dt / want) * 0.1;
+    if (this._lag < 1.7 || now - (this._cutAt || 0) < 900) return;
+    this._cutAt = now;
+    this._lag = 1.2;
+    const map = this.data.map, A = map && ((map.fx && map.fx.length) || !isPlain(map.atmos)) ? getAtmos("map") : null;
+    if (A && A.ease()) return;
+    if (this._dprCap > 1.25) this._dprCap = Math.max(1.25, Math.min(this._dprCap, window.devicePixelRatio || 1) * 0.82);
+  }
+
+  /* El plano entero, encogido a un tamaño cómodo: de aquí se copia mientras el
+     encuadre se mueve */
+  smallPlan(map, img) {
+    const ig = map.imgGrid;
+    const key = [map.imageId, map.cols, map.rows, JSON.stringify(ig || null)].join("|");
+    if (this._plan && this._plan.key === key) return this._plan;
+    const k = Math.min(2048 / Math.max(map.cols, map.rows), Math.sqrt(3e6 / (map.cols * map.rows)), Math.max(8, (ig ? ig.w : img.naturalWidth / map.cols)));
+    const cv = (this._plan && this._plan.cv) || document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(map.cols * k)); cv.height = Math.max(1, Math.round(map.rows * k));
+    const c = cv.getContext("2d");
+    c.fillStyle = "#12151d";
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.imageSmoothingQuality = "high";
+    const kx = cv.width / map.cols, ky = cv.height / map.rows;
+    if (ig) c.drawImage(img, -ig.x * kx / ig.w, -ig.y * ky / ig.h, img.naturalWidth * kx / ig.w, img.naturalHeight * ky / ig.h);
+    else c.drawImage(img, 0, 0, cv.width, cv.height);
+    return (this._plan = { key, cv, k });
+  }
+  quickBase(ctx, g, map) {
+    const img = image(map.imageId), ready = !!(img && img.complete && img.naturalWidth);
+    ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+    ctx.fillStyle = COLORS.void;
+    ctx.fillRect(0, 0, g.W, g.H);
+    /* Solo el trozo que se ve, en casillas */
+    const x0 = Math.max(0, -g.originX / g.cell), y0 = Math.max(0, -g.originY / g.cell);
+    const x1 = Math.min(map.cols, (g.W - g.originX) / g.cell), y1 = Math.min(map.rows, (g.H - g.originY) / g.cell);
+    if (x1 <= x0 || y1 <= y0) return;
+    const px = g.originX + x0 * g.cell, py = g.originY + y0 * g.cell, w = (x1 - x0) * g.cell, h = (y1 - y0) * g.cell;
+    if (ready) {
+      const plan = this.smallPlan(map, img), kx = plan.cv.width / map.cols, ky = plan.cv.height / map.rows;
+      ctx.imageSmoothingQuality = "low";
+      ctx.drawImage(plan.cv, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky, px, py, w, h);
+    } else {
+      ctx.fillStyle = "#12151d";
+      ctx.fillRect(px, py, w, h);
+    }
+    if (map.grid && g.cell > 6) {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath();
+      for (let x = Math.ceil(x0); x <= x1; x++) { const at = g.originX + x * g.cell; ctx.moveTo(at, py); ctx.lineTo(at, py + h); }
+      for (let y = Math.ceil(y0); y <= y1; y++) { const at = g.originY + y * g.cell; ctx.moveTo(px, at); ctx.lineTo(px + w, at); }
+      ctx.stroke();
+    }
   }
 
   baseLayer(g, map) {
     const img = image(map.imageId);
     const ready = !!(img && img.complete && img.naturalWidth);
+    if (ready) this.smallPlan(map, img);      // preparado de antemano: el primer arrastre ya va suave
     const key = [this.canvas.width, this.canvas.height, g.dpr, g.cell, g.originX, g.originY,
       map.imageId, ready, map.grid, map.cols, map.rows, JSON.stringify(map.imgGrid || null)].join("|");
     if (this._base && this._base.key === key) return this._base.canvas;
     const off = (this._base && this._base.canvas) || document.createElement("canvas");
-    off.width = this.canvas.width;
-    off.height = this.canvas.height;
+    if (off.width !== this.canvas.width || off.height !== this.canvas.height) { off.width = this.canvas.width; off.height = this.canvas.height; }
     const ctx = off.getContext("2d");
     ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
     ctx.fillStyle = COLORS.void;
@@ -1738,7 +1940,7 @@ export class MapView {
     }
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = "medium";
     /* Por fuera del tablero no hace falta difuminar: se recorta al borde */
     ctx.beginPath();
     ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell);
@@ -1850,7 +2052,7 @@ export class MapView {
       ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.word === "crit" ? "#ffd27f" : f.word ? "#cfd5da" : f.hurt ? "#ff6b6b" : "#8fe39a";
       ctx.shadowColor = f.word === "crit" ? "rgba(255,190,80,.9)" : f.word ? "rgba(0,0,0,.6)" : f.hurt ? "rgba(255,60,60,.8)" : "rgba(120,230,140,.8)";
-      ctx.shadowBlur = size * 0.5;
+      ctx.shadowBlur = this.lite ? 0 : size * 0.5;
       ctx.fillText(f.text, 0, 0);
       ctx.restore();
     }
@@ -2202,7 +2404,7 @@ export class MapView {
             const my = cy + r * 0.6 - q * r * 2.1;
             const rad = Math.max(1.5, g.cell * 0.035) * (1 - q * 0.5);
             ctx.fillStyle = `rgba(169,240,178,${0.95 * (1 - q)})`;
-            ctx.shadowColor = "rgba(120,230,140,.9)"; ctx.shadowBlur = rad * 4;
+            if (!this.lite) { ctx.shadowColor = "rgba(120,230,140,.9)"; ctx.shadowBlur = rad * 4; }
             ctx.beginPath(); ctx.arc(mx, my, rad, 0, Math.PI * 2); ctx.fill();
           }
         }
@@ -2257,16 +2459,19 @@ export class MapView {
       const breath = live ? 0.5 + 0.5 * Math.sin(t / 420) : 0;
       const R = r + Math.max(4, g.cell * 0.14);
       ctx.save();
+      /* El resplandor son dos aros anchos y transparentes: la sombra de verdad
+         se difumina entera en cada fotograma y en Safari cuesta muchísimo */
+      const w = Math.max(2, g.cell * 0.08);
       ctx.strokeStyle = "#e69a28";
-      ctx.lineWidth = Math.max(2, g.cell * 0.08);
-      ctx.shadowColor = "#e69a28"; ctx.shadowBlur = 12 + breath * 14;
-      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      for (const [more, a] of [[13 + breath * 9, .13], [6 + breath * 4, .24]]) { ctx.globalAlpha = a; ctx.lineWidth = w + more; ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.lineWidth = w; ctx.stroke();
       if (live) {
         const a = t / 700;
         ctx.strokeStyle = "rgba(255,236,190,.95)";
         ctx.lineWidth = Math.max(2, g.cell * 0.05);
         ctx.lineCap = "round";
-        ctx.shadowColor = "#ffd27f"; ctx.shadowBlur = 16;
+        if (!this.lite) { ctx.shadowColor = "#ffd27f"; ctx.shadowBlur = 16; }
         ctx.beginPath(); ctx.arc(cx, cy, R, a, a + 0.9); ctx.stroke();
         ctx.beginPath(); ctx.arc(cx, cy, R, a + Math.PI, a + Math.PI + 0.9); ctx.stroke();
         this._ambient = true;
@@ -2285,11 +2490,8 @@ export class MapView {
     const img = image(c.avatarId);
     const ready = img && img.complete && img.naturalWidth;
     if (ready) {
-      ctx.clip();
-      /* Recortada como «cubrir»: una foto que no es cuadrada no se deforma */
-      const k = Math.max((r * 2) / img.naturalWidth, (r * 2) / img.naturalHeight);
-      const w = img.naturalWidth * k, h = img.naturalHeight * k;
-      ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+      ctx.imageSmoothingQuality = this.lite ? "medium" : "high";
+      ctx.drawImage(face(c.avatarId, img, r * 2 * g.dpr), cx - r, cy - r, r * 2, r * 2);
     } else if (span > 18) {
       ctx.fillStyle = "rgba(10,10,12,.82)";
       ctx.font = `600 ${Math.round(r * 0.9)}px Roboto, system-ui, sans-serif`;
