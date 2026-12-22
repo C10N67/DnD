@@ -141,7 +141,7 @@ label.field > span { display: block; font-size: 12px; color: var(--dim); margin-
 }
 .brand { display: flex; align-items: baseline; gap: 10px; }
 .brand h1 { font-size: 22px; letter-spacing: .08em; }
-.brand .campaign { color: var(--dim); font-size: 13px; border: 0; background: none; padding: 2px 4px; width: 20ch; }
+.brand .campaign { color: var(--dim); font-size: 13px; border: 0; background: none; padding: 2px 4px; width: 20ch; min-width: 10ch; text-overflow: ellipsis; }
 .brand .campaign:hover { background: var(--stone-2); border-radius: 6px; }
 .tabs { display: flex; gap: 4px; background: var(--stone); border: 1px solid var(--edge); border-radius: 10px; padding: 3px; }
 .tabs button { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--dim); }
@@ -850,6 +850,18 @@ body.screen { background: var(--pitch); overflow: hidden; }
 .side.foes .row-line { justify-content: flex-end; }
 .side.foes .bar { transform: scaleX(-1); }
 
+/* Teles y monitores muy grandes (2K, 4K sin escalar): los textos y las
+   tarjetas crecen con la pantalla para leerse desde el sofá. Solo se agranda
+   lo que rodea al mapa: el lienzo sigue pintando a su resolución nativa. */
+@media (min-width: 2200px) and (min-aspect-ratio: 1/1) {
+  .stage { --rail: clamp(196px, 15vw, 400px); --tv-zoom: 1.35; }
+  .stage > .screen-tools, .stage > .turnbar, .stage > .init-strip,
+  .stage > .last-roll, .stage > .side { zoom: var(--tv-zoom); }
+}
+@media (min-width: 3200px) and (min-aspect-ratio: 1/1) {
+  .stage { --rail: clamp(196px, 15vw, 560px); --tv-zoom: 1.8; }
+}
+
 /* La tele en vertical o en una pantalla estrecha: todo apilado */
 @media (max-width: 900px), (max-aspect-ratio: 1/1) {
   body.screen { overflow: auto; }
@@ -1183,12 +1195,15 @@ body.screen { background: var(--pitch); overflow: hidden; }
 .adv button { gap: 5px; white-space: nowrap; padding: 7px 4px; }
 .dice-form .btn { flex: none; }
 
-/* ---------- Anchos intermedios: los secundarios se quedan en icono ---------- */
-@media (max-width: 1280px) {
+/* ---------- Anchos intermedios: los secundarios se quedan en icono ----------
+   Medido en español y con el combate en marcha («Terminar combate»), que es
+   lo más largo: con estos cortes la cabecera cabe y el nombre de la campaña
+   no se queda en un hueco de dos letras. */
+@media (max-width: 1500px) {
   .top-actions #bestiaryBtn .lbl, .top-actions #restBtn .lbl { display: none; }
   .top-actions #bestiaryBtn, .top-actions #restBtn { padding: 7px 9px; }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1300px) {
   .top-actions .btn .lbl { display: none; }
   .top-actions .btn { padding: 7px 9px; }
   .presence .lbl { display: none; }
@@ -2998,6 +3013,9 @@ html.forja-open { overflow: hidden; }
   .map-tools { max-height: 32vh; padding-bottom: 8px; overflow-x: hidden; }
 }
 .map-tools .tool-set button { font-size: 11px; letter-spacing: .03em; line-height: 1.15; text-align: left; white-space: normal; overflow: hidden; }
+/* «Rectángulo» en mayúsculas no cabía en media columna y se cortaba */
+.map-tools #shapes button { letter-spacing: 0; gap: 4px; padding-left: 5px; padding-right: 5px; }
+.map-tools #shapes button .ico { flex: none; width: 14px; height: 14px; }
 .map-tools .tool-set button[aria-pressed="true"] { background: var(--stone-3); color: var(--gold-soft); border-color: rgba(200, 155, 74, .55); }
 
 /* ---------- CA temporal ---------- */
@@ -3211,10 +3229,23 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 
 /* Tableta en vertical (701-900): la barra de arriba no cabía por 17 px y
    empujaba la página; la voz se queda en icono y los huecos se aprietan */
-@media (min-width: 701px) and (max-width: 900px) {
+@media (min-width: 701px) and (max-width: 1100px) {
   .topbar .voice .lbl { display: none; }
   .top-actions { gap: 4px; }
   .top-actions .icon-btn { width: 32px; }
+}
+/* De 701 a 900 (tableta en vertical) ni en iconos cabe todo en una fila sin
+   dejar la campaña en nada: dos filas, la marca y las pestañas arriba y las
+   acciones abajo, a todo lo ancho */
+@media (min-width: 701px) and (max-width: 900px) {
+  .shell > .topbar:not(.player-top) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "brand tabs voice presence" "actions actions actions actions"; gap: 8px 10px; }
+  .shell > .topbar:not(.player-top) .brand { grid-area: brand; min-width: 0; }
+  .shell > .topbar:not(.player-top) .brand .campaign { width: 100%; }
+  .shell > .topbar:not(.player-top) .tabs { grid-area: tabs; }
+  .shell > .topbar:not(.player-top) .spacer { display: none; }
+  .shell > .topbar:not(.player-top) > .voice { grid-area: voice; }
+  .shell > .topbar:not(.player-top) .presence { grid-area: presence; }
+  .shell > .topbar:not(.player-top) .top-actions { grid-area: actions; justify-content: flex-end; }
 }
 
 /* ============================================================
@@ -3867,6 +3898,8 @@ body.screen .dice3d-result small { font-size: 16px; }
 .st-light .st-surface .btn { background: rgba(255, 252, 240, .55); border-color: rgba(90, 75, 45, .35); }
 .st-light .st-surface .icon-btn:hover, .st-light .st-surface .btn:hover { background: rgba(80, 60, 20, .1); color: #1d1a12; }
 .st-light .st-surface .pill, .st-light.st-surface .pill { color: #3b3528; border-color: rgba(90, 75, 45, .35); }
+/* La CA de las tarjetas de la tele: en las claras se quedaba en blanco sobre peltre */
+.st-light.st-surface.who-card .ac { color: #231f15; border-color: rgba(90, 75, 45, .45); background: rgba(255, 252, 240, .5); }
 
 /* La cabecera de la ficha del jugador y la página entera */
 .sheet-head.st-surface { background: var(--st-head); border: 1px solid color-mix(in srgb, var(--st-a) 40%, var(--edge)); border-radius: 12px 4px 12px 4px;
@@ -4514,6 +4547,12 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
   .pmap-bar .tool-set button, .pmap-bar .btn { min-width: 44px; justify-content: center; padding: 6px; }
   .player-shell.pane-map { padding: 6px 8px 0; }
   .tabbar button { padding: 6px 0 7px; font-size: 10px; }
+  /* El aviso de turno en una sola línea y la cabecera más baja: en un móvil
+     tumbado eran casi la mitad del alto y el mapa se quedaba en una franja */
+  .turn-flash { flex-direction: row; align-items: baseline; gap: 10px; padding: 5px 12px; margin-bottom: 6px; }
+  .turn-flash b { font-size: 15px; }
+  .turn-flash small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .player-top { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; min-height: 0; }
 }
 
 /* La ficha: el nombre se parte por las palabras, no por las letras */

@@ -1174,8 +1174,10 @@ export class MapView {
   draw() {
     if (this._dead) return;
     this._frame++;
+    this._drawnAt = performance.now();
     this._moving = false;
     this._aura = false;
+    this._ambient = false;
     const g = this._geom = this.geometry();
     const ctx = this.ctx;
     const { map, chars, session } = this.data;
@@ -1548,14 +1550,19 @@ export class MapView {
         ctx.stroke();
       }
       ctx.restore();
-      this.tick();
+      this._moving = true;
     }
     if (this._moving) this.tick();
     /* El plano animado y las auras de los estados no necesitan los 60
        fotogramas: unos 24 bastan y dejan respirar al aparato. Un solo
        temporizador para los dos, y si ya hay otra animación, van con ella. */
     clearTimeout(this._fxTimer);
-    if ((animating || this._aura) && !this._moving) this._fxTimer = setTimeout(() => this.tick(), animating && map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather) ? 33 : 42);
+    if (this._moving) return;
+    /* Solo la flecha de apuntado y el aro del turno: a 30 fotogramas justos,
+       contados con el refresco de la pantalla (uno de cada dos a 60 Hz) */
+    if (this._ambient && !animating && !this._aura) return this.ambientTick();
+    if (animating || this._aura || this._ambient)
+      this._fxTimer = setTimeout(() => this.tick(), this._ambient || (animating && map.atmos && /rain|storm|snow|blizzard/.test(map.atmos.weather)) ? 33 : 42);
   }
 
   baseLayer(g, map) {
@@ -1812,6 +1819,18 @@ export class MapView {
     this._anim = requestAnimationFrame(() => this.draw());
   }
 
+  ambientTick() {
+    if (typeof requestAnimationFrame !== "function") return;
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._anim);
+    const due = (this._drawnAt || 0) + 31;
+    const step = () => {
+      if (this._dead) return;
+      if (performance.now() >= due) this.draw();
+      else this._anim = requestAnimationFrame(step);
+    };
+    this._anim = requestAnimationFrame(step);
+  }
+
   /* Quién apunta a quién: una flecha a rayas que avanza, del color del que
      apunta, y una mira roja alrededor del objetivo. Sin atacante (el DM
      marca un objetivo fuera de combate), solo la mira. */
@@ -1874,7 +1893,10 @@ export class MapView {
       }
       ctx.restore();
     }
-    if (moving) this._moving = true;
+    /* Las rayas avanzan unos 25 px por segundo: a 30 fotogramas el paso es de
+       menos de un píxel y se ve igual que a 60, sin repintar el mapa entero
+       sesenta veces por segundo durante todo el combate */
+    if (moving) this._ambient = true;
   }
 
   acMark(ctx, g, extra, cx, cy, r) {
@@ -2181,7 +2203,7 @@ export class MapView {
         ctx.shadowColor = "#ffd27f"; ctx.shadowBlur = 16;
         ctx.beginPath(); ctx.arc(cx, cy, R, a, a + 0.9); ctx.stroke();
         ctx.beginPath(); ctx.arc(cx, cy, R, a + Math.PI, a + Math.PI + 0.9); ctx.stroke();
-        this._moving = true;
+        this._ambient = true;
       }
       ctx.restore();
     }

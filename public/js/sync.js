@@ -190,3 +190,19 @@ export function mergeSync(cache, payload) {
   for (const k of SLOW_KEYS) if (k in slow) doc[k] = slow[k];
   return { doc, cache: slow };
 }
+
+/* El registro por partes: el servidor manda entero la primera vez (doc.log)
+   y luego solo lo nuevo (logTail), con la primera entrada que sigue en pie
+   (logFirst) para soltar las que se han caído por delante. */
+export function mergeLog(cache, payload) {
+  if (payload.doc && Array.isArray(payload.doc.log)) return payload.doc.log;
+  if (!Array.isArray(payload.logTail)) return cache;
+  const first = payload.logFirst || "";
+  let kept = cache;
+  if (!first) kept = [];
+  else {
+    const cut = cache.findIndex(e => e.id === first);
+    if (cut > 0) kept = cache.slice(cut);
+  }
+  return payload.logTail.length ? [...kept, ...payload.logTail] : kept;
+}

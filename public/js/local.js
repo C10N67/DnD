@@ -45,7 +45,7 @@ export async function localTransport() {
     ping: token => ask("ping", { token }).catch(() => null),
     stream(token, on, slow) {
       streamOn = on;
-      ask("stream", { token, slow, sync: 2 }).catch(err => { if (err.status === 401) on.error(); });
+      ask("stream", { token, slow, sync: 2, log: 1 }).catch(err => { if (err.status === 401) on.error(); });
       return () => { streamOn = null; };
     },
     ops: (token, ops) => ask("ops", { token, ops }),

@@ -106,12 +106,25 @@ async function boot() {
   await persist();
 }
 
+/* Se guarda como mucho 400 ms después del primer cambio: con cambios seguidos
+   (pintar muros, varios jugadores moviendo) el temporizador no se reinicia,
+   así que nunca se queda sin guardar mientras dure la racha. */
 let saveTimer = null;
 function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => persist().catch(e => console.error("No se pudo guardar:", e.message)), 400);
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    persist().catch(e => console.error("No se pudo guardar:", e.message));
+  }, 400);
 }
-async function persist() {
+/* Un guardado detrás de otro: dos a la vez escribirían el mismo temporal */
+let saving = Promise.resolve();
+function persist() {
+  const run = saving.then(writeState, writeState);
+  saving = run.catch(() => {});
+  return run;
+}
+async function writeState() {
   const tmp = STATE_FILE + ".tmp";
   const doc = engine.doc;
   const saved = { pin: engine.pin, clients: engine.saveClients(), doc: { ...doc, session: { ...doc.session, alert: null, ping: null } } };
@@ -120,10 +133,15 @@ async function persist() {
 }
 
 /* ---------- Difusión ---------- */
+/* Las operaciones que llegan juntas se reparten de una vez, como mucho 50 ms
+   después de la primera. El temporizador no se reinicia con cada una: con
+   operaciones seguidas, los demás aparatos siguen viendo los cambios. */
 let pushTimer = null;
 function push() {
-  clearTimeout(pushTimer);
+  scheduleSave();
+  if (pushTimer) return;
   pushTimer = setTimeout(() => {
+    pushTimer = null;
     const rev = engine.advance();
     for (const c of clients.values()) {
       if (!c.res || c.res.writableEnded) continue;
@@ -136,7 +154,6 @@ function push() {
       send(c, "state", payload);
     }
   }, 50);
-  scheduleSave();
 }
 function send(client, event, payload) {
   if (!client.res || client.res.writableEnded) return;
@@ -342,6 +359,9 @@ const handler = async (req, res) => {
       engine.refresh();     // quien acaba de entrar recibe la visibilidad de ahora, no la de antes
       client.syncProto = url.searchParams.get("sync") === "2" ? 2 : 1;
       client.slowKnown = {};
+      /* Conexión nueva: el registro vuelve a ir entero la primera vez */
+      client.logDelta = url.searchParams.get("log") === "1";
+      client.logSync = null;
       if (client.syncProto === 2) {
         const hs = url.searchParams.get("hs") || "";
         if (client.pendingSlowKnown && Date.now() - (client.pendingSlowAt || 0) < 60000
@@ -712,6 +732,7 @@ ${Object.keys(faces.fotos).length ? `  Fotos propias de las criaturas: ${Object.
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, async () => {
     clearTimeout(saveTimer);
+    saveTimer = null;
     try { await persist(); } catch (e) { console.error("No se pudo guardar:", e.message); }
     process.exit(0);
   });

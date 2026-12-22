@@ -185,8 +185,9 @@ export function createHost(base) {
 
   let saveTimer = null;
   const save = () => {
-    clearTimeout(saveTimer);
+    if (saveTimer) return;
     saveTimer = setTimeout(() => {
+      saveTimer = null;
       const doc = engine.doc;
       kvSet("state", {
         doc: { ...doc, session: { ...doc.session, alert: null, ping: null } },
@@ -197,8 +198,10 @@ export function createHost(base) {
 
   let pushTimer = null;
   const push = () => {
-    clearTimeout(pushTimer);
+    save();
+    if (pushTimer) return;
     pushTimer = setTimeout(() => {
+      pushTimer = null;
       const rev = engine.advance();
       for (const [token, port] of ports) {
         const c = clients.get(token);
@@ -212,7 +215,6 @@ export function createHost(base) {
         port.postMessage({ event: "state", data: payload });
       }
     }, 30);
-    save();
   };
   const presence = () => {
     const live = engine.presence();
@@ -237,6 +239,8 @@ export function createHost(base) {
         engine.setOnline(c, true);
         engine.refresh();
         c.syncProto = msg.sync === 2 ? 2 : 1;
+        c.logDelta = msg.log === 1;
+        c.logSync = null;
         if (c.syncProto === 2) {
           c.slowKnown = msg.slow && typeof msg.slow === "object" ? msg.slow : {};
           const first = engine.syncFor(c, c.slowKnown);

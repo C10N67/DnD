@@ -2,7 +2,7 @@
    seas, así que la vista solo tiene que pintar lo que le llega. */
 
 import { toast } from "./util.js";
-import { mergeSync, applyVersionDelta } from "./sync.js";
+import { mergeSync, applyVersionDelta, mergeLog } from "./sync.js";
 
 /* Una sesión por papel, no una sola para todo el navegador. Si no, al abrir la
    pantalla de la party desde el mismo ordenador se reutilizaba la sesión del
@@ -93,7 +93,7 @@ const http = {
     const hs = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     const open = knownInUrl => {
       if (closed) return;
-      es = new EventSource("api/stream?token=" + encodeURIComponent(token) + "&sync=2&hs=" + hs + (knownInUrl ? "&slow=" + encodeURIComponent(knownInUrl) : ""));
+      es = new EventSource("api/stream?token=" + encodeURIComponent(token) + "&sync=2&log=1&hs=" + hs + (knownInUrl ? "&slow=" + encodeURIComponent(knownInUrl) : ""));
       es.addEventListener("state", e => on.state(JSON.parse(e.data)));
       es.addEventListener("presence", e => on.presence(JSON.parse(e.data)));
       es.addEventListener("rtc", e => on.rtc && on.rtc(JSON.parse(e.data)));
@@ -170,6 +170,9 @@ let retry = 0;
 let slowCache = null;
 let slowVersions = {};
 let slowToken = null;
+/* El registro que ya tiene este aparato: el servidor solo manda lo nuevo */
+let logCache = [];
+
 
 export async function connect() {
   if (!store.session) return;
@@ -180,6 +183,7 @@ export async function connect() {
     state(payload) {
       retry = 0;
       if (!store.online) { store.online = true; emit("status", true); }
+      logCache = mergeLog(logCache, payload);
       if (payload.slowVersions) {
         const merged = mergeSync(slowCache, payload);
         slowCache = merged.cache;
@@ -188,6 +192,7 @@ export async function connect() {
       } else {
         store.doc = payload.doc;
       }
+      if (!Array.isArray(store.doc.log)) store.doc = { ...store.doc, log: logCache };
       /* «you» manda también cuando viene vacío: si el DM libera tu personaje
          o lo recuperas desde otro aparato, esta pestaña se queda sin él. */
       if (store.session.role === "player") store.session.charId = payload.doc.you || null;
@@ -226,11 +231,18 @@ let flushing = false;
 let guard = null;
 export function setOpGuard(fn) { guard = fn || null; }
 
+/* Un lote detrás de otro: dos peticiones a la vez pueden llegar al revés
+   (un muro puesto y quitado que acaba puesto). Lo que se pide mientras un
+   lote va de camino espera y sale junto en el siguiente. Si uno se atasca
+   (un móvil que pierde la red), a los pocos segundos se deja de esperarle. */
+let inFlight = 0;
+const busy = () => inFlight && Date.now() - inFlight < 5000;
+
 export function op(type, extra = {}) {
   let o = { type, ...extra };
   if (guard) { o = guard(o); if (!o) return false; }
   queue.push(o);
-  if (!flushing) {
+  if (!flushing && !busy()) {
     flushing = true;
     queueMicrotask(flush);
   }
@@ -253,12 +265,16 @@ async function flush() {
   queue = [];
   flushing = false;
   if (!ops.length || !store.session) return;
+  const mine = inFlight = Date.now();
   try {
     const { status, data } = await (await transport()).ops(store.session.token, ops);
     if (status === 401) { forgetSession(); location.reload(); return; }
     if (status >= 400) toast(data.error || "No se pudo aplicar el cambio", "bad");
   } catch {
     toast("Sin conexión con la partida", "bad");
+  } finally {
+    if (inFlight === mine) inFlight = 0;
+    if (queue.length && !flushing && !busy()) { flushing = true; queueMicrotask(flush); }
   }
 }
 

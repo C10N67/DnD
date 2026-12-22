@@ -87,6 +87,36 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   let syncGen = 0;
   const pendingDirty = new Set();
 
+  /* El registro viaja entero solo la primera vez: después, a cada aparato
+     que lo entiende (logDelta) se le mandan las entradas nuevas desde la
+     última que recibió. Lleno, eran unos 30 KB por aparato en cada difusión,
+     por mover una ficha. logEpoch sube cuando el registro se reescribe
+     (borrar, deshacer, cargar otra partida): entonces vuelve a ir entero. */
+  let logEpoch = 0;
+  function logPart(client, full) {
+    if (!client.logDelta) return null;
+    const key = logEpoch + "|" + client.role + "|" + (client.charId || "");
+    const s = client.logSync;
+    const last = full.length ? full[full.length - 1].id : "";
+    let out = null;
+    if (s && s.key === key) {
+      const i = s.last ? full.findIndex(e => e.id === s.last) : -1;
+      if (!s.last || i >= 0) out = { logTail: full.slice(i + 1), logFirst: full.length ? full[0].id : "" };
+    }
+    client.logSync = { key, last };
+    return out;
+  }
+  function withLog(client, payload, full) {
+    const part = logPart(client, full);
+    if (!part) return payload;
+    const doc = { ...payload.doc };
+    delete doc.log;
+    payload.doc = doc;
+    payload.logTail = part.logTail;
+    payload.logFirst = part.logFirst;
+    return payload;
+  }
+
   /* El sonido ambiente se calcula por oyente: un jugador oye desde su
      personaje; la tele y el DM, lo que oiga cualquiera de la party. */
   let soundCache = { gen: -1, byChar: new Map() };
@@ -176,7 +206,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       const hot = { ...state.hot, log: view.log, you: view.you, sounds: view.sounds };
       const payload = { rev, sync: 2, doc: hot, slow: changed, slowVersions: delta, slowRemoved: removed, ...(slowReset ? { slowReset: true } : {}) };
       Object.defineProperty(payload, "allSlowVersions", { value: state.versions });
-      return payload;
+      return withLog(client, payload, view.log);
     }
     const out = syncPayload(view, known, state.sections ? state : null, state.dirty);
     state.sections = out.sections;
@@ -187,7 +217,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     state.activeMapId = viewActive;
     const payload = { rev, ...out.payload, ...(slowReset ? { slowReset: true } : {}) };
     Object.defineProperty(payload, "allSlowVersions", { value: out.versions });
-    return payload;
+    return withLog(client, payload, view.log);
   }
 
   function redact(client) {
@@ -772,7 +802,9 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   /* ---------- Deshacer ---------- */
   const history = [];
   function remember() {
-    history.push(JSON.stringify(doc));
+    /* Sin la biblioteca: deshacer no la toca, y con cuadernos largos era
+       lo que más pesaba al copiar la partida a cada cambio */
+    history.push(JSON.stringify({ ...doc, library: [] }));
     if (history.length > 20) history.shift();
   }
 
@@ -980,10 +1012,19 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (doc.session.activeMapId === op.id) doc.session.activeMapId = doc.maps[0].id;
         break;
       }
-      case "session.patch":
+      case "session.patch": {
         if (!dm) return "Solo el DM";
+        const wasOn = !!(doc.session.combat && doc.session.combat.on);
         Object.assign(doc.session, op.fields || {});
+        /* Al empezar un combate, nadie llega con el movimiento gastado de
+           explorar, y el primero empieza su turno como los demás */
+        const c = doc.session.combat;
+        if (!wasOn && c && c.on && Array.isArray(c.order) && c.order.length) {
+          for (const id of c.order) { const x = findChar(id); if (x) x.used = { action: false, bonus: false, reaction: false, move: 0 }; }
+          startTurn(findChar(c.order[c.index] || c.order[0]));
+        }
         break;
+      }
       case "bestiary.set":
         if (!dm) return "Solo el DM";
         doc.bestiary = (Array.isArray(op.list) ? op.list : []).map(normalizeBeast);
@@ -1045,6 +1086,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       case "log.clear":
         if (!dm) return "Solo el DM";
         doc.log = [];
+        logEpoch++;
         break;
       case "spell.cast":
         return withDice(client, () => castSpell(client, op));
@@ -1054,6 +1096,11 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       case "hp.apply": {
         const c = findChar(op.id);
         if (!c) return "No existe esa ficha";
+        /* Cada jugador apunta la vida de su personaje; la de los demás, el DM */
+        if (!dm && !owns(op.id)) return "Solo el DM puede tocar esa ficha";
+        /* Sin nada que sumar ni restar no se apunta nada: antes salía
+           «gana undefined de vida temporal» en el registro */
+        if (!(Number(op.damage) > 0) && !(Number(op.heal) > 0) && !(Number(op.temp) > 0)) return null;
         const r = applyHp(c, op);
         const verb = op.damage ? `recibe ${op.damage} de daño` : op.heal ? `recupera ${r.delta} de vida` : `gana ${op.temp} de vida temporal`;
         doc.log.push({
@@ -1082,8 +1129,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       }
 
       case "shape.add": {
+        if (client.role === "screen") return "La pantalla no dibuja";
         const m = doc.maps.find(x => x.id === (op.mapId || doc.session.activeMapId));
         if (!m) return "No existe ese mapa";
+        if (!op.shape || typeof op.shape !== "object") return "Falta la figura";
         const sh = normalizeShape({ ...op.shape, party: dm ? op.shape.party !== false : true });
         m.shapes = [...(m.shapes || []).slice(-39), sh];
         break;
@@ -1288,6 +1337,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         break;
       }
       case "request.done": {
+        if (!dm && (!client.charId || op.charId !== client.charId)) return "Solo contestas por tu personaje";
         doc.session.requests = (doc.session.requests || [])
           .map(r => r.id !== op.id ? r : { ...r, ids: r.ids.filter(id => id !== op.charId) })
           .filter(r => r.ids.length);
@@ -1330,6 +1380,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const library = doc.library;
         doc = JSON.parse(prev);
         doc.library = library;
+        logEpoch++;
         return "SKIP_HISTORY";
       }
 
@@ -1367,6 +1418,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       case "doc.replace":
         if (!dm) return "Solo el DM";
         doc = await absorbImages(migrate(op.doc));
+        logEpoch++;
         break;
       default:
         return "Operación desconocida: " + op.type;
@@ -1480,7 +1532,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     markDirty(dirty);
     try {
       for (const op of ops) {
-        const err = await apply(client, op);
+        /* Una operación mal formada no tumba el lote: lo ya aplicado se reparte */
+        let err;
+        try { err = op && typeof op === "object" ? await apply(client, op) : "Operación no válida"; }
+        catch { err = "Operación no válida: " + String(op && op.type).slice(0, 40); }
         if (err === "SKIP_HISTORY") { applied++; continue; }
         if (err) return { error: err, applied };
         applied++;
@@ -1560,7 +1615,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
 
   return {
     get doc() { return doc; },
-    set doc(d) { doc = d; partyCache = null; pendingDirty.add("*"); markDirty(["*"]); syncGen++; },
+    set doc(d) { doc = d; logEpoch++; partyCache = null; pendingDirty.add("*"); markDirty(["*"]); syncGen++; },
     get pin() { return pin; },
     set pin(v) { pin = String(v || ""); },
     get rev() { return rev; },
