@@ -1712,7 +1712,12 @@ todo se apila con el mapa primero.
 
 ### Proyectar la tele
 
-La pantalla es una ventana más del navegador del DM. En **⋯ → Pantalla de la
+En el programa de Windows hay una sola pantalla y la maneja él: con dos monitores
+se abre en el que no usas, a pantalla completa; con uno, en una ventana. Desde ⋯ →
+**Pantalla y jugadores → Pantalla de la party** la traes al frente, la cambias de monitor o la cierras.
+Lo que sigue es para el navegador.
+
+La pantalla es una ventana más del navegador del DM. En **⋯ → Pantalla y jugadores → Pantalla de la
 party**:
 
 - **Abrir en una ventana aparte**: sale sin barras y se arrastra al segundo

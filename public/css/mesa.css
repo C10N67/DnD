@@ -4553,3 +4553,6 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 .invite-kind .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .invite-acts, .invite-kind { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 560px) { .invite { flex-direction: column; } .invite-side { width: 100%; } }
+.menu-size { display: flex; align-items: center; gap: 8px; }
+.menu-size .btn { width: 34px; font-size: 17px; }
+.menu-size output { min-width: 50px; text-align: center; font-variant-numeric: tabular-nums; }

@@ -668,7 +668,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "net-open": return guard(async () => { await launcher.tunnel("open"); });
       case "net-own": return openOwn();
       case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox((S.info.tunnel || {}).fixed ? "Quien esté jugando desde fuera se quedará sin conexión hasta que la vuelvas a abrir." : "Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
-      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"]]);
+      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"]]);
       case "newtab": return void window.open(`./?role=dm&c=${encodeURIComponent(S.camp)}`, "_blank");
       case "tele": return void window.open(`./?role=screen${c.live ? "" : "&c=" + encodeURIComponent(S.camp)}`, "_blank", "popup,width=1280,height=720");
       case "stop": return guard(async () => { if (await confirmBox("Tus jugadores volverán al launcher. La partida queda guardada como está.", { danger: false, okLabel: "Terminar la sesión" })) await launcher.command({ type: "stop" }); });
@@ -734,7 +734,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   });
   const onSize = () => { paintRail(); ink(ui.tabs, `[data-tab="${S.tab}"]`, "aria-selected"); ink(ui.roles, `[data-role="${S.role}"]`, "aria-checked"); };
   addEventListener("resize", onSize);
-  const fullscreen = e => { if (S.role === "screen" && !e.target.closest("button, input, a")) { const d = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {}); } };
+  const fullscreen = e => { if (S.role === "screen" && !e.target.closest("button, input, a")) { if (desk) return void desk.hacer("pantalla"); const d = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {}); } };
   app.addEventListener("dblclick", fullscreen);
 
   /* ---------- El flujo en directo ---------- */

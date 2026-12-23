@@ -57,7 +57,8 @@ export function mountScreen(root) {
   onStatus(ok => $("#sdot", root).classList.toggle("off", !ok));
   $("#slang", root).appendChild(langPicker());
   $("#stour", root).replaceWith(tourButton("screen"));
-  $("#sout", root).addEventListener("click", leave);
+  /* En la aplicación, la tele es una ventana aparte: salir es cerrarla */
+  $("#sout", root).addEventListener("click", async () => { const app = window.mesaEscritorio; if (!(app && app.tele && await app.tele("salir").catch(() => false))) leave(); });
   $("#sfull", root).addEventListener("click", fullscreen);
   $("#ambientSlot", root).replaceWith(ambientToggle("screen"));
   render();
@@ -69,6 +70,7 @@ export function mountScreen(root) {
 }
 
 function fullscreen() {
+  if (window.mesaEscritorio) return void window.mesaEscritorio.hacer("pantalla");
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 }

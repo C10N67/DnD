@@ -212,6 +212,7 @@ export function mountDM(root) {
   $("#undoBtn", root).addEventListener("click", () => { op("undo"); toast("Deshecho"); });
   $("#moreBtn", root).addEventListener("click", openMenu);
   $("#presence", root).addEventListener("click", openPresence);
+  if (window.mesaEscritorio && window.mesaEscritorio.letra) { const ask = () => window.mesaEscritorio.letra("").then(v => { size = v; }).catch(() => {}); ask(); addEventListener("resize", ask); }
   $("#voiceSlot", root).replaceWith(voiceWidget());
   const help = tourButton("dm");
   $("#tourSlot", root).replaceWith(help);
@@ -249,6 +250,9 @@ function renderPresence(list = store.presence) {
   host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">Invitar</span>${others.length ? `<span class="count">${others.length}</span>` : ""}`;
   host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Invitar y ver quién está conectado";
 }
+
+/* El tamaño de la letra, en %. 0: esto no es la aplicación */
+let size = 0;
 
 /* Invitar (el QR y la dirección) y quién está conectado, con qué personaje.
    Desde aquí se libera uno. */
@@ -2420,6 +2424,8 @@ function openMenu() {
       ${value ? `<span class="set-val">${value}</span>` : ""}<span class="menu-go">${icon("next", 16)}</span>
     </button>`;
   const tv = () => store.presence.some(p => p.role === "screen");
+  /* El tamaño de la letra lo lleva la aplicación; en el navegador está el suyo */
+  const app = window.mesaEscritorio;
   const cats = () => [
     { id: "table", ico: "dice", name: "En la mesa", secs: [
       ["Imágenes", item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato", session().handoutId ? "En pantalla" : "")],
@@ -2438,6 +2444,7 @@ function openMenu() {
     { id: "general", ico: "gear", name: "General", secs: [
       ["Campaña", item("rename", "pencil", "Nombre de la campaña", "Sale en la cabecera, en los móviles y en la tele", session().title && session().title !== "Campaña sin nombre" ? `<span data-keep>${esc(session().title)}</span>` : "Sin nombre")],
       ["Idioma", `<div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>`],
+      ...(size ? [["Tamaño de letra", `<div class="menu-item static"><span class="menu-ico">${icon("search", 20)}</span><span class="menu-text"><b>Tamaño de letra</b><small>Agranda toda la aplicación. También con Ctrl y +, Ctrl y − o Ctrl y 0</small></span><span class="menu-size"><button class="btn sm" data-size="menos" aria-label="Letra más pequeña" title="Letra más pequeña" ${size <= 80 ? "disabled" : ""}>−</button><output>${size} %</output><button class="btn sm" data-size="mas" aria-label="Letra más grande" title="Letra más grande" ${size >= 200 ? "disabled" : ""}>+</button></span></div>`]] : []),
       ["Ayuda", item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")]] }
   ];
   const list = cats();
@@ -2474,9 +2481,15 @@ function openMenu() {
     pages.forEach(p => { p.innerHTML = now.find(c => c.id === p.dataset.panel).secs.map(([t, rows]) => `<section><h3>${t}</h3>${rows}</section>`).join(""); });
     main.querySelector("#menuLang").appendChild(langPicker());
   };
-  const state = () => [session().title, session().joinQR, session().handoutId, tv()].join("|");
+  const state = () => [session().title, session().joinQR, session().handoutId, tv(), size].join("|");
   let said = state();
   paintPages();
+  on(main, "click", "[data-size]", async (e, b) => {
+    const k = b.dataset.size;
+    size = await app.letra(k).catch(() => size);
+    said = state(); paintPages(); filter();
+    (main.querySelector(`[data-size="${k}"]:not(:disabled)`) || main.querySelector("[data-size]:not(:disabled)")).focus();
+  });
   const live = setInterval(() => {
     if (!body.isConnected) return clearInterval(live);
     if (state() === said) return;
@@ -2717,15 +2730,45 @@ async function showJoinInfo(open = modal) {
 }
 
 /* La tele de la mesa: una sesión aparte, que el DM gobierna desde aquí. */
+/* En la aplicación hay una sola pantalla y la maneja el programa: los botones
+   dicen lo que se puede hacer con ella ahora mismo */
+async function appScreen(box) {
+  const app = window.mesaEscritorio, camp = game.live || !game.id ? "" : game.id;
+  const b = (k, label, main) => `<button type="button" class="btn ${main ? "primary" : ""}" data-tele="${k}">${label}</button>`;
+  const paint = s => {
+    if (!s) return;
+    const two = s.monitores > 1;
+    box.innerHTML = s.abierta
+      ? b("frente", "Traerla al frente", true) + (two ? b("monitor", "Pasarla al otro monitor") : "") + b("cerrar", "Cerrar la pantalla")
+      : two ? b("abrir", "Abrir en el otro monitor", true) + b("ventana", "Abrir en una ventana") : b("abrir", "Abrir la pantalla", true);
+  };
+  on(box, "click", "[data-tele]", async (e, x) => {
+    box.querySelectorAll("button").forEach(y => { y.disabled = true; });
+    try { paint(await app.tele(x.dataset.tele === "frente" ? "abrir" : x.dataset.tele, camp)); }
+    catch (err) { toast(err.message, "bad"); paint(await app.tele("estado").catch(() => null)); }
+  });
+  paint(await app.tele("estado").catch(() => null));
+  /* Puede cerrarse o enchufarse un monitor con este panel abierto */
+  let last = "";
+  const t = setInterval(async () => {
+    if (!box.isConnected) return clearInterval(t);
+    const s = await app.tele("estado").catch(() => null), k = JSON.stringify(s && [s.abierta, s.monitores]);
+    if (s && k !== last && !box.querySelector("button:disabled")) { last = k; paint(s); }
+  }, 1000);
+}
+
 function openScreenPanel(open = modal) {
-  const connected = store.presence.filter(p => p.role === "screen");
+  const inApp = !!(window.mesaEscritorio && window.mesaEscritorio.tele);
+  const count = () => {
+    const connected = store.presence.filter(p => p.role === "screen");
+    return connected.length
+      ? `Hay <b>${connected.length}</b> pantalla${connected.length > 1 ? "s" : ""} conectada${connected.length > 1 ? "s" : ""}: ${esc(connected.map(p => p.name).join(", "))}.`
+      : "Ahora mismo no hay ninguna pantalla conectada.";
+  };
   const body = el(`<div>
-    <p class="prose" style="font-size:13px">
-      ${connected.length
-        ? `Hay <b>${connected.length}</b> pantalla${connected.length > 1 ? "s" : ""} conectada${connected.length > 1 ? "s" : ""}: ${esc(connected.map(p => p.name).join(", "))}.`
-        : "Ahora mismo no hay ninguna pantalla conectada."}
-    </p>
-    <div class="screen-open">
+    <p class="prose" data-screens style="font-size:13px">${count()}</p>
+    ${inApp ? `<div class="screen-open"></div>
+    <p class="prose" style="font-size:12px;margin:0 0 14px">Doble clic o F11 dentro de la pantalla la pone y la quita de pantalla completa.</p>` : `<div class="screen-open">
       <button type="button" class="btn primary" data-open="window">Abrir en una ventana aparte</button>
       ${"getScreenDetails" in window ? `<button type="button" class="btn" data-open="other">Abrir en el otro monitor</button>` : ""}
       <button type="button" class="btn" data-open="tab">${window.mesaEscritorio ? "Abrir en otra ventana" : "Abrir en otra pestaña"}</button>
@@ -2734,7 +2777,7 @@ function openScreenPanel(open = modal) {
       Para la tele: arrastra esa ventana al monitor o al proyector, o compártela
       con Chromecast desde el menú del navegador (Enviar… → Enviar pestaña).
       Doble clic dentro la pone a pantalla completa.
-    </p>
+    </p>`}
     <fieldset>
       <legend>Qué enseña</legend>
       <label class="check"><input type="checkbox" name="map" ${session().showMapToParty ? "checked" : ""}> El mapa</label>
@@ -2743,9 +2786,9 @@ function openScreenPanel(open = modal) {
       <label class="check" style="margin-top:8px"><input type="checkbox" name="reveal" ${session().revealAll ? "checked" : ""}> El mapa entero, sin niebla</label>
     </fieldset>
     <p class="prose" style="font-size:12px">
-      La tele entra con su propia sesión: no hereda la tuya y no puede tocar nada.
+      ${inApp ? "La pantalla solo enseña: desde ella no se puede tocar nada de la partida." : `La tele entra con su propia sesión: no hereda la tuya y no puede tocar nada.
       Si la abres en este mismo ordenador, seguirás siendo el DM en esta ventana.
-      Desde la tele, el botón de salir vuelve al menú.
+      Desde la tele, el botón de salir vuelve al menú.`}
     </p>
   </div>`);
   const win = open({
@@ -2758,6 +2801,13 @@ function openScreenPanel(open = modal) {
       }
     }]
   });
+  if (inApp) appScreen(body.querySelector(".screen-open"));
+  let said = count();
+  const live = setInterval(() => {
+    if (!body.isConnected) return clearInterval(live);
+    const now = count();
+    if (now !== said) { said = now; body.querySelector("[data-screens]").innerHTML = now; }
+  }, 700);
   body.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
     openScreenWindow(b.dataset.open);
     win.close();
