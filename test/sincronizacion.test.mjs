@@ -567,6 +567,18 @@ test("las pistas de la penumbra se actualizan con cualquier operacion que las to
   }
 });
 
+test("mover una criatura lejos de la penumbra no reenvia lo visible", async () => {
+  const eng = engineWith(fringeDoc(22));
+  eng.advance();
+  const first = eng.syncFor(player, {});
+  const { cache } = mergeSync(null, first);
+  await eng.run(dm, [{ type: "token.move", id: "mon1", x: 24, y: 10 }]);
+  eng.advance();
+  const next = eng.syncFor(player, first.allSlowVersions);
+  assert.deepEqual(Object.keys(next.slow), [], "sin cambios en las pistas, nada lento viaja");
+  assert.deepEqual(mergeSync(cache, next).doc.maps[0].hints, []);
+});
+
 test("ids repetidos al crear fichas y mapas estrenan id y no se pisan las notas", async () => {
   const eng = engineWith(campaign());
   eng.advance();
