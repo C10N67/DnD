@@ -1,7 +1,7 @@
 {
   "name": "mesa-escritorio",
   "productName": "Mesa",
-  "version": "1.0.0",
+  "version": "1.2.16",
   "description": "Mesa: partidas de D&D con el DM de anfitrión",
   "author": "Mesa",
   "license": "MIT",
@@ -11,7 +11,8 @@
   "scripts": {
     "preparar": "node preparar.mjs",
     "start": "node preparar.mjs --sin-cloudflared && electron .",
-    "instalador": "node preparar.mjs && electron-builder --win nsis --publish never"
+    "instalador": "node preparar.mjs && electron-builder --win nsis --publish never",
+    "tienda": "node preparar.mjs && electron-builder --win appx --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -31,6 +32,19 @@
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "icon": "arte/icono.png"
+    },
+    "appx": {
+      "applicationId": "Mesa",
+      "identityName": "PROVISIONAL.Mesa",
+      "publisher": "CN=PROVISIONAL",
+      "publisherDisplayName": "PROVISIONAL",
+      "displayName": "Mesa",
+      "backgroundColor": "#0d1117",
+      "languages": ["es-ES", "en-US"],
+      "capabilities": ["runFullTrust", "microphone"],
+      "minVersion": "10.0.18362.0",
+      "maxVersionTested": "10.0.22621.0",
+      "artifactName": "Mesa-Tienda.appx"
     },
     "nsis": {
       "oneClick": false,

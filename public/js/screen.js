@@ -4,7 +4,8 @@
 
 import { ambientToggle } from "./ambient.js";
 import { $, esc, pct, hpTone, initials, imgURL, hpBar, tweenBars, reducedMotion, hpExtra } from "./util.js";
-import { store, onState, onStatus, leave } from "./net.js";
+import { store, onState, onStatus, leave, lobby } from "./net.js";
+import { qrSVG } from "./qr.js";
 import { startDice3D } from "./dice3d.js";
 import { conditionName, acOf, acParts } from "./schema.js";
 import { MapView } from "./map.js";
@@ -45,6 +46,7 @@ export function mountScreen(root) {
       <div class="board-wrap"><div class="board"><canvas id="scanvas"></canvas></div></div>
       <aside class="side foes"><h3>Enemigos</h3><div class="side-list" id="foes"></div></aside>
       <div class="handout hidden" id="handout"><img alt=""><span></span></div>
+      <div class="handout join-qr hidden" id="joinQR"></div>
     </div>`;
 
   if (mapView) mapView.destroy();
@@ -55,7 +57,8 @@ export function mountScreen(root) {
   onStatus(ok => $("#sdot", root).classList.toggle("off", !ok));
   $("#slang", root).appendChild(langPicker());
   $("#stour", root).replaceWith(tourButton("screen"));
-  $("#sout", root).addEventListener("click", leave);
+  /* En la aplicación, la tele es una ventana aparte: salir es cerrarla */
+  $("#sout", root).addEventListener("click", async () => { const app = window.mesaEscritorio; if (!(app && app.tele && await app.tele("salir").catch(() => false))) leave(); });
   $("#sfull", root).addEventListener("click", fullscreen);
   $("#ambientSlot", root).replaceWith(ambientToggle("screen"));
   render();
@@ -67,8 +70,36 @@ export function mountScreen(root) {
 }
 
 function fullscreen() {
+  if (window.mesaEscritorio) return void window.mesaEscritorio.hacer("pantalla");
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+/* El QR para entrar. La dirección la sabe el servidor, y puede cambiar mientras
+   está puesto (otra wifi, se abre internet): se vuelve a preguntar. */
+let qrTimer = null, qrKind = "";
+function paintQR(kind) {
+  kind = kind || "";
+  if (kind === qrKind) return;
+  qrKind = kind;
+  clearInterval(qrTimer);
+  $("#joinQR").classList.toggle("hidden", !kind);
+  if (!kind) return;
+  const ask = async () => {
+    const info = await lobby().catch(() => null), box = $("#joinQR");
+    if (!box) return clearInterval(qrTimer);
+    if (!info || qrKind !== kind) return;
+    const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+    const web = kind === "internet" && info.publicUrl;
+    const base = web || (info.addresses || [])[0] || (local ? "" : location.origin);
+    if (box.dataset.base === base && box.innerHTML) return;
+    box.dataset.base = base;
+    box.innerHTML = base
+      ? `<h2>Únete a la partida</h2>${qrSVG(base + "/?role=player&qr=1")}<code data-keep>${esc(base)}</code><span>${web ? "Apunta con la cámara del móvil" : "Conéctate a esta misma wifi y apunta con la cámara del móvil"}</span>`
+      : `<h2>Únete a la partida</h2><span>Este ordenador no está conectado a ninguna red</span>`;
+  };
+  ask();
+  qrTimer = setInterval(ask, 5000);
 }
 
 let lastTurnId;           // sin definir hasta el primer pintado
@@ -181,6 +212,8 @@ function render() {
   if (nowNode && strip.scrollWidth > strip.clientWidth) {
     strip.scrollTo({ left: nowNode.offsetLeft - strip.clientWidth / 2 + nowNode.offsetWidth / 2, behavior: "smooth" });
   }
+
+  paintQR(session.joinQR);
 
   /* Lo que el DM enseña a la mesa */
   const hand = $("#handout");

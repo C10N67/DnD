@@ -7,8 +7,10 @@ import { startI18n, loadSpellTexts } from "./i18n.js";
 import { transition } from "./efectos.js";
 import { setBaseFaces } from "./schema.js";
 import { openLauncher } from "./launcher.js";
+import { fullscreenOnTouch } from "./fullscreen.js";
 
 const app = () => document.getElementById("app");
+if (window.mesaEscritorio && window.mesaEscritorio.barra) document.documentElement.classList.add("ventana");
 
 /* La dirección puede pedir papel y campaña (?role=dm&c=…): así el DM lleva
    una campaña en cada pestaña y la tele se abre sola en el proyector. */
@@ -17,7 +19,16 @@ const asked = () => {
   return { role: ["dm", "player", "screen"].includes(r) ? r : null, campaign: /^[a-z0-9]{6,32}$/.test(q.get("c") || "") ? q.get("c") : "" };
 };
 
+/* Entró por el QR de la tele con un móvil o una tableta: dura lo que la pestaña */
+function fromQR() {
+  try {
+    if (new URLSearchParams(location.search).get("qr") === "1") sessionStorage.setItem("mesa.qr", "1");
+    return sessionStorage.getItem("mesa.qr") === "1" && !standalone() && matchMedia("(pointer: coarse)").matches;
+  } catch { return false; }
+}
+
 async function boot() {
+  if (fromQR()) fullscreenOnTouch();
   const { role, campaign } = asked();
   const here = tabSession(role);
   if (here && (!campaign || here.campaign === campaign)) {

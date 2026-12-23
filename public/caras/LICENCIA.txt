@@ -1,0 +1,4 @@
+Retratos de serie, <id de la criatura>.webp.
+- 84 son de Battle for Wesnoth, con licencia libre: autores y licencias en CREDITOS-WESNOTH.txt.
+- El resto son originales sin licencia libre, solo de guía. Ver LEEME-ORIGINALES.txt.
+Las criaturas sin retrato usan su icono de game-icons.net (public/bestiario/LICENCIA.txt).

@@ -1,3 +1,19 @@
+Paisajes al óleo del launcher
+=============================
+
+Los de escenas/ y escenas/mini/ llamados desierto, paso, robledal, capital,
+pantano, llanura, fiordo, costa, ruinas y minas los generó el dueño de esta
+copia con ChatGPT, a partir de descripciones de texto y de «puerto» como
+referencia de estilo. «puerto» se generó con Stable Diffusion XL 1.0. Siete de
+ellos están también en creador/fotos/trasfondo/.
+
+Cartas de clase del creador
+===========================
+
+Las de creador/fotos/clase/ llamadas barbaro, bardo, picaro, mago, guerrero,
+druida, monje, paladin y clerigo las aportó el dueño de esta copia, generadas con IA. El
+marco dorado es de Mesa.
+
 Fondo de la entrada de Mesa
 ===========================
 

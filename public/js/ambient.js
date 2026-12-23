@@ -13,6 +13,8 @@ import { libSound } from "./sound-library.js";
 
 const KEY = "mesa.ambient";
 const FADE = 0.8;                 // segundos del fundido
+const MUSIC_FADE = 3;             // la música entra y sale más despacio
+const fadeOf = key => /^lib:(musica|clasica)-/.test(key) ? MUSIC_FADE : FADE;
 let ctx = null, master = null;
 const buffers = new Map();        // clave -> Promise<AudioBuffer>
 const lastUse = new Map();        // clave -> cuándo sonó por última vez (ms)
@@ -121,9 +123,9 @@ export function syncAmbient(list) {
 
   for (const [id, p] of playing) {
     if (ids.has(id)) continue;
-    p.gain.gain.setTargetAtTime(0, now, FADE / 3);
+    p.gain.gain.setTargetAtTime(0, now, fadeOf(p.key) / 3);
     const node = p.node;
-    setTimeout(() => { try { node.stop(); } catch {} }, FADE * 3000);
+    setTimeout(() => { try { node.stop(); } catch {} }, fadeOf(p.key) * 3000);
     playing.delete(id);
   }
 
@@ -154,7 +156,7 @@ export function syncAmbient(list) {
       node.start(0, (node.loopStart || 0) + Math.random() * ((node.loopEnd || buffer.duration) - (node.loopStart || 0)));
       slot.node = node;
       const cur = wanted.find(x => x.id === s.id);
-      gain.gain.setTargetAtTime(cur ? cur.gain : 0, c.currentTime, FADE / 3);
+      gain.gain.setTargetAtTime(cur ? cur.gain : 0, c.currentTime, fadeOf(slot.key) / 3);
     }).catch(() => { if (playing.get(s.id) === slot) playing.delete(s.id); });
   }
 }

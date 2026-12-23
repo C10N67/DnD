@@ -1,0 +1,4 @@
+Los retratos de esta carpeta que no salen en CREDITOS-WESNOTH.txt, tres imágenes
+de clase/ (brujo, explorador y hechicero), las de especie/ y ocho de trasfondo/
+(public/art/creador/fotos/) son las que ya traía el repositorio. No consta que
+tengan licencia libre: conviene sustituirlas antes de repartir Mesa.

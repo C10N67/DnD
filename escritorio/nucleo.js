@@ -5,8 +5,9 @@
      <casa>/juego         el código que se ejecuta; lo actualiza la propia Mesa
      <casa>/partidas      campañas, personajes, mapas e imágenes del DM
      <casa>/fotos         las fotos de criaturas que ponga el DM
-   <casa> es la carpeta de datos del usuario (%APPDATA%\Mesa). Desinstalar o
-   reinstalar el programa no la toca. */
+   <casa> es la carpeta de datos del usuario (%APPDATA%\Mesa; en la versión de
+   Microsoft Store, %USERPROFILE%\MesaDatos). Desinstalar o reinstalar el
+   programa no la toca. */
 
 import { promises as fs, existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";

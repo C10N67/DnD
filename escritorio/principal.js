@@ -18,15 +18,24 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RECURSOS = app.isPackaged ? process.resourcesPath : path.join(AQUI, "recursos");
 const REPO = "aleexnager/DnD";
 const PUERTO = Number(process.env.MESA_PUERTO) || 8080;
+/* Instalada desde Microsoft Store (o desde el paquete .appx) */
+const TIENDA = process.windowsStore === true;
+/* En la Store las versiones nuevas las pone la Store: Mesa no puede bajarse
+   código por su cuenta. El servidor hereda esta variable. */
+if (TIENDA) process.env.MESA_SIN_NOVEDADES = "1";
 /* Para las pruebas: otra carpeta de datos y sin preguntas */
 if (process.env.MESA_CASA) app.setPath("userData", path.resolve(process.env.MESA_CASA));
+/* Windows guarda aparte lo que un paquete escribe en %APPDATA% y lo borra al
+   desinstalarlo: ahí se perderían las partidas, y el Explorador no las vería */
+else if (TIENDA) app.setPath("userData", path.join(app.getPath("home"), "MesaDatos"));
 const PRUEBAS = process.env.MESA_PRUEBAS === "1";
 
 const CASA = app.getPath("userData");
 const R = rutas(CASA);
 app.setPath("sessionData", path.join(CASA, "ventana"));
 app.setName("Mesa");
-if (process.platform === "win32") app.setAppUserModelId("io.github.aleexnager.mesa");
+/* En la Store, la identidad de la aplicación la pone el paquete */
+if (process.platform === "win32" && !TIENDA) app.setAppUserModelId("io.github.aleexnager.mesa");
 
 let T = textos("es"), principal = null, servidor = null, puerto = 0, saliendo = false, moviendo = false, registro = null;
 const origen = () => `http://localhost:${puerto}`;
@@ -44,6 +53,19 @@ let ajustes = {};
 try { ajustes = JSON.parse(readFileSync(AJUSTES, "utf8")) || {}; } catch {}
 const guardarAjustes = async mas => { Object.assign(ajustes, mas); await writeFile(AJUSTES, JSON.stringify(ajustes, null, 1)).catch(() => {}); };
 
+/* El tamaño de la letra: agranda la página entera, en todas las ventanas */
+const LETRAS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const letra = () => LETRAS.includes(ajustes.letra) ? ajustes.letra : 1;
+function ponerLetra(paso) {
+  const i = LETRAS.indexOf(letra());
+  const f = paso === "mas" ? LETRAS[Math.min(LETRAS.length - 1, i + 1)] : paso === "menos" ? LETRAS[Math.max(0, i - 1)] : paso === "igual" ? 1 : letra();
+  if (f !== letra()) {
+    guardarAjustes({ letra: f });
+    for (const w of BrowserWindow.getAllWindows()) if (esMia(w.webContents.getURL())) w.webContents.setZoomFactor(f);
+  }
+  return Math.round(f * 100);
+}
+
 /* ---------- Arranque ---------- */
 async function arrancar() {
   T = textos(app.getPreferredSystemLanguages()[0] || app.getLocale());
@@ -52,8 +74,19 @@ async function arrancar() {
   await mkdir(CASA, { recursive: true });
   abrirRegistro();
   permisos();
-  principal = ventana(sitio());
+  /* Sin barra de título propia: la cabecera de Mesa hace de barra y Windows
+     pinta encima solo minimizar, maximizar y cerrar. La página sabe dónde
+     (env(titlebar-area-*)) y que le toca hacerlo (--mesa-barra). */
+  const m = marco();
+  principal = ventana({ ...sitio(), ...(process.platform === "win32" ? {
+    titleBarStyle: "hidden", titleBarOverlay: { color: "rgba(0, 0, 0, 0)", symbolColor: "#d9cfbb", height: 44 },
+    webPreferences: { ...m.webPreferences, additionalArguments: ["--mesa-barra"] }
+  } : {}) });
   if (ajustes.maximizada) principal.maximize();
+  /* A pantalla completa Windows quita sus botones, pero la página no se entera */
+  const completa = () => { if (principal && !principal.isDestroyed()) principal.webContents.executeJavaScript(`document.documentElement.classList.toggle("completa", ${principal.isFullScreen()})`).catch(() => {}); };
+  for (const ev of ["enter-full-screen", "leave-full-screen"]) principal.on(ev, completa);
+  principal.webContents.on("dom-ready", completa);
   principal.on("close", alCerrar);
   principal.on("closed", () => { principal = null; });
   await carga(T.preparando);
@@ -134,6 +167,8 @@ function ventana(opciones) {
 }
 app.on("web-contents-created", (e, wc) => {
   wc.setWindowOpenHandler(({ url }) => {
+    /* La tele es siempre la misma ventana, la pida quien la pida */
+    if (esTele(url)) { abrirTele("abrir", new URL(url).searchParams.get("c") || ""); return { action: "deny" }; }
     if (esMia(url)) return { action: "allow", overrideBrowserWindowOptions: { ...marco(), title: "Mesa" } };
     fuera(url);
     return { action: "deny" };
@@ -144,9 +179,12 @@ app.on("web-contents-created", (e, wc) => {
     if (k.type !== "keyDown") return;
     const mando = k.control || k.meta, w = BrowserWindow.fromWebContents(wc);
     if (k.key === "F11") { w && w.setFullScreen(!w.isFullScreen()); ev.preventDefault(); }
+    else if (k.key === "Escape" && w && w === tele && w.isFullScreen()) { w.setFullScreen(false); ev.preventDefault(); }
     else if (k.key === "F5") { wc.reload(); ev.preventDefault(); }
+    else if (mando && !k.alt && ["+", "=", "-", "0"].includes(k.key)) { ponerLetra(k.key === "0" ? "igual" : k.key === "-" ? "menos" : "mas"); ev.preventDefault(); }
     else if (mando && k.shift && k.key.toLowerCase() === "i") { wc.toggleDevTools(); ev.preventDefault(); }
   });
+  wc.on("did-navigate", (ev, url) => { if (esMia(url)) wc.setZoomFactor(letra()); });
   /* Si la página se pide justo cuando el servidor se está reiniciando, Electron
      se queda en negro: se vuelve a intentar */
   wc.on("did-fail-load", (ev, codigo, que, url, propia) => {
@@ -179,6 +217,7 @@ async function carga(que) {
 /* ---------- Lo que pide la página ---------- */
 const deLaPagina = e => !!e.senderFrame && e.senderFrame === e.sender.mainFrame && esMia(e.senderFrame.url);
 ipcMain.handle("mesa:codigo", e => deLaPagina(e) ? codigoDM(R.partidas) : "");
+ipcMain.handle("mesa:letra", (e, paso) => deLaPagina(e) ? ponerLetra(paso) : 100);
 ipcMain.handle("mesa:hacer", async (e, que) => {
   if (!deLaPagina(e)) return;
   const w = BrowserWindow.fromWebContents(e.sender) || principal;
@@ -186,8 +225,61 @@ ipcMain.handle("mesa:hacer", async (e, que) => {
   if (que === "fotos") return void shell.openPath(R.fotos);
   if (que === "registro") return void shell.openPath(R.registro);
   if (que === "pantalla") return w.setFullScreen(!w.isFullScreen());
+  if (que === "letra-mas" || que === "letra-menos") return void ponerLetra(que.slice(6));
   if (que === "traer") return cambiarPartidas();
   if (que === "acerca") return void await dialog.showMessageBox(w, { type: "none", title: T.acerca, message: "Mesa", detail: `${T.programa}: ${app.getVersion()}\n${T.juego}: ${version(R.juego)}\n${T.datos}: ${R.partidas}`, buttons: [T.aceptar], noLink: true });
+});
+
+/* ---------- La pantalla de la party ----------
+   Una sola ventana. Con dos monitores va al que no usa el DM, a pantalla
+   completa; con uno, es una ventana normal. */
+let tele = null;
+const esTele = url => { try { return esMia(url) && new URL(url).searchParams.get("role") === "screen"; } catch { return false; } };
+const hayTele = () => !!tele && !tele.isDestroyed();
+const comoEsta = () => ({ abierta: hayTele(), completa: hayTele() && tele.isFullScreen(), monitores: screen.getAllDisplays().length });
+const monitorDe = v => screen.getDisplayMatching(v.getBounds());
+/* Cambiar de monitor en plena pantalla completa no siempre hace caso: antes se sale */
+async function soltar() {
+  if (!tele.isFullScreen()) return;
+  await new Promise(r => { const t = setTimeout(r, 1500); tele.once("leave-full-screen", () => { clearTimeout(t); r(); }); tele.setFullScreen(false); });
+}
+async function llevarA(d, completa) {
+  await soltar();
+  if (!hayTele()) return;
+  if (tele.isMaximized()) tele.unmaximize();
+  const a = d.workArea, ancho = Math.min(1280, a.width - 40), alto = Math.min(760, a.height - 40);
+  tele.setBounds({ x: Math.round(a.x + (a.width - ancho) / 2), y: Math.round(a.y + (a.height - alto) / 2), width: ancho, height: alto });
+  if (completa) tele.setFullScreen(true);
+}
+async function abrirTele(que, campana) {
+  if (!principal || !puerto) return comoEsta();
+  const url = `${origen()}/?role=screen${/^[a-z0-9]{6,32}$/.test(campana) ? "&c=" + campana : ""}`;
+  const nueva = !hayTele(), dm = monitorDe(principal), otros = screen.getAllDisplays().filter(d => d.id !== dm.id);
+  if (nueva) {
+    tele = new BrowserWindow({ ...marco(), minWidth: 480, minHeight: 320, title: "Mesa", show: false });
+    const esta = tele;
+    esta.on("closed", () => { if (tele === esta) tele = null; });
+    esta.loadURL(url).catch(e => apuntar("pantalla: " + e.message));
+  }
+  if (que === "ventana" || (nueva && !otros.length)) await llevarA(dm, false);
+  else if (nueva) await llevarA(otros[0], true);
+  else if (que === "monitor") {
+    /* El siguiente monitor, saltándose el del DM si hay más */
+    const todos = screen.getAllDisplays(), i = todos.findIndex(d => d.id === monitorDe(tele).id), vuelta = [...todos.slice(i + 1), ...todos.slice(0, i)];
+    if (vuelta.length) await llevarA(vuelta.find(d => d.id !== dm.id) || vuelta[0], true);
+  }
+  if (!hayTele()) return comoEsta();
+  if (tele.isMinimized()) tele.restore();
+  tele.show(); tele.moveTop(); tele.focus();
+  return comoEsta();
+}
+ipcMain.handle("mesa:tele", async (e, que, campana) => {
+  if (!deLaPagina(e)) return null;
+  /* «Salir» dentro de la propia tele la cierra; en la ventana del DM no pinta nada */
+  if (que === "salir") { const si = hayTele() && e.sender === tele.webContents; if (si) tele.close(); return si; }
+  if (que === "cerrar") { if (hayTele()) { const v = tele; await new Promise(r => { v.once("closed", r); v.close(); setTimeout(r, 2000); }); } return comoEsta(); }
+  if (["abrir", "ventana", "monitor"].includes(que)) return abrirTele(que, campana);
+  return comoEsta();
 });
 
 /* ---------- Traer las partidas de otra Mesa ---------- */

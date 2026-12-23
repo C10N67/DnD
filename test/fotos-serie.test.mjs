@@ -1,9 +1,14 @@
 /* Fotos de serie: reconocer la criatura por el archivo y usarla de cara */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG } from "../public/js/catalog.js";
-import { nameIndex, matchName } from "../public/js/nombres.js";
-import { setBaseFaces, bestiaryOf } from "../public/js/schema.js";
+import { existsSync } from "node:fs";
+import { CARAS } from "../public/js/caras.js";
+/* Dos criaturas con foto, haya o no retratos de serie: antes de cargar el catálogo */
+const DE_SERIE = new Set(CARAS);
+CARAS.add("cat-lobo").add("cat-goblin");
+const { CATALOG } = await import("../public/js/catalog.js");
+const { nameIndex, matchName } = await import("../public/js/nombres.js");
+const { setBaseFaces, bestiaryOf } = await import("../public/js/schema.js");
 
 test("el archivo se reconoce por el nombre de la criatura antes que por su alias", () => {
   const idx = nameIndex(CATALOG);
@@ -17,8 +22,13 @@ test("el archivo se reconoce por el nombre de la criatura antes que por su alias
   assert.equal(matchName("Wendigo token.png", idx).name, "Wendigo");
 });
 
-test("todas las criaturas traen su foto de serie", () => {
-  assert.ok(CATALOG.every(b => b.avatarId === "caras/" + b.id + ".webp" && b.photo));
+test("cada criatura trae su foto de serie o, si no tiene, su icono", () => {
+  const hay = f => existsSync(new URL("../public/" + f, import.meta.url));
+  for (const b of CATALOG) {
+    assert.equal(b.avatarId, CARAS.has(b.id) ? "caras/" + b.id + ".webp" : b.iconId);
+    assert.ok(hay(b.iconId), "falta el icono de " + b.id);
+  }
+  for (const id of DE_SERIE) assert.ok(hay("caras/" + id + ".webp"), "falta la foto de " + id);
 });
 
 test("la carpeta local tapa la foto de serie, y la foto de la partida a las dos", () => {

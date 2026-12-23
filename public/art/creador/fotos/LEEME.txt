@@ -21,7 +21,5 @@ sobre lo que hay en esta carpeta.
 Si la imagen tiene el fondo transparente (PNG o WebP recortado), el creador
 la enseña entera como una carta, sobre un aura del color de la clase.
 
-Las de clase/, especie/ y trasfondo/ las aportó el dueño del repositorio y son arte de terceros:
-valen para uso personal en un repositorio privado. Quítalas antes de publicar
-el repositorio o repartir la aplicación. Usa solo imágenes que tengas derecho
-a usar.
+Las de trasfondo/ se generaron con IA para esta copia de Mesa (ver
+public/art/LICENCIA.txt). Usa solo imágenes que tengas derecho a usar.

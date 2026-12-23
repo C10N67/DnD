@@ -1,12 +1,14 @@
 /* Biblioteca de sonidos de Mesa: para cuando el DM no tiene sus propios
-   audios. Los genera tools/sonidos/generar.mjs (no se edita a mano): todo
+   audios. Salvo la música clásica (musica-clasica.js), los genera tools/sonidos/generar.mjs (no se edita a mano): todo
    está sintetizado para Mesa, sin grabaciones ni música de nadie.
 
    len es la duración exacta del bucle, en segundos: el reproductor la usa
    para saltarse el silencio que el MP3 añade al principio y al final. Al
    elegir uno, mode, radius y volume son lo que se propone. */
 
-export const SOUND_CATS = [["clima","Clima"],["naturaleza","Naturaleza"],["fuego","Fuego y forja"],["lugares","Lugares"],["subterraneo","Bajo tierra"],["magia","Magia"],["musica","Música"]];
+import { CLASICA } from "./musica-clasica.js";
+
+export const SOUND_CATS = [["clima","Clima"],["naturaleza","Naturaleza"],["fuego","Fuego y forja"],["lugares","Lugares"],["subterraneo","Bajo tierra"],["magia","Magia"],["musica","Música"],["clasica","Clásica"]];
 
 export const SOUND_LIBRARY = [
   {"id":"lluvia","name":"Lluvia","cat":"clima","file":"sonidos/lluvia.mp3","len":30,"mode":"map","radius":6,"volume":0.7},
@@ -44,7 +46,8 @@ export const SOUND_LIBRARY = [
   {"id":"musica-lamento","name":"Lamento","cat":"musica","file":"sonidos/musica-lamento.mp3","len":48,"mode":"map","radius":6,"volume":0.5},
   {"id":"musica-combate","name":"Combate","cat":"musica","file":"sonidos/musica-combate.mp3","len":41.142857,"mode":"map","radius":6,"volume":0.5},
   {"id":"musica-epica","name":"Batalla épica","cat":"musica","file":"sonidos/musica-epica.mp3","len":42.666667,"mode":"map","radius":6,"volume":0.5},
-  {"id":"musica-terror","name":"Terror","cat":"musica","file":"sonidos/musica-terror.mp3","len":40,"mode":"map","radius":6,"volume":0.5}
+  {"id":"musica-terror","name":"Terror","cat":"musica","file":"sonidos/musica-terror.mp3","len":40,"mode":"map","radius":6,"volume":0.5},
+  ...CLASICA
 ];
 
 export const libSound = id => SOUND_LIBRARY.find(s => s.id === id) || null;

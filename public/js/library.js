@@ -71,6 +71,10 @@ export function mountLibrary() {
   setOpen(home());
   /* En el mapa las herramientas van justo debajo: si no sobra pantalla, la
      estantería se recoge al entrar y vuelve como estaba al salir */
+  /* Si la ventana se queda pequeña (o la letra, grande), se recoge para no tapar */
+  const small = () => innerWidth <= 700 || innerHeight <= 560;
+  let was = small();
+  addEventListener("resize", () => { if (small() && !was) setOpen(false, false); was = small(); });
   tuck = onMap => setOpen(home() && !(onMap && (innerWidth < 1600 || innerHeight < 950)), false);
   shelf.querySelector(".shelf-toggle").addEventListener("click", () => setOpen(shelf.dataset.open !== "1"));
   shelf.addEventListener("click", e => {

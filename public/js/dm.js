@@ -9,6 +9,7 @@ import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
 import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
+import { undeployed, deployTray } from "./despliegue.js";
 import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
 import { openBuilder, quickRandom } from "./creador.js";
@@ -17,6 +18,7 @@ import { fullscreenButton } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
 import { openGridFit, openWallFit, teachFromMap, forgetLearned, learnedCount, exportLearned, importLearned } from "./gridfit.js";
 import { langPicker } from "./i18n.js";
+import { qrSVG } from "./qr.js";
 import { icon, withIcon } from "./icons.js";
 import { rollHitPoints } from "./dice.js";
 import { TYPE_NAMES, typeOf, crValue, CATALOG_BY_ID } from "./catalog.js";
@@ -155,11 +157,11 @@ export function mountDM(root) {
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
-      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Iniciar sesión</button></div>
+      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Empezar partida</button></div>
       <header class="topbar">
         <div class="brand">
           <h1>Mesa</h1>
-          <input class="campaign" id="campaign" aria-label="Nombre de la campaña">
+          <span class="campaign" id="campaign"></span>
         </div>
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="mesa" aria-selected="true">${withIcon("users", "La mesa")}</button>
@@ -167,16 +169,13 @@ export function mountDM(root) {
         </nav>
         <span class="spacer"></span>
         <span id="voiceSlot"></span>
-        <button class="presence" id="presence" type="button" title="Quién está conectado"></button>
+        <button class="presence" id="presence" type="button" title="Invitar y ver quién está conectado"></button>
         <div class="top-actions">
-          <button class="btn sm" id="bestiaryBtn" title="Bestiario">${withIcon("book", "Bestiario")}</button>
           <button class="btn sm" id="combatBtn" title="Combate">${withIcon("swords", "Iniciar combate")}</button>
           <button class="btn sm" id="restBtn" title="Descansar">${withIcon("moon", "Descansar")}</button>
           <span id="tourSlot"></span>
           <button class="icon-btn" id="undoBtn" title="Deshacer el último cambio" aria-label="Deshacer el último cambio">${icon("undo")}</button>
           <button class="icon-btn" id="moreBtn" aria-label="Más opciones" title="Más opciones">${icon("more")}</button>
-          <button class="btn primary sm" id="addBtn" title="Añadir personaje">${withIcon("userPlus", "Añadir personaje")}</button>
-          <button class="btn sm" id="randomBtn" title="Personaje al azar, directo a la mesa y al mapa">${withIcon("dice", "Al azar")}</button>
         </div>
       </header>
       <div class="rail hidden" id="rail"></div>
@@ -191,26 +190,40 @@ export function mountDM(root) {
 
   const layout = root.querySelector(".layout");
   layout.appendChild(dicePanel({ isDM: true }));
+  paintTray = deployTray($("#deployTray", layout), {
+    list: () => undeployed(chars(), activeMap().id),
+    map: activeMap,
+    view: () => tab === "mapa" ? mapView : null,
+    face: miniFace,
+    note: c => c.kind === "pc" && c.mx !== null ? "en otro mapa" : c.kind === "pc" ? [c.className, "nivel " + c.level].filter(Boolean).join(" · ") : c.sizeType || "criatura",
+    openMap: () => {
+      if (tab !== "mapa") $('[data-tab="mapa"]', root).click();
+      $("#dock", root).classList.remove("open");      // en la tableta el panel tapa el mapa
+    },
+    drop: (c, x, y) => { op("token.move", { id: c.id, x, y, mapId: activeMap().id }); afterMove(c.id, x, y, { isDM: true }); },
+    hint: () => toast("Arrástralo hasta una casilla del mapa")
+  });
   startDice3D({ role: "dm", quiet: isQuiet });
   mountLibrary();
 
   /* Cabecera */
-  const campaign = $("#campaign", root);
-  campaign.addEventListener("change", () => patchSession({ title: campaign.value.trim() || "Campaña sin nombre" }));
   on(root, "click", "[data-tab]", (e, b) => {
     tab = b.dataset.tab;
     root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
     tuckShelf(tab === "mapa");
     render();
   });
-  $("#addBtn", root).addEventListener("click", newCharacter);
-  $("#randomBtn", root).addEventListener("click", () => quickRandom({ place: true }));
-  $("#bestiaryBtn", root).addEventListener("click", () => toggleDrawer());
+  /* Van en La mesa, que se repinta entera */
+  on(root, "click", "#bestiaryBtn", () => toggleDrawer());
+  on(root, "click", "#addBtn", () => newCharacter());
+  on(root, "click", "#randomBtn", () => quickRandom({ place: true }));
   $("#combatBtn", root).addEventListener("click", toggleCombat);
   $("#restBtn", root).addEventListener("click", openRest);
   $("#undoBtn", root).addEventListener("click", () => { op("undo"); toast("Deshecho"); });
   $("#moreBtn", root).addEventListener("click", openMenu);
   $("#presence", root).addEventListener("click", openPresence);
+  fitTopbar($(".topbar", root));
+  if (window.mesaEscritorio && window.mesaEscritorio.letra) { const ask = () => window.mesaEscritorio.letra("").then(v => { size = v; }).catch(() => {}); ask(); addEventListener("resize", ask); }
   $("#voiceSlot", root).replaceWith(voiceWidget());
   const help = tourButton("dm");
   $("#tourSlot", root).replaceWith(help);
@@ -245,11 +258,37 @@ function renderPresence(list = store.presence) {
   const others = list.filter(p => p.role !== "dm");
   const locked = doc() && session().locked;
   host.classList.toggle("locked", !!locked);
-  host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">${others.length} en la mesa</span><span class="count">${others.length}</span>`;
-  host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Quién está conectado";
+  host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">Invitar</span>${others.length ? `<span class="count">${others.length}</span>` : ""}`;
+  host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Invitar y ver quién está conectado";
 }
 
-/* Quién está conectado y con qué personaje. Desde aquí se libera uno. */
+/* El tamaño de la letra, en %. 0: esto no es la aplicación */
+let size = 0;
+/* Los botones de la cabecera llevan su nombre mientras quepa. Si falta sitio se
+   quedan en icono de uno en uno: Descansar, el combate y, el último, Invitar. */
+function fitTopbar(top) {
+  let queued = 0, seen = false;
+  const fit = () => {
+    queued = 0;
+    /* Al montarse aún puede no estar en la página: eso no es haberse ido */
+    if (!top.isConnected) return seen && stop();
+    seen = true;
+    const name = top.querySelector(".campaign");
+    for (let n = 0; n <= 3; n++) {
+      top.dataset.fit = n;
+      if (top.scrollWidth <= top.clientWidth + 1 && name.clientWidth + 1 >= Math.min(name.scrollWidth, 170)) return;
+    }
+  };
+  const ask = () => { queued = queued || requestAnimationFrame(fit); };
+  const box = new ResizeObserver(ask), text = new MutationObserver(ask);
+  const stop = () => { box.disconnect(); text.disconnect(); };
+  box.observe(top); text.observe(top, { childList: true, characterData: true, subtree: true });
+  if (document.fonts) document.fonts.ready.then(ask);
+  ask();
+}
+
+/* Invitar (el QR y la dirección) y quién está conectado, con qué personaje.
+   Desde aquí se libera uno. */
 const ROLE_ICON = { dm: "crown", player: "user", screen: "tv" };
 function openPresence() {
   const list = store.presence;
@@ -264,7 +303,7 @@ function openPresence() {
   };
   const locked = !!session().locked;
   const offline = pcs().filter(c => c.claimedBy && !list.some(p => p.charId === c.id));
-  const body = el(`<div class="people">
+  const body = el(`<div>${DEMO ? "" : `<div class="invite"></div>`}<div class="people">
     <button class="lock-row ${locked ? "on" : ""}" data-lock>
       <span class="menu-ico">${icon(locked ? "lock" : "unlock", 20)}</span>
       <span class="menu-text"><b>${locked ? "Mesa cerrada" : "Mesa abierta"}</b><small>${locked
@@ -278,8 +317,9 @@ function openPresence() {
       <span class="person-id"><b>${esc(c.claimedBy)}</b><small>Llevaba a ${esc(c.name)}</small></span>
       <button class="btn sm" data-release="${c.id}" title="Liberar personaje">${withIcon("unlink", "Liberar")}</button>
     </div>`).join("")}` : ""}
-  </div>`);
-  const m = modal({ title: "En la mesa", body, actions: [{ label: "Cerrar" }] });
+  </div></div>`);
+  const m = modal({ title: "Invitar a la partida", body, actions: [{ label: "Cerrar" }] });
+  if (!DEMO) inviteBox(body.querySelector(".invite"), m);
   on(body, "click", "[data-release]", (e, b) => { releaseChar(byId(b.dataset.release)); m.close(); });
   on(body, "click", "[data-lock]", () => {
     patchSession({ locked: !locked });
@@ -291,6 +331,34 @@ function openPresence() {
     if (!await confirmBox(`¿Expulsar a ${b.dataset.name}? Su aparato vuelve a la entrada.${session().locked ? "" : " Cierra la mesa si no quieres que vuelva a entrar."}`, { okLabel: "Expulsar" })) return;
     op("client.kick", { id: b.dataset.kick });
     toast(`${b.dataset.name} ha salido de la mesa`, "good");
+  });
+}
+
+/* El QR y la dirección para mandar, con todo a mano */
+async function inviteBox(box, m) {
+  const info = await lobby().catch(() => ({}));
+  if (!box.isConnected) return;
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const wifi = (info.addresses || [])[0] || (local ? "" : location.origin), web = info.publicUrl || "";
+  let kind = web ? "internet" : "wifi";
+  const paint = () => {
+    const base = kind === "internet" ? web : wifi;
+    if (!base) { box.innerHTML = '<p class="prose">Este ordenador no está conectado a ninguna red</p>'; return; }
+    box.innerHTML = `${qrSVG(base + "/?role=player&qr=1")}<div class="invite-side">
+      ${web && wifi ? `<div class="invite-kind"><button class="chip" data-kind="wifi" aria-pressed="${kind === "wifi"}">En esta wifi</button><button class="chip" data-kind="internet" aria-pressed="${kind === "internet"}">Por internet</button></div>` : ""}
+      <p><b>Que apunten aquí con la cámara del móvil</b><small>${kind === "internet" ? "Sirve con cualquier wifi o con datos." : "Tienen que estar en la misma wifi que este ordenador."}</small></p>
+      <p><small>O que escriban esta dirección en el navegador:</small></p>
+      <div class="addr-row"><code class="addr" data-keep>${esc(base)}</code><button class="btn sm" data-copy="${esc(base)}">${withIcon("copy", "Copiar", 16)}</button></div>
+      ${game.live ? "" : '<p class="invite-note">Podrán entrar a jugar cuando pulses «Empezar partida».</p>'}
+      <div class="invite-acts"><button class="btn sm" data-tvqr>${withIcon("tv", session().joinQR ? "Quitar el QR de la tele" : "Enseñar el QR en la tele", 16)}</button>${web ? "" : `<button class="btn sm" data-more>${withIcon("globe", "Alguien juega desde su casa", 16)}</button>`}</div></div>`;
+  };
+  paint();
+  on(box, "click", "[data-kind]", (e, b) => { kind = b.dataset.kind; paint(); });
+  on(box, "click", "[data-tvqr]", () => { m.close(); toggleQR(); });
+  on(box, "click", "[data-more]", () => { m.close(); showJoinInfo(); });
+  on(box, "click", "[data-copy]", async (e, b) => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast("Dirección copiada", "good"); }
+    catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); }
   });
 }
 
@@ -329,6 +397,7 @@ function noticeStep() {
 
 /* ---------- Pintado ---------- */
 let aimTurn = null;
+let paintTray = () => {};
 function render() {
   if (!doc()) return;
   /* El objetivo marcado a mano es para el turno en que se marcó: al cambiar
@@ -344,10 +413,12 @@ function render() {
     aimTurn = turnNow;
   }
   const campaign = $("#campaign");
-  if (campaign && document.activeElement !== campaign) {
-    const t = session().title;
-    campaign.value = t === "Campaña sin nombre" ? "" : t;
-    campaign.placeholder = "Campaña sin nombre";
+  const name = session().title || "Campaña sin nombre";
+  if (campaign && campaign.dataset.name !== name) {
+    campaign.dataset.name = name;
+    /* Lo que escribe el DM no se traduce; el nombre de relleno, sí */
+    campaign.toggleAttribute("data-keep", name !== "Campaña sin nombre");
+    campaign.textContent = campaign.title = name;
   }
 
   $("#combatBtn").innerHTML = withIcon("swords", session().combat.on ? "Terminar combate" : "Iniciar combate");
@@ -359,12 +430,16 @@ function render() {
   noticeStep();
 
   const showing = $("#showing");
-  showing.classList.toggle("hidden", !session().handoutId);
+  showing.classList.toggle("hidden", !session().handoutId && !session().joinQR);
   if (session().handoutId) {
     showing.innerHTML = `<img src="${imgURL(session().handoutId)}" alt="">
       <span>Estás enseñando <b>${esc(session().handoutText || "una imagen")}</b> a toda la mesa</span>
       <button class="btn sm" id="hideHandout">Guardarla</button>`;
     showing.querySelector("#hideHandout").addEventListener("click", () => patchSession({ handoutId: "", handoutText: "" }));
+  } else if (session().joinQR) {
+    showing.innerHTML = `${icon("qr", 26)}<span>El QR para entrar está en la pantalla de la party</span>
+      <button class="btn sm" id="hideQR">Quitar el QR</button>`;
+    showing.querySelector("#hideQR").addEventListener("click", () => patchSession({ joinQR: "" }));
   }
 
   renderRail();
@@ -375,6 +450,7 @@ function render() {
     const pane = $(tab === "mesa" ? "#tableView" : "#mapPane");
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
   }
+  paintTray();
   renderLog($("#log"));
   renderPresence();
   if (drawerOpen) renderBestiary();
@@ -460,18 +536,23 @@ function renderTable() {
   const upright = pcs().filter(c => c.hp > 0);
 
   view.innerHTML = `
-    <div class="band">
+    <div class="band"><div class="band-stats">
       <div class="stat"><b class="tnum">${pcs().length}</b><span>personajes</span></div>
       <div class="stat"><b class="tnum">${upright.reduce((s, c) => s + c.hp, 0)}</b><span>puntos de vida en pie</span></div>
       <div class="stat"><b class="tnum">${pcs().length - upright.length}</b><span>caídos</span></div>
       ${monsters.length ? `<div class="stat"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b>
         <span>enemigos · ${enc ? enc.adjusted + " PX ajustados, dificultad " + enc.label : ""}</span></div>` : ""}
+      </div>
+      <div class="band-acts">
+        <button class="btn sm" id="bestiaryBtn" title="Bestiario (Ctrl+B)">${withIcon("book", "Bestiario")}</button>
+        <button class="btn primary sm" id="addBtn" title="Añadir personaje">${withIcon("userPlus", "Añadir personaje")}</button>
+        <button class="btn sm" id="randomBtn" title="Personaje al azar, directo a la mesa y al mapa">${withIcon("dice", "Al azar")}</button>
+      </div>
     </div>
     ${shownPcs.length ? `<div class="grid">${shownPcs.map(cardHTML).join("")}</div>` : `
       <div class="empty">
         <h3>Aún no hay nadie en la mesa</h3>
         <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
-        <button class="btn primary" data-act="add" style="margin-top:12px">Añadir personaje</button>
       </div>`}
     ${shownFoes.length ? `
       <div class="section-title"><h2>Enemigos</h2><span class="line"></span>
@@ -1090,10 +1171,31 @@ function openMonsterInstance(c) {
 }
 
 /* ---------- Bestiario ---------- */
+/* En el ordenador va acoplado a la izquierda de «Dados y mesa», como una
+   columna más: no tapa nada y se puede dejar abierto. En pantallas estrechas,
+   o con el tablero a pantalla completa, flota por encima. */
+function dockDrawer() {
+  const node = $("#drawer"), layout = $(".layout");
+  if (!layout) return;
+  const home = overlayHost(), beside = !!node && innerWidth > 1080 && home === document.body;
+  layout.classList.toggle("with-drawer", beside);
+  if (!node) return;
+  node.classList.toggle("docked", beside);
+  const dock = $("#dock"), there = beside ? node.nextElementSibling === dock && node.parentNode === layout : node.parentNode === home;
+  if (there) return;
+  const list = node.querySelector("#beastList"), top = list.scrollTop;   // al mudarlo se pierde
+  if (beside) layout.insertBefore(node, dock); else home.appendChild(node);
+  list.scrollTop = top;
+}
+addEventListener("resize", dockDrawer);
+/* En la captura: antes de que util.js mude lo flotante, que perdería por dónde iba la lista */
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, dockDrawer, true);
+
 function toggleDrawer(force) {
   drawerOpen = force === undefined ? !drawerOpen : force;
   let node = $("#drawer");
-  if (!drawerOpen) { if (node) node.remove(); return; }
+  if (!drawerOpen) { if (node) node.remove(); dockDrawer(); return; }
+  if (node) return;
   node = el(`
     <aside class="drawer" id="drawer">
       <header>
@@ -1126,7 +1228,15 @@ function toggleDrawer(force) {
       <div class="body" id="beastList"></div>
     </aside>`);
   overlayHost().appendChild(node);
-  const onEsc = e => { if (e.key === "Escape" && !document.querySelector(".modal-back")) { document.removeEventListener("keydown", onEsc); toggleDrawer(false); } };
+  dockDrawer();
+  /* Acoplado no estorba: Esc solo lo cierra si se está usando */
+  const onEsc = e => {
+    if (!node.isConnected) return document.removeEventListener("keydown", onEsc);
+    if (e.key !== "Escape" || document.querySelector(".modal-back")) return;
+    if (node.classList.contains("docked") && !node.contains(document.activeElement)) return;
+    document.removeEventListener("keydown", onEsc);
+    toggleDrawer(false);
+  };
   document.addEventListener("keydown", onEsc);
   node.querySelector("#beastSearch").addEventListener("input", e => { beastQuery = e.target.value; renderBestiary(); });
   node.querySelector("#beastType").addEventListener("change", e => { beastType = e.target.value; renderBestiary(); });
@@ -1215,7 +1325,7 @@ function renderBestiary() {
     .filter(b => { const v = crValue(b.cr); return v >= lo && v <= hi; })
     .sort((a, b) => crValue(a.cr) - crValue(b.cr) || a.name.localeCompare(b.name, "es"));
   const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
-  host.innerHTML = (list.length ? count : "") + list.map(b => {
+  const html = (list.length ? count : "") + list.map(b => {
     const draft = beastDraft.get(b.id) || { qty: 1, rollHp: true };
     const base = isBaseBeast(b.id);
     return `
@@ -1246,6 +1356,10 @@ function renderBestiary() {
       </div>
     </div>`;
   }).join("") || '<p class="prose">No hay ninguna criatura así.</p>';
+  /* Se queda abierto mientras se juega: sin cambios no se repinta, que son
+     cientos de criaturas y se perdería lo que se esté escribiendo */
+  if (host.drawn === html) return;
+  host.innerHTML = host.drawn = html;
 }
 
 function spawn(beast, row) {
@@ -1499,7 +1613,22 @@ function renderMap() {
           <div class="map-hint" id="mapHint"></div>
           <button class="btn sm bar-show" data-map="showBar" title="Enseñar las herramientas del mapa">${withIcon("next", "Herramientas", 15)}</button></div>
       </div>`;
-    pane.querySelectorAll(".ms-sec").forEach(d => d.addEventListener("toggle", () => secOpen(d.dataset.sec, null, d.open)));
+    /* La barra no se desplaza si se puede evitar: al abrir una sección, las
+       otras se pliegan hasta que todo quepa. Lo plegado así no se recuerda. */
+    const tools = pane.querySelector(".map-tools"), secs = [...pane.querySelectorAll(".ms-sec")];
+    const fold = keep => {
+      if (innerWidth <= 1080) return;
+      for (const d of secs.toReversed()) {
+        if (tools.scrollHeight <= tools.clientHeight + 1) return;
+        if (d.open && d !== keep) { d.dataset.auto = "1"; d.open = false; }
+      }
+    };
+    secs.forEach(d => d.addEventListener("toggle", () => {
+      if (d.dataset.auto) { delete d.dataset.auto; return; }
+      secOpen(d.dataset.sec, null, d.open);
+      if (d.open) fold(d);
+    }));
+    new ResizeObserver(() => { if (tools.clientHeight) fold(secs.find(d => d.contains(document.activeElement))); }).observe(tools);
 
     if (mapView) mapView.destroy();
     mapView = new MapView($("#canvas", pane), {
@@ -2376,33 +2505,178 @@ async function endSession() {
 
 /* ---------- Menú ---------- */
 function openMenu() {
-  const item = (key, ico, title, sub, tone = "") => `<button class="menu-item ${tone}" data-menu="${key}">
+  /* Dos columnas: a la izquierda, buscador y categorías, con los apartados de
+     la que está abierta; a la derecha, sus opciones. En estrecho, primero la
+     lista y luego la página. */
+  const item = (key, ico, title, sub, value = "") => `<button class="menu-item" data-menu="${key}">
       <span class="menu-ico">${icon(ico, 20)}</span>
       <span class="menu-text"><b>${title}</b><small>${sub}</small></span>
+      ${value ? `<span class="set-val">${value}</span>` : ""}<span class="menu-go">${icon("next", 16)}</span>
     </button>`;
-  const body = el(`<div class="menu-list">
-    <h4 class="menu-sec">En la mesa</h4>
-    ${item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña")}
-    ${item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")}
-    ${item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato")}
-    ${item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")}
-    ${item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")}
-    ${item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")}
-    <h4 class="menu-sec">Partida</h4>
-    ${item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")}
-    ${item("import", "upload", "Cargar una copia", "Sustituye la partida por la de un archivo")}
-    <h4 class="menu-sec">Personajes</h4>
-    ${item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")}
-    ${item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")}
-    <div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>
-    <h4 class="menu-sec">Sesión</h4>
-    ${item("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
-    ${game.live ? item("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : item("live", "play", "Iniciar sesión", "Tus jugadores entran en cuanto la inicies")}
+  const tv = () => store.presence.some(p => p.role === "screen");
+  /* El tamaño de la letra lo lleva la aplicación; en el navegador está el suyo */
+  const app = window.mesaEscritorio;
+  const cats = () => [
+    { id: "table", ico: "dice", name: "En la mesa", secs: [
+      ["Imágenes", item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato", session().handoutId ? "En pantalla" : "")],
+      ["Tiradas", item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")]] },
+    { id: "screen", ico: "tv", name: "Pantalla y jugadores", secs: [
+      ["La tele", item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña", tv() ? "Abierta" : "Cerrada")],
+      ["Entrar a la partida", item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")
+        + (DEMO ? "" : session().joinQR ? item("qr", "qr", "Quitar el QR", "Está puesto en la pantalla de la party", "Puesto") : item("qr", "qr", "Mostrar el QR para entrar", "En la pantalla de la party: lo escanean y ya están dentro"))]] },
+    { id: "chars", ico: "users", name: "Personajes", secs: [
+      ["Llevar y traer", item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")
+        + item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")],
+      ["Aspecto", item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")]] },
+    { id: "copies", ico: "save", name: "Copias de la partida", secs: [
+      ["Copias de la partida", item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")
+        + item("import", "upload", "Cargar una copia", "Sustituye la partida por la de un archivo")]] },
+    { id: "general", ico: "gear", name: "General", secs: [
+      ["Campaña", item("rename", "pencil", "Nombre de la campaña", "Sale en la cabecera, en los móviles y en la tele", session().title && session().title !== "Campaña sin nombre" ? `<span data-keep>${esc(session().title)}</span>` : "Sin nombre")],
+      ["Idioma", `<div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>`],
+      ...(size ? [["Tamaño de letra", `<div class="menu-item static"><span class="menu-ico">${icon("search", 20)}</span><span class="menu-text"><b>Tamaño de letra</b><small>Agranda toda la aplicación. También con Ctrl y +, Ctrl y − o Ctrl y 0</small></span><span class="menu-size"><button class="btn sm" data-size="menos" aria-label="Letra más pequeña" title="Letra más pequeña" ${size <= 80 ? "disabled" : ""}>−</button><output>${size} %</output><button class="btn sm" data-size="mas" aria-label="Letra más grande" title="Letra más grande" ${size >= 200 ? "disabled" : ""}>+</button></span></div>`]] : []),
+      ["Ayuda", item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")]] }
+  ];
+  const list = cats();
+  const navCat = c => `<button class="set-cat" data-cat="${c.id}">${icon(c.ico, 18)}<span>${c.name}</span></button>
+    ${c.secs.length > 1 ? `<div class="set-subs" data-subs="${c.id}" hidden>${c.secs.map(([t], i) => `<button data-sec="${i}">${t}</button>`).join("")}</div>` : ""}`;
+  const navAct = (key, ico, title, tip, tone = "") => `<button class="set-cat ${tone}" data-menu="${key}" title="${tip}">${icon(ico, 18)}<span>${title}</span></button>`;
+  const body = el(`<div class="set">
+    <nav class="set-nav" data-panel="nav">
+      <label class="set-find">${icon("search", 16)}<input type="search" placeholder="Buscar" aria-label="Buscar en los ajustes" autocomplete="off" spellcheck="false"></label>
+      ${list.slice(0, 4).map(navCat).join("")}
+      <hr><h4>Ajustes</h4>
+      ${navCat(list[4])}
+      <hr><h4>Sesión</h4>
+      ${navAct("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
+      ${game.live ? navAct("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : navAct("live", "play", "Empezar partida", "Tus jugadores entran en cuanto la inicies")}
+    </nav>
+    <div class="set-main">
+      ${list.map(c => `<div class="set-page" data-panel="${c.id}" hidden></div>`).join("")}
+      <p class="set-none" hidden>No hay ningún ajuste con ese nombre</p>
+    </div>
     <input type="file" id="handoutFile" accept="image/*" hidden>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>`);
-  const m = modal({ title: "Partida", body, actions: [{ label: "Cerrar" }] });
-  body.querySelector("#menuLang").appendChild(langPicker());
+  const m = modal({ title: "Ajustes", body, cls: "settings", onClose: () => leaveSub(false) });
+
+  const back = body.closest(".modal-back"), main = body.querySelector(".set-main"), find = body.querySelector(".set-find input");
+  const pages = [...main.querySelectorAll(".set-page")];
+  const goBack = el(`<button class="icon-btn set-back" title="Volver" aria-label="Volver">${icon("prev")}</button>`);
+  back.querySelector("header").prepend(goBack);
+  /* Las opciones se pintan aparte: enseñan estados (el nombre, la tele, el QR)
+     que cambian con la ventana abierta */
+  const paintPages = () => {
+    const now = cats();
+    pages.forEach(p => { p.innerHTML = now.find(c => c.id === p.dataset.panel).secs.map(([t, rows]) => `<section><h3>${t}</h3>${rows}</section>`).join(""); });
+    main.querySelector("#menuLang").appendChild(langPicker());
+  };
+  const state = () => [session().title, session().joinQR, session().handoutId, tv(), size].join("|");
+  let said = state();
+  paintPages();
+  on(main, "click", "[data-size]", async (e, b) => {
+    const k = b.dataset.size;
+    size = await app.letra(k).catch(() => size);
+    said = state(); paintPages(); filter();
+    (main.querySelector(`[data-size="${k}"]:not(:disabled)`) || main.querySelector("[data-size]:not(:disabled)")).focus();
+  });
+  const live = setInterval(() => {
+    if (!body.isConnected) return clearInterval(live);
+    if (state() === said) return;
+    said = state();
+    const key = main.contains(document.activeElement) && document.activeElement.dataset.menu;
+    paintPages(); filter();
+    if (key) { const b = main.querySelector(`[data-menu="${key}"]`); if (b) b.focus(); }
+  }, 400);
+
+  /* Lo que abre una opción se ve aquí dentro, como una carpeta: arriba la ruta
+     para volver. Quien lo abre recibe «inside», que hace lo mismo que modal().
+     Si entre medias se ha ido a otro sitio (hay que esperar al servidor), no
+     se le planta encima. */
+  let sub = null, turn = 0;
+  function leaveSub(focus = true) {
+    if (!sub) return;
+    const { node, key, onClose } = sub;
+    sub = null; turn++;
+    node.remove();
+    body.classList.remove("in-sub");
+    if (onClose) onClose();
+    const b = focus && main.querySelector(`[data-menu="${key}"]`);
+    if (b) b.focus();
+  }
+  const inside = key => {
+    const mine = turn;
+    return ({ title, body: content, actions = [], onOpen, onClose }) => {
+      if (!body.isConnected || turn !== mine) return { close() {}, closeAll() {}, body: el("<div></div>") };
+      if (sub) { const old = sub; sub = null; old.node.remove(); if (old.onClose) old.onClose(); }
+      const name = list.find(c => c.id === at).name;
+      const node = el(`<div class="set-sub">
+        <nav class="set-path" aria-label="Ruta"><button class="icon-btn" data-up title="Volver" aria-label="Volver">${icon("prev")}</button><button class="set-crumb" data-up>${name}</button>${icon("next", 14)}<b aria-current="page">${esc(title)}</b></nav>
+        <div class="set-sub-body"></div><footer></footer></div>`);
+      const host = node.querySelector(".set-sub-body");
+      if (typeof content === "string") host.innerHTML = content; else host.appendChild(content);
+      const me = { node, key, onClose };
+      const close = () => { if (sub === me) leaveSub(); };
+      /* Los botones que solo cerraban sobran: para eso está la ruta */
+      actions.filter(a => a.run).forEach(a => {
+        const b = el(`<button class="btn ${a.tone || ""}">${esc(a.label)}</button>`);
+        b.addEventListener("click", () => { if (a.run(host) === false) return; close(); });
+        node.querySelector("footer").appendChild(b);
+      });
+      node.querySelectorAll("[data-up]").forEach(b => b.addEventListener("click", close));
+      sub = me;
+      body.appendChild(node);
+      body.classList.add("in-sub", "in-page"); mark(Math.max(0, [...main.querySelectorAll(`[data-panel="${at}"] section`)].findIndex(s => s.querySelector(`[data-menu="${key}"]`))));
+      (host.querySelector("input, textarea, select, button") || node.querySelector("[data-up]")).focus();
+      if (onOpen) onOpen(host, close);
+      return { close, closeAll: m.close, body: host };
+    };
+  };
+
+  const filter = () => {
+    const plain = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), q = plain(find.value.trim());
+    let hits = 0;
+    main.querySelectorAll("section").forEach(s => {
+      let any = 0;
+      const head = q && plain(s.querySelector("h3").textContent).includes(q);
+      s.querySelectorAll(".menu-item").forEach(i => { const ok = !q || head || plain(i.querySelector(".menu-text").textContent).includes(q); i.hidden = !ok; any += ok; });
+      s.hidden = !any; hits += any;
+    });
+    pages.forEach(p => { p.hidden = q ? !p.querySelector("section:not([hidden])") : p.dataset.panel !== at; });
+    main.querySelector(".set-none").hidden = hits > 0;
+    body.classList.toggle("finding", !!q);
+  };
+  const mark = i => body.querySelectorAll(`[data-subs="${at}"] button`).forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  let at = "", quiet = 0;
+  const show = (key, open = true) => {
+    leaveSub(false); turn++;
+    at = key; find.value = ""; filter();
+    body.classList.toggle("in-page", open);
+    body.querySelectorAll("[data-cat]").forEach(b => b.setAttribute("aria-current", String(b.dataset.cat === key)));
+    body.querySelectorAll("[data-subs]").forEach(s => { s.hidden = s.dataset.subs !== key; });
+    main.scrollTop = 0; mark(0);
+  };
+  show("table", false);
+  if (!matchMedia("(hover: hover)").matches) body.querySelector("[data-cat]").focus();
+  goBack.addEventListener("click", () => { if (sub) return leaveSub(); find.value = ""; filter(); body.classList.remove("in-page"); });
+  find.addEventListener("input", () => { leaveSub(false); filter(); });
+  on(body, "click", "[data-cat]", (e, b) => show(b.dataset.cat));
+  on(body, "click", "[data-sec]", (e, b) => {
+    if (find.value || sub) show(at);
+    const i = +b.dataset.sec, s = main.querySelectorAll(`[data-panel="${at}"] section`)[i];
+    quiet = Date.now() + 600; mark(i);
+    s.scrollIntoView({ block: "nearest" });
+    s.classList.remove("ping"); void s.offsetWidth; s.classList.add("ping");
+  });
+  main.addEventListener("scroll", () => {
+    if (find.value || Date.now() < quiet) return;
+    const secs = [...main.querySelectorAll(`[data-panel="${at}"] section`)], top = main.getBoundingClientRect().top + 60;
+    mark(Math.max(0, secs.findLastIndex(s => s.getBoundingClientRect().top < top)));
+  }, { passive: true });
+  /* Esc sube un nivel; si no, borra la búsqueda. Y el tutorial abre la página que explica */
+  back.addEventListener("keydown", e => { if (e.key === "Escape" && sub) { e.stopPropagation(); e.preventDefault(); leaveSub(); } else if (e.key === "Escape" && find.value) { e.stopPropagation(); e.preventDefault(); find.value = ""; filter(); find.focus(); } });
+  body.addEventListener("mesa:panel", e => { const k = e.target.dataset.panel; if (k === "nav") body.classList.remove("in-page"); else show(k); });
+
   const hand = body.querySelector("#handoutFile");
   hand.addEventListener("change", async () => {
     if (!hand.files[0]) return;
@@ -2429,6 +2703,9 @@ function openMenu() {
 
   on(body, "click", "[data-menu]", (e, b) => {
     const what = b.dataset.menu;
+    /* Desde un resultado de la búsqueda, la ruta es la de su página */
+    const page = b.closest(".set-page");
+    if (page && find.value) show(page.dataset.panel);
     if (what === "export") {
       const blob = new Blob([JSON.stringify({ doc: doc() }, null, 1)], { type: "application/json" });
       const a = document.createElement("a");
@@ -2438,32 +2715,57 @@ function openMenu() {
       URL.revokeObjectURL(a.href);
     }
     if (what === "import") file.click();
-    if (what === "charsOut") { m.close(); openExportChars(chars().filter(c => !isExample(c.id))); }
-    if (what === "charsIn") { m.close(); importChars({ isDM: true }); }
+    if (what === "charsOut") openExportChars(chars().filter(c => !isExample(c.id)), inside(what));
+    if (what === "charsIn") importChars({ isDM: true, open: inside(what) });
     if (what === "handout") {
       if (session().handoutId) {
-        modal({ title: "Ya estás enseñando una imagen", body: '<p class="prose">Puedes cambiarla o guardarla.</p>',
+        inside(what)({ title: "Ya estás enseñando una imagen", body: '<p class="prose">Puedes cambiarla o guardarla.</p>',
           actions: [{ label: "Guardar la imagen", run: () => patchSession({ handoutId: "", handoutText: "" }) }, { label: "Cambiarla", tone: "primary", run: () => hand.click() }] });
       } else hand.click();
     }
-    if (what === "ask") { m.close(); askForRoll(); }
-    if (what === "tour") { m.close(); setTimeout(() => openTourIndex(), 160); }
-    if (what === "styles") { m.close(); setTimeout(() => openStyleGallery(), 160); }
-    if (what === "screen") { m.close(); openScreenPanel(); }
-    if (what === "link") {
-      m.close();
-      showJoinInfo();
-    }
+    if (what === "qr") toggleQR(inside(what));
+    if (what === "ask") askForRoll(inside(what));
+    if (what === "rename") renameCampaign(inside(what));
+    if (what === "tour") openTourIndex(null, inside(what));
+    if (what === "styles") openStyleGallery(inside(what));
+    if (what === "screen") openScreenPanel(inside(what));
+    if (what === "link") showJoinInfo(inside(what));
     if (what === "leave") leave();
     if (what === "live") { m.close(); goLive(); }
     if (what === "stop") { m.close(); endSession(); }
   });
 }
 
+/* El nombre de la campaña: en la cabecera solo se lee, se cambia aquí */
+function renameCampaign(open = modal) {
+  const now = session().title === "Campaña sin nombre" ? "" : session().title;
+  const body = el(`<label class="field"><span>Nombre</span><input id="campName" maxlength="60" value="${esc(now)}" placeholder="Campaña sin nombre" autocomplete="off"></label>`);
+  const input = body.querySelector("input");
+  const save = () => { const title = input.value.trim() || "Campaña sin nombre"; if (title !== session().title) patchSession({ title }); };
+  const m = open({ title: "Nombre de la campaña", body, actions: [{ label: "Cancelar" }, { label: "Guardar", tone: "primary", run: save }] });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); m.close(); } });
+  setTimeout(() => { input.focus(); input.select(); }, 60);
+}
+
 /* Cómo entran los jugadores. Desde el ordenador del DM la dirección es
    «localhost», que en el móvil de otro no lleva a ningún sitio: se enseña la
    de la red, que es la que sirve, con un botón para copiarla. */
-async function showJoinInfo() {
+/* El QR para entrar, en la tele. Con la partida abierta también por internet,
+   el DM elige a cuál lleva: la wifi va más rápido, internet sirve con datos. */
+async function toggleQR(open = modal) {
+  if (session().joinQR) return patchSession({ joinQR: "" });
+  const put = kind => {
+    patchSession({ joinQR: kind });
+    if (store.presence.some(p => p.role === "screen")) toast("El QR ya está en la pantalla de la party", "good");
+    else openScreenPanel(open);
+  };
+  const info = await lobby().catch(() => ({}));
+  if (!info.publicUrl) return put("wifi");
+  open({ title: "Mostrar el QR para entrar", body: '<p class="prose">¿Están todos en esta wifi? Si alguien va con datos, usa el de internet.</p>',
+    actions: [{ label: "Por internet", run: () => put("internet") }, { label: "En esta wifi", tone: "primary", run: () => put("wifi") }] });
+}
+
+async function showJoinInfo(open = modal) {
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
   const info = await lobby().catch(() => ({}));
   let addrs = [location.origin];
@@ -2513,20 +2815,50 @@ async function showJoinInfo() {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast("Dirección copiada", "good"); }
     catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); }
   });
-  modal({ title: "Cómo entran tus jugadores", body, actions: [{ label: "Entendido", tone: "primary" }] });
+  open({ title: "Cómo entran tus jugadores", body, actions: [{ label: "Entendido", tone: "primary" }] });
   if ((info.tunnel || {}).state === "opening") follow();
 }
 
 /* La tele de la mesa: una sesión aparte, que el DM gobierna desde aquí. */
-function openScreenPanel() {
-  const connected = store.presence.filter(p => p.role === "screen");
+/* En la aplicación hay una sola pantalla y la maneja el programa: los botones
+   dicen lo que se puede hacer con ella ahora mismo */
+async function appScreen(box) {
+  const app = window.mesaEscritorio, camp = game.live || !game.id ? "" : game.id;
+  const b = (k, label, main) => `<button type="button" class="btn ${main ? "primary" : ""}" data-tele="${k}">${label}</button>`;
+  const paint = s => {
+    if (!s) return;
+    const two = s.monitores > 1;
+    box.innerHTML = s.abierta
+      ? b("frente", "Traerla al frente", true) + (two ? b("monitor", "Pasarla al otro monitor") : "") + b("cerrar", "Cerrar la pantalla")
+      : two ? b("abrir", "Abrir en el otro monitor", true) + b("ventana", "Abrir en una ventana") : b("abrir", "Abrir la pantalla", true);
+  };
+  on(box, "click", "[data-tele]", async (e, x) => {
+    box.querySelectorAll("button").forEach(y => { y.disabled = true; });
+    try { paint(await app.tele(x.dataset.tele === "frente" ? "abrir" : x.dataset.tele, camp)); }
+    catch (err) { toast(err.message, "bad"); paint(await app.tele("estado").catch(() => null)); }
+  });
+  paint(await app.tele("estado").catch(() => null));
+  /* Puede cerrarse o enchufarse un monitor con este panel abierto */
+  let last = "";
+  const t = setInterval(async () => {
+    if (!box.isConnected) return clearInterval(t);
+    const s = await app.tele("estado").catch(() => null), k = JSON.stringify(s && [s.abierta, s.monitores]);
+    if (s && k !== last && !box.querySelector("button:disabled")) { last = k; paint(s); }
+  }, 1000);
+}
+
+function openScreenPanel(open = modal) {
+  const inApp = !!(window.mesaEscritorio && window.mesaEscritorio.tele);
+  const count = () => {
+    const connected = store.presence.filter(p => p.role === "screen");
+    return connected.length
+      ? `Hay <b>${connected.length}</b> pantalla${connected.length > 1 ? "s" : ""} conectada${connected.length > 1 ? "s" : ""}: ${esc(connected.map(p => p.name).join(", "))}.`
+      : "Ahora mismo no hay ninguna pantalla conectada.";
+  };
   const body = el(`<div>
-    <p class="prose" style="font-size:13px">
-      ${connected.length
-        ? `Hay <b>${connected.length}</b> pantalla${connected.length > 1 ? "s" : ""} conectada${connected.length > 1 ? "s" : ""}: ${esc(connected.map(p => p.name).join(", "))}.`
-        : "Ahora mismo no hay ninguna pantalla conectada."}
-    </p>
-    <div class="screen-open">
+    <p class="prose" data-screens style="font-size:13px">${count()}</p>
+    ${inApp ? `<div class="screen-open"></div>
+    <p class="prose" style="font-size:12px;margin:0 0 14px">Doble clic o F11 dentro de la pantalla la pone y la quita de pantalla completa.</p>` : `<div class="screen-open">
       <button type="button" class="btn primary" data-open="window">Abrir en una ventana aparte</button>
       ${"getScreenDetails" in window ? `<button type="button" class="btn" data-open="other">Abrir en el otro monitor</button>` : ""}
       <button type="button" class="btn" data-open="tab">${window.mesaEscritorio ? "Abrir en otra ventana" : "Abrir en otra pestaña"}</button>
@@ -2535,7 +2867,7 @@ function openScreenPanel() {
       Para la tele: arrastra esa ventana al monitor o al proyector, o compártela
       con Chromecast desde el menú del navegador (Enviar… → Enviar pestaña).
       Doble clic dentro la pone a pantalla completa.
-    </p>
+    </p>`}
     <fieldset>
       <legend>Qué enseña</legend>
       <label class="check"><input type="checkbox" name="map" ${session().showMapToParty ? "checked" : ""}> El mapa</label>
@@ -2544,12 +2876,12 @@ function openScreenPanel() {
       <label class="check" style="margin-top:8px"><input type="checkbox" name="reveal" ${session().revealAll ? "checked" : ""}> El mapa entero, sin niebla</label>
     </fieldset>
     <p class="prose" style="font-size:12px">
-      La tele entra con su propia sesión: no hereda la tuya y no puede tocar nada.
+      ${inApp ? "La pantalla solo enseña: desde ella no se puede tocar nada de la partida." : `La tele entra con su propia sesión: no hereda la tuya y no puede tocar nada.
       Si la abres en este mismo ordenador, seguirás siendo el DM en esta ventana.
-      Desde la tele, el botón de salir vuelve al menú.
+      Desde la tele, el botón de salir vuelve al menú.`}
     </p>
   </div>`);
-  const win = modal({
+  const win = open({
     title: "Pantalla de la party", body,
     actions: [{ label: "Cerrar" }, {
       label: "Guardar", tone: "primary",
@@ -2559,6 +2891,13 @@ function openScreenPanel() {
       }
     }]
   });
+  if (inApp) appScreen(body.querySelector(".screen-open"));
+  let said = count();
+  const live = setInterval(() => {
+    if (!body.isConnected) return clearInterval(live);
+    const now = count();
+    if (now !== said) { said = now; body.querySelector("[data-screens]").innerHTML = now; }
+  }, 700);
   body.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
     openScreenWindow(b.dataset.open);
     win.close();
@@ -2585,7 +2924,7 @@ async function openScreenWindow(where) {
 }
 
 /* Pedir una tirada: al jugador le sale un botón grande en su móvil. */
-function askForRoll() {
+function askForRoll(open = modal) {
   const body = el(`<div>
     <label class="field"><span>Qué pides</span><input name="label" placeholder="Salvación de Destreza" value="Percepción"></label>
     <div class="cols2">
@@ -2597,7 +2936,7 @@ function askForRoll() {
       ${pcs().map(c => `<label><input type="checkbox" value="${c.id}" checked>${esc(c.name)}</label>`).join("")}
     </div>
   </div>`);
-  modal({
+  open({
     title: "Pedir una tirada", body, wide: true,
     actions: [{ label: "Cancelar" }, {
       label: "Pedirla", tone: "primary",

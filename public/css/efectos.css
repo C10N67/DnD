@@ -167,3 +167,13 @@
 .bd-head h2 span { font: 600 23px/1 var(--display); text-transform: none; letter-spacing: .01em; }
 .bd-hub-head h3, .bd-hero h3 { font-family: var(--display); font-weight: 600; letter-spacing: 0; }
 .bd-hub-head h3 { font-size: clamp(26px, 3.4vw, 38px); }
+
+/* El nombre de la campaña, con la letra de la marca; aquí solo se lee */
+.topbar .brand { min-width: 0; }
+.topbar .brand .campaign {
+  font-family: var(--display); font-weight: 500; font-size: 25px; line-height: 1.2; color: var(--vellum);
+  width: auto; min-width: 0; max-width: min(340px, 22vw); padding: 0 0 0 12px; border-left: 1px solid var(--accent-line);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.topbar .brand .campaign:hover { background: none; border-radius: 0; }
+@media (max-width: 1040px) { .topbar .brand .campaign { font-size: 22px; max-width: none; } }

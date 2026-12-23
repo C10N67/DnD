@@ -41,8 +41,6 @@ Mesa tiene tres vistas de la misma partida:
 | **Jugador** | Cada jugador, en su móvil | Su ficha, sus dados y lo que su personaje ve en el mapa |
 | **Pantalla** | La tele o el proyector | El tablero con la niebla de guerra, los turnos y las tiradas |
 
-![El launcher: campañas a la izquierda, personajes a la derecha](docs/img/entrada.webp)
-
 ## Empezar en dos minutos
 
 ### En Windows, con el programa
@@ -74,7 +72,7 @@ Código del DM  482193
 - **Tú** abres la primera dirección, eliges **DM** y escribes el código (solo la primera vez en cada aparato).
 - **Tus jugadores** abren la segunda en el móvil (mismo wifi), eligen **Jugador** y se quedan con un personaje o lo crean.
 - **La tele** abre la misma dirección y elige **Pantalla**.
-- Cuando estéis, pulsas **Iniciar sesión** y todos entran solos.
+- Cuando estéis, pulsas **Empezar partida** y todos entran solos.
 
 Deja esa ventana abierta mientras jugáis: es el servidor. Desde una terminal
 es lo mismo con `npm start`.

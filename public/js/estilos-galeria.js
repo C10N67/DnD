@@ -8,7 +8,7 @@ import { currentLang } from "./i18n.js";
 
 const L = pair => pair[currentLang() === "en" ? 1 : 0];
 
-export function openStyleGallery() {
+export function openStyleGallery(open = modal) {
   ensureStyles();
   const species = Object.entries(SPECIES_STYLES);
   const body = el(`<div>
@@ -53,5 +53,5 @@ export function openStyleGallery() {
     } else if (e.target.matches("[data-species]")) paint();
   });
   paint();
-  return modal({ title: L(["Estilos de personaje", "Character styles"]), body, wide: true, actions: [{ label: L(["Cerrar", "Close"]) }] });
+  return open({ title: L(["Estilos de personaje", "Character styles"]), body, wide: true, actions: [{ label: L(["Cerrar", "Close"]) }] });
 }

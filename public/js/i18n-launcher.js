@@ -1,6 +1,7 @@
 /* Inglés del launcher, las campañas, el actualizador y los efectos de combate */
 export const LAUNCHER_EN = {
   "Castillo del lago": "Lakeside castle", "Ojo del dragón": "Dragon's eye", "Bosque lunar": "Moonlit forest", "Faro en la tormenta": "Lighthouse in the storm", "Cripta": "Crypt", "Portal": "Portal",
+  "Ciudad del desierto": "Desert city", "Paso nevado": "Snowy pass", "Robledal antiguo": "Ancient oakwood", "Capital del reino": "Kingdom's capital", "Aldea del pantano": "Swamp village", "Campos de trigo": "Wheat fields", "Fiordo del norte": "Northern fjord", "Costa del volcán": "Volcano coast", "Ruinas del templo": "Temple ruins", "Ciudad minera": "Mining town", "Puerto al atardecer": "Harbour at sunset",
   "Campañas": "Campaigns", "Campaña": "Campaign", "Nueva campaña": "New campaign", "Resumen": "Overview", "Novedades": "What's new", "Cómo entrar": "How to join",
   "Quitar el sonido": "Mute", "Poner el sonido de la escena": "Play the scene's sound", "Mover la escena": "Animate the scene", "Parar la escena": "Pause the scene",
   "No se encuentra el servidor. ¿Está abierta la ventana de Mesa?": "The server can't be found. Is the Mesa window open?",
@@ -11,7 +12,7 @@ export const LAUNCHER_EN = {
   "Creador de personajes": "Character creator", "Hazte un héroe paso a paso": "Build a hero step by step",
   "Sin conexión": "Offline", "Conectado": "Connected", "Se vuelve a intentar solo": "It retries by itself", "Esperando al DM": "Waiting for the DM",
   "Entrar como DM": "Join as DM", "En la versión de prueba no hace falta código.": "The demo needs no code.", "Con el código que sale en la ventana de Mesa": "With the code shown in the Mesa window",
-  "Continuar": "Continue", "Tus jugadores ya pueden entrar": "Your players can join now", "Iniciar sesión": "Start session", "La campaña que está en directo se cerrará": "The campaign that is live will close",
+  "Continuar": "Continue", "Tus jugadores ya pueden entrar": "Your players can join now", "Empezar partida": "Start the game", "La campaña que está en directo se cerrará": "The campaign that is live will close",
   "Tus jugadores entran en cuanto la inicies": "Your players join as soon as you start it", "Pídele al DM que la abra": "Ask the DM to open it",
   "Proyectar": "Project", "Doble clic para pantalla completa": "Double click for full screen", "La pantalla se encenderá sola": "The screen will turn on by itself",
   "Jugar": "Play", "Entrar sin personaje": "Join without a character", "O elige uno de la lista antes de entrar": "Or pick one from the list before joining",

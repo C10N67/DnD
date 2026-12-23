@@ -2,20 +2,662 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.47.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Cada criatura en su sitio",
+        "en": "Every creature in its place"
+      },
+      "resumen": {
+        "es": "Los retratos de Wesnoth tienen fondo.",
+        "en": "Wesnoth portraits now have backgrounds."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Las 84 criaturas con retrato libre aparecen donde viven: criptas, cuevas, bosques, volcanes o bajo el mar.",
+          "en": "The 84 creatures with a free portrait now appear where they live: crypts, caves, forests, volcanoes or under the sea."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes propias se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and your own images stay as they are."
+      }
+    },
+    {
+      "version": "2.46.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Bestiario de Wesnoth",
+        "en": "Wesnoth bestiary"
+      },
+      "resumen": {
+        "es": "84 criaturas estrenan retrato libre.",
+        "en": "84 creatures get a new free-licensed portrait."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Goblins, lobos, no muertos, guardias, magos y muchas más criaturas usan retratos del juego libre Battle for Wesnoth, con sus autores acreditados en public/caras/CREDITOS-WESNOTH.txt.",
+          "en": "Goblins, wolves, undead, guards, mages and many more use portraits from the free game Battle for Wesnoth, credited in public/caras/CREDITOS-WESNOTH.txt."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes propias se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and your own images stay as they are."
+      }
+    },
+    {
+      "version": "2.45.1",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Cartas a la medida",
+        "en": "Cards cut to size"
+      },
+      "resumen": {
+        "es": "Las ilustraciones de las clases miden todas lo mismo.",
+        "en": "All class illustrations are now the same size."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Al pasar de una clase a otra, la carta conserva su tamaño y su sitio.",
+          "en": "When you switch classes, the card keeps its size and position."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.45.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Más fácil de usar",
+        "en": "Easier to use"
+      },
+      "resumen": {
+        "es": "Invitar con el QR a la vista, letra más grande y botones con su nombre.",
+        "en": "Invite with the QR in plain sight, larger text and buttons with names."
+      },
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "es": "El botón de la wifi se llama ahora «Invitar» y enseña el QR y la dirección para tus jugadores.",
+          "en": "The Wi-Fi button is now “Invite” and shows the QR code and address for your players."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "En la aplicación, la letra se agranda en Ajustes, General, o con Ctrl y +.",
+          "en": "In the app, text can be enlarged in Settings, General, or with Ctrl and +."
+        },
+        {
+          "tipo": "mejora",
+          "es": "«Iniciar sesión» pasa a llamarse «Empezar partida».",
+          "en": "“Start session” is now “Start the game”."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Los botones de combate y descanso llevan su nombre siempre que quepa, y la ayuda de la primera vez ya no tapa botones.",
+          "en": "The combat and rest buttons show their names whenever they fit, and the first-time help no longer covers buttons."
+        },
+        {
+          "tipo": "arreglo",
+          "es": "Vaciar el registro pregunta antes, y se leen mejor «Normal» y los iconos del inicio.",
+          "en": "Clearing the log asks first, and “Normal” and the home icons are easier to read."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.44.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Todo a la vista",
+        "en": "Everything in view"
+      },
+      "resumen": {
+        "es": "La mesa, el mapa, el creador de personajes y los estados caben en la ventana sin desplazarse.",
+        "en": "The table, the map, the character builder and the conditions fit the window without scrolling."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "La vista del DM mide lo mismo que la ventana: la página ya no se desplaza.",
+          "en": "The DM view is as tall as the window: the page no longer scrolls."
+        },
+        {
+          "tipo": "mejora",
+          "es": "En el creador de personajes, las tarjetas de clase, especie y trasfondo se reparten el alto y se ven todas.",
+          "en": "In the character builder, class, species and background cards share the height and are all visible."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Los estados salen en tres columnas, y las herramientas del mapa se pliegan solas para caber.",
+          "en": "Conditions show in three columns, and the map tools fold themselves to fit."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.43.3",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Clérigo, con carta nueva",
+        "en": "Cleric, with a new card"
+      },
+      "resumen": {
+        "es": "La clase clérigo estrena ilustración.",
+        "en": "The cleric class gets new art."
+      },
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "es": "Clérigo tiene ilustración nueva en el creador de personajes.",
+          "en": "Cleric has new art in the character builder."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.43.2",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Las doce de un vistazo",
+        "en": "All twelve at a glance"
+      },
+      "resumen": {
+        "es": "Las clases caben en la ventana sin desplazarse.",
+        "en": "The classes fit the window without scrolling."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Al elegir clase se ven las doce a la vez, sin desplazar la lista.",
+          "en": "When choosing a class you see all twelve at once, without scrolling."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.43.1",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Las clases, a lo grande",
+        "en": "Classes, writ large"
+      },
+      "resumen": {
+        "es": "La ilustración llena la tarjeta de cada clase.",
+        "en": "The art fills each class card."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Al elegir clase, la ilustración ocupa toda la tarjeta, como en el inicio.",
+          "en": "When choosing a class, the art fills the whole card, as on the home screen."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.43.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Ocho héroes nuevos",
+        "en": "Eight new heroes"
+      },
+      "resumen": {
+        "es": "Ocho clases estrenan ilustración.",
+        "en": "Eight classes get new art."
+      },
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "es": "Bárbaro, bardo, pícaro, mago, guerrero, druida, monje y paladín tienen carta nueva en el creador de personajes.",
+          "en": "Barbarian, bard, rogue, wizard, fighter, druid, monk and paladin have a new card in the character builder."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.42.2",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Las criaturas, a La mesa",
+        "en": "Creatures to The table"
+      },
+      "resumen": {
+        "es": "El botón del bestiario pasa a La mesa.",
+        "en": "The bestiary button moves to The table."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "El bestiario se abre desde La mesa, junto a «Añadir personaje» y «Al azar». En el mapa, con Ctrl+B.",
+          "en": "The bestiary opens from The table, next to “Add character” and “Random”. On the map, with Ctrl+B."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.42.1",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Cada botón en su sitio",
+        "en": "Every button in its place"
+      },
+      "resumen": {
+        "es": "Añadir personaje y Al azar pasan a La mesa.",
+        "en": "Add character and Random move to The table."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "«Añadir personaje» y «Al azar» están ahora en La mesa, arriba a la derecha, junto al resumen. Con la mesa vacía ya no sale el botón repetido.",
+          "en": "“Add character” and “Random” are now in The table, top right, next to the summary. With an empty table the button is no longer repeated."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.42.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Sin salir de ajustes",
+        "en": "Without leaving settings"
+      },
+      "resumen": {
+        "es": "Cada opción de ajustes se abre dentro, con su ruta para volver.",
+        "en": "Every settings option opens inside, with a path to go back."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "La pantalla de la party, las tiradas, el nombre, el tutorial y las demás opciones se abren dentro de Ajustes, como carpetas: arriba está la ruta para volver, y Esc sube un nivel.",
+          "en": "The party screen, rolls, name, tutorial and the other options open inside Settings, like folders: the path at the top takes you back, and Esc goes up one level."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.41.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Todo a mano",
+        "en": "All at hand"
+      },
+      "resumen": {
+        "es": "Los ajustes, en dos columnas y con buscador.",
+        "en": "Settings in two columns, with search."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "El menú ⋯ del DM es ahora una ventana de ajustes: categorías y buscador a la izquierda, opciones a la derecha.",
+          "en": "The DM's ⋯ menu is now a settings window: categories and search on the left, options on the right."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.40.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Todo en su cajón",
+        "en": "A drawer for everything"
+      },
+      "resumen": {
+        "es": "El menú ⋯, más corto y con submenús.",
+        "en": "A shorter ⋯ menu, with submenus."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "El menú ⋯ del DM se ordena en submenús: pantalla y jugadores, personajes, copias y ajustes. Se vuelve atrás con la flecha o con Esc.",
+          "en": "The DM's ⋯ menu is sorted into submenus: screen and players, characters, backups and settings. Go back with the arrow or Esc."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.39.1",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Latón",
+        "en": "Brass"
+      },
+      "resumen": {
+        "es": "Barras de desplazamiento a juego con Mesa.",
+        "en": "Scrollbars that match Mesa."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Las barras de desplazamiento son ahora finas, doradas y sin flechas; en los libros, del color de la tinta.",
+          "en": "Scrollbars are now slim, golden and arrowless; in the books, the colour of ink."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.39.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Con nombre propio",
+        "en": "A name of its own"
+      },
+      "resumen": {
+        "es": "El nombre de la campaña luce la letra de Mesa.",
+        "en": "The campaign name wears Mesa's lettering."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "En la cabecera del DM, el nombre de la campaña usa la misma letra que «Mesa» y ya no se edita sin querer: se cambia en ⋯ → Nombre de la campaña.",
+          "en": "In the DM header, the campaign name uses the same lettering as “Mesa” and can no longer be edited by accident: change it in ⋯ → Campaign name."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.38.0",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Sin marco",
+        "en": "Frameless"
+      },
+      "resumen": {
+        "es": "La barra de la ventana se funde con Mesa.",
+        "en": "The window bar blends into Mesa."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "En el programa de Windows, la cabecera de Mesa hace de barra de la ventana: se arrastra de ella y los botones de minimizar, maximizar y cerrar quedan dentro.",
+          "en": "In the Windows program, Mesa's header is the window bar: drag it to move the window, with minimise, maximise and close inside it."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.37.1",
+      "fecha": "2026-12-23",
+      "titulo": {
+        "es": "Tapete para los dados",
+        "en": "A mat for the dice"
+      },
+      "resumen": {
+        "es": "Los dados del DM, sobre su propio tapete.",
+        "en": "The DM's dice, on their own mat."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "En el panel del DM, los dados van sobre un tapete verde que los separa del registro y la charla.",
+          "en": "In the DM's panel, the dice sit on a green mat that sets them apart from the log and chat."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.37.0",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "El bestiario, al lado",
+        "en": "The bestiary, alongside"
+      },
+      "resumen": {
+        "es": "El bestiario se abre junto a Dados y mesa sin tapar nada.",
+        "en": "The bestiary opens next to Dice and table without covering anything."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "En el ordenador, el bestiario es una columna acoplada al panel de dados: se puede dejar abierto mientras se juega.",
+          "en": "On a computer, the bestiary is a column attached to the dice panel: you can leave it open while you play."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.36.0",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "Al tablero",
+        "en": "Onto the board"
+      },
+      "resumen": {
+        "es": "Los personajes que faltan en el mapa, a mano para arrastrarlos.",
+        "en": "Characters missing from the map, ready to drag in."
+      },
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "es": "El panel de dados del DM enseña quién está sin desplegar, y se arrastra al mapa.",
+          "en": "The DM's dice panel shows who is not on the map yet, and you can drag them in."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.35.3",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "Una pantalla que obedece",
+        "en": "A screen that obeys"
+      },
+      "resumen": {
+        "es": "La pantalla de la party, más sencilla en el programa de Windows.",
+        "en": "The party screen, simpler in the Windows program."
+      },
+      "cambios": [
+        {
+          "tipo": "arreglo",
+          "es": "En el programa, los botones de la pantalla de la party hacían poco o nada si ya estaba abierta. Ahora la abren en el otro monitor, la traen al frente o la cierran.",
+          "en": "In the program, the party screen buttons did little or nothing if it was already open. Now they open it on the other monitor, bring it to the front or close it."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.35.2",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "Más ligera",
+        "en": "Lighter"
+      },
+      "resumen": {
+        "es": "Mesa deja de anunciarse en la red. Se entra con el QR o con la dirección.",
+        "en": "Mesa no longer announces itself on the network. Join with the QR code or the address."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "La app para móviles sale de esta versión y sigue su desarrollo aparte. El QR y la pantalla completa no cambian.",
+          "en": "The phone app leaves this version and is developed separately. The QR code and full screen stay the same."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.35.1",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "A pantalla completa",
+        "en": "Full screen"
+      },
+      "resumen": {
+        "es": "Quien entra por el QR juega a pantalla completa.",
+        "en": "Anyone joining with the QR code plays in full screen."
+      },
+      "cambios": [
+        {
+          "tipo": "mejora",
+          "es": "Al entrar por el QR, Mesa ocupa toda la pantalla del móvil desde el primer toque. En iPhone el navegador no lo permite.",
+          "en": "When joining with the QR code, Mesa fills the phone's screen from the first tap. On iPhone the browser doesn't allow it."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.35.0",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "Dentro, en un gesto",
+        "en": "In, in one move"
+      },
+      "resumen": {
+        "es": "Un QR en la pantalla de la party para entrar al momento.",
+        "en": "A QR code on the party screen to join in seconds."
+      },
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "es": "El DM puede mostrar un QR en la pantalla de la party, desde el menú de la partida. Se escanea con la cámara del móvil.",
+          "en": "The DM can show a QR code on the party screen, from the game menu. Scan it with the phone's camera."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual.",
+        "en": "Campaigns, sheets, maps and images stay as they are."
+      }
+    },
+    {
+      "version": "2.34.1",
+      "fecha": "2026-12-22",
+      "titulo": {
+        "es": "Paisajes con música",
+        "en": "Landscapes with music"
+      },
+      "resumen": {
+        "es": "Once paisajes al óleo para tus campañas, cada uno con su música clásica.",
+        "en": "Eleven oil landscapes for your campaigns, each with its own classical music."
+      },
+      "cambios": [
+        {
+          "tipo": "nuevo",
+          "es": "Once escenas nuevas en la pestaña «Campaña», y sus músicas en la biblioteca de sonidos, categoría «Clásica».",
+          "en": "Eleven new scenes in the “Campaign” tab, and their music in the sound library, under “Classical”."
+        },
+        {
+          "tipo": "mejora",
+          "es": "La música cambia con un fundido más largo y suave, y Mesa se abre con la capital del reino.",
+          "en": "Music changes with a longer, smoother crossfade, and Mesa opens with the kingdom's capital."
+        }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual, con la escena que tuviera cada campaña.",
+        "en": "Campaigns, sheets, maps and images stay as they are, each campaign with the scene it had."
+      }
+    },
+    {
       "version": "2.34.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "Siempre en el mismo sitio", "en": "Always in the same place" },
+      "titulo": {
+        "es": "Siempre en el mismo sitio",
+        "en": "Always in the same place"
+      },
       "resumen": {
         "es": "Con un dominio propio, tu mesa tiene siempre la misma dirección de internet y se abre en segundos.",
         "en": "With your own domain, your table always has the same internet address and opens in seconds."
       },
       "cambios": [
-        { "tipo": "nuevo",
+        {
+          "tipo": "nuevo",
           "es": "Dirección fija con tu dominio en Cloudflare. El DM la configura una vez en «Cómo entrar» y se abre sola al arrancar Mesa. Los pasos están en el manual.",
-          "en": "Fixed address with your domain on Cloudflare. The DM sets it up once in “How to join” and it opens by itself when Mesa starts. The steps are in the manual." },
-        { "tipo": "mejora",
+          "en": "Fixed address with your domain on Cloudflare. The DM sets it up once in “How to join” and it opens by itself when Mesa starts. The steps are in the manual."
+        },
+        {
+          "tipo": "mejora",
           "es": "Con la dirección fija, tus jugadores pueden instalar Mesa en el móvil una vez y usarla en todas las sesiones.",
-          "en": "With the fixed address, your players can install Mesa on their phone once and use it for every session." }
+          "en": "With the fixed address, your players can install Mesa on their phone once and use it for every session."
+        }
       ],
       "datos": {
         "estado": "igual",
@@ -26,24 +668,35 @@
     {
       "version": "2.33.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "Mesa, el programa", "en": "Mesa, the program" },
+      "titulo": {
+        "es": "Mesa, el programa",
+        "en": "Mesa, the program"
+      },
       "resumen": {
         "es": "Mesa ya se instala en Windows como cualquier programa: ventana propia, sin navegador y sin instalar Node. Y jugar por internet es un botón.",
         "en": "Mesa now installs on Windows like any other program: its own window, no browser and no Node to install. And playing over the internet is a button."
       },
       "cambios": [
-        { "tipo": "nuevo",
+        {
+          "tipo": "nuevo",
           "es": "Instalador de Windows para el DM. Se abre en su ventana, entra como DM sin pedir el código y sigue siendo el servidor de la partida. Tus jugadores entran desde el navegador, como siempre.",
-          "en": "Windows installer for the DM. It opens in its own window, signs in as DM without asking for the code and is still the game's server. Your players join from the browser, as always." },
-        { "tipo": "nuevo",
+          "en": "Windows installer for the DM. It opens in its own window, signs in as DM without asking for the code and is still the game's server. Your players join from the browser, as always."
+        },
+        {
+          "tipo": "nuevo",
           "es": "El programa trae las campañas de tu carpeta de Mesa: personajes, mapas, imágenes y fotos. La carpeta antigua se queda como está.",
-          "en": "The program brings the campaigns from your Mesa folder: characters, maps, images and pictures. The old folder stays as it is." },
-        { "tipo": "nuevo",
+          "en": "The program brings the campaigns from your Mesa folder: characters, maps, images and pictures. The old folder stays as it is."
+        },
+        {
+          "tipo": "nuevo",
           "es": "Jugar por internet se abre y se cierra con un botón en «Cómo entrar», sin reiniciar Mesa.",
-          "en": "Playing over the internet opens and closes with a button in “How to join”, without restarting Mesa." },
-        { "tipo": "mejora",
+          "en": "Playing over the internet opens and closes with a button in “How to join”, without restarting Mesa."
+        },
+        {
+          "tipo": "mejora",
           "es": "La dirección de internet se enseña cuando ya funciona de verdad. Cloudflare tarda ahora unos minutos en activarla, y quien la abría antes no podía entrar. Ábrela un rato antes de jugar.",
-          "en": "The internet address shows once it really works. Cloudflare now takes a few minutes to activate it, and anyone opening it earlier couldn't get in. Open it a while before playing." }
+          "en": "The internet address shows once it really works. Cloudflare now takes a few minutes to activate it, and anyone opening it earlier couldn't get in. Open it a while before playing."
+        }
       ],
       "datos": {
         "estado": "igual",
@@ -54,86 +707,234 @@
     {
       "version": "2.32.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "Alcance y buena puntería", "en": "Range and good aim" },
+      "titulo": {
+        "es": "Alcance y buena puntería",
+        "en": "Range and good aim"
+      },
       "resumen": {
         "es": "Los ataques respetan su alcance, sus efectos duran lo que deben, los jugadores apuntan en su turno y el mapa va fluido en tabletas y teléfonos.",
         "en": "Attacks respect their range, their effects last as long as they should, players aim on their turn and the map runs smoothly on tablets and phones."
       },
       "cambios": [
-        { "tipo": "nuevo", "es": "Si un ataque o un conjuro no llega al objetivo, Mesa avisa y no lo lanza. A distancia larga sale con desventaja, y el DM puede saltarse el alcance.", "en": "If an attack or spell can't reach its target, Mesa says so and doesn't launch it. Long range means disadvantage, and the DM can ignore range." },
-        { "tipo": "nuevo", "es": "Los efectos de los ataques se ponen solos y se quitan solos: al pasar sus turnos, al superar la salvación, al recibir daño los que se rompen con un golpe o al perderse la concentración.", "en": "Attack effects are applied and removed by themselves: when their turns run out, on a successful save, on damage for those a hit breaks, or when concentration is lost." },
-        { "tipo": "nuevo", "es": "En su turno, el jugador toca a un enemigo en el mapa para apuntarle y ataca desde ahí.", "en": "On their turn, players tap an enemy on the map to target it and attack from there." },
-        { "tipo": "nuevo", "es": "Los enemigos se ordenan por vivos y derribados, por combate o de la A a la Z, en grupos que se pliegan.", "en": "Enemies can be sorted by alive and down, by combat or A to Z, in groups that fold." },
-        { "tipo": "mejora", "es": "El mapa se mueve y se amplía mucho más fluido en iPad, tabletas y teléfonos, también con lluvia, fuego o niebla.", "en": "The map pans and zooms far more smoothly on iPads, tablets and phones, also with rain, fire or fog." },
-        { "tipo": "mejora", "es": "Pantallas repasadas de 320 a 3440 píxeles: más sitio para el mapa del DM en tabletas y teléfonos, y nada que tape las herramientas.", "en": "Screens reviewed from 320 to 3440 pixels: more room for the DM's map on tablets and phones, and nothing covering the tools." },
-        { "tipo": "arreglo", "es": "Volver atrás un turno ya no gasta rondas de los estados.", "en": "Going back a turn no longer uses up rounds of conditions." }
+        {
+          "tipo": "nuevo",
+          "es": "Si un ataque o un conjuro no llega al objetivo, Mesa avisa y no lo lanza. A distancia larga sale con desventaja, y el DM puede saltarse el alcance.",
+          "en": "If an attack or spell can't reach its target, Mesa says so and doesn't launch it. Long range means disadvantage, and the DM can ignore range."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Los efectos de los ataques se ponen solos y se quitan solos: al pasar sus turnos, al superar la salvación, al recibir daño los que se rompen con un golpe o al perderse la concentración.",
+          "en": "Attack effects are applied and removed by themselves: when their turns run out, on a successful save, on damage for those a hit breaks, or when concentration is lost."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "En su turno, el jugador toca a un enemigo en el mapa para apuntarle y ataca desde ahí.",
+          "en": "On their turn, players tap an enemy on the map to target it and attack from there."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Los enemigos se ordenan por vivos y derribados, por combate o de la A a la Z, en grupos que se pliegan.",
+          "en": "Enemies can be sorted by alive and down, by combat or A to Z, in groups that fold."
+        },
+        {
+          "tipo": "mejora",
+          "es": "El mapa se mueve y se amplía mucho más fluido en iPad, tabletas y teléfonos, también con lluvia, fuego o niebla.",
+          "en": "The map pans and zooms far more smoothly on iPads, tablets and phones, also with rain, fire or fog."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Pantallas repasadas de 320 a 3440 píxeles: más sitio para el mapa del DM en tabletas y teléfonos, y nada que tape las herramientas.",
+          "en": "Screens reviewed from 320 to 3440 pixels: more room for the DM's map on tablets and phones, and nothing covering the tools."
+        },
+        {
+          "tipo": "arreglo",
+          "es": "Volver atrás un turno ya no gasta rondas de los estados.",
+          "en": "Going back a turn no longer uses up rounds of conditions."
+        }
       ],
-      "datos": { "estado": "igual", "es": "Campañas, fichas, mapas e imágenes se conservan tal cual. Los ataques que ya tenías apuntados siguen igual; para que dejen un estado, elígelo en sus opciones.", "en": "Campaigns, sheets, maps and images are kept as they are. Attacks you already had stay the same; to make one leave a condition, choose it in its options." }
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual. Los ataques que ya tenías apuntados siguen igual; para que dejen un estado, elígelo en sus opciones.",
+        "en": "Campaigns, sheets, maps and images are kept as they are. Attacks you already had stay the same; to make one leave a condition, choose it in its options."
+      }
     },
     {
       "version": "2.31.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "El launcher", "en": "The launcher" },
+      "titulo": {
+        "es": "El launcher",
+        "en": "The launcher"
+      },
       "resumen": {
         "es": "Mesa estrena entrada: varias campañas a la vez, personajes listos antes de empezar, actualizaciones con un botón y efectos nuevos en todo el juego.",
         "en": "Mesa gets a new front door: several campaigns at once, characters ready before you start, one-button updates and new effects across the whole game."
       },
       "cambios": [
-        { "tipo": "nuevo", "es": "Launcher con las campañas a la izquierda, sus personajes a la derecha y seis escenas animadas a elegir, una por campaña.", "en": "A launcher with your campaigns on the left, their characters on the right and six animated scenes to choose from, one per campaign." },
-        { "tipo": "nuevo", "es": "El DM lleva hasta 24 campañas a la vez, prepara cualquiera sin que nadie la vea e inicia la que quiera.", "en": "The DM runs up to 24 campaigns at once, prepares any of them unseen and starts whichever they like." },
-        { "tipo": "nuevo", "es": "Los jugadores eligen o crean su personaje antes de la sesión y entran solos en cuanto el DM la inicia.", "en": "Players pick or create their character before the session and join by themselves the moment the DM starts it." },
-        { "tipo": "nuevo", "es": "Mesa avisa cuando hay una versión nueva en main y el DM la instala desde aquí, con copia de seguridad y vuelta atrás si algo falla.", "en": "Mesa tells you when there is a new version on main and the DM installs it from here, with a backup and a rollback if anything goes wrong." },
-        { "tipo": "nuevo", "es": "Exportar e importar la campaña entera, solo los personajes o solo los mapas, con sus imágenes y sonidos dentro.", "en": "Export and import the whole campaign, just the characters or just the maps, with their images and sounds inside." },
-        { "tipo": "nuevo", "es": "Los ataques y conjuros se ven en el mapa: cada tipo de daño tiene su efecto, y los críticos y los fallos, el suyo.", "en": "Attacks and spells now show on the map: each damage type has its own effect, and so do critical hits and misses." },
-        { "tipo": "mejora", "es": "Momentos de combate rehechos: el inicio, la ronda nueva, el turno, el derribo y la subida de nivel.", "en": "Combat moments redone: the start, the new round, your turn, the takedown and levelling up." },
-        { "tipo": "mejora", "es": "Interfaz con más respuesta: botones, pestañas, barras de vida, ventanas y cartas.", "en": "A more responsive interface: buttons, tabs, health bars, windows and cards." },
-        { "tipo": "mejora", "es": "Salir de la partida ya no suelta tu personaje: vuelves al launcher con él elegido.", "en": "Leaving the game no longer lets go of your character: you are back in the launcher with it still chosen." }
+        {
+          "tipo": "nuevo",
+          "es": "Launcher con las campañas a la izquierda, sus personajes a la derecha y seis escenas animadas a elegir, una por campaña.",
+          "en": "A launcher with your campaigns on the left, their characters on the right and six animated scenes to choose from, one per campaign."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "El DM lleva hasta 24 campañas a la vez, prepara cualquiera sin que nadie la vea e inicia la que quiera.",
+          "en": "The DM runs up to 24 campaigns at once, prepares any of them unseen and starts whichever they like."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Los jugadores eligen o crean su personaje antes de la sesión y entran solos en cuanto el DM la inicia.",
+          "en": "Players pick or create their character before the session and join by themselves the moment the DM starts it."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Mesa avisa cuando hay una versión nueva en main y el DM la instala desde aquí, con copia de seguridad y vuelta atrás si algo falla.",
+          "en": "Mesa tells you when there is a new version on main and the DM installs it from here, with a backup and a rollback if anything goes wrong."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Exportar e importar la campaña entera, solo los personajes o solo los mapas, con sus imágenes y sonidos dentro.",
+          "en": "Export and import the whole campaign, just the characters or just the maps, with their images and sounds inside."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Los ataques y conjuros se ven en el mapa: cada tipo de daño tiene su efecto, y los críticos y los fallos, el suyo.",
+          "en": "Attacks and spells now show on the map: each damage type has its own effect, and so do critical hits and misses."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Momentos de combate rehechos: el inicio, la ronda nueva, el turno, el derribo y la subida de nivel.",
+          "en": "Combat moments redone: the start, the new round, your turn, the takedown and levelling up."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Interfaz con más respuesta: botones, pestañas, barras de vida, ventanas y cartas.",
+          "en": "A more responsive interface: buttons, tabs, health bars, windows and cards."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Salir de la partida ya no suelta tu personaje: vuelves al launcher con él elegido.",
+          "en": "Leaving the game no longer lets go of your character: you are back in the launcher with it still chosen."
+        }
       ],
       "datos": {
         "estado": "convierte",
         "es": "La partida que tenías pasa a ser tu primera campaña, con todas sus fichas, mapas e imágenes. El archivo antiguo (data/mesa.json) se queda donde estaba, sin tocar.",
         "en": "The game you had becomes your first campaign, with all its sheets, maps and images. The old file (data/mesa.json) stays where it was, untouched.",
         "puntos": [
-          { "es": "Fichas de personaje: se conservan enteras.", "en": "Character sheets: kept in full." },
-          { "es": "Mapas, muros, luces y zonas exploradas: se conservan enteros.", "en": "Maps, walls, lights and explored areas: kept in full." },
-          { "es": "Para pasar a esta versión desde una anterior hay que descargarla una última vez a mano y copiar dentro tu carpeta data. Desde aquí, ya se actualiza con un botón.", "en": "To move to this version from an earlier one you download it by hand one last time and copy your data folder into it. From here on, it updates with a button." }
+          {
+            "es": "Fichas de personaje: se conservan enteras.",
+            "en": "Character sheets: kept in full."
+          },
+          {
+            "es": "Mapas, muros, luces y zonas exploradas: se conservan enteros.",
+            "en": "Maps, walls, lights and explored areas: kept in full."
+          },
+          {
+            "es": "Para pasar a esta versión desde una anterior hay que descargarla una última vez a mano y copiar dentro tu carpeta data. Desde aquí, ya se actualiza con un botón.",
+            "en": "To move to this version from an earlier one you download it by hand one last time and copy your data folder into it. From here on, it updates with a button."
+          }
         ]
       }
     },
     {
       "version": "2.30.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "Una partida entera, revisada", "en": "A whole game, reviewed" },
+      "titulo": {
+        "es": "Una partida entera, revisada",
+        "en": "A whole game, reviewed"
+      },
       "cambios": [
-        { "tipo": "mejora", "es": "En combate, el mapa gasta casi la mitad de procesador en la tele y en los móviles.", "en": "In combat the map uses almost half the processor on the TV and phones." },
-        { "tipo": "mejora", "es": "El registro viaja una sola vez y luego solo lo nuevo: cuatro veces menos datos por movimiento.", "en": "The log travels once and then only what is new: four times less data per move." },
-        { "tipo": "arreglo", "es": "Al empezar un combate, el primero ya no arrastra el movimiento gastado explorando.", "en": "When combat starts, the first in order no longer carries over movement spent exploring." },
-        { "tipo": "arreglo", "es": "Un jugador ya no puede cambiar la vida de una ficha que no es suya.", "en": "A player can no longer change the hit points of a sheet that is not theirs." },
-        { "tipo": "arreglo", "es": "La cabecera del DM ya no se desborda en tabletas y portátiles pequeños.", "en": "The DM header no longer overflows on tablets and small laptops." }
+        {
+          "tipo": "mejora",
+          "es": "En combate, el mapa gasta casi la mitad de procesador en la tele y en los móviles.",
+          "en": "In combat the map uses almost half the processor on the TV and phones."
+        },
+        {
+          "tipo": "mejora",
+          "es": "El registro viaja una sola vez y luego solo lo nuevo: cuatro veces menos datos por movimiento.",
+          "en": "The log travels once and then only what is new: four times less data per move."
+        },
+        {
+          "tipo": "arreglo",
+          "es": "Al empezar un combate, el primero ya no arrastra el movimiento gastado explorando.",
+          "en": "When combat starts, the first in order no longer carries over movement spent exploring."
+        },
+        {
+          "tipo": "arreglo",
+          "es": "Un jugador ya no puede cambiar la vida de una ficha que no es suya.",
+          "en": "A player can no longer change the hit points of a sheet that is not theirs."
+        },
+        {
+          "tipo": "arreglo",
+          "es": "La cabecera del DM ya no se desborda en tabletas y portátiles pequeños.",
+          "en": "The DM header no longer overflows on tablets and small laptops."
+        }
       ],
-      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+      "datos": {
+        "estado": "igual",
+        "es": "No cambia nada en tus archivos.",
+        "en": "Nothing changes in your files."
+      }
     },
     {
       "version": "2.29.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "Combate en la tele y En llamas", "en": "Combat on the TV and On fire" },
+      "titulo": {
+        "es": "Combate en la tele y En llamas",
+        "en": "Combat on the TV and On fire"
+      },
       "cambios": [
-        { "tipo": "nuevo", "es": "La tele destaca el turno, canta los derribos y dibuja a quién apunta cada uno.", "en": "The TV highlights the turn, calls out takedowns and draws who is aiming at whom." },
-        { "tipo": "nuevo", "es": "Estado En llamas y una animación propia para cada estado alrededor de su ficha.", "en": "The On fire condition and an animation of its own for every condition around its token." },
-        { "tipo": "nuevo", "es": "Objetos mágicos y dotes del SRD 5.2.1.", "en": "Magic items and feats from SRD 5.2.1." },
-        { "tipo": "mejora", "es": "El mapa del jugador ocupa toda la pantalla y la cámara sigue a la party.", "en": "The player map fills the screen and the camera follows the party." }
+        {
+          "tipo": "nuevo",
+          "es": "La tele destaca el turno, canta los derribos y dibuja a quién apunta cada uno.",
+          "en": "The TV highlights the turn, calls out takedowns and draws who is aiming at whom."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Estado En llamas y una animación propia para cada estado alrededor de su ficha.",
+          "en": "The On fire condition and an animation of its own for every condition around its token."
+        },
+        {
+          "tipo": "nuevo",
+          "es": "Objetos mágicos y dotes del SRD 5.2.1.",
+          "en": "Magic items and feats from SRD 5.2.1."
+        },
+        {
+          "tipo": "mejora",
+          "es": "El mapa del jugador ocupa toda la pantalla y la cámara sigue a la party.",
+          "en": "The player map fills the screen and the camera follows the party."
+        }
       ],
-      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+      "datos": {
+        "estado": "igual",
+        "es": "No cambia nada en tus archivos.",
+        "en": "Nothing changes in your files."
+      }
     },
     {
       "version": "2.28.0",
       "fecha": "2026-12-22",
-      "titulo": { "es": "La forja realista", "en": "The realistic forge" },
+      "titulo": {
+        "es": "La forja realista",
+        "en": "The realistic forge"
+      },
       "cambios": [
-        { "tipo": "nuevo", "es": "Forja de mapas con texturas fotográficas, escenarios y clima en directo.", "en": "Map forge with photographic textures, scenarios and live weather." },
-        { "tipo": "mejora", "es": "Zoom anclado al cursor y a los dedos, y pantalla completa.", "en": "Zoom anchored to the cursor and fingers, and full screen." }
+        {
+          "tipo": "nuevo",
+          "es": "Forja de mapas con texturas fotográficas, escenarios y clima en directo.",
+          "en": "Map forge with photographic textures, scenarios and live weather."
+        },
+        {
+          "tipo": "mejora",
+          "es": "Zoom anclado al cursor y a los dedos, y pantalla completa.",
+          "en": "Zoom anchored to the cursor and fingers, and full screen."
+        }
       ],
-      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+      "datos": {
+        "estado": "igual",
+        "es": "No cambia nada en tus archivos.",
+        "en": "Nothing changes in your files."
+      }
     }
   ]
 }

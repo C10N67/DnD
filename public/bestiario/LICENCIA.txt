@@ -29,5 +29,5 @@ Las criaturas del «Bestiario del mundo» (public/js/bestiario-mundo.js) son
 también diseño propio de Mesa a partir de leyendas de dominio público de los
 cinco continentes; no reproducen fichas de ninguna otra publicación.
 
-Las fotos de public/caras NO están bajo ninguna de estas licencias: son el
-juego de imágenes privado de nuestra mesa y no se pueden redistribuir.
+public/caras va vacía: ahí solo pueden ir retratos con licencia para
+redistribuirlos. Las criaturas sin retrato llevan su icono.
