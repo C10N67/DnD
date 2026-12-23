@@ -320,6 +320,15 @@ código y las imágenes (planos y retratos no se vuelven a descargar), nunca el
 estado. Si el servidor no está en marcha, la entrada lo dice en vez de quedarse
 en blanco.
 
+## Entrar con un QR
+
+El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Mostrar el QR para entrar**. Se escanea con la
+cámara del móvil, que abre el navegador ya en Mesa. En móviles y tabletas pasa a
+pantalla completa al primer toque; Safari en iPhone no lo permite.
+
+Si la wifi separa los aparatos (redes de invitados, algunas de hotel o trabajo), la
+dirección de la wifi no funciona: hace falta la de internet.
+
 ## Jugadores, personajes y sesiones
 
 - **Cada personaje lo lleva una sola persona.** En el launcher, los que ya

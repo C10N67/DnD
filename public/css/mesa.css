@@ -500,6 +500,13 @@ legend { padding: 0 6px; color: var(--dim); font-size: 12px; }
 }
 .handout img { max-width: 84%; max-height: 78%; border-radius: 12px; border: 1px solid var(--edge); }
 .handout span { font-family: var(--sans); font-size: 22px; color: var(--vellum); }
+.join-qr { z-index: 6; padding: 3vmin; text-align: center; }
+/* Salir, pantalla completa e idioma siguen a mano con el QR puesto */
+.stage:has(> .join-qr:not(.hidden)) > .screen-tools { position: relative; z-index: 7; opacity: .85; }
+.join-qr h2 { margin: 0; font-family: var(--display); font-size: 6vmin; color: var(--vellum); }
+.join-qr .qr { width: min(58vmin, 90%); height: auto; border-radius: 12px; }
+.join-qr code { font-size: 4vmin; color: var(--vellum); }
+.handout.join-qr span { font-family: var(--sans); font-weight: 500; font-size: 3vmin; }
 
 /* --- Iniciativa en la pantalla de la party --- */
 .init-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
@@ -4475,3 +4482,15 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 }
 /* El degradado fijo del fondo obliga a repintar la página entera al rodar */
 @media (pointer: coarse) { body { background-attachment: scroll; } }
+
+/* ---------- Invitar: el QR y la dirección ---------- */
+.invite { display: flex; gap: 18px; align-items: center; min-height: 208px; margin-bottom: 14px; }
+.invite .qr { flex: none; width: 200px; height: 200px; border-radius: 10px; }
+.invite-side { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.invite-side p { margin: 0; display: grid; gap: 3px; font-size: 15px; }
+.invite-side small { font-size: 13px; color: var(--dim); }
+.invite-side .addr-row { margin: 0; } .invite-side .addr { padding: 10px 9px; font-size: 14.5px; } .shell > .topbar .presence { color: var(--vellum); }
+.invite-side .invite-note { font-size: 13px; color: var(--accent-soft); }
+.invite-kind .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.invite-acts, .invite-kind { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 560px) { .invite { flex-direction: column; } .invite-side { width: 100%; } }

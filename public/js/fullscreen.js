@@ -18,7 +18,8 @@ const pending = new WeakSet();
 export async function toggleFullscreen(el, doc = typeof document !== "undefined" ? document : null) {
   if (!el || !doc || pending.has(doc)) return false;
   const current = fullscreenElement(doc);
-  if (current && current !== el) return false;
+  /* Con la página entera a pantalla completa (entró por el QR), el mapa se pone encima */
+  if (current && current !== el && current !== doc.documentElement) return false;
   pending.add(doc);
   try {
     let result;
@@ -55,6 +56,21 @@ function waitFullscreenChange(doc, before) {
     doc.addEventListener("fullscreenchange", done);
     doc.addEventListener("webkitfullscreenchange", done);
   });
+}
+
+/* Quien entra por el QR juega a pantalla completa. El navegador solo lo permite
+   tras un toque: se pide en el primero, sin robarle el foco a un campo. Una vez
+   por carga: si el jugador sale, no se le vuelve a meter a la fuerza. En iPhone
+   Safari no lo admite y no pasa nada. */
+export function fullscreenOnTouch(doc = document) {
+  const el = doc.documentElement;
+  if (!fullscreenSupported(el, doc)) return false;
+  const go = async e => {
+    if (e.target.closest && e.target.closest("input, select, textarea, label")) return;
+    if (fullscreenElement(doc) || await toggleFullscreen(el, doc)) doc.removeEventListener("click", go, true);
+  };
+  doc.addEventListener("click", go, true);
+  return true;
 }
 
 export function fullscreenButton(target, { onChange } = {}) {

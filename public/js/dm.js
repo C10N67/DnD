@@ -17,6 +17,7 @@ import { fullscreenButton } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
 import { openGridFit, openWallFit, teachFromMap, forgetLearned, learnedCount, exportLearned, importLearned } from "./gridfit.js";
 import { langPicker } from "./i18n.js";
+import { qrSVG } from "./qr.js";
 import { icon, withIcon } from "./icons.js";
 import { rollHitPoints } from "./dice.js";
 import { TYPE_NAMES, typeOf, crValue, CATALOG_BY_ID } from "./catalog.js";
@@ -167,7 +168,7 @@ export function mountDM(root) {
         </nav>
         <span class="spacer"></span>
         <span id="voiceSlot"></span>
-        <button class="presence" id="presence" type="button" title="Quién está conectado"></button>
+        <button class="presence" id="presence" type="button" title="Invitar y ver quién está conectado"></button>
         <div class="top-actions">
           <button class="btn sm" id="bestiaryBtn" title="Bestiario">${withIcon("book", "Bestiario")}</button>
           <button class="btn sm" id="combatBtn" title="Combate">${withIcon("swords", "Iniciar combate")}</button>
@@ -245,11 +246,12 @@ function renderPresence(list = store.presence) {
   const others = list.filter(p => p.role !== "dm");
   const locked = doc() && session().locked;
   host.classList.toggle("locked", !!locked);
-  host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">${others.length} en la mesa</span><span class="count">${others.length}</span>`;
-  host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Quién está conectado";
+  host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">Invitar</span>${others.length ? `<span class="count">${others.length}</span>` : ""}`;
+  host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Invitar y ver quién está conectado";
 }
 
-/* Quién está conectado y con qué personaje. Desde aquí se libera uno. */
+/* Invitar (el QR y la dirección) y quién está conectado, con qué personaje.
+   Desde aquí se libera uno. */
 const ROLE_ICON = { dm: "crown", player: "user", screen: "tv" };
 function openPresence() {
   const list = store.presence;
@@ -264,7 +266,7 @@ function openPresence() {
   };
   const locked = !!session().locked;
   const offline = pcs().filter(c => c.claimedBy && !list.some(p => p.charId === c.id));
-  const body = el(`<div class="people">
+  const body = el(`<div>${DEMO ? "" : `<div class="invite"></div>`}<div class="people">
     <button class="lock-row ${locked ? "on" : ""}" data-lock>
       <span class="menu-ico">${icon(locked ? "lock" : "unlock", 20)}</span>
       <span class="menu-text"><b>${locked ? "Mesa cerrada" : "Mesa abierta"}</b><small>${locked
@@ -278,8 +280,9 @@ function openPresence() {
       <span class="person-id"><b>${esc(c.claimedBy)}</b><small>Llevaba a ${esc(c.name)}</small></span>
       <button class="btn sm" data-release="${c.id}" title="Liberar personaje">${withIcon("unlink", "Liberar")}</button>
     </div>`).join("")}` : ""}
-  </div>`);
-  const m = modal({ title: "En la mesa", body, actions: [{ label: "Cerrar" }] });
+  </div></div>`);
+  const m = modal({ title: "Invitar a la partida", body, actions: [{ label: "Cerrar" }] });
+  if (!DEMO) inviteBox(body.querySelector(".invite"), m);
   on(body, "click", "[data-release]", (e, b) => { releaseChar(byId(b.dataset.release)); m.close(); });
   on(body, "click", "[data-lock]", () => {
     patchSession({ locked: !locked });
@@ -291,6 +294,34 @@ function openPresence() {
     if (!await confirmBox(`¿Expulsar a ${b.dataset.name}? Su aparato vuelve a la entrada.${session().locked ? "" : " Cierra la mesa si no quieres que vuelva a entrar."}`, { okLabel: "Expulsar" })) return;
     op("client.kick", { id: b.dataset.kick });
     toast(`${b.dataset.name} ha salido de la mesa`, "good");
+  });
+}
+
+/* El QR y la dirección para mandar, con todo a mano */
+async function inviteBox(box, m) {
+  const info = await lobby().catch(() => ({}));
+  if (!box.isConnected) return;
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const wifi = (info.addresses || [])[0] || (local ? "" : location.origin), web = info.publicUrl || "";
+  let kind = web ? "internet" : "wifi";
+  const paint = () => {
+    const base = kind === "internet" ? web : wifi;
+    if (!base) { box.innerHTML = '<p class="prose">Este ordenador no está conectado a ninguna red</p>'; return; }
+    box.innerHTML = `${qrSVG(base + "/?role=player&qr=1")}<div class="invite-side">
+      ${web && wifi ? `<div class="invite-kind"><button class="chip" data-kind="wifi" aria-pressed="${kind === "wifi"}">En esta wifi</button><button class="chip" data-kind="internet" aria-pressed="${kind === "internet"}">Por internet</button></div>` : ""}
+      <p><b>Que apunten aquí con la cámara del móvil</b><small>${kind === "internet" ? "Sirve con cualquier wifi o con datos." : "Tienen que estar en la misma wifi que este ordenador."}</small></p>
+      <p><small>O que escriban esta dirección en el navegador:</small></p>
+      <div class="addr-row"><code class="addr" data-keep>${esc(base)}</code><button class="btn sm" data-copy="${esc(base)}">${withIcon("copy", "Copiar", 16)}</button></div>
+      ${game.live ? "" : '<p class="invite-note">Podrán entrar a jugar cuando empieces la partida.</p>'}
+      <div class="invite-acts"><button class="btn sm" data-tvqr>${withIcon("tv", session().joinQR ? "Quitar el QR de la tele" : "Enseñar el QR en la tele", 16)}</button>${web ? "" : `<button class="btn sm" data-more>${withIcon("globe", "Alguien juega desde su casa", 16)}</button>`}</div></div>`;
+  };
+  paint();
+  on(box, "click", "[data-kind]", (e, b) => { kind = b.dataset.kind; paint(); });
+  on(box, "click", "[data-tvqr]", () => { m.close(); toggleQR(); });
+  on(box, "click", "[data-more]", () => { m.close(); showJoinInfo(); });
+  on(box, "click", "[data-copy]", async (e, b) => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast("Dirección copiada", "good"); }
+    catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); }
   });
 }
 
@@ -359,12 +390,16 @@ function render() {
   noticeStep();
 
   const showing = $("#showing");
-  showing.classList.toggle("hidden", !session().handoutId);
+  showing.classList.toggle("hidden", !session().handoutId && !session().joinQR);
   if (session().handoutId) {
     showing.innerHTML = `<img src="${imgURL(session().handoutId)}" alt="">
       <span>Estás enseñando <b>${esc(session().handoutText || "una imagen")}</b> a toda la mesa</span>
       <button class="btn sm" id="hideHandout">Guardarla</button>`;
     showing.querySelector("#hideHandout").addEventListener("click", () => patchSession({ handoutId: "", handoutText: "" }));
+  } else if (session().joinQR) {
+    showing.innerHTML = `${icon("qr", 26)}<span>El QR para entrar está en la pantalla de la party</span>
+      <button class="btn sm" id="hideQR">Quitar el QR</button>`;
+    showing.querySelector("#hideQR").addEventListener("click", () => patchSession({ joinQR: "" }));
   }
 
   renderRail();
@@ -2384,6 +2419,7 @@ function openMenu() {
     <h4 class="menu-sec">En la mesa</h4>
     ${item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña")}
     ${item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")}
+    ${DEMO ? "" : session().joinQR ? item("qr", "qr", "Quitar el QR", "Está puesto en la pantalla de la party") : item("qr", "qr", "Mostrar el QR para entrar", "En la pantalla de la party: lo escanean y ya están dentro")}
     ${item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato")}
     ${item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")}
     ${item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")}
@@ -2446,6 +2482,7 @@ function openMenu() {
           actions: [{ label: "Guardar la imagen", run: () => patchSession({ handoutId: "", handoutText: "" }) }, { label: "Cambiarla", tone: "primary", run: () => hand.click() }] });
       } else hand.click();
     }
+    if (what === "qr") { m.close(); toggleQR(); }
     if (what === "ask") { m.close(); askForRoll(); }
     if (what === "tour") { m.close(); setTimeout(() => openTourIndex(), 160); }
     if (what === "styles") { m.close(); setTimeout(() => openStyleGallery(), 160); }
@@ -2463,7 +2500,22 @@ function openMenu() {
 /* Cómo entran los jugadores. Desde el ordenador del DM la dirección es
    «localhost», que en el móvil de otro no lleva a ningún sitio: se enseña la
    de la red, que es la que sirve, con un botón para copiarla. */
-async function showJoinInfo() {
+/* El QR para entrar, en la tele. Con la partida abierta también por internet,
+   el DM elige a cuál lleva: la wifi va más rápido, internet sirve con datos. */
+async function toggleQR(open = modal) {
+  if (session().joinQR) return patchSession({ joinQR: "" });
+  const put = kind => {
+    patchSession({ joinQR: kind });
+    if (store.presence.some(p => p.role === "screen")) toast("El QR ya está en la pantalla de la party", "good");
+    else openScreenPanel();
+  };
+  const info = await lobby().catch(() => ({}));
+  if (!info.publicUrl) return put("wifi");
+  open({ title: "Mostrar el QR para entrar", body: '<p class="prose">¿Están todos en esta wifi? Si alguien va con datos, usa el de internet.</p>',
+    actions: [{ label: "Por internet", run: () => put("internet") }, { label: "En esta wifi", tone: "primary", run: () => put("wifi") }] });
+}
+
+async function showJoinInfo(open = modal) {
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
   const info = await lobby().catch(() => ({}));
   let addrs = [location.origin];
@@ -2513,7 +2565,7 @@ async function showJoinInfo() {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast("Dirección copiada", "good"); }
     catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); }
   });
-  modal({ title: "Cómo entran tus jugadores", body, actions: [{ label: "Entendido", tone: "primary" }] });
+  open({ title: "Cómo entran tus jugadores", body, actions: [{ label: "Entendido", tone: "primary" }] });
   if ((info.tunnel || {}).state === "opening") follow();
 }
 
