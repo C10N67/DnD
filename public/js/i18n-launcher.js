@@ -1,6 +1,7 @@
 /* Inglés del launcher, las campañas, el actualizador y los efectos de combate */
 export const LAUNCHER_EN = {
   "Castillo del lago": "Lakeside castle", "Ojo del dragón": "Dragon's eye", "Bosque lunar": "Moonlit forest", "Faro en la tormenta": "Lighthouse in the storm", "Cripta": "Crypt", "Portal": "Portal",
+  "Ciudad del desierto": "Desert city", "Paso nevado": "Snowy pass", "Robledal antiguo": "Ancient oakwood", "Capital del reino": "Kingdom's capital", "Aldea del pantano": "Swamp village", "Campos de trigo": "Wheat fields", "Fiordo del norte": "Northern fjord", "Costa del volcán": "Volcano coast", "Ruinas del templo": "Temple ruins", "Ciudad minera": "Mining town", "Puerto al atardecer": "Harbour at sunset",
   "Campañas": "Campaigns", "Campaña": "Campaign", "Nueva campaña": "New campaign", "Resumen": "Overview", "Novedades": "What's new", "Cómo entrar": "How to join",
   "Quitar el sonido": "Mute", "Poner el sonido de la escena": "Play the scene's sound", "Mover la escena": "Animate the scene", "Parar la escena": "Pause the scene",
   "No se encuentra el servidor. ¿Está abierta la ventana de Mesa?": "The server can't be found. Is the Mesa window open?",

@@ -218,7 +218,7 @@ empezar sale una cuenta atrás y entras solo.
 
 **Si eres el DM**, el código se pide una vez en cada aparato. Después:
 
-- **Nueva** crea una campaña con su nombre, su frase, una de las seis escenas
+- **Nueva** crea una campaña con su nombre, su frase, una de las diecisiete escenas
   animadas y un emblema, o la trae de un archivo. Caben 24.
 - **Empezar partida** la pone en directo. Solo hay una en directo: si había otra,
   sus jugadores vuelven al launcher y su partida queda guardada.
@@ -1410,8 +1410,12 @@ alcantarillas), magia y nueve piezas de música (taberna, exploración, descanso
 bosque feérico, misterio, lamento, combate, batalla épica y terror). Al elegir
 uno se propone cómo colocarlo; todo se puede cambiar.
 
-Están **sintetizados para Mesa** con `tools/sonidos/generar.mjs` (hace falta
-ffmpeg): no hay grabaciones ni música de nadie, así que se pueden usar y
+Además hay once fragmentos de **música clásica** de dominio público
+(`public/sonidos/LICENCIA-CLASICA.txt`), los mismos que suenan con los paisajes
+al óleo del launcher.
+
+Los otros 36 están **sintetizados para Mesa** con `tools/sonidos/generar.mjs` (hace falta
+ffmpeg): en ellos no hay grabaciones ni música de nadie, así que se pueden usar y
 compartir sin pedir permiso. Van en estéreo y se apoyan en modelos físicos:
 las gotas son golpes y burbujas que resuenan como en el agua de verdad. La
 gente no habla en primer plano (una voz sintética de cerca suena a robot):

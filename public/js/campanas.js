@@ -20,7 +20,10 @@ import { createEngine } from "./engine.js";
 import { migrate, emptyDoc } from "./schema.js";
 
 /* Los fondos animados del launcher (escenas.js) y los emblemas (icons.js) */
-export const SCENE_IDS = ["castillo", "dragon", "bosque", "tormenta", "cripta", "portal"];
+export const SCENE_IDS = ["castillo", "dragon", "bosque", "tormenta", "cripta", "portal",
+  "desierto", "paso", "robledal", "capital", "pantano", "llanura", "fiordo", "costa", "ruinas", "minas", "puerto"];
+/* La que se ve al abrir Mesa y la de la primera campaña */
+export const DEFAULT_SCENE = "castillo";
 export const EMBLEM_IDS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
 export const MAX_CAMPAIGNS = 24;
 
@@ -86,7 +89,7 @@ export function createCampaigns({ rid, storage, absorbImages = async d => d, onP
          primera campaña, en directo, para que nadie note el cambio */
       const old = await storage.readLegacy();
       index.pin = (old && old.pin) || fixedPin;
-      const meta = { ...normalizeMeta({ scene: "castillo", emblem: "shield" }), id: newId() };
+      const meta = { ...normalizeMeta({ scene: DEFAULT_SCENE, emblem: "shield" }), id: newId() };
       const doc = old ? await absorbImages(migrate(old.doc || old)) : emptyDoc();
       wire(meta, { doc, clients: old && old.clients });
       if (old) { meta.played = Date.now(); index.live = meta.id; }
