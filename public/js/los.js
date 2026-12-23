@@ -549,6 +549,18 @@ export function nextRoomId(map) {
 }
 
 /* Casillas que la party alcanza a ver ahora mismo. */
+/* Los enemigos que la party tiene delante ahora mismo, con la misma regla con
+   la que se les enseñan a los jugadores: en el mapa que ven, sin ocultar y con
+   alguna de sus casillas a la vista. Los recordados y las sombras no cuentan. */
+export function foesInSight(doc) {
+  const s = doc.session, map = doc.maps.find(m => m.id === s.activeMapId);
+  if (!map || !s.showMapToParty) return new Set();
+  const out = doc.chars.filter(c => c.kind === "monster" && !c.hidden && c.mx !== null && c.mapId === map.id);
+  if (!out.length || s.revealAll) return new Set(out.map(c => c.id));
+  const seen = visibleCells(doc, map);
+  return new Set(out.filter(c => occupied(c).some(([x, y]) => seen.has(cellKey(x, y)))).map(c => c.id));
+}
+
 export function visibleCells(doc, map) {
   const set = sightCells(doc, map);
   if (!map) return set;

@@ -68,7 +68,7 @@ test("el menú ⋯ del DM, los botones de arriba y los del panel de dados", () =
   for (const k of menu) assert.ok(t.includes(`[data-menu="${k}"]`), `falta ⋯ → ${k}`);
   for (const id of ["campaign", "presence", "undoBtn", "moreBtn", "addBtn", "randomBtn", "bestiaryBtn", "combatBtn", "restBtn"]) assert.ok(t.includes("#" + id), `falta #${id}`);
   for (const sel of [".dice-pad", ".adv", "[data-secret]", ".dice-form", ".log-tabs", ".chat-form", "[data-clear]", "[data-toggle]"]) assert.ok(t.includes(sel), `falta ${sel}`);
-  for (const k of ["search", "add", "hide"]) assert.ok(t.includes(`[data-shelf="${k}"]`), `falta la biblioteca: ${k}`);
+  for (const k of ["search", "add"]) assert.ok(t.includes(`[data-shelf="${k}"]`), `falta la biblioteca: ${k}`);
 });
 
 test("las herramientas del mapa del jugador y sus pestañas", () => {

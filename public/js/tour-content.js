@@ -20,6 +20,12 @@ const closeModal = () => {
   if (x) x.click();
 };
 const dmTab = name => { const b = $(`.tabs [data-tab="${name}"]`); if (b && b.getAttribute("aria-selected") !== "true") b.click(); };
+/* A la biblioteca y, al salir, de vuelta a la pestaña de antes */
+const toLibrary = () => {
+  const on = $('.tabs [aria-selected="true"]'), before = on ? on.dataset.tab : "mesa";
+  dmTab("biblioteca");
+  return () => dmTab(before);
+};
 const pTab = name => { const b = $(`.tabbar [data-ptab="${name}"]`); if (b && b.getAttribute("aria-selected") !== "true") b.click(); };
 const firstPC = () => [...document.querySelectorAll("#tableView .card")].find(c => !c.querySelector('[data-act="hide"]'));
 const firstFoe = () => [...document.querySelectorAll("#tableView .card")].find(c => c.querySelector('[data-act="hide"]'));
@@ -164,23 +170,12 @@ export const SCENES = {
   "dm.rest": opens("#restBtn"),
   "dm.presence": opens("#presence"),
   "dm.menu": opens("#moreBtn"),
-  "dm.shelf": () => {
-    const s = $(".shelf");
-    if (!s || s.dataset.open === "1") return null;
-    click(".shelf-toggle");
-    return () => click('.shelf [data-shelf="hide"]');
-  },
+  "dm.shelf": () => toLibrary(),
   "dm.book": async () => {
-    const s = $(".shelf");
-    const wasClosed = s && s.dataset.open !== "1";
-    if (wasClosed) click(".shelf-toggle");
-    if (!click('[data-book="b-conjuros"]')) return null;
+    const back = toLibrary();
+    if (!click('[data-book="b-conjuros"]')) return back;
     await later(1100);
-    return async () => {
-      click('.tome [data-t="close"]');
-      await later(150);
-      if (wasClosed) click('.shelf [data-shelf="hide"]');
-    };
+    return async () => { click('.tome [data-t="close"]'); await later(150); back(); };
   },
   /* Jugador */
   "pl.sheet": () => { pTab("ficha"); },
@@ -229,8 +224,8 @@ const DM = {
     sec("inicio", "info", ["Primeros pasos", "La cabecera y cómo usar este tutorial"], ["First steps", "The header and how to use this tutorial"], "dm.table", [
       S(null, ["Bienvenida a Mesa", "Mesa lleva la partida en tres pantallas: la tuya, la del DM; el móvil de cada jugador; y la tele o el proyector de la mesa. Lo que cambias aquí llega al momento a los demás, y cada uno ve solo lo que debe ver.\nEl tutorial va por secciones. **Siguiente** avanza, **Índice** salta a cualquier parte o busca un control, y también valen las flechas [[←]] [[→]]. [[Esc]] lo cierra."],
         ["Welcome to Mesa", "Mesa runs the game on three screens: yours, the DM's; each player's phone; and the table's TV or projector. What you change here reaches everyone instantly, and each person only sees what they should.\nThe tutorial goes in sections. **Next** moves on, **Index** jumps anywhere or finds a control, and the [[←]] [[→]] arrow keys work too. [[Esc]] closes it."]),
-      S("#campaign", ["El nombre de la campaña", "Escribe aquí el nombre de tu partida. Sale en la entrada, en los móviles y en la tele."],
-        ["The campaign name", "Type your game's name here. It appears on the entrance screen, the phones and the TV."]),
+      S("#campaign", ["El nombre de la campaña", "Arriba, junto a Mesa. Esa barra es **parda** mientras preparas, con el botón **Empezar partida**, y **verde** con la partida abierta. El nombre sale en la entrada, en los móviles y en la tele. Se cambia en **⋯ → General → Nombre de la campaña**."],
+        ["The campaign name", "At the top, next to Mesa. That bar is **brown** while you prepare, with the **Start the game** button, and **green** while the game is open. The name appears on the entrance screen, the phones and the TV. Change it in **⋯ → General → Campaign name**."]),
       S(".topbar .tabs", ["La mesa y el mapa", "Dos pestañas. **La mesa** reúne las fichas de personajes y enemigos; **Mapa** es el tablero con muros, niebla y fichas. Cambia cuando quieras: no se pierde nada."],
         ["The table and the map", "Two tabs. **The table** gathers the character and enemy cards; **Map** is the board with walls, fog and tokens. Switch whenever you like: nothing is lost."]),
       S("#presence", ["Invitar", "Al pulsarlo salen el **QR** y la dirección para tus jugadores. El punto verde dice que estás conectado y el número, cuánta gente hay en la mesa. También ves quién lleva cada personaje y puedes liberarlo, expulsar a alguien o cerrar la mesa. Tiene su sección: «Gestionar la mesa»."],
@@ -315,8 +310,8 @@ const DM = {
         ["Into combat", "Choose **how many** and whether they get **random HP** (so two goblins don't last the same) and press **Into combat**: they join the table with numbered names and rolled initiative; then click a map square to place them. The pencil edits the creature and the cross restores the stock version or deletes your own."]),
       S('#drawer [data-beast="new"]', ["Crear una criatura", "Tu propio monstruo: retrato, tamaño, VD, CA, vida, características, sentidos, idiomas, resistencias, rasgos y acciones. Escribe los ataques como «+4 al ataque — 1d6+2 cortante» para poder tirarlos."],
         ["Create a creature", "Your own monster: portrait, size, CR, AC, hit points, abilities, senses, languages, resistances, traits and actions. Write attacks like “+4 to hit — 1d6+2 slashing” so they can be rolled."]),
-      S(EX_FOE, ["Los enemigos en la mesa", "Salen bajo **Enemigos**. Ejemplo: el **Goblin** tiene 4 de 7 PV; desplegado, su ficha de monstruo trae las acciones listas para tirar (Cimitarra, Arco corto). El **ojo** lo oculta a la party (para emboscadas), **duplicar** crea otro igual y **Retirar monstruos** los quita a todos al acabar. La party solo ve lo herido que parece, nunca su vida ni su CA. Los botones de arriba los ordenan: **vivos y derribados**, por **combate** o de la **A a la Z**."],
-        ["Enemies at the table", "They appear under **Enemies**. Example: the **Goblin** has 4 of 7 HP; unfolded, its stat block has the actions ready to roll (Scimitar, Shortbow). The **eye** hides it from the party (for ambushes), **duplicate** makes another and **Clear monsters** removes them all afterwards. The party only sees how hurt it looks, never its HP or AC. The buttons above sort them: **alive and down**, by **combat** or **A to Z**."], "dm.exfoe")
+      S(EX_FOE, ["Los enemigos en la mesa", "Esperan tras tu pantalla y pasan al centro de la mesa mientras la party los ve (en la vista de tarjetas salen bajo **Enemigos**). Ejemplo: el **Goblin** tiene 4 de 7 PV; desplegado, su ficha de monstruo trae las acciones listas para tirar (Cimitarra, Arco corto). El **ojo** lo oculta a la party (para emboscadas), **duplicar** crea otro igual y **Retirar monstruos** los quita a todos al acabar. La party solo ve lo herido que parece, nunca su vida ni su CA. Los botones de arriba los ordenan: **vivos y derribados**, por **combate** o de la **A a la Z**."],
+        ["Enemies at the table", "They wait behind your screen and move to the middle of the table while the party sees them (in card view they are under **Enemies**). Example: the **Goblin** has 4 of 7 HP; unfolded, its stat block has the actions ready to roll (Scimitar, Shortbow). The **eye** hides it from the party (for ambushes), **duplicate** makes another and **Clear monsters** removes them all afterwards. The party only sees how hurt it looks, never its HP or AC. The buttons above sort them: **alive and down**, by **combat** or **A to Z**."], "dm.exfoe")
     ]),
 
     sec("combate", "swords", ["Combate", "Iniciativa, turnos, ataques y conjuros"], ["Combat", "Initiative, turns, attacks and spells"], "dm.table", [
@@ -481,18 +476,16 @@ const DM = {
     ]),
 
     sec("biblioteca", "book", ["La biblioteca", "Libros de reglas, conjuros, bestiario y tus documentos"], ["The library", "Rule books, spells, bestiary and your documents"], "dm.shelf", [
-      S(".shelf-books", ["La estantería", "Abajo a la izquierda, solo para ti. Cuatro libros de serie (reglas, manual del jugador, conjuros y bestiario) y los tuyos. Pulsa un lomo para abrirlo."],
-        ["The shelf", "Bottom left, for your eyes only. Four built-in books (rules, player's manual, spells and bestiary) plus your own. Click a spine to open it."]),
+      S(".shelf-books", ["Tus libros", "En la pestaña **Biblioteca**, solo para ti. Cinco libros de serie (reglas, manual del jugador, conjuros, bestiario y objetos) y, debajo, los tuyos. Pulsa una tapa para abrirlo."],
+        ["Your books", "In the **Library** tab, for your eyes only. Five built-in books (rules, player's manual, spells, bestiary and items) and your own below. Click a cover to open it."]),
       S(".tome .tome-toc", ["Dentro de un libro", "A la izquierda, el índice por secciones; a la derecha, el texto. Las flechas del pie o [[←]] [[→]] pasan de sección, [[Esc]] lo cierra y cada libro recuerda por dónde ibas."],
         ["Inside a book", "On the left, the index by sections; on the right, the text. The arrows at the foot or [[←]] [[→]] turn sections, [[Esc]] closes it and each book remembers where you were."], "dm.book"),
       S(".tome .tome-search", ["Buscar en el libro", "Sin tildes ni mayúsculas, en todo el libro o solo en la sección abierta. Los resultados llevan a su sitio y marcan lo encontrado."],
         ["Search the book", "Accent and case insensitive, in the whole book or just the open section. Results take you there and highlight the match."], "dm.book"),
-      S('.shelf [data-shelf="search"]', ["Buscar en toda la biblioteca", "Un conjuro, un monstruo o una regla en todos los libros a la vez."],
+      S('[data-shelf="search"]', ["Buscar en toda la biblioteca", "Un conjuro, un monstruo o una regla en todos los libros a la vez."],
         ["Search the whole library", "A spell, a monster or a rule across every book at once."]),
-      S('.shelf [data-shelf="add"]', ["Añadir documentos", "Un **PDF** (se saca su texto para buscar y su índice hace de secciones), un **texto o Markdown**, una **imagen** para enseñar a la mesa o un **cuaderno** para tus notas. Dentro de cada uno puedes renombrarlo, cambiar la tapa, descargarlo o quitarlo."],
-        ["Add documents", "A **PDF** (its text is extracted for searching and its outline becomes sections), a **text or Markdown** file, an **image** to show the table, or a **notebook** for your notes. Inside each one you can rename it, change the cover, download it or remove it."]),
-      S('.shelf [data-shelf="hide"]', ["Guardar la estantería", "La recoge y deja solo el botón **Biblioteca**, para una vista limpia."],
-        ["Put the shelf away", "Tucks it away leaving only the **Library** button, for a clean view."])
+      S('[data-shelf="add"]', ["Añadir documentos", "Un **PDF** (se saca su texto para buscar y su índice hace de secciones), un **texto o Markdown**, una **imagen** para enseñar a la mesa o un **cuaderno** para tus notas. Dentro de cada uno puedes renombrarlo, cambiar la tapa, descargarlo o quitarlo."],
+        ["Add documents", "A **PDF** (its text is extracted for searching and its outline becomes sections), a **text or Markdown** file, an **image** to show the table, or a **notebook** for your notes. Inside each one you can rename it, change the cover, download it or remove it."])
     ]),
 
     sec("atajos", "key", ["Atajos de teclado", "Todo lo que se hace sin ratón"], ["Keyboard shortcuts", "Everything you can do without the mouse"], null, [

@@ -421,8 +421,7 @@ eso y no solo adaptada:
 - En el launcher, elegir DM, Jugador o Pantalla está junto al botón de entrar.
 - El DM también cabe: en un teléfono las herramientas del mapa empiezan
   recogidas (botón **Herramientas**) y lo del turno va en una fila que se
-  desliza. En una tableta apaisada empieza plegado el panel de dados y la
-  biblioteca se recoge al entrar en el mapa. Cada aparato recuerda cómo lo dejas.
+  desliza. En una tableta apaisada empieza plegado el panel de dados. Cada aparato recuerda cómo lo dejas.
 
 **Fluidez.** El mapa se pinta como mucho una vez por fotograma, reutiliza lo que
 no cambia (fondo, muros, terreno) mientras lo arrastras o lo amplías y, si el
@@ -527,6 +526,17 @@ descubrir mirando el inspector del navegador. Es la diferencia de fondo con una
 proyección compartida.
 
 ## La mesa
+
+En el ordenador del DM se ve **como una mesa de verdad**: los personajes enfrente,
+sentados, y los enemigos a tu lado de la pantalla. Es solo tu vista: los jugadores
+no la ven. **Vista de tarjetas**, arriba a la derecha, vuelve a la cuadrícula, y
+Mesa recuerda la que elijas.
+
+**Cuando la party ve a un enemigo, su tarjeta sale de detrás de la pantalla** y se
+pone en el centro de la mesa; en cuanto lo pierden de vista, vuelve. Es la misma
+regla que decide lo que ven los jugadores en su mapa: cuentan la distancia, la luz,
+los muros y las puertas. Uno oculto con el ojo, sin colocar o que solo recuerdan
+sigue tras la pantalla.
 
 Cada personaje tiene su tarjeta con vida, CA, estados y, al desplegarla con
 **Ver más** (solo se abre esa: las de al lado no se estiran),
@@ -683,7 +693,7 @@ trucos y conjuros preparados elige y de qué nivel, y los recursos que crecen
 (Furia, Imposición de manos, Canalizar divinidad, Forma salvaje…). Como en
 2024, el paladín y el explorador lanzan conjuros desde el nivel 1.
 
-**Al azar** (arriba, junto a «Añadir personaje») crea un personaje entero de
+**Al azar** (junto a «Añadir personaje», arriba a la derecha en La mesa y sobre las herramientas en el Mapa) crea un personaje entero de
 nivel 1 con un clic y lo sienta directamente en la mesa y en el mapa, en la
 primera casilla libre junto a la party: especie, clase, trasfondo,
 características repartidas según la clase, habilidades, conjuros, equipo y un
@@ -840,6 +850,12 @@ al mimeto. Cuatro no están en el SRD de
 dice una etiqueta en su ficha («Ficha 2014»). Al sacarlas a la mesa, la
 iniciativa se tira con su bonificador de 2024 y sus salvaciones usan su
 competencia.
+
+En el ordenador se abre **acoplado a Dados y mesa**, como una columna a su
+izquierda que no tapa nada: puedes dejarlo abierto, mandar criaturas **al
+combate** y arrastrarlas al mapa desde **Sin desplegar**. En el **Mapa** solo se
+acopla si la ventana mide 1600 píxeles o más; si no, y también en pantallas estrechas
+o con el tablero a pantalla completa, sale por encima, como un cajón.
 
 Arriba del bestiario se busca por nombre, sin tildes y también en inglés
 («owlbear» encuentra al oso lechuza, «dragon azul» a los cuatro azules) y se filtra **por tipo** y **por VD** (0 a 1/2, 1 a
@@ -1012,7 +1028,7 @@ sonido y accesos, Plantillas de área y Dibujo. Cada sección recuerda en ese
 navegador si la dejaste abierta. La flecha junto al selector de mapa **oculta
 la barra** y el tablero ocupa todo el ancho; un botón pequeño en la esquina del
 plano la vuelve a sacar. La casilla bajo el puntero se lee **arriba a la
-derecha** del tablero, donde no la tapa la estantería de la biblioteca.
+derecha** del tablero.
 
 **Pulsar una ficha** abre su globo: arriba, la **vida** y la **CA temporal**,
 cada una con **−** y **+** de uno en uno, sin cerrarlo, para ir rápido en
@@ -1433,13 +1449,12 @@ memoria los que llevan un rato sin sonar.
 
 ## La biblioteca del DM
 
-Abajo a la izquierda, solo en la vista del DM, hay una **estantería** con los
-libros de la partida. Un toque en un lomo lo saca de la balda y lo abre en
-doble página: a la izquierda el índice y el buscador, a la derecha el texto
+La pestaña **Biblioteca**, junto a La mesa y Mapa y solo en la vista del DM,
+enseña los libros de la partida de cara, en sus baldas. Un toque en una tapa lo
+abre en doble página: a la izquierda el índice y el buscador, a la derecha el texto
 en pergamino, con letra capitular, filigranas y las runas de la tapa
 encendidas. Las flechas del pie (o `←` `→`) pasan de sección con su paso de
-página, `Esc` lo cierra y cada libro recuerda por dónde ibas. La flecha de la
-estantería la guarda y deja solo un botón «Biblioteca» para la vista limpia.
+página, `Esc` lo cierra y cada libro recuerda por dónde ibas.
 
 Vienen **cinco libros de serie**, que no se pueden quitar:
 
@@ -1473,10 +1488,10 @@ los dones épicos desde el 19, con su +1 a la característica que permitan
 
 **Buscar** no distingue mayúsculas ni tildes («bola de fuego», «dragon rojo»),
 marca lo encontrado y lleva a la sección; se puede buscar en todo el libro o
-solo en la sección abierta. La lupa de la estantería busca en **todos los
-libros a la vez**.
+solo en la sección abierta. **Buscar en toda la biblioteca**, arriba, mira
+en **todos los libros a la vez**.
 
-Con el **+** añades tus documentos:
+Con **Añadir**, en la balda de abajo, sumas tus documentos:
 
 - **PDF** (hasta 150 MB): al subirlo se saca su texto en tu navegador, con
   pdf.js, para poder buscar; su índice se convierte en secciones (y, si no

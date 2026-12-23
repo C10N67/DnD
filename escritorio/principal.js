@@ -65,8 +65,19 @@ async function arrancar() {
   await mkdir(CASA, { recursive: true });
   abrirRegistro();
   permisos();
-  principal = ventana(sitio());
+  /* Sin barra de título propia: la cabecera de Mesa hace de barra y Windows
+     pinta encima solo minimizar, maximizar y cerrar. La página sabe dónde
+     (env(titlebar-area-*)) y que le toca hacerlo (--mesa-barra). */
+  const m = marco();
+  principal = ventana({ ...sitio(), ...(process.platform === "win32" ? {
+    titleBarStyle: "hidden", titleBarOverlay: { color: "rgba(0, 0, 0, 0)", symbolColor: "#d9cfbb", height: 40 },
+    webPreferences: { ...m.webPreferences, additionalArguments: ["--mesa-barra"] }
+  } : {}) });
   if (ajustes.maximizada) principal.maximize();
+  /* A pantalla completa Windows quita sus botones, pero la página no se entera */
+  const completa = () => { if (principal && !principal.isDestroyed()) principal.webContents.executeJavaScript(`document.documentElement.classList.toggle("completa", ${principal.isFullScreen()})`).catch(() => {}); };
+  for (const ev of ["enter-full-screen", "leave-full-screen"]) principal.on(ev, completa);
+  principal.webContents.on("dom-ready", completa);
   principal.on("close", alCerrar);
   principal.on("closed", () => { principal = null; });
   await carga(T.preparando);

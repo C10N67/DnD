@@ -159,11 +159,43 @@
 }
 
 /* El DM en una campaña que aún no está en directo */
-.banner.prep { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent-soft); }
-.banner.prep > span { display: inline-flex; align-items: center; gap: 8px; }
-.banner.prep.hidden { display: none; }
 
 /* El creador, con la misma letra */
 .bd-head h2 span { font: 600 23px/1 var(--display); text-transform: none; letter-spacing: .01em; }
 .bd-hub-head h3, .bd-hero h3 { font-family: var(--display); font-weight: 600; letter-spacing: 0; }
 .bd-hub-head h3 { font-size: clamp(26px, 3.4vw, 38px); }
+
+/* La barra de arriba del DM: Mesa, la campaña y si está abierta. Verde con la
+   partida en marcha; parda, con su aviso, mientras se prepara. */
+.titlebar {
+  position: sticky; top: 0; z-index: 31; flex: none; min-height: 40px; display: flex; align-items: center; gap: 14px;
+  padding-left: clamp(12px, 2.2vw, 42px); background: linear-gradient(180deg, #2f2a1f, #262219); border-bottom: 1px solid var(--accent-line); transition: background-color .3s ease;
+}
+.titlebar.live { background: linear-gradient(180deg, #17563a, #0f4029); border-bottom-color: #2f7a55; }
+.titlebar::after { content: ""; flex: 1 1 0; min-width: var(--wc, 0px); }
+.titlebar .brand { flex: 1 1 0; min-width: 0; align-items: center; }
+.titlebar .brand h1 { font-size: 25px; }
+/* El nombre de la campaña, con la letra de la marca; aquí solo se lee */
+.titlebar .brand .campaign {
+  font-family: var(--display); font-weight: 500; font-size: 21px; line-height: 1.2; color: var(--vellum);
+  width: auto; min-width: 0; padding: 0 0 0 12px; border-left: 1px solid rgba(243, 220, 168, .35);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.titlebar .brand .campaign:hover { background: none; border-radius: 0; }
+.titlebar .prep { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--accent-soft); font-size: 13px; }
+.titlebar .prep.hidden { display: none; }
+.prep-text { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.prep-text .ico { flex: none; }
+.prep-text .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titlebar .prep .btn { flex: none; min-height: 0; height: 30px; padding-block: 0; }
+.shell > .titlebar ~ .topbar { top: 40px; }
+.shell > .titlebar ~ .rail { top: 89px; }
+@media (max-width: 1000px) { .titlebar .brand { flex: 1 0 auto; max-width: 42%; } }
+@media (max-width: 700px) {
+  .titlebar { flex-wrap: wrap; gap: 0 10px; padding-right: 12px; }
+  .titlebar .brand { flex: 1 1 0; max-width: none; }
+  .titlebar::after { flex: 0 0 var(--wc, 0px); min-width: 0; }
+  .titlebar .prep { order: 3; flex: 1 0 100%; justify-content: space-between; padding-bottom: 6px; }
+}
+@media (max-width: 700px), (max-height: 560px) { .shell > .titlebar ~ .rail { top: 40px; } }
+@media (min-width: 701px) and (max-width: 1080px) and (min-height: 561px) { .shell > .titlebar ~ .layout .map-wrap { height: calc(100dvh - 188px); } }

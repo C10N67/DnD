@@ -11,6 +11,7 @@ import { openLauncher } from "./launcher.js";
 import { fullscreenOnTouch } from "./fullscreen.js";
 
 const app = () => document.getElementById("app");
+if (window.mesaEscritorio && window.mesaEscritorio.barra) document.documentElement.classList.add("ventana");
 
 /* La dirección puede pedir papel y campaña (?role=dm&c=…): así el DM lleva
    una campaña en cada pestaña y la tele se abre sola en el proyector. */

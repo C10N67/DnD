@@ -6,7 +6,7 @@ import { voiceWidget } from "./voice.js";
 import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
-import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
+import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
 import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
 import { undeployed, deployTray } from "./despliegue.js";
@@ -28,7 +28,7 @@ import { sheetTabsHTML, attackTableHTML, spellTableHTML, handleSheetAct } from "
 import { listEditor, linesToEntries, entriesToLines } from "./list-editor.js";
 import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
-import { mountLibrary, tuckShelf } from "./library.js";
+import { mountLibrary } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
 import { watchCombat, watchKnockouts, watchLevels } from "./efectos.js";
 import { FOE_VIEWS, groupFoes } from "./foes-order.js";
@@ -156,29 +156,30 @@ export function mountDM(root) {
   ensureStyles();
   root.innerHTML = `
     <div class="shell">
-      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
-      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Empezar partida</button></div>
-      <header class="topbar">
+      <div class="titlebar">
         <div class="brand">
           <h1>Mesa</h1>
-          <input class="campaign" id="campaign" aria-label="Nombre de la campaña">
+          <span class="campaign" id="campaign"></span>
         </div>
+        <div class="prep hidden" id="prep"><span class="prep-text" title="En preparación: tus jugadores no ven esta campaña.">${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Empezar partida</button></div>
+      </div>
+      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
+      <header class="topbar">
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="mesa" aria-selected="true">${withIcon("users", "La mesa")}</button>
-          <button role="tab" data-tab="mapa" aria-selected="false">${withIcon("map", "Mapa")}</button>
+          <button role="tab" data-tab="mapa" aria-selected="false" title="Mapa">${withIcon("map", "Mapa")}</button>
+          <button role="tab" data-tab="biblioteca" aria-selected="false" title="Biblioteca">${withIcon("book", "Biblioteca")}</button>
         </nav>
         <span class="spacer"></span>
         <span id="voiceSlot"></span>
         <button class="presence" id="presence" type="button" title="Invitar y ver quién está conectado"></button>
         <div class="top-actions">
-          <button class="btn sm" id="bestiaryBtn" title="Bestiario">${withIcon("book", "Bestiario")}</button>
-          <button class="btn sm" id="combatBtn" title="Combate">${withIcon("swords", "Iniciar combate")}</button>
+          <button class="btn sm" id="combatBtn" title="Iniciar combate">${withIcon("swords", "Iniciar combate")}</button>
           <button class="btn sm" id="restBtn" title="Descansar">${withIcon("moon", "Descansar")}</button>
+          <i class="top-sep" aria-hidden="true"></i>
           <span id="tourSlot"></span>
           <button class="icon-btn" id="undoBtn" title="Deshacer el último cambio" aria-label="Deshacer el último cambio">${icon("undo")}</button>
           <button class="icon-btn" id="moreBtn" aria-label="Más opciones" title="Más opciones">${icon("more")}</button>
-          <button class="btn primary sm" id="addBtn" title="Añadir personaje">${withIcon("userPlus", "Añadir personaje")}</button>
-          <button class="btn sm" id="randomBtn" title="Personaje al azar, directo a la mesa y al mapa">${withIcon("dice", "Al azar")}</button>
         </div>
       </header>
       <div class="rail hidden" id="rail"></div>
@@ -187,6 +188,7 @@ export function mountDM(root) {
         <main>
           <section id="tableView"></section>
           <section id="mapPane" class="hidden"></section>
+          <section id="libraryPane" class="hidden"></section>
         </main>
       </div>
     </div>`;
@@ -207,25 +209,25 @@ export function mountDM(root) {
     hint: () => toast("Arrástralo hasta una casilla del mapa")
   });
   startDice3D({ role: "dm", quiet: isQuiet });
-  mountLibrary();
+  mountLibrary($("#libraryPane", root));
 
   /* Cabecera */
-  const campaign = $("#campaign", root);
-  campaign.addEventListener("change", () => patchSession({ title: campaign.value.trim() || "Campaña sin nombre" }));
   on(root, "click", "[data-tab]", (e, b) => {
     tab = b.dataset.tab;
     root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-    tuckShelf(tab === "mapa");
+    dockDrawer();
     render();
   });
-  $("#addBtn", root).addEventListener("click", newCharacter);
-  $("#randomBtn", root).addEventListener("click", () => quickRandom({ place: true }));
-  $("#bestiaryBtn", root).addEventListener("click", () => toggleDrawer());
+  /* Van en La mesa, que se repinta entera */
+  on(root, "click", "#bestiaryBtn, [data-go=bestiary]", () => toggleDrawer());
+  on(root, "click", "#addBtn, [data-go=add]", () => newCharacter());
+  on(root, "click", "#randomBtn, [data-go=random]", () => quickRandom({ place: true }));
   $("#combatBtn", root).addEventListener("click", toggleCombat);
   $("#restBtn", root).addEventListener("click", openRest);
   $("#undoBtn", root).addEventListener("click", () => { op("undo"); toast("Deshecho"); });
   $("#moreBtn", root).addEventListener("click", openMenu);
   $("#presence", root).addEventListener("click", openPresence);
+  fitTopbar($(".topbar", root));
   if (window.mesaEscritorio && window.mesaEscritorio.letra) { const ask = () => window.mesaEscritorio.letra("").then(v => { size = v; }).catch(() => {}); ask(); addEventListener("resize", ask); }
   $("#voiceSlot", root).replaceWith(voiceWidget());
   const help = tourButton("dm");
@@ -233,7 +235,7 @@ export function mountDM(root) {
   setTimeout(() => inviteTour("dm", help), 1500);
 
   $("#goLive", root).addEventListener("click", goLive);
-  const showGame = info => { game = info; $("#prep", root).classList.toggle("hidden", !!info.live); };
+  const showGame = info => { game = info; $("#prep", root).classList.toggle("hidden", !!info.live); $(".titlebar", root).classList.toggle("live", !!info.live); };
   onGame(showGame);
   if (store.game) showGame(store.game);
   onStatus(ok => { const off = $("#offline", root) || $("#offline"); if (off) off.classList.toggle("hidden", ok); });
@@ -267,6 +269,27 @@ function renderPresence(list = store.presence) {
 
 /* El tamaño de la letra, en %. 0: esto no es la aplicación */
 let size = 0;
+/* Las pestañas llevan su nombre mientras quepa. Si falta sitio se quedan en
+   icono: primero la biblioteca y luego el mapa. */
+function fitTopbar(top) {
+  let queued = 0, seen = false;
+  const fit = () => {
+    queued = 0;
+    /* Al montarse aún puede no estar en la página: eso no es haberse ido */
+    if (!top.isConnected) return seen && stop();
+    seen = true;
+    for (let n = 0; n <= 2; n++) {
+      top.dataset.fit = n;
+      if (top.scrollWidth <= top.clientWidth + 1) return;
+    }
+  };
+  const ask = () => { queued = queued || requestAnimationFrame(fit); };
+  const box = new ResizeObserver(ask), text = new MutationObserver(ask);
+  const stop = () => { box.disconnect(); text.disconnect(); };
+  box.observe(top); text.observe(top, { childList: true, characterData: true, subtree: true });
+  if (document.fonts) document.fonts.ready.then(ask);
+  ask();
+}
 
 /* Invitar (el QR y la dirección) y quién está conectado, con qué personaje.
    Desde aquí se libera uno. */
@@ -394,17 +417,21 @@ function render() {
     aimTurn = turnNow;
   }
   const campaign = $("#campaign");
-  if (campaign && document.activeElement !== campaign) {
-    const t = session().title;
-    campaign.value = t === "Campaña sin nombre" ? "" : t;
-    campaign.placeholder = "Campaña sin nombre";
+  const name = session().title || "Campaña sin nombre";
+  if (campaign && campaign.dataset.name !== name) {
+    campaign.dataset.name = name;
+    /* Lo que escribe el DM no se traduce; el nombre de relleno, sí */
+    campaign.toggleAttribute("data-keep", name !== "Campaña sin nombre");
+    campaign.textContent = campaign.title = name;
   }
 
   $("#combatBtn").innerHTML = withIcon("swords", session().combat.on ? "Terminar combate" : "Iniciar combate");
+  $("#combatBtn").title = session().combat.on ? "Terminar combate" : "Iniciar combate";
   $("#combatBtn").classList.toggle("on", session().combat.on);
   if (tab !== "mapa") closeTokenMenu();
   $("#tableView").classList.toggle("hidden", tab !== "mesa");
   $("#mapPane").classList.toggle("hidden", tab !== "mapa");
+  $("#libraryPane").classList.toggle("hidden", tab !== "biblioteca");
 
   noticeStep();
 
@@ -423,10 +450,10 @@ function render() {
 
   renderRail();
   const switched = tab !== shownTab;
-  if (tab === "mesa") { renderTable(); tweenBars($("#tableView"), "dm:", switched); } else renderMap();
+  if (tab === "mesa") { renderTable(); tweenBars($("#tableView"), "dm:", switched); } else if (tab === "mapa") renderMap();
   if (switched) {
     shownTab = tab;
-    const pane = $(tab === "mesa" ? "#tableView" : "#mapPane");
+    const pane = $({ mesa: "#tableView", mapa: "#mapPane", biblioteca: "#libraryPane" }[tab]);
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
   }
   paintTray();
@@ -514,24 +541,70 @@ function renderTable() {
   const enc = encounterDifficulty(pcs(), monsters);
   const upright = pcs().filter(c => c.hp > 0);
 
+  const seats = foePref("mesa", "1") === "1";
+  view.classList.toggle("seats", seats);
+
   view.innerHTML = `
-    <div class="band">
+    <div class="band"><div class="band-stats">
       <div class="stat"><b class="tnum">${pcs().length}</b><span>personajes</span></div>
       <div class="stat"><b class="tnum">${upright.reduce((s, c) => s + c.hp, 0)}</b><span>puntos de vida en pie</span></div>
       <div class="stat"><b class="tnum">${pcs().length - upright.length}</b><span>caídos</span></div>
-      ${monsters.length ? `<div class="stat"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b>
+      ${monsters.length && !seats ? `<div class="stat"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b>
         <span>enemigos · ${enc ? enc.adjusted + " PX ajustados, dificultad " + enc.label : ""}</span></div>` : ""}
+      </div>
+      <div class="band-acts">
+        <button class="btn sm" data-act="tableLook" title="${seats ? "Volver a las tarjetas en cuadrícula" : "Ver a los jugadores sentados a la mesa y a los enemigos tras tu pantalla"}">${seats ? withIcon("grid", "Vista de tarjetas") : withIcon("users", "Vista de mesa")}</button>
+        <button class="btn sm" id="bestiaryBtn" title="Bestiario (Ctrl+B)">${withIcon("book", "Bestiario")}</button>
+        <button class="btn primary sm" id="addBtn" title="Añadir personaje">${withIcon("userPlus", "Añadir personaje")}</button>
+        <button class="btn sm" id="randomBtn" title="Personaje al azar, directo a la mesa y al mapa">${withIcon("dice", "Al azar")}</button>
+      </div>
     </div>
-    ${shownPcs.length ? `<div class="grid">${shownPcs.map(cardHTML).join("")}</div>` : `
+    ${seats ? seatsHTML(shownPcs, shownFoes, monsters, enc) : `${shownPcs.length ? `<div class="grid">${shownPcs.map(cardHTML).join("")}</div>` : `
       <div class="empty">
         <h3>Aún no hay nadie en la mesa</h3>
         <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
-        <button class="btn primary" data-act="add" style="margin-top:12px">Añadir personaje</button>
       </div>`}
     ${shownFoes.length ? `
       <div class="section-title"><h2>Enemigos</h2><span class="line"></span>
         ${monsters.length ? '<button class="btn sm" data-act="clearFoes">Retirar monstruos</button>' : ""}</div>
-      ${foesHTML(monsters)}` : ""}`;
+      ${foesHTML(monsters)}` : ""}`}`;
+}
+
+/* La mesa vista desde la silla del DM: los jugadores enfrente, sentados, y los
+   enemigos a este lado de la pantalla. Son las mismas tarjetas. En cuanto la
+   party ve a un enemigo, su tarjeta pasa al centro de la mesa, y cuando lo
+   pierde de vista vuelve tras la pantalla. */
+let sightBefore = null;
+function seatsHTML(shownPcs, shownFoes, monsters, enc) {
+  const view = foePref("view", "vida"), n = shownPcs.length;
+  const list = monsters.length ? groupFoes(monsters, view, session().combat).flatMap(g => g.list) : [];
+  const inSight = foesInSight(doc()), before = sightBefore;
+  sightBefore = inSight;
+  const out = list.filter(c => inSight.has(c.id)), behind = list.filter(c => !inSight.has(c.id));
+  const cards = example ? [example.foe, ...behind] : behind;
+  const foe = c => `<div class="foe-spot ${before && before.has(c.id) !== inSight.has(c.id) ? "moved" : ""}">${cardHTML(c)}</div>`;
+  return `
+    <div class="far-side">
+      <div class="table-top"></div>
+      ${n ? `<div class="seat-row" style="--n:${n}">${shownPcs.map((c, i) => {
+        const t = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);
+        return `<div class="seat" style="--arc:${Math.round(t * t * 18)}px">${cardHTML(c)}</div>`;
+      }).join("")}</div>` : `
+      <div class="empty">
+        <h3>Aún no hay nadie en la mesa</h3>
+        <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
+      </div>`}
+      ${out.length ? `<section class="open-foes" aria-label="Enemigos a la vista de la party">${out.map(foe).join("")}</section>` : ""}
+    </div>
+    <section class="dm-screen ${out.length ? "some-out" : ""}" aria-label="Tu lado de la pantalla">
+      <div class="dm-screen-head"><h2>Tras la pantalla</h2>
+        ${monsters.length ? `<span class="dm-screen-sum"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b> <span>enemigos · ${enc ? enc.adjusted + " PX ajustados, dificultad " + enc.label : ""}</span></span>` : ""}
+        ${out.length ? `<span class="dm-screen-seen" title="Enemigos que la party ve ahora mismo">${icon("eye", 14)}<b class="tnum">${out.length}</b> <span>a la vista</span></span>` : ""}
+        ${monsters.length ? `<div class="foe-views" role="group" aria-label="Ordenar los enemigos">
+          ${FOE_VIEWS.map(([k, l, i]) => `<button type="button" class="foe-view" data-act="foeView" data-view="${k}" aria-pressed="${view === k}">${icon(i, 15)}<span>${l}</span></button>`).join("")}
+        </div><button class="btn sm" data-act="clearFoes">Retirar monstruos</button>` : ""}</div>
+      ${cards.length ? `<div class="grid">${cards.map(foe).join("")}</div>` : out.length ? '<p class="dm-screen-empty">La party ve a todos tus monstruos.</p>' : '<p class="dm-screen-empty">Aquí esperan tus monstruos. Sácalos del bestiario.</p>'}
+    </section>`;
 }
 
 /* Los enemigos, ordenados y por grupos. Cómo se ven lo recuerda este
@@ -580,7 +653,7 @@ function cardHTML(c) {
     <div class="head ${st ? "st-surface" : ""}">
       ${fxHTML(st)}
       ${avatar}
-      <div class="id">
+      <div class="id" title="${esc([c.name, ...(monster ? [c.sizeType] : [c.className, c.race])].filter(Boolean).join(" · "))}">
         <b>${esc(c.name)}</b>
         <small>${monster
           ? esc([c.sizeType, c.cr ? "VD " + c.cr : ""].filter(Boolean).join(" · "))
@@ -625,7 +698,7 @@ function cardHTML(c) {
       ${c.conditions.map(id => condPill(c, id, { act: "dropCond" })).join("")}
       ${c.inspiration ? `<span class="pill tag">${icon("star", 12)}Inspiración</span>` : ""}
       ${!monster && c.claimedBy ? holderPill(c) : ""}
-      ${c.mx !== null ? '<span class="pill tag">En el mapa</span>' : ""}
+      ${c.mx !== null ? '<span class="pill tag onmap">En el mapa</span>' : ""}
     </div>
 
     ${open ? detailHTML(c) : ""}
@@ -680,7 +753,7 @@ function bindTable(root) {
     /* Hay acciones que son de la mesa (pasar turno, tirar iniciativa) y otras
        que son de una ficha concreta. Si la segunda llega sin ficha, se deja
        pasar en vez de reventar. */
-    const sinFicha = ["add", "nextTurn", "prevTurn", "rollInit", "addToOrder", "delay", "attackNow", "clearFoes", "foeView", "foeFold"];
+    const sinFicha = ["add", "nextTurn", "prevTurn", "rollInit", "addToOrder", "delay", "attackNow", "clearFoes", "foeView", "foeFold", "tableLook"];
     if (!c && !sinFicha.includes(act)) return;
     if (c && handleSheetAct(c, act, btn, { mode: currentMode(), secret: isSecret(), spellCtx: dmSpellCtx() })) return;
 
@@ -688,6 +761,7 @@ function bindTable(root) {
       case "sheetTab": cardTabs.set(c.id, btn.dataset.tabId); return render();
       case "add": return newCharacter();
       case "foeView": setFoePref("view", btn.dataset.view); return render();
+      case "tableLook": setFoePref("mesa", foePref("mesa", "1") === "1" ? "0" : "1"); return render();
       case "foeFold": {
         const shut = new Set(foePref("shut", "").split(",").filter(Boolean)), k = btn.dataset.group;
         shut.has(k) ? shut.delete(k) : shut.add(k);
@@ -1145,10 +1219,32 @@ function openMonsterInstance(c) {
 }
 
 /* ---------- Bestiario ---------- */
+/* En el ordenador va acoplado a la izquierda de «Dados y mesa», como una
+   columna más: no tapa nada y se puede dejar abierto. En el mapa solo si la
+   ventana es ancha, que si no el tablero se queda en nada. En pantallas
+   estrechas, o con el tablero a pantalla completa, flota por encima. */
+function dockDrawer() {
+  const node = $("#drawer"), layout = $(".layout");
+  if (!layout) return;
+  const home = overlayHost(), beside = !!node && innerWidth > (tab === "mapa" ? 1599 : 1080) && home === document.body;
+  layout.classList.toggle("with-drawer", beside);
+  if (!node) return;
+  node.classList.toggle("docked", beside);
+  const dock = $("#dock"), there = beside ? node.nextElementSibling === dock && node.parentNode === layout : node.parentNode === home;
+  if (there) return;
+  const list = node.querySelector("#beastList"), top = list.scrollTop;   // al mudarlo se pierde
+  if (beside) layout.insertBefore(node, dock); else home.appendChild(node);
+  list.scrollTop = top;
+}
+addEventListener("resize", dockDrawer);
+/* En la captura: antes de que util.js mude lo flotante, que perdería por dónde iba la lista */
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, dockDrawer, true);
+
 function toggleDrawer(force) {
   drawerOpen = force === undefined ? !drawerOpen : force;
   let node = $("#drawer");
-  if (!drawerOpen) { if (node) node.remove(); return; }
+  if (!drawerOpen) { if (node) node.remove(); dockDrawer(); return; }
+  if (node) return;
   node = el(`
     <aside class="drawer" id="drawer">
       <header>
@@ -1181,7 +1277,15 @@ function toggleDrawer(force) {
       <div class="body" id="beastList"></div>
     </aside>`);
   overlayHost().appendChild(node);
-  const onEsc = e => { if (e.key === "Escape" && !document.querySelector(".modal-back")) { document.removeEventListener("keydown", onEsc); toggleDrawer(false); } };
+  dockDrawer();
+  /* Acoplado no estorba: Esc solo lo cierra si se está usando */
+  const onEsc = e => {
+    if (!node.isConnected) return document.removeEventListener("keydown", onEsc);
+    if (e.key !== "Escape" || document.querySelector(".modal-back")) return;
+    if (node.classList.contains("docked") && !node.contains(document.activeElement)) return;
+    document.removeEventListener("keydown", onEsc);
+    toggleDrawer(false);
+  };
   document.addEventListener("keydown", onEsc);
   node.querySelector("#beastSearch").addEventListener("input", e => { beastQuery = e.target.value; renderBestiary(); });
   node.querySelector("#beastType").addEventListener("change", e => { beastType = e.target.value; renderBestiary(); });
@@ -1270,7 +1374,7 @@ function renderBestiary() {
     .filter(b => { const v = crValue(b.cr); return v >= lo && v <= hi; })
     .sort((a, b) => crValue(a.cr) - crValue(b.cr) || a.name.localeCompare(b.name, "es"));
   const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
-  host.innerHTML = (list.length ? count : "") + list.map(b => {
+  const html = (list.length ? count : "") + list.map(b => {
     const draft = beastDraft.get(b.id) || { qty: 1, rollHp: true };
     const base = isBaseBeast(b.id);
     return `
@@ -1301,6 +1405,10 @@ function renderBestiary() {
       </div>
     </div>`;
   }).join("") || '<p class="prose">No hay ninguna criatura así.</p>';
+  /* Se queda abierto mientras se juega: sin cambios no se repinta, que son
+     cientos de criaturas y se perdería lo que se esté escribiendo */
+  if (host.drawn === html) return;
+  host.innerHTML = host.drawn = html;
 }
 
 function spawn(beast, row) {
@@ -1466,6 +1574,11 @@ function renderMap() {
             <select id="mapPick" aria-label="Mapa activo"></select>
             <button class="icon-btn bar-fold" data-map="hideBar" title="Ocultar las herramientas del mapa" aria-label="Ocultar las herramientas del mapa">${icon("prev")}</button>
           </div>
+          <div class="ms-add">
+            <button class="btn sm" data-go="bestiary" title="Bestiario (Ctrl+B)">${withIcon("book", "Bestiario", 15)}</button>
+            <button class="btn sm" data-go="add" title="Añadir personaje" aria-label="Añadir personaje">${icon("userPlus", 16)}</button>
+            <button class="btn sm" data-go="random" title="Personaje al azar, directo a la mesa y al mapa" aria-label="Al azar">${icon("dice", 16)}</button>
+          </div>
           ${sec("mapa", "Mapa", "map", `
             <div class="ms-zoom">
               <button class="btn sm" data-map="zoomOut" aria-label="Alejar">−</button>
@@ -1554,7 +1667,22 @@ function renderMap() {
           <div class="map-hint" id="mapHint"></div>
           <button class="btn sm bar-show" data-map="showBar" title="Enseñar las herramientas del mapa">${withIcon("next", "Herramientas", 15)}</button></div>
       </div>`;
-    pane.querySelectorAll(".ms-sec").forEach(d => d.addEventListener("toggle", () => secOpen(d.dataset.sec, null, d.open)));
+    /* La barra no se desplaza si se puede evitar: al abrir una sección, las
+       otras se pliegan hasta que todo quepa. Lo plegado así no se recuerda. */
+    const tools = pane.querySelector(".map-tools"), secs = [...pane.querySelectorAll(".ms-sec")];
+    const fold = keep => {
+      if (innerWidth <= 1080) return;
+      for (const d of secs.toReversed()) {
+        if (tools.scrollHeight <= tools.clientHeight + 1) return;
+        if (d.open && d !== keep) { d.dataset.auto = "1"; d.open = false; }
+      }
+    };
+    secs.forEach(d => d.addEventListener("toggle", () => {
+      if (d.dataset.auto) { delete d.dataset.auto; return; }
+      secOpen(d.dataset.sec, null, d.open);
+      if (d.open) fold(d);
+    }));
+    new ResizeObserver(() => { if (tools.clientHeight) fold(secs.find(d => d.contains(document.activeElement))); }).observe(tools);
 
     if (mapView) mapView.destroy();
     mapView = new MapView($("#canvas", pane), {

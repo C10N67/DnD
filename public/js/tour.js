@@ -222,7 +222,7 @@ function place(first = false) {
     node.scrollIntoView({ block: "nearest", inline: "nearest" });
     /* Que no quede debajo de la cabecera fija */
     const bar = document.querySelector(".topbar");
-    const top = bar && !node.closest(".topbar, .modal-back, .builder-back, .tome-back") ? bar.getBoundingClientRect().bottom : 0;
+    const top = bar && !node.closest(".topbar, .titlebar, .modal-back, .builder-back, .tome-back") ? bar.getBoundingClientRect().bottom : 0;
     const b = node.getBoundingClientRect();
     if (b.top < top + 8 || b.bottom > innerHeight - 20) node.scrollIntoView({ block: "center", inline: "nearest" });
   }
@@ -363,7 +363,7 @@ export function tourButton(role, { label = false } = {}) {
 }
 
 /* La primera vez en cada pantalla se ofrece el recorrido, sin tapar nada:
-   un globo pequeño junto al botón de ayuda, que se va solo */
+   un globo pequeño abajo, que se va solo */
 export function inviteTour(role, anchor) {
   setTourRole(role);
   const tour = TOURS.find(t => t.role === role);
@@ -378,13 +378,16 @@ export function inviteTour(role, anchor) {
     </div></div>`);
   overlayHost().appendChild(note);
   const at = () => {
-    const w = note.offsetWidth;
-    if (!anchor || !anchor.isConnected) { note.style.left = Math.max(10, innerWidth - w - 16) + "px"; note.style.top = "70px"; return; }
-    const r = anchor.getBoundingClientRect(), mid = (r.left + r.right) / 2;
-    const left = Math.min(innerWidth - w - 10, Math.max(10, mid - w + 28));
-    note.style.left = left + "px";
-    note.style.top = r.bottom + 10 + "px";
-    note.style.setProperty("--arrow", Math.min(w - 22, Math.max(10, mid - left - 6)) + "px");
+    /* Abajo y centrado en lo que dejan libre el panel de dados y las pestañas:
+       arriba tapaba los primeros botones que se buscan */
+    let right = innerWidth, bottom = 0;
+    document.querySelectorAll("#dock, .tabbar").forEach(x => {
+      const r = x.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (r.left > innerWidth / 2) right = r.left; else if (r.top > innerHeight / 2) bottom = Math.max(bottom, innerHeight - r.top);
+    });
+    note.style.left = Math.max(10, (right - note.offsetWidth) / 2) + "px";
+    note.style.top = Math.max(10, innerHeight - bottom - note.offsetHeight - 16) + "px";
   };
   at();
   addEventListener("resize", at);

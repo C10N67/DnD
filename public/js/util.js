@@ -146,6 +146,7 @@ export function reparentOverlays(doc = typeof document !== "undefined" ? documen
   let moved = 0;
   for (const node of nodes) {
     if (nodes.some(other => other !== node && other.contains && other.contains(node))) continue;
+    if (hasClass(node, "docked")) continue;      // el bestiario acoplado tiene su columna
     /* La estantería se queda en el body, no entra en el tablero. */
     const target = hasClass(node, "shelf") ? doc.body : host;
     if (!target || node === target || node.parentNode === target) continue;
