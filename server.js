@@ -41,6 +41,7 @@ import { createRelay, isRelay } from "./servidor/relevo.js";
 import { addressReady } from "./servidor/tunel.js";
 import { fixedReady, KEY_REFUSED, keyRefused, LOCAL_PORT, mergeFixed, readFixed, refusedTwice, whyNot, writeFixed } from "./servidor/direccion.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
+import { clientKey, loopback } from "./servidor/quien.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, "public");
@@ -339,14 +340,6 @@ function pinFailed(who) {
   pinFails.set(who, t);
   if (pinFails.size > 512) for (const [k, v] of pinFails) if (Date.now() - v.since >= 10 * 60 * 1000) pinFails.delete(k);
 }
-const loopback = req => ["127.0.0.1", "::1"].includes(String(req.socket.remoteAddress || "").replace(/^::ffff:/, ""));
-function clientKey(req) {
-  const ip = String(req.socket.remoteAddress || "?");
-  if (!loopback(req)) return ip;
-  const h = req.headers;
-  return String(h["cf-connecting-ip"] || String(h["x-forwarded-for"] || "").split(",")[0] || ip).trim();
-}
-
 /* ¿Se pide desde este mismo ordenador? Lo que entra por el túnel también llega
    de 127.0.0.1, pero trae las cabeceras de Cloudflare y otro nombre. */
 function fromHere(req) {

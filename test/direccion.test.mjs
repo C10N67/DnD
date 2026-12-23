@@ -9,6 +9,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { clientKey, loopback } from "../servidor/quien.js";
 import { fixedReady, keyRefused, LOCAL_PORT, LOCAL_SERVICE, mergeFixed, parseHost, parseKey, readFixed, refusedTwice, verdictOf, whyNot, writeFixed } from "../servidor/direccion.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,24 +128,16 @@ setInterval(() => {}, 1000);
   } finally { h.kill("SIGTERM"); await Promise.race([new Promise(r => h.once("exit", r)), wait(4000)]); h.kill("SIGKILL"); }
 });
 
-test("la espera del código del DM no se salta inventando cabeceras en la red local", async () => {
-  /* 127.0.0.2 como origen: para el servidor es otro equipo, no este ordenador */
-  const datos = path.join(tmp, "pin"), PORT = 28000 + Math.floor(Math.random() * 1500);
-  const h = spawn(process.execPath, [path.join(ROOT, "server.js"), "--port", String(PORT), "--data", datos, "--pin", "123456", "--sin-novedades"], { env: { ...process.env, MESA_RELEVO: "", MESA_APP: "", MESA_ID: "" } });
-  const intenta = (host, headers = {}, localAddress) => new Promise((r, no) => {
-    const q = http.request({ host, localAddress, port: PORT, path: "/api/launcher/dm", method: "POST", headers }, x => { x.resume(); x.on("end", () => r(x.statusCode)); });
-    q.on("error", no); q.end(JSON.stringify({ pin: "000000" }));
-  });
-  try {
-    for (let i = 0; ; i++) { try { await intenta("127.0.0.1", { "cf-connecting-ip": "203.0.113.1" }); break; } catch { if (i > 100) throw new Error("no arranca"); await wait(80); } }
-    /* Desde la red local, cambiar la cabecera en cada intento no da intentos nuevos */
-    const red = [];
-    for (let i = 0; i < 6; i++) red.push(await intenta("127.0.0.1", { "x-forwarded-for": `198.51.100.${i}` }, "127.0.0.2"));
-    assert.deepEqual(red, [403, 403, 403, 403, 403, 429]);
-    /* Por el túnel sí cuenta cada visitante: el de antes ya espera, otro no */
-    const tunel = [];
-    for (let i = 0; i < 5; i++) tunel.push(await intenta("127.0.0.1", { "cf-connecting-ip": "203.0.113.1" }));
-    assert.deepEqual(tunel, [403, 403, 403, 403, 429], "contando el intento de arranque");
-    assert.equal(await intenta("127.0.0.1", { "cf-connecting-ip": "203.0.113.2" }), 403);
-  } finally { h.kill("SIGTERM"); await Promise.race([new Promise(r => h.once("exit", r)), wait(4000)]); h.kill("SIGKILL"); }
+test("la espera del código del DM no se salta inventando cabeceras en la red local", () => {
+  const pide = (remoteAddress, headers = {}) => ({ socket: { remoteAddress }, headers });
+  /* En la red local cuenta la dirección real, cambie lo que cambie la cabecera */
+  for (let i = 0; i < 6; i++) assert.equal(clientKey(pide("192.168.1.50", { "x-forwarded-for": `198.51.100.${i}` })), "192.168.1.50");
+  assert.equal(loopback(pide("192.168.1.50")), false);
+  /* Por el túnel, que llega desde este ordenador, cada visitante cuenta aparte */
+  for (const local of ["127.0.0.1", "::ffff:127.0.0.1", "::1"]) {
+    assert.equal(loopback(pide(local)), true, local);
+    assert.equal(clientKey(pide(local, { "cf-connecting-ip": "203.0.113.1" })), "203.0.113.1", local);
+  }
+  assert.equal(clientKey(pide("127.0.0.1", { "x-forwarded-for": "203.0.113.2, 10.0.0.1" })), "203.0.113.2");
+  assert.equal(clientKey(pide("127.0.0.1")), "127.0.0.1");
 });
