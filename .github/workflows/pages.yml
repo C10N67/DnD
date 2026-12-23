@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "mesa/mesa/public/**"
+      - "public/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -25,13 +25,13 @@ jobs:
 
       - name: Comprobar que el código carga
         run: |
-          for f in mesa/mesa/server.js mesa/mesa/public/sw.js mesa/mesa/public/js/*.js; do node --check "$f"; done
+          for f in server.js servidor/*.js public/sw.js public/js/*.js; do node --check "$f"; done
 
       - name: Subir public/ a gh-pages
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp -r mesa/mesa/public "$RUNNER_TEMP/site"
+          cp -r public "$RUNNER_TEMP/site"
           touch "$RUNNER_TEMP/site/.nojekyll"
           cd "$RUNNER_TEMP/site"
           git init -q -b gh-pages

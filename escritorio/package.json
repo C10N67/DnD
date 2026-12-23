@@ -1,0 +1,53 @@
+{
+  "name": "mesa-escritorio",
+  "productName": "Mesa",
+  "version": "1.0.0",
+  "description": "Mesa: partidas de D&D con el DM de anfitrión",
+  "author": "Mesa",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "principal.js",
+  "scripts": {
+    "preparar": "node preparar.mjs",
+    "start": "node preparar.mjs --sin-cloudflared && electron .",
+    "instalador": "node preparar.mjs && electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.aleexnager.mesa",
+    "productName": "Mesa",
+    "copyright": "Mesa, licencia MIT",
+    "directories": { "output": "salida", "buildResources": "arte" },
+    "files": ["principal.js", "nucleo.js", "textos.js", "puente.cjs", "carga.html", "arte/icono.png"],
+    "extraResources": [
+      { "from": "recursos/juego", "to": "juego" },
+      { "from": "recursos/cloudflared", "to": "cloudflared" }
+    ],
+    "electronLanguages": ["es", "en-US"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "arte/icono.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "selectPerMachineByDefault": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mesa",
+      "uninstallDisplayName": "Mesa",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "installerLanguages": ["es_ES", "en_US"],
+      "installerSidebar": "arte/lateral.bmp",
+      "uninstallerSidebar": "arte/lateral.bmp",
+      "artifactName": "Mesa-Instalador.exe"
+    }
+  }
+}

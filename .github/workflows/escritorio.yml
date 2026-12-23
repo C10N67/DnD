@@ -1,0 +1,118 @@
+# El programa de Windows para el DM: construye el instalador, lo instala en un
+# Windows limpio, lo usa como lo usaría un DM y lo desinstala. En main, además,
+# deja el instalador en la página de descargas del repositorio.
+name: Instalador de Windows
+
+on:
+  push:
+    paths:
+      - "escritorio/**"
+      - "server.js"
+      - "servidor/**"
+      - "public/js/launcher.js"
+      - "public/novedades.json"
+      - "package.json"
+      - ".github/workflows/escritorio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: escritorio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: escritorio/package-lock.json
+
+      - name: Herramientas
+        run: npm ci
+        working-directory: escritorio
+
+      - name: Pruebas de la carpeta del usuario y del servidor en Windows
+        run: node --test test/escritorio.test.mjs
+
+      - name: Construir el instalador
+        run: npm run instalador
+        working-directory: escritorio
+
+      - name: cloudflared es el que firma Cloudflare
+        shell: pwsh
+        run: |
+          $f = Get-AuthenticodeSignature escritorio/recursos/cloudflared/cloudflared.exe
+          "$($f.Status)  $($f.SignerCertificate.Subject)"
+          if ($f.Status -ne "Valid" -or $f.SignerCertificate.Subject -notmatch "Cloudflare") { exit 1 }
+
+      - name: Instalar
+        shell: pwsh
+        run: |
+          $i = (Resolve-Path escritorio/salida/Mesa-Instalador.exe).Path
+          "Instalador: {0:N0} MB" -f ((Get-Item $i).Length / 1MB)
+          $t = Measure-Command { Start-Process $i -ArgumentList "/S" -Wait }
+          "Instalado en {0:N0} s" -f $t.TotalSeconds
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Mesa.exe | Select-Object -First 1
+          if (-not $exe) { throw "No aparece Mesa.exe" }
+          "MESA_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          $exe.FullName
+          $a = @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Mesa.lnk", [IO.Path]::Combine([Environment]::GetFolderPath("Desktop"), "Mesa.lnk"))
+          $a | ForEach-Object { "$_  $(Test-Path $_)"; if (-not (Test-Path $_)) { throw "Falta un acceso directo" } }
+
+      - name: Usarlo como un DM
+        run: node escritorio/pruebas/humo.mjs "$env:MESA_EXE" capturas
+
+      - name: Desinstalar sin tocar las partidas
+        shell: pwsh
+        run: |
+          $datos = "$env:APPDATA\Mesa\partidas"
+          New-Item -ItemType Directory -Force $datos | Out-Null
+          Set-Content "$datos\prueba.txt" "mi campaña"
+          $u = Get-ChildItem (Split-Path $env:MESA_EXE) -Filter "Uninstall*.exe" | Select-Object -First 1
+          Start-Process $u.FullName -ArgumentList "/S" -Wait
+          for ($n = 0; $n -lt 60 -and (Test-Path $env:MESA_EXE); $n++) { Start-Sleep 1 }
+          if (Test-Path $env:MESA_EXE) { throw "No se ha desinstalado" }
+          if (-not (Test-Path "$datos\prueba.txt")) { throw "Ha borrado las partidas" }
+          "Desinstalado, y las partidas siguen en $datos"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: capturas
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mesa-Instalador
+          path: escritorio/salida/Mesa-Instalador.exe
+          compression-level: 0
+
+  publicar:
+    needs: instalador
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mesa-Instalador
+      - name: Subirlo a la página de descargas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(node -p 'require("./escritorio/package.json").version')"
+          TAG="escritorio-v$V"
+          sha256sum Mesa-Instalador.exe | tee Mesa-Instalador.sha256.txt
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Mesa para Windows $V" --notes-file escritorio/DESCARGA.md
+          gh release upload "$TAG" Mesa-Instalador.exe Mesa-Instalador.sha256.txt --clobber

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:"><title>Mesa</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #06080a; color: #d9cfbb; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  body { display: grid; place-content: center; justify-items: center; gap: 22px; }
+  img { width: 92px; height: 92px; }
+  p { margin: 0; letter-spacing: .02em; }
+  i { width: 180px; height: 2px; background: #2a2620; overflow: hidden; display: block; }
+  i::after { content: ""; display: block; width: 40%; height: 100%; background: #c89b4a; animation: va 1.4s cubic-bezier(.77, 0, .175, 1) infinite; }
+  @keyframes va { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { i::after { animation: none; width: 100%; opacity: .5; } }
+</style></head>
+<body><img src="arte/icono.png" alt=""><p id="que"></p><i></i></body></html>

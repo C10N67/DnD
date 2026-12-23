@@ -1,0 +1,22 @@
+Texturas fotográficas de los materiales de la forja de mapas.
+
+Todas son de Poly Haven (https://polyhaven.com), con licencia CC0 (dominio
+público): se pueden usar, cambiar y repartir sin pedir permiso ni citar.
+Reducidas a 512 px y pasadas a WebP para que pesen poco.
+
+  planks.webp     weathered_brown_planks
+  deck.webp       weathered_planks (girada 90°)
+  flagstone.webp  monastery_stone_floor
+  tiles.webp      rock_tile_floor
+  cobble.webp     cobblestone_floor_08
+  cave.webp       rock_ground
+  dirt.webp       brown_mud_dry
+  grass.webp      leafy_grass (más verde)
+  forest.webp     forrest_ground_01 (más verde y más oscura)
+  sand.webp       sand_01
+  rock.webp       dark_rock_02
+  snow.webp       snow_02
+  mud.webp        mud_forest
+  ash.webp        burned_ground_01
+  basalt.webp     dark_rock
+  wallstone.webp  castle_wall_slates
