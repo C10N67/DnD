@@ -312,7 +312,7 @@ async function inviteBox(box, m) {
       <p><b>Que apunten aquí con la cámara del móvil</b><small>${kind === "internet" ? "Sirve con cualquier wifi o con datos." : "Tienen que estar en la misma wifi que este ordenador."}</small></p>
       <p><small>O que escriban esta dirección en el navegador:</small></p>
       <div class="addr-row"><code class="addr" data-keep>${esc(base)}</code><button class="btn sm" data-copy="${esc(base)}">${withIcon("copy", "Copiar", 16)}</button></div>
-      ${game.live ? "" : '<p class="invite-note">Podrán entrar a jugar cuando empieces la partida.</p>'}
+      ${game.live ? "" : '<p class="invite-note">Podrán entrar a jugar cuando pulses «Empezar partida».</p>'}
       <div class="invite-acts"><button class="btn sm" data-tvqr>${withIcon("tv", session().joinQR ? "Quitar el QR de la tele" : "Enseñar el QR en la tele", 16)}</button>${web ? "" : `<button class="btn sm" data-more>${withIcon("globe", "Alguien juega desde su casa", 16)}</button>`}</div></div>`;
   };
   paint();
@@ -2411,34 +2411,169 @@ async function endSession() {
 
 /* ---------- Menú ---------- */
 function openMenu() {
-  const item = (key, ico, title, sub, tone = "") => `<button class="menu-item ${tone}" data-menu="${key}">
+  /* Dos columnas: a la izquierda, buscador y categorías, con los apartados de
+     la que está abierta; a la derecha, sus opciones. En estrecho, primero la
+     lista y luego la página. */
+  const item = (key, ico, title, sub, value = "") => `<button class="menu-item" data-menu="${key}">
       <span class="menu-ico">${icon(ico, 20)}</span>
       <span class="menu-text"><b>${title}</b><small>${sub}</small></span>
+      ${value ? `<span class="set-val">${value}</span>` : ""}<span class="menu-go">${icon("next", 16)}</span>
     </button>`;
-  const body = el(`<div class="menu-list">
-    <h4 class="menu-sec">En la mesa</h4>
-    ${item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña")}
-    ${item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")}
-    ${DEMO ? "" : session().joinQR ? item("qr", "qr", "Quitar el QR", "Está puesto en la pantalla de la party") : item("qr", "qr", "Mostrar el QR para entrar", "En la pantalla de la party: lo escanean y ya están dentro")}
-    ${item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato")}
-    ${item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")}
-    ${item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")}
-    ${item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")}
-    <h4 class="menu-sec">Partida</h4>
-    ${item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")}
-    ${item("import", "upload", "Cargar una copia", "Sustituye la partida por la de un archivo")}
-    <h4 class="menu-sec">Personajes</h4>
-    ${item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")}
-    ${item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")}
-    <div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>
-    <h4 class="menu-sec">Sesión</h4>
-    ${item("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
-    ${game.live ? item("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : item("live", "play", "Empezar partida", "Tus jugadores entran en cuanto la inicies")}
+  const tv = () => store.presence.some(p => p.role === "screen");
+  const cats = () => [
+    { id: "table", ico: "dice", name: "En la mesa", secs: [
+      ["Imágenes", item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato", session().handoutId ? "En pantalla" : "")],
+      ["Tiradas", item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")]] },
+    { id: "screen", ico: "tv", name: "Pantalla y jugadores", secs: [
+      ["La tele", item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña", tv() ? "Abierta" : "Cerrada")],
+      ["Entrar a la partida", item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")
+        + (DEMO ? "" : session().joinQR ? item("qr", "qr", "Quitar el QR", "Está puesto en la pantalla de la party", "Puesto") : item("qr", "qr", "Mostrar el QR para entrar", "En la pantalla de la party: lo escanean y ya están dentro"))]] },
+    { id: "chars", ico: "users", name: "Personajes", secs: [
+      ["Llevar y traer", item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")
+        + item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")],
+      ["Aspecto", item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")]] },
+    { id: "copies", ico: "save", name: "Copias de la partida", secs: [
+      ["Copias de la partida", item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")
+        + item("import", "upload", "Cargar una copia", "Sustituye la partida por la de un archivo")]] },
+    { id: "general", ico: "gear", name: "General", secs: [
+      ["Campaña", item("rename", "pencil", "Nombre de la campaña", "Sale en la cabecera, en los móviles y en la tele", session().title && session().title !== "Campaña sin nombre" ? `<span data-keep>${esc(session().title)}</span>` : "Sin nombre")],
+      ["Idioma", `<div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>`],
+      ["Ayuda", item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")]] }
+  ];
+  const list = cats();
+  const navCat = c => `<button class="set-cat" data-cat="${c.id}">${icon(c.ico, 18)}<span>${c.name}</span></button>
+    ${c.secs.length > 1 ? `<div class="set-subs" data-subs="${c.id}" hidden>${c.secs.map(([t], i) => `<button data-sec="${i}">${t}</button>`).join("")}</div>` : ""}`;
+  const navAct = (key, ico, title, tip, tone = "") => `<button class="set-cat ${tone}" data-menu="${key}" title="${tip}">${icon(ico, 18)}<span>${title}</span></button>`;
+  const body = el(`<div class="set">
+    <nav class="set-nav" data-panel="nav">
+      <label class="set-find">${icon("search", 16)}<input type="search" placeholder="Buscar" aria-label="Buscar en los ajustes" autocomplete="off" spellcheck="false"></label>
+      ${list.slice(0, 4).map(navCat).join("")}
+      <hr><h4>Ajustes</h4>
+      ${navCat(list[4])}
+      <hr><h4>Sesión</h4>
+      ${navAct("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
+      ${game.live ? navAct("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : navAct("live", "play", "Empezar partida", "Tus jugadores entran en cuanto la inicies")}
+    </nav>
+    <div class="set-main">
+      ${list.map(c => `<div class="set-page" data-panel="${c.id}" hidden></div>`).join("")}
+      <p class="set-none" hidden>No hay ningún ajuste con ese nombre</p>
+    </div>
     <input type="file" id="handoutFile" accept="image/*" hidden>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>`);
-  const m = modal({ title: "Partida", body, actions: [{ label: "Cerrar" }] });
-  body.querySelector("#menuLang").appendChild(langPicker());
+  const m = modal({ title: "Ajustes", body, cls: "settings", onClose: () => leaveSub(false) });
+
+  const back = body.closest(".modal-back"), main = body.querySelector(".set-main"), find = body.querySelector(".set-find input");
+  const pages = [...main.querySelectorAll(".set-page")];
+  const goBack = el(`<button class="icon-btn set-back" title="Volver" aria-label="Volver">${icon("prev")}</button>`);
+  back.querySelector("header").prepend(goBack);
+  /* Las opciones se pintan aparte: enseñan estados (el nombre, la tele, el QR)
+     que cambian con la ventana abierta */
+  const paintPages = () => {
+    const now = cats();
+    pages.forEach(p => { p.innerHTML = now.find(c => c.id === p.dataset.panel).secs.map(([t, rows]) => `<section><h3>${t}</h3>${rows}</section>`).join(""); });
+    main.querySelector("#menuLang").appendChild(langPicker());
+  };
+  const state = () => [session().title, session().joinQR, session().handoutId, tv()].join("|");
+  let said = state();
+  paintPages();
+  const live = setInterval(() => {
+    if (!body.isConnected) return clearInterval(live);
+    if (state() === said) return;
+    said = state();
+    const key = main.contains(document.activeElement) && document.activeElement.dataset.menu;
+    paintPages(); filter();
+    if (key) { const b = main.querySelector(`[data-menu="${key}"]`); if (b) b.focus(); }
+  }, 400);
+
+  /* Lo que abre una opción se ve aquí dentro, como una carpeta: arriba la ruta
+     para volver. Quien lo abre recibe «inside», que hace lo mismo que modal().
+     Si entre medias se ha ido a otro sitio (hay que esperar al servidor), no
+     se le planta encima. */
+  let sub = null, turn = 0;
+  function leaveSub(focus = true) {
+    if (!sub) return;
+    const { node, key, onClose } = sub;
+    sub = null; turn++;
+    node.remove();
+    body.classList.remove("in-sub");
+    if (onClose) onClose();
+    const b = focus && main.querySelector(`[data-menu="${key}"]`);
+    if (b) b.focus();
+  }
+  const inside = key => {
+    const mine = turn;
+    return ({ title, body: content, actions = [], onOpen, onClose }) => {
+      if (!body.isConnected || turn !== mine) return { close() {}, closeAll() {}, body: el("<div></div>") };
+      if (sub) { const old = sub; sub = null; old.node.remove(); if (old.onClose) old.onClose(); }
+      const name = list.find(c => c.id === at).name;
+      const node = el(`<div class="set-sub">
+        <nav class="set-path" aria-label="Ruta"><button class="icon-btn" data-up title="Volver" aria-label="Volver">${icon("prev")}</button><button class="set-crumb" data-up>${name}</button>${icon("next", 14)}<b aria-current="page">${esc(title)}</b></nav>
+        <div class="set-sub-body"></div><footer></footer></div>`);
+      const host = node.querySelector(".set-sub-body");
+      if (typeof content === "string") host.innerHTML = content; else host.appendChild(content);
+      const me = { node, key, onClose };
+      const close = () => { if (sub === me) leaveSub(); };
+      /* Los botones que solo cerraban sobran: para eso está la ruta */
+      actions.filter(a => a.run).forEach(a => {
+        const b = el(`<button class="btn ${a.tone || ""}">${esc(a.label)}</button>`);
+        b.addEventListener("click", () => { if (a.run(host) === false) return; close(); });
+        node.querySelector("footer").appendChild(b);
+      });
+      node.querySelectorAll("[data-up]").forEach(b => b.addEventListener("click", close));
+      sub = me;
+      body.appendChild(node);
+      body.classList.add("in-sub", "in-page"); mark(Math.max(0, [...main.querySelectorAll(`[data-panel="${at}"] section`)].findIndex(s => s.querySelector(`[data-menu="${key}"]`))));
+      (host.querySelector("input, textarea, select, button") || node.querySelector("[data-up]")).focus();
+      if (onOpen) onOpen(host, close);
+      return { close, closeAll: m.close, body: host };
+    };
+  };
+
+  const filter = () => {
+    const plain = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), q = plain(find.value.trim());
+    let hits = 0;
+    main.querySelectorAll("section").forEach(s => {
+      let any = 0;
+      const head = q && plain(s.querySelector("h3").textContent).includes(q);
+      s.querySelectorAll(".menu-item").forEach(i => { const ok = !q || head || plain(i.querySelector(".menu-text").textContent).includes(q); i.hidden = !ok; any += ok; });
+      s.hidden = !any; hits += any;
+    });
+    pages.forEach(p => { p.hidden = q ? !p.querySelector("section:not([hidden])") : p.dataset.panel !== at; });
+    main.querySelector(".set-none").hidden = hits > 0;
+    body.classList.toggle("finding", !!q);
+  };
+  const mark = i => body.querySelectorAll(`[data-subs="${at}"] button`).forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  let at = "", quiet = 0;
+  const show = (key, open = true) => {
+    leaveSub(false); turn++;
+    at = key; find.value = ""; filter();
+    body.classList.toggle("in-page", open);
+    body.querySelectorAll("[data-cat]").forEach(b => b.setAttribute("aria-current", String(b.dataset.cat === key)));
+    body.querySelectorAll("[data-subs]").forEach(s => { s.hidden = s.dataset.subs !== key; });
+    main.scrollTop = 0; mark(0);
+  };
+  show("table", false);
+  if (!matchMedia("(hover: hover)").matches) body.querySelector("[data-cat]").focus();
+  goBack.addEventListener("click", () => { if (sub) return leaveSub(); find.value = ""; filter(); body.classList.remove("in-page"); });
+  find.addEventListener("input", () => { leaveSub(false); filter(); });
+  on(body, "click", "[data-cat]", (e, b) => show(b.dataset.cat));
+  on(body, "click", "[data-sec]", (e, b) => {
+    if (find.value || sub) show(at);
+    const i = +b.dataset.sec, s = main.querySelectorAll(`[data-panel="${at}"] section`)[i];
+    quiet = Date.now() + 600; mark(i);
+    s.scrollIntoView({ block: "nearest" });
+    s.classList.remove("ping"); void s.offsetWidth; s.classList.add("ping");
+  });
+  main.addEventListener("scroll", () => {
+    if (find.value || Date.now() < quiet) return;
+    const secs = [...main.querySelectorAll(`[data-panel="${at}"] section`)], top = main.getBoundingClientRect().top + 60;
+    mark(Math.max(0, secs.findLastIndex(s => s.getBoundingClientRect().top < top)));
+  }, { passive: true });
+  /* Esc sube un nivel; si no, borra la búsqueda. Y el tutorial abre la página que explica */
+  back.addEventListener("keydown", e => { if (e.key === "Escape" && sub) { e.stopPropagation(); e.preventDefault(); leaveSub(); } else if (e.key === "Escape" && find.value) { e.stopPropagation(); e.preventDefault(); find.value = ""; filter(); find.focus(); } });
+  body.addEventListener("mesa:panel", e => { const k = e.target.dataset.panel; if (k === "nav") body.classList.remove("in-page"); else show(k); });
+
   const hand = body.querySelector("#handoutFile");
   hand.addEventListener("change", async () => {
     if (!hand.files[0]) return;
@@ -2465,6 +2600,9 @@ function openMenu() {
 
   on(body, "click", "[data-menu]", (e, b) => {
     const what = b.dataset.menu;
+    /* Desde un resultado de la búsqueda, la ruta es la de su página */
+    const page = b.closest(".set-page");
+    if (page && find.value) show(page.dataset.panel);
     if (what === "export") {
       const blob = new Blob([JSON.stringify({ doc: doc() }, null, 1)], { type: "application/json" });
       const a = document.createElement("a");
@@ -2474,27 +2612,36 @@ function openMenu() {
       URL.revokeObjectURL(a.href);
     }
     if (what === "import") file.click();
-    if (what === "charsOut") { m.close(); openExportChars(chars().filter(c => !isExample(c.id))); }
-    if (what === "charsIn") { m.close(); importChars({ isDM: true }); }
+    if (what === "charsOut") openExportChars(chars().filter(c => !isExample(c.id)), inside(what));
+    if (what === "charsIn") importChars({ isDM: true, open: inside(what) });
     if (what === "handout") {
       if (session().handoutId) {
-        modal({ title: "Ya estás enseñando una imagen", body: '<p class="prose">Puedes cambiarla o guardarla.</p>',
+        inside(what)({ title: "Ya estás enseñando una imagen", body: '<p class="prose">Puedes cambiarla o guardarla.</p>',
           actions: [{ label: "Guardar la imagen", run: () => patchSession({ handoutId: "", handoutText: "" }) }, { label: "Cambiarla", tone: "primary", run: () => hand.click() }] });
       } else hand.click();
     }
-    if (what === "qr") { m.close(); toggleQR(); }
-    if (what === "ask") { m.close(); askForRoll(); }
-    if (what === "tour") { m.close(); setTimeout(() => openTourIndex(), 160); }
-    if (what === "styles") { m.close(); setTimeout(() => openStyleGallery(), 160); }
-    if (what === "screen") { m.close(); openScreenPanel(); }
-    if (what === "link") {
-      m.close();
-      showJoinInfo();
-    }
+    if (what === "qr") toggleQR(inside(what));
+    if (what === "ask") askForRoll(inside(what));
+    if (what === "rename") renameCampaign(inside(what));
+    if (what === "tour") openTourIndex(null, inside(what));
+    if (what === "styles") openStyleGallery(inside(what));
+    if (what === "screen") openScreenPanel(inside(what));
+    if (what === "link") showJoinInfo(inside(what));
     if (what === "leave") leave();
     if (what === "live") { m.close(); goLive(); }
     if (what === "stop") { m.close(); endSession(); }
   });
+}
+
+/* El nombre de la campaña: en la cabecera solo se lee, se cambia aquí */
+function renameCampaign(open = modal) {
+  const now = session().title === "Campaña sin nombre" ? "" : session().title;
+  const body = el(`<label class="field"><span>Nombre</span><input id="campName" maxlength="60" value="${esc(now)}" placeholder="Campaña sin nombre" autocomplete="off"></label>`);
+  const input = body.querySelector("input");
+  const save = () => { const title = input.value.trim() || "Campaña sin nombre"; if (title !== session().title) patchSession({ title }); };
+  const m = open({ title: "Nombre de la campaña", body, actions: [{ label: "Cancelar" }, { label: "Guardar", tone: "primary", run: save }] });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); m.close(); } });
+  setTimeout(() => { input.focus(); input.select(); }, 60);
 }
 
 /* Cómo entran los jugadores. Desde el ordenador del DM la dirección es
@@ -2507,7 +2654,7 @@ async function toggleQR(open = modal) {
   const put = kind => {
     patchSession({ joinQR: kind });
     if (store.presence.some(p => p.role === "screen")) toast("El QR ya está en la pantalla de la party", "good");
-    else openScreenPanel();
+    else openScreenPanel(open);
   };
   const info = await lobby().catch(() => ({}));
   if (!info.publicUrl) return put("wifi");
@@ -2570,7 +2717,7 @@ async function showJoinInfo(open = modal) {
 }
 
 /* La tele de la mesa: una sesión aparte, que el DM gobierna desde aquí. */
-function openScreenPanel() {
+function openScreenPanel(open = modal) {
   const connected = store.presence.filter(p => p.role === "screen");
   const body = el(`<div>
     <p class="prose" style="font-size:13px">
@@ -2601,7 +2748,7 @@ function openScreenPanel() {
       Desde la tele, el botón de salir vuelve al menú.
     </p>
   </div>`);
-  const win = modal({
+  const win = open({
     title: "Pantalla de la party", body,
     actions: [{ label: "Cerrar" }, {
       label: "Guardar", tone: "primary",
@@ -2637,7 +2784,7 @@ async function openScreenWindow(where) {
 }
 
 /* Pedir una tirada: al jugador le sale un botón grande en su móvil. */
-function askForRoll() {
+function askForRoll(open = modal) {
   const body = el(`<div>
     <label class="field"><span>Qué pides</span><input name="label" placeholder="Salvación de Destreza" value="Percepción"></label>
     <div class="cols2">
@@ -2649,7 +2796,7 @@ function askForRoll() {
       ${pcs().map(c => `<label><input type="checkbox" value="${c.id}" checked>${esc(c.name)}</label>`).join("")}
     </div>
   </div>`);
-  modal({
+  open({
     title: "Pedir una tirada", body, wide: true,
     actions: [{ label: "Cancelar" }, {
       label: "Pedirla", tone: "primary",

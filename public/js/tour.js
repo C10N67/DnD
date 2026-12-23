@@ -76,6 +76,9 @@ function findTarget(sel) {
     for (const node of document.querySelectorAll(s)) {
       /* Si está dentro de una sección plegada (la barra del mapa), se abre */
       for (let d = node.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
+      /* Y si está en otra página de los ajustes, se entra en ella */
+      const panel = node.closest("[data-panel]");
+      if (panel && !node.offsetWidth) panel.dispatchEvent(new CustomEvent("mesa:panel", { bubbles: true }));
       const r = node.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;
       const st = getComputedStyle(node);
@@ -279,7 +282,7 @@ function place(first = false) {
 /* ---------- El índice ---------- */
 const fold = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function openTourIndex(prefer = null) {
+export function openTourIndex(prefer = null, open = modal) {
   const order = ["dm", "player", "screen", "gate"];
   const mine = TOURS.find(t => t.role === here);
   let current = (prefer && tourOf(prefer)) || mine || TOURS[0];
@@ -293,8 +296,10 @@ export function openTourIndex(prefer = null) {
   const input = body.querySelector("input");
   input.placeholder = L(["Busca un control: «niebla», «susurrar», «iniciativa»…", "Find a control: “fog”, “whisper”, “initiative”…"]);
   input.setAttribute("aria-label", L(["Buscar en el tutorial", "Search the tutorial"]));
-  const m = modal({ title: L(["Tutorial", "Tutorial"]), body, wide: true, actions: [{ label: L(["Cerrar", "Close"]) }] });
-  m.body.closest(".modal-back").classList.add("tour-host");
+  const m = open({ title: L(["Tutorial", "Tutorial"]), body, wide: true, actions: [{ label: L(["Cerrar", "Close"]) }] });
+  /* Dentro de los ajustes, empezar el recorrido los cierra enteros */
+  const leave = m.closeAll || m.close;
+  if (!m.closeAll) m.body.closest(".modal-back").classList.add("tour-host");
 
   const paint = () => {
     body.querySelectorAll("[data-tt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tt === current.id)));
@@ -338,9 +343,9 @@ export function openTourIndex(prefer = null) {
     const tt = e.target.closest("[data-tt]");
     if (tt) { current = tourOf(tt.dataset.tt); input.value = ""; return paint(); }
     const st = e.target.closest("[data-start]");
-    if (st) { const [si, k] = st.dataset.start.split(":").map(Number); m.close(); return setTimeout(() => startTour(current.id, { si, k }), 160); }
+    if (st) { const [si, k] = st.dataset.start.split(":").map(Number); leave(); return setTimeout(() => startTour(current.id, { si, k }), 160); }
     const hit = e.target.closest("[data-hit]");
-    if (hit) { const [id, at] = hit.dataset.hit.split("|"); const [si, k] = at.split(":").map(Number); m.close(); return setTimeout(() => startTour(id, { si, k }), 160); }
+    if (hit) { const [id, at] = hit.dataset.hit.split("|"); const [si, k] = at.split(":").map(Number); leave(); return setTimeout(() => startTour(id, { si, k }), 160); }
   });
   input.addEventListener("input", paint);
   paint();

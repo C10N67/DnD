@@ -94,7 +94,7 @@ partida se guarda en su ordenador y los demás se conectan a él.
 o `Jugar por internet (Mac y Linux).command`. La primera vez instala un
 programa gratuito de Cloudflare (`cloudflared`) que abre un túnel: una
 dirección `https://…trycloudflare.com` que la ventana del servidor enseña y
-que también sale en **⋯ → Cómo entran mis jugadores**, con botón de copiar.
+que también sale en **⋯ → Pantalla y jugadores → Cómo entran mis jugadores**, con botón de copiar.
 Por esa dirección los móviles pueden además **instalar Mesa como
 aplicación**, porque es HTTPS. Desde una terminal es
 `node server.js --internet`.
@@ -322,7 +322,7 @@ en blanco.
 
 ## Entrar con un QR
 
-El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Mostrar el QR para entrar**. Se escanea con la
+El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Pantalla y jugadores → Mostrar el QR para entrar**. Se escanea con la
 cámara del móvil, que abre el navegador ya en Mesa. En móviles y tabletas pasa a
 pantalla completa al primer toque; Safari en iPhone no lo permite.
 
@@ -357,11 +357,11 @@ dirección de la wifi no funciona: hace falta la de internet.
 
 ### Llevar personajes a otra campaña
 
-**⋯ → Exportar personajes** guarda en un archivo `.mesa-personajes.json`
+**⋯ → Personajes → Exportar personajes** guarda en un archivo `.mesa-personajes.json`
 uno, varios o toda la party (y las criaturas que marques), con la ficha
 entera —ataques, conjuros con sus retoques, equipo, rasgos, notas— y el
 **retrato dentro**, porque las imágenes viven en cada partida. **⋯ →
-Importar personajes** los mete en otra partida como **fichas nuevas**: con
+Personajes → Importar personajes** los mete en otra partida como **fichas nuevas**: con
 un identificador nuevo, sin colocar en el mapa y sin pisar a nadie (si ya
 hay uno con el mismo nombre, el nuevo sale numerado, «Aria 2»). No viaja lo
 que es de la partida vieja: dónde estaba, quién lo llevaba, la iniciativa o
@@ -372,13 +372,13 @@ Cada jugador tiene además en su ficha el botón **Exportar mi ficha**, y al
 entrar en otra partida sin personaje, **Traer mi ficha de otra partida**: entra
 como suya.
 
-En **⋯ → Cómo entran mis jugadores** sale la dirección de la red del
+En **⋯ → Pantalla y jugadores → Cómo entran mis jugadores** sale la dirección de la red del
 ordenador del DM (la de `localhost` no le sirve a nadie más), con un botón
 para copiarla.
 
 ## Idioma
 
-Arriba a la derecha (o en **⋯ → Idioma**, y en la propia pantalla de entrada)
+Arriba a la derecha (o en **⋯ → General → Idioma**, y en la propia pantalla de entrada)
 se elige entre **español** e **inglés**, y cada persona lo elige para su
 aparato: el DM puede tenerlo en español y un jugador en inglés en la misma
 partida. Al cambiarlo, la página se recarga sola y no se pierde nada.
@@ -433,7 +433,7 @@ teléfonos.
 ## Tutorial guiado
 
 Cada pantalla trae su **recorrido guiado**, al que se llega desde el botón
-**?** de la cabecera (el DM también desde **⋯ → Tutorial**, y en la entrada
+**?** de la cabecera (el DM también desde **⋯ → General → Tutorial**, y en la entrada
 desde **Tutorial**). La primera vez se ofrece solo, con un aviso pequeño junto
 a ese botón que desaparece en cuanto empiezas a usar la pantalla.
 
@@ -505,7 +505,7 @@ guerreros y brujos, **oscura**. Sobre esa base:
   siempre la misma.
 
 Así, cualquier combinación de clase, especie y subclase tiene su estilo. Los
-monstruos no llevan. En **⋯ → Estilos de personaje** está la galería con las
+monstruos no llevan. En **⋯ → Personajes → Estilos de personaje** está la galería con las
 doce, para probar cada especie y subclase. Las animaciones solo mueven capas
 ligeras y se apagan si el sistema pide reducir el movimiento.
 
@@ -1661,7 +1661,7 @@ estrecha a la derecha y la mesa o el mapa ganan ese ancho; si llega algo nuevo
 al registro, la tira lo marca con un punto. Se despliega con la misma flecha o
 tocando la tira, y cada aparato recuerda cómo lo dejaste.
 
-Desde **⋯ → Pedir una tirada a la party** eliges qué pides, a quién y con qué
+Desde **⋯ → En la mesa → Pedir una tirada a la party** eliges qué pides, a quién y con qué
 CD; a cada jugador le sale un botón grande en su móvil y, al pulsarlo, tira y se
 anuncia si supera la dificultad. Y con **Enseñar una imagen a la mesa** sale a
 pantalla completa en la tele y en el móvil de todos: mapas de tesoro, cartas,
@@ -1673,7 +1673,7 @@ sigas enseñando; cuando la guardas, se cierra en todos y el botón desaparece.
 
 La tele es **una sesión aparte**, con su propio nombre y su propio testigo: no
 hereda la tuya aunque la abras en el mismo ordenador, y no puede tocar nada de
-la partida. Desde **⋯ → Pantalla de la party** la abres, ves cuántas hay
+la partida. Desde **⋯ → Pantalla y jugadores → Pantalla de la party** la abres, ves cuántas hay
 conectadas y decides qué enseña: el mapa, los puntos de vida exactos de la
 party y si se revela el plano entero. La propia pantalla tiene, arriba y muy
 discreto, el botón de pantalla completa y el de salir, que devuelve al menú de
@@ -1765,7 +1765,7 @@ retratos, `copias/` con las copias de antes de actualizar, y `wallmodel.json` co
 propuesta de muros y los planos con los que se enseñó. Se guarda solo, unas décimas después de cada
 cambio, y sobrevive a que cierres la ventana.
 
-Desde **⋯ → Guardar copia de la partida** te llevas un `.json` con todo, y
+Desde **⋯ → Copias de la partida → Guardar copia** te llevas un `.json` con todo, y
 **Cargar una copia** lo devuelve. Las copias de la versión anterior de Mesa (la
 de escritorio) se cargan igual: personajes, bestiario, mapas, muros y retratos
 se convierten solos. Los planos y las caras, que en aquellos archivos iban
