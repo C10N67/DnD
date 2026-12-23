@@ -1,0 +1,14 @@
+Conjunto de imágenes alternativo
+================================
+
+No sustituye a ninguna imagen de Mesa: se elige por campaña en el launcher y,
+si no se elige, se ven las de siempre. La lista está en public/js/conjuntos.js.
+
+- caras/: 84 retratos de Battle for Wesnoth con fondo. 58 son GPL v2+, 25
+  CC BY-SA 4.0 y 1 CC0. Autoría y licencia de cada uno en
+  caras/CREDITOS-WESNOTH.txt, y dentro de cada archivo.
+- clase/: nueve cartas aportadas por quien propuso este conjunto, generadas con
+  IA. El marco dorado es de Mesa.
+- trasfondo/: ocho paisajes generados con IA (ChatGPT y Stable Diffusion XL 1.0).
+
+El código de Mesa es MIT; estas imágenes conservan la licencia que se indica.

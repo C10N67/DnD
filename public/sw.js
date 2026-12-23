@@ -31,7 +31,7 @@ const SHELL = [
   "icons/icon-192.png",
   "novedades.json",
   ...["castillo", "dragon", "bosque", "tormenta", "cripta", "portal"].map(n => `art/escenas/${n}.webp`),
-  "js/main.js", "js/launcher.js", "js/escenas.js", "js/campanas.js", "js/paquete.js", "js/net.js", "js/util.js", "js/i18n-launcher.js", "js/i18n.js", "js/icons.js", "js/fullscreen.js",
+  "js/main.js", "js/launcher.js", "js/escenas.js", "js/campanas.js", "js/conjuntos.js", "js/paquete.js", "js/net.js", "js/util.js", "js/i18n-launcher.js", "js/i18n.js", "js/icons.js", "js/fullscreen.js",
   "js/schema.js", "js/ataques-core.js", "js/foes-order.js", "js/i18n-combate.js", "js/catalog.js", "js/bestiario-datos.js", "js/bestiario-homebrew.js", "js/bestiario-mundo.js", "js/nombres.js", "js/caras.js", "js/los.js", "js/map.js", "js/auras.js", "js/dice.js",
   "js/dice-panel.js", "js/attacks.js", "js/attacks-core.js", "js/char-editor.js", "js/hoja.js", "js/chips.js", "js/dice3d.js", "js/dice3d-core.js",
   "js/dm.js", "js/retratos.js", "js/player.js", "js/screen.js", "js/efectos.js", "js/combatefx.js",
