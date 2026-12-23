@@ -1,6 +1,7 @@
 /* Arranque: vuelve a la partida en la que estaba esta pestaña o abre el
    launcher, que es donde se elige campaña, papel y personaje. */
 
+import { useArtSet } from "./conjuntos.js";
 import { toast } from "./util.js";
 import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, onState, DEMO } from "./net.js";
 import { startI18n, loadSpellTexts } from "./i18n.js";
@@ -71,6 +72,9 @@ function firstState() {
   connect();
   return once;
 }
+
+/* Las imágenes que eligió el DM para esta campaña: antes de que nadie pinte */
+onState(doc => useArtSet(doc && doc.session && doc.session.artSet));
 
 /* ---------- Instalar como aplicación ----------
    Chrome y Edge avisan de que se puede instalar; Safari en iPhone no, así

@@ -38,10 +38,11 @@ const COLORS = {
 const images = new Map();
 function image(id) {
   if (!id) return null;
-  if (images.has(id)) return images.get(id);
+  const url = imgURL(id);                  // la misma cara puede tener otra imagen en otra campaña
+  if (images.has(url)) return images.get(url);
   const img = new Image();
-  img.src = imgURL(id);
-  images.set(id, img);
+  img.src = url;
+  images.set(url, img);
   img.onload = () => document.dispatchEvent(new CustomEvent("mesa:image"));
   return img;
 }
@@ -59,7 +60,7 @@ const faces = new Map();
 function face(id, img, px) {
   let size = 32;
   while (size < px && size < 512) size *= size % 3 ? 1.5 : 4 / 3;   // 32, 48, 64, 96, 128…
-  const key = id + "|" + size;
+  const key = imgURL(id) + "|" + size;
   let cv = faces.get(key);
   if (cv) return cv;
   cv = document.createElement("canvas");
