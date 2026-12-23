@@ -75,7 +75,7 @@ Código del DM  482193
 Tú entras por la primera dirección y eliges «DM» con ese código. Tus jugadores
 abren la segunda en su móvil, eligen «Jugador» y se quedan con su personaje.
 La tele o el proyector entran por la misma dirección y eligen «Pantalla».
-Cuando pulsas **Iniciar sesión**, entran todos.
+Cuando pulsas **Empezar partida**, entran todos.
 
 Esa ventana tiene que quedarse abierta mientras jugáis: es el servidor.
 
@@ -220,7 +220,7 @@ empezar sale una cuenta atrás y entras solo.
 
 - **Nueva** crea una campaña con su nombre, su frase, una de las seis escenas
   animadas y un emblema, o la trae de un archivo. Caben 24.
-- **Iniciar sesión** la pone en directo. Solo hay una en directo: si había otra,
+- **Empezar partida** la pone en directo. Solo hay una en directo: si había otra,
   sus jugadores vuelven al launcher y su partida queda guardada.
 - **Preparar sin abrirla** (en la flecha junto al botón) entra a trabajar en ella
   sin que nadie la vea. Con **Preparar en otra pestaña** puedes tener varias

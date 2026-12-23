@@ -242,7 +242,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     if (S.role === "dm") {
       if (!S.info.dm) return { label: "Entrar como DM", act: "login", hint: DEMO ? "En la versión de prueba no hace falta código." : "Con el código que sale en la ventana de Mesa" };
       return c.live ? { label: "Continuar", act: "dm", hint: "Tus jugadores ya pueden entrar", more: true }
-        : { label: "Iniciar sesión", act: "start", hint: live ? "La campaña que está en directo se cerrará" : "Tus jugadores entran en cuanto la inicies", more: true };
+        : { label: "Empezar partida", act: "start", hint: live ? "La campaña que está en directo se cerrará" : "Tus jugadores entran en cuanto la inicies", more: true };
     }
     if (c.locked && !mine()) return { label: "Mesa cerrada", off: true, hint: "Pídele al DM que la abra" };
     if (S.role === "screen") return c.live ? { label: "Proyectar", act: "screen", hint: "Doble clic para pantalla completa" } : { label: "Esperando al DM", off: true, waiting: true, hint: "La pantalla se encenderá sola" };

@@ -155,7 +155,7 @@ export function mountDM(root) {
   root.innerHTML = `
     <div class="shell">
       <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
-      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Iniciar sesión</button></div>
+      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Empezar partida</button></div>
       <header class="topbar">
         <div class="brand">
           <h1>Mesa</h1>
@@ -2397,7 +2397,7 @@ function openMenu() {
     <div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>
     <h4 class="menu-sec">Sesión</h4>
     ${item("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
-    ${game.live ? item("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : item("live", "play", "Iniciar sesión", "Tus jugadores entran en cuanto la inicies")}
+    ${game.live ? item("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : item("live", "play", "Empezar partida", "Tus jugadores entran en cuanto la inicies")}
     <input type="file" id="handoutFile" accept="image/*" hidden>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>`);

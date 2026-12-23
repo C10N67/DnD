@@ -470,6 +470,7 @@ const EN = {
   "Solo se ve un monitor conectado: se abre en una ventana aparte": "Only one monitor detected: opening a separate window",
   "El navegador no ha dado permiso para ver los otros monitores": "The browser didn't allow access to the other monitors",
   "El navegador ha bloqueado la ventana emergente: permítela para este sitio": "The browser blocked the pop-up: allow it for this site",
+  "¿Vaciar el registro? Se borran las tiradas y la charla de toda la mesa.": "Clear the log? This deletes the rolls and chat for the whole table.", "Vaciar": "Clear",
   "en pie": "standing", "Secreto": "Secret", "En secreto: nadie más lo ve": "Secret: nobody else sees it",
   "Curar": "Heal", "Daño": "Damage", "Liberar": "Release", "Liberar personaje": "Release character",
   "Elige tu personaje": "Choose your character", "Crear mi personaje": "Create my character",

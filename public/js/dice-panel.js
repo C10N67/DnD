@@ -2,7 +2,7 @@
    sale en la pantalla de los demás. El DM además puede tirar en secreto y
    cualquiera puede susurrarle sin que se entere la mesa. */
 
-import { el, on, esc, hhmm, toast, modal } from "./util.js";
+import { el, on, esc, hhmm, toast, modal, confirmBox } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { roll, detail, diceOf } from "./dice.js";
 import { store, addLog, op } from "./net.js";
@@ -240,7 +240,7 @@ export function dicePanel({ isDM = false } = {}) {
     else if (node.classList.contains("collapsed")) fold(false);
   });
   const clear = node.querySelector("[data-clear]");
-  if (clear) clear.addEventListener("click", () => op("log.clear"));
+  if (clear) clear.addEventListener("click", async () => { if (await confirmBox("¿Vaciar el registro? Se borran las tiradas y la charla de toda la mesa.", { okLabel: "Vaciar" })) op("log.clear"); });
 
   return node;
 }
