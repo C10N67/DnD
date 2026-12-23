@@ -484,6 +484,7 @@ const EN = {
   "Letra más grande": "Larger text", "Letra más pequeña": "Smaller text",
   "Quién está conectado": "Who is connected", "En la mesa": "At the table", "Desconectados": "Offline",
   "Pantalla de la mesa": "Table screen", "Sin personaje": "No character", "Nadie conectado.": "Nobody connected.",
+  "Sin desplegar": "Not on the map", "Arrastrar al mapa": "Drag to the map", "Arrástralo hasta una casilla del mapa": "Drag it onto a square of the map",
   "Salir de la partida": "Leave the game", "Turno anterior": "Previous turn", "Añadir al combate": "Add to combat",
   "Abrir la tele o el proyector y elegir qué enseña": "Open the TV or projector and choose what it shows",
   "La dirección y el código para unirse": "The address and code to join",
