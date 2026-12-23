@@ -18,11 +18,26 @@ import { langPicker, currentLang, t } from "./i18n.js";
 import { tourButton } from "./tour.js";
 import { styleOf, fxHTML, sigilHTML, ensureStyles, styleLabel } from "./estilos.js";
 import { createScenes } from "./escenas.js";
+import { DEFAULT_SCENE } from "./campanas.js";
 
 const ROLES = [["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", "tv", "Pantalla"]];
 
 const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["dragon", "Ojo del dragón", "lava"], ["bosque", "Bosque lunar", "bosque-oscuro"],
-  ["tormenta", "Faro en la tormenta", "tormenta"], ["cripta", "Cripta", "cripta"], ["portal", "Portal", "magia"]];
+  ["tormenta", "Faro en la tormenta", "tormenta"], ["cripta", "Cripta", "cripta"], ["portal", "Portal", "magia"],
+  /* Paisajes al óleo: imagen quieta y música clásica de dominio público */
+  ["desierto", "Ciudad del desierto", "clasica-desierto"],
+  ["paso", "Paso nevado", "clasica-paso"],
+  ["robledal", "Robledal antiguo", "clasica-robledal"],
+  ["capital", "Capital del reino", "clasica-capital"],
+  ["pantano", "Aldea del pantano", "clasica-pantano"],
+  ["llanura", "Campos de trigo", "clasica-llanura"],
+  ["fiordo", "Fiordo del norte", "clasica-fiordo"],
+  ["costa", "Costa del volcán", "clasica-costa"],
+  ["ruinas", "Ruinas del templo", "clasica-ruinas"],
+  ["minas", "Ciudad minera", "clasica-minas"],
+  ["puerto", "Puerto al atardecer", "clasica-puerto"]];
+const painted = id => (SCENES.find(s => s[0] === id) || SCENES[0])[2].startsWith("clasica-");
+const thumb = id => `art/escenas/${painted(id) ? "mini/" : ""}${id}.webp`;
 const EMBLEMS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
 /* La aplicación de escritorio (escritorio/puente.cjs) deja aquí lo que sabe hacer */
 const desk = typeof window !== "undefined" ? window.mesaEscritorio || null : null;
@@ -114,7 +129,8 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     const first = !shown;
     shown = id;
     ui.still.src = `art/escenas/${id}.webp`;
-    if (scenes) scenes.show(id, { instant: first });
+    app.classList.toggle("lz-painted", painted(id));
+    if (scenes) { scenes.pause(S.still || painted(id)); if (!painted(id)) scenes.show(id, { instant: first }); }
     playSound();
   }
 
@@ -123,16 +139,19 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   function playSound() {
     const src = S.sound && !document.hidden && !S.leaving ? `sonidos/${(SCENES.find(s => s[0] === shown) || SCENES[0])[2]}.mp3` : "";
     if (audio && audio.dataset.src === src) return;
-    if (audio) { const old = audio; audio = null; fade(old, 0, 700).then(() => old.pause()); }
+    if (audio) { const old = audio; audio = null; fade(old, 0, src ? 3000 : 900).then(() => old.pause()); }
     if (!src) return;
     const a = new Audio(src);
     a.loop = true; a.volume = 0; a.dataset.src = src;
     audio = a;
-    a.play().then(() => fade(a, .4, 1400)).catch(() => { if (audio === a) audio = null; });
+    a.play().then(() => audio === a && fade(a, .4, 3000)).catch(() => { if (audio === a) audio = null; });
   }
   function fade(a, to, ms) {
+    /* Un solo fundido por audio, con curva de seno: al cruzarse dos músicas no
+       hay ni bache ni escalón, y cambiar deprisa de escena no los enfrenta */
+    clearInterval(a._fade);
     const from = a.volume, t0 = performance.now();
-    return new Promise(done => { const k = setInterval(() => { const x = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * x)); if (x === 1) { clearInterval(k); done(); } }, 50); });
+    return new Promise(done => { const k = a._fade = setInterval(() => { const x = Math.min(1, (performance.now() - t0) / ms), y = to > from ? Math.sin(x * Math.PI / 2) : 1 - Math.cos(x * Math.PI / 2); a.volume = Math.max(0, Math.min(1, from + (to - from) * y)); if (x === 1) { clearInterval(k); done(); } }, 40); });
   }
   const onHide = () => playSound();
   document.addEventListener("visibilitychange", onHide);
@@ -145,7 +164,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     app.classList.toggle("lz-tv", S.role === "screen");
     app.classList.toggle("lz-live", !!(c && c.live));
     app.classList.toggle("lz-offline", S.offline);
-    setScene(c ? c.scene : "castillo");
+    setScene(c ? c.scene : DEFAULT_SCENE);
     paintRail(); paintTabs(); paintBody(); paintPanel(); paintHero(); paintDock(); paintTools();
   }
 
@@ -153,7 +172,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     const b1 = $('[data-act="sound"]', app), b2 = $('[data-act="still"]', app);
     put(b1, icon(S.sound ? "volume" : "volumeOff", 18)); b1.title = S.sound ? "Quitar el sonido" : "Poner el sonido de la escena"; b1.setAttribute("aria-label", b1.title); b1.setAttribute("aria-pressed", String(S.sound));
     put(b2, icon(S.still ? "play" : "pause", 18)); b2.title = S.still ? "Mover la escena" : "Parar la escena"; b2.setAttribute("aria-label", b2.title);
-    b2.hidden = !scenes || reducedMotion();
+    b2.hidden = !scenes || reducedMotion() || painted(shown);
   }
 
   function paintRail() {
@@ -438,7 +457,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       ${(S.info.trash || []).length ? `<h3 class="lz-sub">Papelera</h3><div class="lz-trash">${S.info.trash.map(x => `<div><b data-keep>${esc(x.title)}</b><small data-keep>${esc(since(x.at))}</small><button class="btn sm" data-restore="${esc(x.id)}">${withIcon("undo", "Recuperar", 15)}</button></div>`).join("")}</div>` : ""}</div>`;
   }
   const tile = (act, ic, a, b) => `<button class="lz-tile" data-act="${act}">${icon(ic, 20)}<span><b>${a}</b><small>${b}</small></span></button>`;
-  const scenePick = cur => `<div class="lz-scenes" role="radiogroup" aria-label="Escena">${SCENES.map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === cur}" data-scene="${id}"><img src="art/escenas/${id}.webp" alt="" loading="lazy"><span>${n}</span></button>`).join("")}</div>`;
+  const scenePick = cur => `<div class="lz-scenes" role="radiogroup" aria-label="Escena">${SCENES.map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === cur}" data-scene="${id}"><img src="${thumb(id)}" alt="" loading="lazy"><span>${n}</span></button>`).join("")}</div>`;
   const emblemPick = cur => `<div class="lz-emblems" role="radiogroup" aria-label="Emblema">${EMBLEMS.map(id => `<button type="button" role="radio" aria-checked="${id === cur}" data-emblem="${id}" aria-label="${id}">${icon(id, 20)}</button>`).join("")}</div>`;
 
   /* ---------- Avisos ---------- */
@@ -684,7 +703,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "dup": return guard(async () => { const out = await launcher.command({ type: "duplicate", id: S.camp }); S.wantCamp = out.id; toast("Campaña duplicada", "good"); });
       case "del": return guard(async () => { if (await confirmBox(`«${c.title}» irá a la papelera. Podrás recuperarla desde aquí mismo.`, { okLabel: "Mover a la papelera" })) { await launcher.command({ type: "remove", id: S.camp }); toast("En la papelera"); } });
       case "sound": S.sound = !S.sound; memo.set("sound", S.sound ? "1" : ""); playSound(); return paintTools();
-      case "still": S.still = !S.still; memo.set("still", S.still ? "1" : ""); if (scenes) scenes.pause(S.still); return paintTools();
+      case "still": S.still = !S.still; memo.set("still", S.still ? "1" : ""); if (scenes) scenes.pause(S.still || painted(shown)); return paintTools();
       case "hush": return notice("");
       case "now": return S.go && S.go();
       case "hold": return clearCount();

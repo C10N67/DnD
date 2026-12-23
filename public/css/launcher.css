@@ -17,7 +17,9 @@
 .lz-back { position: absolute; inset: 0; z-index: -1; background: #05070b; overflow: hidden; }
 .lz-scene, .lz-still { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .lz-still { opacity: .9; }
-.lz-noscene .lz-scene { display: none; }
+.lz-noscene .lz-scene, .lz-painted .lz-scene { display: none; }
+.lz-painted .lz-still { opacity: 1; transition: opacity .5s var(--out); }
+.lz-painted[data-tab]:not([data-tab="resumen"]) .lz-still { opacity: .38; }
 .lz-shade { position: absolute; inset: 0; transition: opacity .5s var(--out);
   background: linear-gradient(90deg, rgba(4, 6, 9, .66) 0, rgba(4, 6, 9, .28) 34%, transparent 58%), linear-gradient(0deg, rgba(4, 6, 9, .82) 0, rgba(4, 6, 9, .2) 34%, transparent 55%); }
 

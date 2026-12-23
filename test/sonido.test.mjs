@@ -88,7 +88,7 @@ test("el catálogo de la biblioteca apunta a archivos que existen y dura lo que 
     assert.match(s.id, /^[a-z0-9-]{1,40}$/);
     assert.ok(cats.has(s.cat), s.id);
     assert.ok(statSync(new URL("../public/" + s.file, import.meta.url)).size > 50000, s.id);
-    assert.ok(s.len >= 20 && s.len <= 60, s.id);
+    assert.ok(s.len >= 20 && s.len <= (s.cat === "clasica" ? 100 : 60), s.id);
     assert.ok(["point", "room", "map"].includes(s.mode), s.id);
   }
 });

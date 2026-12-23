@@ -900,6 +900,7 @@ const EN = {
   "Antorchas y braseros": "Torches and braziers", "Campamento de noche": "Camp at night", "Forja": "Forge", "Lava y volcán": "Lava and volcano",
   "Taberna llena": "Busy tavern", "Plaza de la ciudad": "Town square", "Templo y órgano": "Temple and organ", "Biblioteca": "Library",
   "Barco en alta mar": "Ship at sea", "Cueva con goteo": "Dripping cave", "Mazmorra": "Dungeon", "Cripta": "Crypt", "Alcantarillas": "Sewers",
+  "Clásica": "Classical", "Caravana en la estepa (Borodín)": "Caravan on the steppe (Borodin)", "Sinfonía Escocesa (Mendelssohn)": "Scottish Symphony (Mendelssohn)", "El Moldava (Smetana)": "The Moldau (Smetana)", "Sinfonía Italiana (Mendelssohn)": "Italian Symphony (Mendelssohn)", "Nocturno (Borodín)": "Nocturne (Borodin)", "La alondra (Haydn)": "The Lark (Haydn)", "La mañana, Peer Gynt (Grieg)": "Morning, Peer Gynt (Grieg)", "Popurrí hawaiano (1916)": "Hawaiian medley (1916)", "Cuarteto Americano (Dvořák)": "American Quartet (Dvořák)", "Las Hébridas (Mendelssohn)": "The Hebrides (Mendelssohn)",
   "Energía arcana": "Arcane energy", "Giga de taberna": "Tavern jig", "Viaje y exploración": "Travel and exploration",
   "Descanso junto al fuego": "Rest by the fire", "Bosque feérico": "Fey forest", "Misterio": "Mystery", "Lamento": "Lament",
   "Combate": "Combat", "Batalla épica": "Epic battle", "Terror": "Horror",

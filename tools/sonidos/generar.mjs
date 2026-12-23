@@ -116,17 +116,20 @@ for (const [id, name, cat, sec, db, mode, radius] of LIST) {
 rmSync(tmp, { recursive: true, force: true });
 
 writeFileSync(new URL("js/sound-library.js", ROOT), `/* Biblioteca de sonidos de Mesa: para cuando el DM no tiene sus propios
-   audios. Los genera tools/sonidos/generar.mjs (no se edita a mano): todo
+   audios. Salvo la música clásica (musica-clasica.js), los genera tools/sonidos/generar.mjs (no se edita a mano): todo
    está sintetizado para Mesa, sin grabaciones ni música de nadie.
 
    len es la duración exacta del bucle, en segundos: el reproductor la usa
    para saltarse el silencio que el MP3 añade al principio y al final. Al
    elegir uno, mode, radius y volume son lo que se propone. */
 
-export const SOUND_CATS = ${JSON.stringify(CATS)};
+import { CLASICA } from "./musica-clasica.js";
+
+export const SOUND_CATS = ${JSON.stringify([...CATS, ["clasica", "Clásica"]])};
 
 export const SOUND_LIBRARY = [
-${meta.map(m => "  " + JSON.stringify(m)).join(",\n")}
+${meta.map(m => "  " + JSON.stringify(m)).join(",\n")},
+  ...CLASICA
 ];
 
 export const libSound = id => SOUND_LIBRARY.find(s => s.id === id) || null;
