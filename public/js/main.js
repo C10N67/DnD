@@ -2,6 +2,7 @@
    launcher, que es donde se elige campaña, papel y personaje. */
 
 import { useArtSet } from "./conjuntos.js";
+import "./ventana.js";
 import { toast } from "./util.js";
 import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, onState, DEMO } from "./net.js";
 import { startI18n, loadSpellTexts } from "./i18n.js";

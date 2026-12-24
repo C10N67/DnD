@@ -1,7 +1,7 @@
 {
   "name": "mesa",
   "productName": "Mesa",
-  "version": "2.35.0",
+  "version": "2.36.0",
   "description": "Partida de D&D en red: una vista para el DM y otra para cada jugador",
   "type": "module",
   "private": true,

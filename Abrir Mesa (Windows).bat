@@ -1,6 +1,7 @@
 @echo off
 title Mesa
 cd /d "%~dp0"
+if exist "node\node.exe" set "PATH=%~dp0node;%PATH%"
 
 where node >nul 2>nul
 if errorlevel 1 (

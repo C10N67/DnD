@@ -14,7 +14,7 @@
      4. Se cambian solo los archivos distintos; los anteriores se guardan.
      5. Otro proceso toma el relevo (relevo.js). Si no arranca, se deshace.
 
-   No se tocan nunca: data/, fotos/, node_modules/, .git/ ni cloudflared.
+   No se tocan nunca: data/, fotos/, node/, node_modules/, .git/ ni cloudflared.
    En un clon de git limpio y en main, el paso 4 es un avance rápido de git. */
 
 import { promises as fs, existsSync, readFileSync } from "node:fs";
@@ -24,9 +24,11 @@ import { execFile as execFileCb } from "node:child_process";
 import { gunzip as gunzipCb } from "node:zlib";
 import { readTar } from "./tar.js";
 
-const execFile = promisify(execFileCb), gunzip = promisify(gunzipCb);
+/* Sin ventana: al abrir Mesa desde el icono, cada programa abriría una negra */
+const run = promisify(execFileCb), execFile = (bin, args, o = {}) => run(bin, args, { windowsHide: true, ...o });
+const gunzip = promisify(gunzipCb);
 const REPO = "aleexnager/DnD";
-const KEEP = /^(data|fotos|node_modules|\.git)(\/|$)|^cloudflared/;
+const KEEP = /^(data|fotos|node|node_modules|\.git)(\/|$)|^cloudflared/;
 const EVERY = 30 * 60 * 1000;
 const MAX_TAR = 400 * 1024 * 1024;
 

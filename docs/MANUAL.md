@@ -55,6 +55,33 @@ ordenador sigue siendo el servidor y los jugadores entran desde el navegador.
 Si no arranca, el botón **Reparar** vuelve a poner los archivos del juego sin
 tocar las partidas.
 
+### Si Windows no deja abrir el instalador
+
+Algunos Windows 11 llevan activado el **Control inteligente de aplicaciones**
+(*Smart App Control*), que bloquea los programas sin firma y no admite
+excepciones. No hace falta desactivarlo: usa
+**[Mesa-sin-instalador.zip](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip)**.
+Solo ejecuta programas firmados por sus autores: Node, Edge y cloudflared.
+
+1. Descárgalo. **Antes de extraerlo**, clic derecho, **Propiedades**, marca
+   **Desbloquear** y acepta.
+2. Extráelo donde vayas a dejarlo y abre **Crear icono de Mesa (Windows)**.
+3. Abre Mesa siempre desde el icono del escritorio o desde el menú Inicio.
+
+Lo que conviene saber:
+
+- **¿Ya tenías la carpeta de Mesa?** No descargues nada: actualiza desde el
+  launcher y abre **Crear icono de Mesa (Windows)** en esa misma carpeta. Tus
+  partidas ya están ahí.
+- **No hay ventana negra.** Lo que salía en ella está en el botón de la rueda del
+  launcher, **Ver el registro del servidor**.
+- **Al cerrar la ventana**, Mesa guarda y se para sola en unos segundos. Si quedan
+  jugadores dentro, la partida sigue hasta que salgan y el icono te devuelve a
+  ella. **Cerrar Mesa**, en el botón de la rueda, la para en el momento.
+- **Las partidas** están en la carpeta `data`, junto a lo demás. Si mueves la
+  carpeta de Mesa, vuelve a crear el icono.
+- Se abre en Edge o, si no está, en Chrome, con un perfil aparte.
+
 ## Arrancarla sin instalar
 
 1. Instala **Node.js** una vez, desde <https://nodejs.org> (opción LTS).
@@ -1809,6 +1836,8 @@ server.js              servidor: red, disco y reparto a cada aparato
 servidor/
   actualizador.js      mira si hay versión nueva en main, la comprueba y la instala
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
+  ventana.js           lo que abre el icono: el servidor sin consola y su ventana
+  acceso.js            crea el icono de Windows
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
   direccion.js         la dirección fija con dominio propio: la clave y por qué no funciona
@@ -1817,6 +1846,7 @@ escritorio/            el programa de Windows (Electron); lleva sus propias depe
   principal.js         la ventana, el servidor como proceso aparte y el cierre
   nucleo.js            dónde va cada cosa: instalar el juego, traer partidas, puerto libre
   puente.cjs           lo único de la aplicación que ve la página
+  ligera.mjs           el ZIP sin instalador, con Node y cloudflared dentro
   preparar.mjs         junta el juego y cloudflared para el instalador
   pruebas/humo.mjs     usa el programa instalado como un DM (corre en Windows en GitHub)
 public/

@@ -3,6 +3,8 @@ MESA — cómo arrancar
 
 ¿WINDOWS? Lo más fácil es el instalador: ventana propia y sin instalar nada más.
    https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe
+   ¿Windows no te deja abrirlo? Con esta carpeta basta: doble clic en
+   Crear icono de Mesa (Windows).bat   y abre Mesa desde el icono del escritorio.
    Lo que sigue es para Mac, para Linux o para usarla sin instalar.
 
 1. Descomprime esta carpeta entera en cualquier sitio (Escritorio, Documentos...).
