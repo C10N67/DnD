@@ -413,106 +413,28 @@ export function litCells(doc, map) {
   return set;
 }
 
-/* ---------- Salas que se revelan al entrar ----------
-   El DM pinta salas sobre el plano. Cada casilla lleva el número de su sala:
-   dos salas pegadas son distintas aunque no haya pared entre ellas, porque
-   tienen número distinto. Dentro de un mismo número, los muros y las puertas
-   (rectos o en diagonal) la parten en trozos que se revelan por separado. En
-   cuanto un personaje pisa una casilla de una sala, la party ve la sala
-   entera (la del jefe, un pasillo largo).
-
-   Un muro diagonal parte su casilla en dos triángulos, y cada uno solo toca
-   dos lados: el de arriba a la derecha de un «\» toca el norte y el este.
-   Por eso el recorrido va por mitades de casilla y no por casillas: así un
-   muro diagonal corta la sala igual que uno recto. */
-const N = 0, E = 1, S = 2, W = 3;
-const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+/* Salas: las casillas pintadas con el mismo número son una sola sala. Manda lo
+   que marca el DM: ni los muros, ni las puertas, ni el hueco entre dos trozos la
+   parten, así que dos habitaciones contiguas pueden contar como una. Para que se
+   descubran por separado, cada una se pinta como una sala distinta. */
 const roomCache = new WeakMap();
-
-function diagOf(map, x, y) {
-  const edges = map.edges || {};
-  return { d: !!edges[edgeKey(x, y, "d")], a: !!edges[edgeKey(x, y, "a")] };
-}
-/* Trozo de la casilla que da a un lado */
-function partFacing(map, x, y, dir) {
-  const { d, a } = diagOf(map, x, y);
-  if (d && a) return String(dir);
-  if (d) return dir === N || dir === E ? "0" : "1";
-  if (a) return dir === N || dir === W ? "0" : "1";
-  return "";
-}
-/* Lados que toca un trozo */
-function partSides(map, x, y, part) {
-  const { d, a } = diagOf(map, x, y);
-  if (d && a) return [Number(part)];
-  if (d) return part === "0" ? [N, E] : [S, W];
-  if (a) return part === "0" ? [N, W] : [S, E];
-  return [N, E, S, W];
-}
-function cellParts(map, x, y) {
-  const { d, a } = diagOf(map, x, y);
-  if (d && a) return ["0", "1", "2", "3"];
-  return d || a ? ["0", "1"] : [""];
-}
-
 export function roomsOf(map) {
   const painted = map.rooms || {};
-  let hit = roomCache.get(painted);
-  if (hit && hit.edges === map.edges && hit.walls === map.walls) return hit.rooms;
-  const of = new Map();      // casilla -> salas que la tocan
-  const rooms = [];
-  const seen = new Set();    // "x,y#trozo"
-  for (const start of Object.keys(painted)) {
-    const [sx, sy] = start.split(",").map(Number);
-    for (const sp of cellParts(map, sx, sy)) {
-      if (seen.has(start + "#" + sp)) continue;
-      const idx = rooms.length, cells = new Set();
-      const id = String(painted[start]);
-      const stack = [[sx, sy, sp]];
-      seen.add(start + "#" + sp);
-      while (stack.length) {
-        const [x, y, part] = stack.pop();
-        cells.add(cellKey(x, y));
-        for (const dir of partSides(map, x, y, part)) {
-          const nx = x + STEP[dir][0], ny = y + STEP[dir][1];
-          const nk = cellKey(nx, ny);
-          if (!painted[nk] || String(painted[nk]) !== id) continue;     // otra sala, u otra cosa
-          if (edgeBetween(map, x, y, nx, ny)) continue;                   // un muro o una puerta la parte
-          if (freeBetween(map, x, y, nx, ny)) continue;                   // también un muro libre, de cualquier tipo
-          const np = partFacing(map, nx, ny, (dir + 2) % 4);
-          if (seen.has(nk + "#" + np)) continue;
-          seen.add(nk + "#" + np);
-          stack.push([nx, ny, np]);
-        }
-      }
-      for (const k of cells) (of.get(k) || of.set(k, []).get(k)).push(idx);
-      rooms.push([...cells]);
-    }
+  const hit = roomCache.get(painted);
+  if (hit) return hit;
+  const of = new Map();      // casilla -> su sala, en una lista
+  const list = [], byId = new Map();
+  for (const [k, v] of Object.entries(painted)) {
+    if (!v) continue;
+    const id = String(v);
+    if (!byId.has(id)) { byId.set(id, list.length); list.push([]); }
+    const idx = byId.get(id);
+    list[idx].push(k);
+    of.set(k, [idx]);
   }
-  hit = { edges: map.edges, walls: map.walls, rooms: { of, list: rooms } };
-  roomCache.set(painted, hit);
-  return hit.rooms;
-}
-/* ¿Algún muro libre, abierto o cerrado, entre los centros de dos casillas? */
-function freeBetween(map, x0, y0, x1, y1) {
-  const ax = x0 + 0.5, ay = y0 + 0.5, bx = x1 + 0.5, by = y1 + 0.5;
-  for (const w of map.walls || []) {
-    for (let i = 1; i < w.points.length; i++) {
-      const [px, py] = w.points[i - 1], [qx, qy] = w.points[i];
-      const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax), d2 = (bx - ax) * (qy - ay) - (by - ay) * (qx - ax);
-      const d3 = (qx - px) * (ay - py) - (qy - py) * (ax - px), d4 = (qx - px) * (by - py) - (qy - py) * (bx - px);
-      if (d1 * d2 <= 0 && d3 * d4 < 0) return true;
-    }
-  }
-  return false;
-}
-
-/* Cualquier borde dibujado, abierto o cerrado: separa salas */
-function edgeBetween(map, x1, y1, x2, y2) {
-  let key = null;
-  if (y1 === y2) key = edgeKey(Math.max(x1, x2), y1, "v");
-  else key = edgeKey(x1, Math.max(y1, y2), "h");
-  return !!(map.edges || {})[key];
+  const rooms = { of, list };
+  roomCache.set(painted, rooms);
+  return rooms;
 }
 
 /* La sala en la que está la party, como rectángulo de casillas, para que la

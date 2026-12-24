@@ -77,11 +77,9 @@ test("una puerta cerrada corta la vista y una abierta no", () => {
   assert.equal(hasSight(m, 3, 2, 3, 8), true);
 });
 
-test("un muro libre separa dos salas pintadas igual", () => {
+test("un muro libre no parte lo que se pinta como una sola sala", () => {
   const rooms = {};
   for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) rooms[`${x},${y}`] = 1;
   const m = normalizeMap({ cols: 10, rows: 10, rooms, walls: [{ points: [[0, 3], [6, 3]] }] });
-  assert.equal(roomsOf(m).list.length, 2);
-  m.walls = [];
   assert.equal(roomsOf(m).list.length, 1);
 });
