@@ -1,0 +1,104 @@
+Retratos de Battle for Wesnoth
+==============================
+
+84 criaturas de Mesa usan retratos del juego libre Battle for Wesnoth
+(https://www.wesnoth.org), tomados de data/core/images/portraits en
+https://github.com/wesnoth/wesnoth el 2026-12-23.
+
+Cambios hechos para Mesa: recorte, tamaño (512 x 512), sombra y fondo. Los
+fondos son paisajes de Mesa (public/art/escenas) y lugares generados para Mesa
+con Stable Diffusion XL 1.0, oscurecidos y desenfocados.
+Cada imagen modificada mantiene la licencia de su original, que figura abajo y
+dentro del propio archivo. El resto de Mesa tiene su propia licencia.
+
+- GNU GPL v2+: GNU General Public License, versión 2 o posterior. Texto en
+  GPL-2.txt. Los originales están en el repositorio de Wesnoth.
+- CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- CC0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Archivo · criatura · original · autoría · licencia · fondo
+--------------------------------------------------
+cat-goblin.webp · Guerrero goblin · goblins/spearman.webp · bera(Bora Orcal), Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: guarida
+cat-esbirro-goblin.webp · Esbirro goblin · goblins/spearman-2.webp · Santiago Iborra(Quellion) · GNU GPL v2+ · fondo: guarida
+cat-jefe-goblin.webp · Jefe goblin · goblins/rouser.webp · bera(Bora Orcal) · GNU GPL v2+ · fondo: guarida
+cat-bandido.webp · Bandido · humans/bandit.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: campamento
+cat-capitan-bandido.webp · Capitán bandido · humans/outlaw.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: campamento
+cat-guardia.webp · Guardia · humans/spearman-2.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: murallas
+cat-capitan-de-la-guardia.webp · Capitán de la guardia · humans/lieutenant.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: murallas
+cat-lobo.webp · Lobo · wolves/wolf-red.webp · (doofus-01) · CC BY-SA 4.0 · fondo: robledal
+cat-lobo-terrible.webp · Lobo terrible · wolves/wolf-dark.webp · (doofus-01) · CC BY-SA 4.0 · fondo: bosque
+cat-huargo.webp · Huargo · wolves/wolf-chewing.webp · (doofus-01) · CC BY-SA 4.0 · fondo: bosque
+cat-esqueleto.webp · Esqueleto · undead/skeleton.webp · Chris Wilson(Valkier) · GNU GPL v2+ · fondo: cripta
+cat-zombi.webp · Zombi · undead/walking-corpse.webp · (doofus-01) · GNU GPL v2+ · fondo: cripta
+cat-orco.webp · Orco · orcs/grunt-2.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: guarida
+cat-arana.webp · Araña gigante · monsters/giant-spider.webp · unknown · CC0 · fondo: telaranas
+cat-arana-lobo-gigante.webp · Araña lobo gigante · undead/zombie-spider.webp · (doofus-01) · CC BY-SA 4.0 · fondo: telaranas
+cat-arana-de-fase.webp · Araña de fase · monsters/jumping-spider.webp · (doofus-01) · CC BY-SA 4.0 · fondo: telaranas
+cat-oso.webp · Oso pardo · monsters/bear.webp · (doofus-01) · CC BY-SA 4.0 · fondo: robledal
+cat-ogro.webp · Ogro · monsters/ogre.webp · Justin Nichols(JustinOperable) · GNU GPL v2+ · fondo: guarida
+cat-gigante-colinas.webp · Gigante de las colinas · monsters/young-ogre.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: minas
+cat-plebeyo.webp · Plebeyo · humans/peasant.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: llanura
+cat-rata-gigante.webp · Rata gigante · monsters/giant-rat.webp · (ZygoUgo) · GNU GPL v2+ · fondo: cloaca
+cat-sectario.webp · Sectario · humans/dark-adept.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: ritual
+cat-fanatico.webp · Fanático sectario · humans/dark-adept+female.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: ritual
+cat-noble.webp · Noble · humans/master-at-arms.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: palacio
+cat-acolito.webp · Acólito · humans/mage-white+female.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: templo
+cat-sacerdote.webp · Sacerdote · humans/mage-light.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: templo
+cat-jabali.webp · Jabalí · monsters/woodland_boar.webp · (doofus-01) · CC BY-SA 4.0 · fondo: robledal
+cat-murcielago-gigante.webp · Murciélago gigante · monsters/bat-dread.webp · (doofus-01) · CC BY-SA 4.0 · fondo: cueva
+cat-murcielago.webp · Murciélago · monsters/bat.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: bosque
+cat-duende.webp · Duende · elves/shyde.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: robledal
+cat-hombre-lagarto.webp · Hombre lagarto · saurians/skirmisher.webp · Phil Barber(thespaceinvader) · GNU GPL v2+ · fondo: pantano
+cat-sombra.webp · Sombra · undead/shadow.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: cementerio
+cat-maton.webp · Pendenciero · humans/thug.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: callejon
+cat-jefe-pendenciero.webp · Jefe pendenciero · humans/ruffian.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: callejon
+cat-explorador.webp · Batidor · humans/ranger.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: robledal
+cat-cocodrilo.webp · Cocodrilo · monsters/crocodile.webp · (doofus-01) · CC BY-SA 4.0 · fondo: pantano
+cat-caballo-guerra.webp · Caballo de guerra · monsters/great-horse.webp · (doofus-01) · CC BY-SA 4.0 · fondo: llanura
+cat-caballo-de-monta.webp · Caballo de monta · monsters/horse.webp · (doofus-01) · CC BY-SA 4.0 · fondo: llanura
+cat-caballo-de-tiro.webp · Caballo de tiro · monsters/black-stallion.webp · (doofus-01) · CC BY-SA 4.0 · fondo: llanura
+cat-necrofago.webp · Gul · undead/soulless.webp · (doofus-01) · GNU GPL v2+ · fondo: cripta
+cat-ghast.webp · Ghast · undead/ghoul.webp · Chris Wilson(Valkier) · GNU GPL v2+ · fondo: cripta
+cat-espia.webp · Espía · humans/thief.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: callejon
+cat-aguila-gigante.webp · Águila gigante · monsters/falcon-elder.webp · (doofus-01) · CC BY-SA 4.0 · fondo: paso
+cat-halcon.webp · Halcón · monsters/falcon.webp · (doofus-01) · CC BY-SA 4.0 · fondo: llanura
+cat-roc.webp · Roc · monsters/roc.webp · (doofus-01) · CC BY-SA 4.0 · fondo: paso
+cat-kraken.webp · Kraken · monsters/kraken.webp · unknown · GNU GPL v2+ · fondo: tormenta
+cat-grifo.webp · Grifo · monsters/gryphon.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: paso
+cat-veterano.webp · Guerrero veterano · humans/swordsman.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: murallas
+cat-caballero.webp · Caballero · humans/royal-guard.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: murallas
+cat-guerrero-de-infanteria.webp · Guerrero de infantería · humans/spearman.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: murallas
+cat-escorpion-gigante.webp · Escorpión gigante · monsters/scorpion-elder.webp · (doofus-01), Marius Spix(spixi) · CC BY-SA 4.0 · fondo: desierto
+cat-escorpion.webp · Escorpión · monsters/scuttler.webp · (doofus-01) · CC BY-SA 4.0 · fondo: desierto
+cat-fantasma.webp · Fantasma · undead/ghost.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: cementerio
+cat-espectro.webp · Aparición · undead/wraith.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: cementerio
+cat-espectro-2.webp · Espectro · undead/spectre.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: cementerio
+cat-tumulario.webp · Tumulario · undead/revenant.webp · Chris Wilson(Valkier) · GNU GPL v2+ · fondo: cementerio
+cat-trol.webp · Troll · trolls/troll-hero-alt.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: cueva
+cat-elemental-fuego.webp · Elemental de fuego · monsters/fire_guardian.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: volcan
+cat-elemental-tierra.webp · Elemental de tierra · monsters/giant-mudcrawler.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: cueva
+cat-magmin.webp · Magmin · monsters/fire_wraith_A.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: volcan
+cat-mago.webp · Mago · humans/mage-red.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: biblioteca
+cat-archimago.webp · Archimago · humans/mage-arch.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: biblioteca
+cat-asesino.webp · Asesino · humans/assassin.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: callejon
+cat-guiverno.webp · Guiverno · monsters/wyvern.webp · (doofus-01) · CC BY-SA 4.0 · fondo: paso
+cat-ent.webp · Ent · woses/wose.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: robledal
+cat-arbol-despertado.webp · Árbol despertado · undead/zombie-wose.webp · (doofus-01) · GNU GPL v2+ · fondo: cementerio
+cat-liche.webp · Liche · undead/lich.webp · Kathrin Polikeit(Kitty), Christian SirviÃ¶(Girgistian) · GNU GPL v2+ · fondo: ritual
+cat-senor-momia.webp · Señor momia · undead/ancient-lich.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: cripta
+cat-caballito-de-mar-gigante.webp · Caballito de mar gigante · monsters/seahorse.webp · (doofus-01) · CC BY-SA 4.0 · fondo: mar
+cat-comadreja.webp · Comadreja · monsters/stoat.webp · (doofus-01) · CC BY-SA 4.0 · fondo: paso
+cat-cuervo.webp · Cuervo · monsters/raven.webp · (doofus-01) · CC BY-SA 4.0 · fondo: llanura
+cat-pirana.webp · Piraña · monsters/caribe.webp · (doofus-01) · CC BY-SA 4.0 · fondo: mar
+cat-buitre.webp · Buitre · undead/zombie-falcon.webp · (doofus-01) · CC BY-SA 4.0 · fondo: desierto
+cat-experto-en-escaramuzas-sirenido.webp · Experto en escaramuzas sirénido · merfolk/fighter.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: mar
+cat-merrow.webp · Merrow · undead/zombie-swimmer.webp · (doofus-01) · GNU GPL v2+ · fondo: mar
+cat-driada.webp · Dríada · elves/druid.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: robledal
+cat-druida.webp · Druida · elves/shaman.webp · Kathrin Polikeit(Kitty) · GNU GPL v2+ · fondo: robledal
+cat-capitan-pirata.webp · Capitán pirata · humans/duelist.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: puerto
+cat-djinn.webp · Djinn · monsters/jinn.webp · Emilien Rotival(LordBob) · CC BY-SA 4.0 · fondo: desierto
+cat-dragon-rojo-adulto.webp · Dragón rojo adulto · monsters/fire-dragon.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: volcan
+cat-semidragon.webp · Semidragón · drakes/fighter.webp · Phil Barber(thespaceinvader), Christian SirviÃ¶(Girgistian) · GNU GPL v2+ · fondo: ruinas
+cat-pesadilla.webp · Pesadilla · monsters/nightmare.webp · (doofus-01) · CC BY-SA 4.0 · fondo: volcan
+hb-yeti.webp · Yeti · monsters/yeti.webp · Emilien Rotival(LordBob) · GNU GPL v2+ · fondo: paso
+hb-draugr.webp · Draugr · undead/draug.webp · Chris Wilson(Valkier) · GNU GPL v2+ · fondo: cementerio

@@ -109,7 +109,10 @@ export const LAUNCHER_EN = {
   "Tus campañas y las novedades. La sesión sigue en directo": "Your campaigns and what's new. The session stays live", "Tus campañas y las novedades": "Your campaigns and what's new",
   "Se guarda todo y los jugadores vuelven al launcher": "Everything is saved and players go back to the launcher", "Sesión en directo: tus jugadores ya pueden entrar": "Session live: your players can join now",
   /* Combate */
-  "Falla": "Miss", "¡Crítico!": "Critical!", "Cae ante": "Falls to", "¡Sube de nivel!": "Level up!"
+  "Falla": "Miss", "¡Crítico!": "Critical!", "Cae ante": "Falls to", "¡Sube de nivel!": "Level up!",
+  "Arte": "Art", "Arte nuevo": "New art", "Oficial": "Official", "Nuevo": "New",
+  "Apagado se juega con el arte oficial. Encendido cambian 84 criaturas, 9 clases y 8 trasfondos.": "Off, you play with the official art. On, 84 creatures, 9 classes and 8 backgrounds change.",
+  "Para cambiarlo, termina antes la sesión.": "To change it, end the session first."
 };
 export const LAUNCHER_PATTERNS = [
   [/^La dirección (\S+) todavía no existe\. En Cloudflare, el túnel necesita una ruta con ese nombre\.$/, "The address $1 doesn't exist yet. In Cloudflare, the tunnel needs a route with that name."],

@@ -1608,9 +1608,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         /* La biblioteca no se deshace: escribir en un cuaderno no debe
            comerse el «deshacer» de la partida, ni deshacer la partida
            borrar lo escrito después */
-        const library = doc.library;
+        const library = doc.library, artSet = doc.session.artSet;
         doc = JSON.parse(prev);
         doc.library = library;
+        doc.session.artSet = artSet;   // se elige en los ajustes de la campaña, no se deshace
         logEpoch++;
         return "SKIP_HISTORY";
       }
@@ -1646,11 +1647,14 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (!dm) return "Solo el DM";
         doc.library = (doc.library || []).filter(x => x.id !== op.id);
         break;
-      case "doc.replace":
+      case "doc.replace": {
         if (!dm) return "Solo el DM";
+        const artSet = doc.session.artSet;   // es de la campaña, no de la copia que se carga
         doc = await absorbImages(migrate(op.doc));
+        doc.session.artSet = artSet;
         logEpoch++;
         break;
+      }
       default:
         return "Operación desconocida: " + op.type;
     }
