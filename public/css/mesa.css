@@ -2459,10 +2459,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
     background: var(--accent); box-shadow: 0 0 0 2px var(--well);
   }
 }
-.map-wrap.bar-hidden { grid-template-rows: 1fr; gap: 0; }
-.map-wrap.bar-hidden > .map-bar { display: none; }
-.bar-show { display: none; position: absolute; top: 10px; left: 10px; z-index: 4; background: rgba(16, 19, 22, .92); }
-.map-wrap.bar-hidden .bar-show { display: inline-flex; }
 .board-full {
   position: absolute; right: calc(10px + env(safe-area-inset-right, 0px));
   bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4;
@@ -2475,8 +2471,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .board:-webkit-full-screen {
   width: 100%; height: 100%; border: 0; border-radius: 0;
 }
-.board:fullscreen .bar-show { display: none; }
-.board:-webkit-full-screen .bar-show { display: none; }
 .board > .fs-notice { position: absolute; z-index: 5; }
 .board > #offline.fs-notice {
   top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
@@ -2508,7 +2502,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   .board > #handoutBtn.fs-notice { top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
   .board > .voice { top: auto; bottom: calc(106px + env(safe-area-inset-bottom, 0px)); }
 }
-.bar-fold { flex: 0 0 auto; }
 
 /* ---------- La biblioteca del DM ----------
    Una página con los libros de cara, en baldas de madera; cada tapa abre su
@@ -3003,12 +2996,6 @@ html.forja-open { overflow: hidden; }
 .fj-atmos-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 4px 0 8px; }
 .fj-atmos-presets button { padding: 6px 4px; border-radius: 8px; border: 1px solid var(--edge); background: var(--stone-2); color: var(--vellum); font-size: 11px; line-height: 1.2; }
 .fj-atmos-presets button:hover { border-color: var(--gold); }
-.ms-atmos { display: grid; gap: 6px; }
-.ms-atmos select, .ms-atmos input { width: 100%; }
-.ms-atmos .ms-range { display: grid; gap: 2px; font-size: 11px; color: var(--dim); }
-.ms-atmos .ms-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.ms-atmos .ms-chips button { padding: 4px 7px; border-radius: 999px; border: 1px solid var(--edge); background: var(--stone-2); color: var(--vellum); font-size: 11px; }
-.ms-atmos .ms-chips button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 /* Escenarios de la forja: tarjetas con su miniatura y una vista previa grande que se mueve */
 .modal.fj-scenes-modal { width: min(1180px, 100%); }
 .fj-scenes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 16px; align-items: start; }
@@ -3035,46 +3022,10 @@ html.forja-open { overflow: hidden; }
   .fj-top .btn { padding: 6px 8px; }
 }
 
-/* ---------- Barra del mapa del DM: a la izquierda, por secciones ----------
-   Cada sección se pliega y recuerda cómo se dejó. Las coordenadas van arriba a la derecha del
-   tablero, donde no las tapa nada. */
-.map-wrap { grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.map-wrap.bar-hidden { grid-template-columns: minmax(0, 1fr); }
-.map-tools {
-  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; min-height: 0;
-  overflow-y: auto; overflow-x: hidden; padding: 0 4px 8px 0;
-}
 .ms-head { display: flex; gap: 6px; align-items: center; }
 .ms-head select { flex: 1; min-width: 0; height: 36px; }
-.ms-sec { flex: none; border: 1px solid var(--edge); border-radius: 10px; background: var(--stone); }
-.ms-sec > summary {
-  list-style: none; display: flex; align-items: center; gap: 8px; padding: 9px 10px; cursor: pointer; user-select: none;
-  font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--dim);
-}
-.ms-sec > summary::-webkit-details-marker { display: none; }
-.ms-sec > summary span { flex: 1; }
-.ms-sec > summary .ico:last-child { transition: transform .18s ease; opacity: .7; }
-.ms-sec[open] > summary { color: var(--gold-soft); }
-.ms-sec[open] > summary .ico:last-child { transform: rotate(180deg); }
-.ms-sec > summary:hover { color: var(--vellum); }
-.ms-body { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 10px; }
-.map-tools .tool-set { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: none; border: 0; padding: 0; border-radius: 0; }
-.map-tools .tool-set.hidden { display: none; }
-.map-tools .tool-set button { justify-content: flex-start; padding: 7px 8px; border: 1px solid var(--edge); background: var(--stone-2); border-radius: 8px; min-width: 0; }
-.map-tools .tool-set .swatch { justify-content: center; padding: 0; }
-.map-tools .draw-opts { grid-template-columns: repeat(5, 1fr); }
-.map-tools .draw-opts .check, .map-tools .draw-opts [data-draw] { grid-column: span 5; }
-.map-tools .btn.wide { width: 100%; justify-content: flex-start; }
-.map-tools .btn.wide[aria-pressed="true"], .map-tools .btn.wide.on { border-color: rgba(200, 155, 74, .6); color: var(--gold-soft); }
 .ms-zoom { display: flex; gap: 4px; align-items: center; }
 .ms-zoom .pill { flex: 1; text-align: center; }
-.ms-shape-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.ms-shape-opts .field { margin: 0; }
-.ms-shape-opts .field input { width: 100%; min-width: 0; }
-.ms-shape-opts .field.hidden { display: none; }
-.ms-colors { grid-column: 1 / -1; display: flex; gap: 4px; }
-.ms-shape-opts .check { grid-column: 1 / -1; }
-.map-tools #ambientSlot:empty { display: none; }
 .coords { left: auto; right: 10px; top: 10px; bottom: auto; }
 .map-hint {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: min(80%, 620px); z-index: 3;
@@ -3082,15 +3033,6 @@ html.forja-open { overflow: hidden; }
   font-size: 12px; color: var(--vellum); text-align: center; pointer-events: none;
 }
 .map-hint:empty { display: none; }
-@media (max-width: 700px) {
-  .map-wrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .map-tools { max-height: 32vh; padding-bottom: 8px; overflow-x: hidden; }
-}
-.map-tools .tool-set button { font-size: 11px; letter-spacing: .03em; line-height: 1.15; text-align: left; white-space: normal; overflow: hidden; }
-/* «Rectángulo» en mayúsculas no cabía en media columna y se cortaba */
-.map-tools #shapes button { letter-spacing: 0; gap: 4px; padding-left: 5px; padding-right: 5px; }
-.map-tools #shapes button .ico { flex: none; width: 14px; height: 14px; }
-.map-tools .tool-set button[aria-pressed="true"] { background: var(--stone-3); color: var(--gold-soft); border-color: rgba(200, 155, 74, .55); }
 
 /* ---------- CA temporal ---------- */
 button.ac-shield { cursor: pointer; font: inherit; color: inherit; }
@@ -4740,17 +4682,7 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
 }
 .bd-card { padding: 0; }   /* la imagen llega a los bordes de la tarjeta */
 
-/* Herramientas del mapa, algo más juntas para que se plieguen menos */
-@media (min-width: 1081px) {
-  .map-tools { gap: 4px; }
-  .ms-sec > summary { padding-block: 8px; letter-spacing: .04em; }
-  .ms-body { gap: 5px; padding-bottom: 8px; }
-}
 
-/* Poner gente sin salir del mapa */
-.ms-add { display: flex; gap: 4px; flex: none; }
-.ms-add .btn { min-width: 0; padding-inline: 9px; }
-.ms-add .btn:first-child { flex: 1; }
 
 /* ---------- Invitar: el QR y la dirección ---------- */
 .invite { display: flex; gap: 18px; align-items: center; min-height: 208px; margin-bottom: 14px; }
@@ -4927,3 +4859,69 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 .bd-cards .bd-photo.cut.alt img, .bd-cards .bd-photo.cut.alt .bd-foil { left: -12%; width: 124%; max-width: none; pointer-events: none; }
 .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: -30%; width: 160%; max-width: none; pointer-events: none; }
 @media (max-width: 760px) { .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: 0; width: 100%; } }
+
+/* ---------- El mapa del DM: Jugar y Editar ----------
+   Los dos llevan las herramientas en una cinta con pestañas y grupos encima
+   del tablero, que se queda con todo el ancho. */
+#mapPane .map-wrap { grid-template: "mode tabs head" auto "rb rb rb" auto "board board board" minmax(0, 1fr) / 200px minmax(0, 1fr) clamp(110px, 14vw, 210px); gap: 6px 10px; }
+#mapPane .map-wrap > .board { grid-area: board; min-height: 0; }
+.ms-mode { grid-area: mode; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--edge); border-radius: 8px; background: var(--stone); }
+.ms-mode button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; border-radius: 6px; font-weight: 700; font-size: 13.5px; color: var(--dim); }
+.ms-mode button:hover { color: var(--vellum); }
+.ms-mode button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+#mapPane .ms-head { grid-area: head; }
+.rb-tabs { grid-area: tabs; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rb-tabs [role=tablist] { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.rb-tabs [role=tab] { padding: 8px 14px 7px; font-weight: 700; font-size: 13.5px; color: var(--dim); border-bottom: 3px solid transparent; white-space: nowrap; }
+.rb-tabs [role=tab][hidden] { display: none; }
+.rb-tabs [role=tab]:hover { color: var(--vellum); }
+.rb-tabs [role=tab][aria-selected=true] { color: var(--gold-soft); border-bottom-color: var(--accent); }
+.rb-fold .ico { transition: transform .18s ease; }
+.rb-folded .rb-fold .ico { transform: rotate(180deg); }
+.rb { grid-area: rb; container-type: inline-size; min-width: 0; overflow-x: auto; border: 1px solid var(--edge); border-radius: 8px; background: var(--stone); }
+.rb-folded > .rb { display: none; }
+.rb-page { display: flex; width: max-content; height: 84px; padding: 6px 4px 4px; }
+.rb-page[hidden] { display: none; }
+.rb-group { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; padding: 0 9px; border-right: 1px solid var(--edge); }
+.rb-group:last-child { border-right: 0; }
+.rb-group > small { text-align: center; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.rb .tool-set { flex-wrap: nowrap; max-width: none; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; }
+.rb .tool-set button { flex-direction: column; justify-content: center; gap: 5px; min-width: 60px; min-height: 54px; padding: 5px 7px; border: 0; background: none; box-shadow: none; border-radius: 6px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--vellum); }
+.rb .tool-set button:hover { background: var(--stone-3); }
+.rb .tool-set button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.rb .tool-set button .ico { width: 20px; height: 20px; }
+/* Las formas son muchas: en dos filas, con el icono al lado */
+.rb #shapes { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; }
+.rb #shapes button { flex-direction: row; justify-content: flex-start; min-width: 0; min-height: 26px; padding: 2px 8px; gap: 6px; }
+.rb #shapes button .ico { width: 15px; height: 15px; }
+.rb-form { display: flex; align-items: center; gap: 8px; min-height: 54px; }
+.rb-form .field { margin: 0; gap: 2px; display: grid; }
+.rb-form .field.hidden { display: none; }
+.rb-form .field span { font-size: 11.5px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.rb-form .field input { width: 100%; min-width: 76px; }
+.rb-form :is(input:not([type=checkbox], [type=range]), select) { height: 32px; min-height: 0; padding-block: 2px; font-size: 14px; }
+.rb-form .check.mini { padding: 0; font-size: 12.5px; color: var(--vellum); }
+.rb-form.two { display: grid; grid-template-columns: 118px auto; gap: 2px 8px; }
+.rb-form.two > input { width: 100%; height: 28px; }
+.rb-form.two .rb-colors { grid-column: 1 / -1; }
+.rb-form.stack { flex-direction: column; justify-content: center; align-items: flex-start; }
+.rb-colors { display: flex; gap: 9px; padding: 2px 4px; }
+.rb-colors .swatch { width: 20px; height: 20px; min-width: 0; min-height: 0; }
+.rb-chips { display: grid; grid-auto-flow: column; grid-template-rows: 1fr 1fr; gap: 4px; }
+.rb-chips button { min-height: 0; height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--edge); background: var(--stone-2); color: var(--vellum); font-size: 12px; white-space: nowrap; }
+.rb-chips button:hover { background: var(--stone-3); }
+.rb-chips button[aria-pressed=true] { border-color: var(--gold); color: var(--gold-soft); }
+.rb-atmos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }
+.rb .rb-form .rb-atmos :is(select, label) { width: 128px; height: 26px; min-height: 0; padding-block: 0; font-size: 12.5px; }
+.rb-atmos label { display: flex; align-items: center; gap: 6px; }
+.rb-atmos input { flex: 1; min-width: 0; }
+/* Con poco ancho: los atajos del tiempo repiten lo que ya dicen las listas, y
+   las formas se entienden por el nombre */
+@container (max-width: 860px) { .rb-chips { display: none; } }
+@container (max-width: 800px) { .rb #shapes button .ico { display: none; } }
+.board-zoom { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4; padding: 3px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(16, 19, 22, .92); }
+.board-zoom .pill { flex: none; min-width: 52px; }
+#mapPane .map-hint { bottom: 60px; }
+@media (max-width: 700px) {
+  #mapPane .map-wrap { grid-template: "mode head" auto "tabs tabs" auto "rb rb" auto "board board" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+}

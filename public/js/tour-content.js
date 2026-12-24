@@ -141,7 +141,7 @@ export const SCENES = {
   },
   "dm.map": () => {
     dmTab("mapa");
-    if ($(".map-wrap.bar-hidden")) { click('[data-map="showBar"]'); return () => click('[data-map="hideBar"]'); }
+    if ($(".map-wrap.rb-folded")) { click(".rb-fold"); return () => { if (!$(".map-wrap.rb-folded")) click(".rb-fold"); }; }
     return null;
   },
   "dm.mapsettings": opens('[data-map="settings"]', async () => { dmTab("mapa"); await later(150); }),
@@ -355,41 +355,45 @@ const DM = {
     ]),
 
     sec("mapa", "map", ["El mapa: moverse", "Elegir mapa, mover fichas, zoom y la barra"], ["The map: getting around", "Choosing a map, moving tokens, zoom and the toolbar"], "dm.map", [
-      S(".map-tools", ["La barra lateral", "Las herramientas del mapa están a la izquierda, en **secciones que se pliegan**: Mapa, Fichas y medidas, Muros y puertas, Terreno, Salas y zonas, Notas, sonido y accesos, Plantillas de área y Dibujo. Pulsa el título de una para abrirla o cerrarla; cada una recuerda cómo la dejaste."],
-        ["The side bar", "The map tools sit on the left, in **folding sections**: Map, Tokens and measuring, Walls and doors, Terrain, Rooms and zones, Notes, sound and passages, Area templates and Drawing. Click a title to open or close it; each one remembers how you left it."]),
-      S("#mapPick", ["El mapa activo", "El que ven todos, arriba de la barra. Se crean más desde **Ajustes del mapa** o dibujándolos en la **Forja de mapas**."],
-        ["The active map", "The one everybody sees, at the top of the bar. Make more from **Map settings** or by drawing them in the **Map forge**."]),
+      S(".ms-mode", ["Jugar y Editar", "El mapa tiene dos partes. **Jugar** trae lo de la partida: mover fichas, medir, abrir puertas, plantillas, dibujo y el tiempo. **Editar** trae lo de prepararlo: muros, terreno, salas, notas y ajustes. Al cambiar de una a otra vuelves a la herramienta de mover."],
+        ["Play and Edit", "The map has two parts. **Play** holds what you need during the game: moving tokens, measuring, opening doors, templates, drawing and the weather. **Edit** holds what you need to prepare it: walls, terrain, rooms, notes and settings. Switching goes back to the move tool."]),
+      S('[data-panel="fichas"]', ["Las herramientas de Jugar", "En una cinta con pestañas y grupos: **Inicio** (mover, medir, puertas y añadir gente), **Plantillas** (áreas de conjuros), **Dibujo** y **Ambiente** (hora, tiempo y sonido)."],
+        ["The Play tools", "In a ribbon with tabs and groups: **Home** (move, measure, doors and adding people), **Templates** (spell areas), **Drawing** and **Ambience** (time, weather and sound)."]),
+      S('[data-panel="inicio"]', ["Las herramientas de Editar", "Las de preparar el mapa, en otra cinta igual: **Inicio** (muros, puertas y terreno), **Insertar** (notas, accesos y sonido), **Visión** (salas y zonas) y **Mapa** (forja y ajustes)."],
+        ["The Edit tools", "The ones to prepare the map, in a similar ribbon: **Home** (walls, doors and terrain), **Insert** (notes, passages and sound), **Vision** (rooms and zones) and **Map** (forge and settings)."]),
+      S("#mapPick", ["El mapa activo", "El que ven todos. Se crean más desde **Ajustes del mapa** (en Editar, pestaña Mapa) o dibujándolos en la **Forja de mapas**."],
+        ["The active map", "The one everybody sees. Make more from **Map settings** (in Edit, Map tab) or by drawing them in the **Map forge**."]),
       S("#board", ["El tablero", "Rueda del ratón para acercar o alejar; botón derecho o central arrastrando para moverte; en el móvil, dos dedos. Arriba a la derecha se ve la casilla que hay bajo el puntero."],
         ["The board", "Mouse wheel to zoom; right or middle button drag to pan; on a phone, two fingers. The top-right corner shows the square under the pointer."]),
       S('[data-tool="token"]', ["Fichas", "La herramienta normal:\n- **arrastra** una ficha para moverla (se pinta su alcance)\n- un **recuadro** elige varias para moverlas juntas\n- **pulsa una ficha** para su globo: arriba, **vida** y **CA temporal**, cada una con − y +, sin cerrarlo; con la vida llena, el + sigue sumando como **vida temporal** (en azul) y el − gasta antes la temporal; en el mapa, la vida temporal es un arco azul y la CA temporal un aro verde con un escudo +N; debajo, apuntarle, atacar, estados, abrir la ficha, ocultarla, centrar la cámara de la party o sacarla del mapa\n- **pulsa una casilla vacía** para colocar a quien falte\n- [[Alt]]+clic señala un punto a todos y [[Ctrl]]+clic en una ficha la apunta"],
         ["Tokens", "The default tool:\n- **drag** a token to move it (its reach is painted)\n- a **box** selects several to move together\n- **click a token** for its bubble: at the top, **hit points** and **temporary AC**, each with − and +, without closing it; at full health, + keeps adding **temporary hit points** (in blue) and − spends the temporary ones first; on the map, temporary HP is a blue arc and temporary AC a green ring with a +N shield; below, target, attack, conditions, open the sheet, hide it, centre the party camera or take it off the map\n- **click an empty square** to place whoever is missing\n- [[Alt]]+click pings a spot for everyone and [[Ctrl]]+click on a token targets it"]),
-      S('[data-map="fit"]', ["Encajar y zoom", "**Encajar** vuelve a ver el mapa entero; **−** y **+** acercan y alejan."],
-        ["Fit and zoom", "**Fit** shows the whole map again; **−** and **+** zoom out and in."]),
+      S('[data-tool="measure"]', ["Regla", "Arrastra de una casilla a otra para medir en pies, con la regla de diagonales del mapa."],
+        ["Ruler", "Drag from one square to another to measure in feet, using the map's diagonal rule."]),
+      S('[data-map="fit"]', ["Encajar y zoom", "Abajo a la izquierda del tablero. **Encajar** vuelve a ver el mapa entero; **−** y **+** alejan y acercan."],
+        ["Fit and zoom", "At the bottom left of the board. **Fit** shows the whole map again; **−** and **+** zoom out and in."]),
       S('[data-map="forge"]', ["Forja de mapas", "Dibuja tus propios mapas dentro de Mesa, al estilo de Dungeon Scrawl, y úsalos aquí con sus muros y puertas ya puestos. Se explica en su propia sección del tutorial."],
         ["Map forge", "Draw your own maps inside Mesa, Dungeon Scrawl style, and use them here with their walls and doors already set. It has its own tutorial section."]),
       S("#mapPane .ambient-btn", ["Ambiente", "Enciende o apaga en este aparato los sonidos y la música que hayas puesto en el mapa."],
         ["Ambience", "Turns the sounds and music placed on the map on or off on this device."]),
       S('[data-map="roomCam"]', ["Encuadrar salas", "Cuando la party entra en una sala marcada, la cámara de la tele y de los móviles la encuadra entera; al salir, vuelve a la de antes."],
         ["Frame rooms", "When the party enters a marked room, the TV and phone cameras frame the whole room; on leaving, they return to the previous view."]),
-      S(".bar-fold", ["Ocultar la barra", "La flecha recoge la barra lateral y el tablero ocupa todo el ancho. El botón **Herramientas** de la esquina las vuelve a sacar."],
-        ["Hide the toolbar", "The arrow tucks the side bar away and the board takes the full width. The **Tools** button in the corner brings them back."])
+      S(".rb-fold", ["Plegar la cinta", "La flecha, o un doble clic en una pestaña, pliega la cinta y el tablero gana ese alto. Pulsar una pestaña la vuelve a abrir."],
+        ["Fold the ribbon", "The arrow, or a double-click on a tab, folds the ribbon and the board gains that height. Clicking a tab opens it again."])
     ]),
 
     sec("muros", "wall", ["El mapa: muros y visión", "Muros, puertas, terreno, salas y lo que ve la party"], ["The map: walls and vision", "Walls, doors, terrain, rooms and what the party sees"], "dm.map", [
-      S('[data-tool="measure"]', ["Regla", "Arrastra de una casilla a otra para medir en pies, con la regla de diagonales del mapa."],
-        ["Ruler", "Drag from one square to another to measure in feet, using the map's diagonal rule."]),
       S('[data-tool="wall"]', ["Muro", "Arrastra por los **bordes** de las casillas para un muro recto, o empieza en el **centro** de una casilla para uno en diagonal. Los muros cortan la vista y el paso."],
         ["Wall", "Drag along square **edges** for a straight wall, or start at a square's **centre** for a diagonal one. Walls block sight and movement."]),
       S('[data-tool="freewall"]', ["Muro libre", "Una pared a mano alzada, para cuevas y paredes redondas; con [[Mayús]], recta."],
         ["Free wall", "A freehand wall, for caves and round walls; hold [[Shift]] for a straight one."]),
-      S('[data-tool="door"]', ["Puerta", "Pulsa un borde, el centro de una casilla o un muro libre para poner una puerta. Otra pulsación la abre o la cierra; para quitarla, **Borrar**."],
-        ["Door", "Click an edge, a square's centre or a free wall to add a door. Another click opens or closes it; to remove it, **Erase**."]),
+      S(['.rb [data-tool="door"]', '[data-tool="door"]'], ["Puerta", "Pulsa un borde, el centro de una casilla o un muro libre para poner una puerta. Otra pulsación la abre o la cierra; para quitarla, **Borrar**. En **Jugar**, el botón **Puertas** solo abre y cierra las que ya están."],
+        ["Door", "Click an edge, a square's centre or a free wall to add a door. Another click opens or closes it; to remove it, **Erase**. In **Play**, the **Doors** button only opens and closes existing ones."]),
       S('[data-tool="erase"]', ["Borrar", "Arrastra para quitar muros, diagonales, trozos de muro libre y puertas."],
         ["Erase", "Drag to remove walls, diagonals, pieces of free wall and doors."]),
       S("#terrain", ["Terreno", "Pinta casillas:\n- **Niebla**: ver a través cuesta el triple\n- **Oscuridad**: no se ve a través\n- **Luz**: alumbra aunque el mapa esté a oscuras\n- **Difícil**: entrar cuesta el doble de movimiento\n- la **goma** lo limpia"],
         ["Terrain", "Paint squares:\n- **Fog**: seeing through costs triple\n- **Darkness**: cannot be seen through\n- **Light**: lit even on a dark map\n- **Difficult**: entering costs double movement\n- the **eraser** clears it"]),
-      S("#zones", ["Salas y zonas", "- **Sala**: al entrar, la party ve la sala entera (cada pulsación empieza una sala nueva)\n- **Revelar**: la party lo ve siempre\n- **Ocultar**: no lo ve nunca, aunque lo tenga delante\n- la **goma** quita salas y zonas"],
-        ["Rooms and zones", "- **Room**: on entering, the party sees the whole room (each click starts a new room)\n- **Reveal**: the party always sees it\n- **Hide**: they never see it, even right in front of them\n- the **eraser** removes rooms and zones"]),
+      S("#zones", ["Salas y zonas", "- **Sala**: al entrar, la party ve la sala entera, aunque la crucen muros (cada pulsación empieza una sala nueva)\n- **Revelar**: la party lo ve siempre\n- **Ocultar**: no lo ve nunca, aunque lo tenga delante\n- la **goma** quita salas y zonas"],
+        ["Rooms and zones", "- **Room**: on entering, the party sees the whole room, even across walls (each click starts a new room)\n- **Reveal**: the party always sees it\n- **Hide**: they never see it, even right in front of them\n- the **eraser** removes rooms and zones"]),
       S("#board", ["Cómo ve la party", "Durante este paso ves el mapa **como lo ve la party**: lo negro no lo ven, lo gris es lo ya explorado y lo claro es lo que ven ahora. Cada personaje ve desde su ficha, con el radio de visión del mapa, los muros (una puerta cerrada corta la vista), la luz y su visión en la oscuridad. Lo que no ven no llega a sus pantallas: ni las fichas ni las notas. Si no hay nadie de la party en el mapa, lo ven todo a oscuras; «Revelar el mapa entero», en los ajustes, se lo enseña todo. Al pasar de paso vuelves a tu vista de DM, donde lo que ve la party sale iluminado."],
         ["How the party sees", "During this step you see the map **as the party sees it**: black is what they cannot see, grey is already explored and clear is what they see now. Each character sees from its token, with the map's vision radius, walls (a closed door blocks sight), light and darkvision. What they cannot see never reaches their screens: no tokens, no notes. With nobody from the party on the map they see everything dark; “Reveal the whole map”, in the settings, shows them everything. Moving on returns you to your DM view, where what the party sees is highlighted."], "dm.preview")
     ]),

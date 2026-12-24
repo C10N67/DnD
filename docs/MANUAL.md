@@ -720,7 +720,7 @@ trucos y conjuros preparados elige y de qué nivel, y los recursos que crecen
 (Furia, Imposición de manos, Canalizar divinidad, Forma salvaje…). Como en
 2024, el paladín y el explorador lanzan conjuros desde el nivel 1.
 
-**Al azar** (junto a «Añadir personaje», arriba a la derecha en La mesa y sobre las herramientas en el Mapa) crea un personaje entero de
+**Al azar** (junto a «Añadir personaje», arriba a la derecha en La mesa y en el Mapa, en Jugar) crea un personaje entero de
 nivel 1 con un clic y lo sienta directamente en la mesa y en el mapa, en la
 primera casilla libre junto a la party: especie, clase, trasfondo,
 características repartidas según la clase, habilidades, conjuros, equipo y un
@@ -1049,13 +1049,21 @@ puertas** sobre el plano, con un control de sensibilidad, para revisarlos
 antes de ponerlos. Es una propuesta: se corrige con las herramientas de
 siempre. Las dos ventanas están también en los ajustes del mapa.
 
-Las herramientas del DM están en una **barra a la izquierda**, por
-**secciones que se pliegan**: Mapa (zoom, ajustes, forja, encuadrar salas,
-ambiente), Fichas y medidas, Muros y puertas, Terreno, Salas y zonas, Notas,
-sonido y accesos, Plantillas de área y Dibujo. Cada sección recuerda en ese
-navegador si la dejaste abierta. La flecha junto al selector de mapa **oculta
-la barra** y el tablero ocupa todo el ancho; un botón pequeño en la esquina del
-plano la vuelve a sacar. La casilla bajo el puntero se lee **arriba a la
+El mapa del DM tiene **dos partes**, y se cambia con los botones de arriba a la
+izquierda. Se abre siempre en Jugar.
+
+- **Jugar**: lo de la partida. **Inicio** (mover, regla, puertas y añadir gente),
+  **Plantillas** (áreas de conjuros, con sus medidas), **Dibujo** y **Ambiente**
+  (hora, tiempo y sonido). Aquí **Puertas** solo abre y cierra las que ya están.
+- **Editar**: lo de preparar el mapa. **Inicio** (mover, muros, puertas y
+  terreno), **Insertar** (notas, accesos y sonido), **Visión** (salas, zonas y
+  encuadrar salas) y **Mapa** (forja y ajustes).
+
+En las dos, las herramientas van en una **cinta** encima del tablero, con pestañas
+y grupos. La flecha, o un doble clic en una pestaña, la pliega, y cada navegador
+recuerda cómo la dejaste; en un móvil empieza plegada.
+
+El zoom y **Encajar** están abajo a la izquierda del tablero. La casilla bajo el puntero se lee **arriba a la
 derecha** del tablero.
 
 **Pulsar una ficha** abre su globo: arriba, la **vida** y la **CA temporal**,
@@ -1426,13 +1434,12 @@ recibe dónde están):
   Cada pulsación del botón **Sala empieza una sala nueva**, con su propio
   color; todos los trazos que hagas después son de esa misma sala, así que se
   puede pintar fila a fila. Para seguir pintando una que ya existe, empieza el
-  trazo dentro de ella. Por eso **dos salas pegadas, sin pared entre ellas,
-  se revelan por separado**: entrar en la primera no enseña la segunda.
+  trazo dentro de ella.
 
-  Además, los muros y las puertas parten una sala, **también los diagonales**:
-  una sala cortada por un muro en diagonal de pared a pared son dos trozos, y
-  se revela solo el lado en el que estás. Un tramo diagonal suelto que no
-  cierra nada no parte la sala.
+  **Manda lo que pintas, no los muros.** Si pintas dos habitaciones como la
+  misma sala, la party ve las dos a la vez y la cámara las encuadra juntas,
+  aunque las separe un muro, una puerta o un hueco sin pintar. Para que se
+  descubran por separado, píntalas como dos salas distintas.
 - **Revelar**: la party ve esas casillas siempre, esté donde esté. Para un
   patio a la luz del día o una sala que ya conocen.
 - **Ocultar**: la party **no** ve esas casillas nunca, aunque las tenga

@@ -45,6 +45,14 @@ let openCards = new Set();
 const cardTabs = new Map();    // la pestaña abierta en cada ficha desplegada
 let mapView = null;
 let mapTool = "token";
+/* El mapa se abre siempre para jugar; ribbonTab es la pestaña abierta en cada modo */
+let mapMode = "jugar";
+const ribbonTab = { jugar: "fichas", editar: "inicio" };
+const RIBBON = {
+  jugar: [["fichas", "Inicio"], ["areas", "Plantillas"], ["dibujo", "Dibujo"], ["clima", "Ambiente"]],
+  editar: [["inicio", "Inicio"], ["insertar", "Insertar"], ["vision", "Visión"], ["mapa", "Mapa"]]
+};
+const modeOf = id => RIBBON.jugar.some(r => r[0] === id) ? "jugar" : "editar";
 let beastQuery = "";
 let beastType = "";         // filtro por tipo de criatura
 let beastBand = "";         // filtro por franja de VD
@@ -1562,128 +1570,127 @@ function renderMap() {
   const map = activeMap();
   if (!pane.dataset.ready || !mapView) {
     pane.dataset.ready = "1";
-    /* Las herramientas, a la izquierda y por secciones que se pliegan. Cada
-       sección recuerda si estaba abierta. */
-    const sec = (id, title, ico, body, openDefault = true) => `<details class="ms-sec" data-sec="${id}" ${secOpen(id, openDefault) ? "open" : ""}>
-      <summary>${icon(ico, 15)}<span>${title}</span>${icon("down", 14)}</summary><div class="ms-body">${body}</div></details>`;
+    /* Dos maneras de usar el mapa: Jugar, con lo de la partida, y Editar, con lo
+       de prepararlo. Las dos llevan las herramientas en una cinta con pestañas
+       y grupos, encima del tablero. */
+    const group = (title, tools, id = "") => `<section class="rb-group" aria-label="${title}"><div class="tool-set"${id ? ` id="${id}"` : ""}>${tools}</div><small aria-hidden="true">${title}</small></section>`;
+    const form = (title, body, cls = "") => `<section class="rb-group" aria-label="${title}"><div class="rb-form ${cls}">${body}</div><small aria-hidden="true">${title}</small></section>`;
+    const page = (id, groups) => `<div class="rb-page" role="tabpanel" data-panel="${id}" aria-labelledby="rb-${id}" hidden>${groups.join("")}</div>`;
     rescueOverlays(pane);
     pane.innerHTML = `
-      <div class="map-wrap ${barHidden() ? "bar-hidden" : ""}">
-        <aside class="map-bar map-tools" aria-label="Herramientas del mapa">
-          <div class="ms-head">
-            <select id="mapPick" aria-label="Mapa activo"></select>
-            <button class="icon-btn bar-fold" data-map="hideBar" title="Ocultar las herramientas del mapa" aria-label="Ocultar las herramientas del mapa">${icon("prev")}</button>
-          </div>
-          <div class="ms-add">
-            <button class="btn sm" data-go="bestiary" title="Bestiario (Ctrl+B)">${withIcon("book", "Bestiario", 15)}</button>
-            <button class="btn sm" data-go="add" title="Añadir personaje" aria-label="Añadir personaje">${icon("userPlus", 16)}</button>
-            <button class="btn sm" data-go="random" title="Personaje al azar, directo a la mesa y al mapa" aria-label="Al azar">${icon("dice", 16)}</button>
-          </div>
-          ${sec("mapa", "Mapa", "map", `
-            <div class="ms-zoom">
-              <button class="btn sm" data-map="zoomOut" aria-label="Alejar">−</button>
-              <span class="pill" id="zoomLabel">100%</span>
-              <button class="btn sm" data-map="zoomIn" aria-label="Acercar">+</button>
-              <button class="btn sm" data-map="fit">Encajar</button>
-            </div>
-            <button class="btn sm wide" data-map="settings">${withIcon("gear", "Ajustes del mapa", 15)}</button>
-            <button class="btn sm wide" data-map="forge">${withIcon("map", "Forja de mapas", 15)}</button>
-            <button class="btn sm wide" data-map="roomCam" id="roomCamBtn" aria-pressed="false"
-              title="Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes">${withIcon("room", "Encuadrar salas", 15)}</button>
-            <span id="ambientSlot"></span>`)}
-          ${sec("clima", "Hora y tiempo", "cloud", `
-            <div class="ms-atmos" id="atmosBox">
-              <div class="ms-chips">${ATMOS_QUICK.map(([n], i) => `<button type="button" data-aquick="${i}">${esc(n)}</button>`).join("")}</div>
-              <select data-atmos="time" aria-label="Hora">${Object.entries(TIMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
-              <select data-atmos="weather" aria-label="Tiempo">${Object.entries(WEATHERS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
-              <select data-atmos="sea" aria-label="El mar">${Object.entries(SEAS).map(([k, n]) => `<option value="${k}">Mar: ${esc(n.toLowerCase())}</option>`).join("")}</select>
-              <label class="ms-range" title="Cuánto llueve, nieva, arde o se espesa la niebla">Intensidad <input type="range" data-atmos="intensity" min="0" max="1" step="0.05"></label>
-            </div>`, false)}
-          ${sec("fichas", "Fichas y medidas", "move", `
-            <div class="tool-set" id="tools">
-              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas">${icon("move", 15)}Fichas</button>
-              <button data-tool="measure" aria-pressed="false" title="Medir distancias">${icon("ruler", 15)}Regla</button>
-            </div>`)}
-          ${sec("muros", "Muros y puertas", "wall", `
-            <div class="tool-set">
-              <button data-tool="wall" aria-pressed="false" title="Muro: por los bordes, recto; desde el centro de una casilla, en diagonal">${icon("wall", 15)}Muro</button>
-              <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)">${icon("scribble", 15)}Muro libre</button>
-              <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 15)}Puerta</button>
-              <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres y puertas">${icon("eraser", 15)}Borrar</button>
-            </div>`)}
-          ${sec("terreno", "Terreno", "brush", `
-            <div class="tool-set" id="terrain" aria-label="Terreno">
-              <button data-brush="fog" title="Niebla: ver a través cuesta el triple">${icon("brush", 15)}Niebla</button>
-              <button data-brush="dark" title="Oscuridad: no se ve a través">${icon("brush", 15)}Oscuridad</button>
-              <button data-brush="lit" title="Luz fija: alumbra aunque el mapa esté a oscuras">${icon("brush", 15)}Luz</button>
-              <button data-layer="rough" data-value="1" title="Terreno difícil: entrar cuesta el doble de movimiento">${icon("boot", 15)}Difícil</button>
-              <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 15)}Limpiar</button>
-            </div>`, false)}
-          ${sec("zonas", "Salas y zonas", "room", `
-            <div class="tool-set" id="zones" aria-label="Zonas">
-              <button data-layer="rooms" data-value="1" title="Sala: al entrar, la party ve la sala entera">${icon("room", 15)}Sala</button>
-              <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 15)}Revelar</button>
-              <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 15)}Ocultar</button>
-              <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 15)}Quitar</button>
-            </div>`, false)}
-          ${sec("marcas", "Notas, sonido y accesos", "note", `
-            <div class="tool-set">
-              <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 15)}Nota</button>
-              <button data-tool="sound" aria-pressed="false" title="Sonido ambiente: una hoguera, un río, la música de la taberna">${icon("volume", 15)}Sonido</button>
-              <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 15)}Acceso</button>
-            </div>`, false)}
-          ${sec("areas", "Plantillas de área", "circle", `
-            <div class="tool-set" id="shapes">
-              <button data-shape="circle" title="Esfera o ráfaga (radio)">${icon("circle")}Esfera</button>
-              <button data-shape="cone" title="Cono (largo y abertura)">${icon("cone")}Cono</button>
-              <button data-shape="line" title="Línea (largo y ancho)">${icon("line")}Línea</button>
-              <button data-shape="square" title="Cubo">${icon("square")}Cubo</button>
-              <button data-shape="ring" title="Anillo (radio de fuera y de dentro): un muro de fuego redondo">${icon("circle")}Anillo</button>
-              <button data-shape="rect" title="Rectángulo girable (largo y ancho)">${icon("roomShape")}Rectángulo</button>
-              <button data-shape="poly" title="Forma libre: pulsa los vértices, doble clic o Intro para cerrar">${icon("polygon")}Libre</button>
-              <button data-shape="clear" title="Quitar todas las plantillas">${icon("close")}Quitar</button>
-            </div>
-            <div class="ms-shape-opts">
+      <div class="map-wrap">
+        <div class="ms-mode" role="group" aria-label="Qué quieres hacer con el mapa">
+          <button type="button" data-mode="jugar" title="Mover fichas, medir, plantillas y dibujo">${icon("play", 15)}<span>Jugar</span></button>
+          <button type="button" data-mode="editar" title="Muros, terreno, salas, notas y ajustes del mapa">${icon("pencil", 15)}<span>Editar</span></button>
+        </div>
+        <div class="ms-head">
+          <select id="mapPick" aria-label="Mapa activo"></select>
+        </div>
+        <div class="rb-tabs">
+          <div role="tablist" aria-label="Herramientas del mapa">${Object.values(RIBBON).flat().map(([id, name]) => `<button type="button" role="tab" data-rb="${id}" id="rb-${id}">${name}</button>`).join("")}</div>
+          <button class="icon-btn rb-fold">${icon("up", 16)}</button>
+        </div>
+        <div class="rb">
+          ${page("fichas", [
+            group("Fichas y medidas", `
+              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas">${icon("move", 20)}Mover</button>
+              <button data-tool="measure" aria-pressed="false" title="Medir distancias">${icon("ruler", 20)}Regla</button>
+              <button data-tool="door" aria-pressed="false" title="Abrir o cerrar una puerta que ya esté puesta">${icon("door", 20)}Puertas</button>`, "tools"),
+            group("Añadir", `
+              <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>
+              <button data-go="add" title="Añadir personaje">${icon("userPlus", 20)}Personaje</button>
+              <button data-go="random" title="Personaje al azar, directo a la mesa y al mapa">${icon("dice", 20)}Al azar</button>`)
+          ])}
+          ${page("areas", [
+            group("Plantillas de área", `
+          <button data-shape="circle" title="Esfera o ráfaga (radio)">${icon("circle")}Esfera</button>
+          <button data-shape="cone" title="Cono (largo y abertura)">${icon("cone")}Cono</button>
+          <button data-shape="line" title="Línea (largo y ancho)">${icon("line")}Línea</button>
+          <button data-shape="square" title="Cubo">${icon("square")}Cubo</button>
+          <button data-shape="ring" title="Anillo (radio de fuera y de dentro): un muro de fuego redondo">${icon("circle")}Anillo</button>
+          <button data-shape="rect" title="Rectángulo girable (largo y ancho)">${icon("roomShape")}Rectángulo</button>
+          <button data-shape="poly" title="Forma libre: pulsa los vértices, doble clic o Intro para cerrar">${icon("polygon")}Libre</button>
+          <button data-shape="clear" title="Quitar todas las plantillas">${icon("close")}Quitar</button>
+`, "shapes"),
+            form("Medidas", `
               <label class="field"><span>Tamaño (pies)</span><input type="number" id="shapeSize" min="5" max="300" step="5" value="20" title="Radio, largo o lado en pies" aria-label="Tamaño de la plantilla en pies"></label>
               <label class="field" data-for="line rect"><span>Ancho (pies)</span><input type="number" id="shapeWidth" min="5" max="60" step="5" value="5"></label>
               <label class="field" data-for="cone"><span>Abertura (grados)</span><input type="number" id="shapeAngle" min="10" max="360" step="5" value="60"></label>
-              <label class="field" data-for="ring"><span>Radio de dentro (pies)</span><input type="number" id="shapeInner" min="0" max="290" step="5" value="10"></label>
-              <label class="field"><span>Nombre</span><input id="shapeLabel" maxlength="40" placeholder="Bola de fuego"></label>
-              <div class="ms-colors">${SHAPE_COLORS.map((c, i) => `<button type="button" class="swatch" data-shape-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}</div>
+              <label class="field" data-for="ring"><span>Radio de dentro (pies)</span><input type="number" id="shapeInner" min="0" max="290" step="5" value="10"></label>`),
+            form("Aspecto", `
+              <input id="shapeLabel" maxlength="40" placeholder="Bola de fuego" aria-label="Nombre" title="Nombre">
               <label class="check mini"><input type="checkbox" id="shapeParty" checked> La ve la party</label>
-            </div>`, false)}
-          ${sec("dibujo", "Dibujo", "scribble", `
-            <div class="tool-set">
-              <button data-tool="draw" aria-pressed="false" title="Dibujar a mano alzada">${icon("scribble", 15)}Dibujar</button>
-            </div>
-            <div class="tool-set draw-opts hidden" id="drawOpts" aria-label="Dibujo">
-              ${DRAW_COLORS.map((c, i) => `<button class="swatch" data-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}
-              <label class="check mini" title="Si no, solo lo ves tú"><input type="checkbox" id="drawParty" checked> Lo ve la party</label>
-              <button data-draw="erase" title="Borrar un trazo">${icon("eraser", 15)}Trazo</button>
-              <button data-draw="clear" title="Borrar todos los dibujos de este mapa">${icon("trash", 15)}Todo</button>
-            </div>`, false)}
-        </aside>
+              <div class="rb-colors">${SHAPE_COLORS.map((c, i) => `<button type="button" class="swatch" data-shape-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}</div>`, "two")
+          ])}
+          ${page("dibujo", [
+            group("Dibujo", `
+              <button data-tool="draw" aria-pressed="false" title="Dibujar a mano alzada">${icon("scribble", 20)}Dibujar</button>`),
+            form("Aspecto", `
+              <div class="rb-colors">${DRAW_COLORS.map((c, i) => `<button type="button" class="swatch" data-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}</div>
+              <label class="check mini" title="Si no, solo lo ves tú"><input type="checkbox" id="drawParty" checked> Lo ve la party</label>`, "stack"),
+            group("Borrar", `
+              <button data-draw="erase" aria-pressed="false" title="Borrar un trazo">${icon("eraser", 20)}Trazo</button>
+              <button data-draw="clear" title="Borrar todos los dibujos de este mapa">${icon("trash", 20)}Todo</button>`)
+          ])}
+          ${page("clima", [
+            form("Hora y tiempo", `
+              <div class="rb-chips">${ATMOS_QUICK.map(([n], i) => `<button type="button" data-aquick="${i}">${esc(n)}</button>`).join("")}</div>
+              <div class="rb-atmos" id="atmosBox">
+                <select data-atmos="time" aria-label="Hora">${Object.entries(TIMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+                <select data-atmos="weather" aria-label="Tiempo">${Object.entries(WEATHERS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+                <select data-atmos="sea" aria-label="El mar">${Object.entries(SEAS).map(([k, n]) => `<option value="${k}">Mar: ${esc(n.toLowerCase())}</option>`).join("")}</select>
+                <label title="Cuánto llueve, nieva, arde o se espesa la niebla">Intensidad <input type="range" data-atmos="intensity" min="0" max="1" step="0.05"></label>
+              </div>`),
+            group("Sonido", `<span id="ambientSlot"></span>`)
+          ])}
+          ${page("inicio", [
+            group("Selección", `
+              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas, y abrir lo que ya está puesto">${icon("move", 20)}Mover</button>`),
+            group("Muros y puertas", `
+              <button data-tool="wall" aria-pressed="false" title="Muro: por los bordes, recto; desde el centro de una casilla, en diagonal">${icon("wall", 20)}Muro</button>
+              <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)">${icon("scribble", 20)}Muro libre</button>
+              <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 20)}Puerta</button>
+              <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres y puertas">${icon("eraser", 20)}Borrar</button>`),
+            group("Terreno", `
+              <button data-brush="fog" title="Niebla: ver a través cuesta el triple">${icon("cloud", 20)}Niebla</button>
+              <button data-brush="dark" title="Oscuridad: no se ve a través">${icon("moon", 20)}Oscuridad</button>
+              <button data-brush="lit" title="Luz fija: alumbra aunque el mapa esté a oscuras">${icon("bulb", 20)}Luz</button>
+              <button data-layer="rough" data-value="1" title="Terreno difícil: entrar cuesta el doble de movimiento">${icon("boot", 20)}Difícil</button>
+              <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 20)}Limpiar</button>`, "terrain")
+          ])}
+          ${page("insertar", [
+            group("Marcas", `
+              <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 20)}Nota</button>
+              <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 20)}Acceso</button>`),
+            group("Ambiente", `
+              <button data-tool="sound" aria-pressed="false" title="Sonido ambiente: una hoguera, un río, la música de la taberna">${icon("volume", 20)}Sonido</button>`)
+          ])}
+          ${page("vision", [
+            group("Salas y zonas", `
+              <button data-layer="rooms" data-value="1" title="Sala: al entrar, la party ve la sala entera">${icon("room", 20)}Sala</button>
+              <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 20)}Revelar</button>
+              <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 20)}Ocultar</button>
+              <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 20)}Quitar</button>`, "zones"),
+            group("Cámara", `
+              <button data-map="roomCam" id="roomCamBtn" aria-pressed="false"
+                title="Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes">${icon("expand", 20)}Encuadrar salas</button>`)
+          ])}
+          ${page("mapa", [
+            group("Plano", `
+              <button data-map="forge" title="Dibujar el plano aquí mismo">${icon("map", 20)}Forja de mapas</button>`),
+            group("Mapa", `
+              <button data-map="settings" title="Imagen, cuadrícula, visión y cámara. También crear otro mapa">${icon("gear", 20)}Ajustes del mapa</button>`)
+          ])}
+        </div>
         <div class="board" id="board"><canvas id="canvas"></canvas><div class="coords" id="coords"></div>
           <div class="map-hint" id="mapHint"></div>
-          <button class="btn sm bar-show" data-map="showBar" title="Enseñar las herramientas del mapa">${withIcon("next", "Herramientas", 15)}</button></div>
+          <div class="ms-zoom board-zoom">
+            <button class="btn sm" data-map="zoomOut" aria-label="Alejar">−</button>
+            <span class="pill" id="zoomLabel">100%</span>
+            <button class="btn sm" data-map="zoomIn" aria-label="Acercar">+</button>
+            <button class="btn sm" data-map="fit">Encajar</button>
+          </div></div>
       </div>`;
-    /* La barra no se desplaza si se puede evitar: al abrir una sección, las
-       otras se pliegan hasta que todo quepa. Lo plegado así no se recuerda. */
-    const tools = pane.querySelector(".map-tools"), secs = [...pane.querySelectorAll(".ms-sec")];
-    const fold = keep => {
-      if (innerWidth <= 1080) return;
-      for (const d of secs.toReversed()) {
-        if (tools.scrollHeight <= tools.clientHeight + 1) return;
-        if (d.open && d !== keep) { d.dataset.auto = "1"; d.open = false; }
-      }
-    };
-    secs.forEach(d => d.addEventListener("toggle", () => {
-      if (d.dataset.auto) { delete d.dataset.auto; return; }
-      secOpen(d.dataset.sec, null, d.open);
-      if (d.open) fold(d);
-    }));
-    new ResizeObserver(() => { if (tools.clientHeight) fold(secs.find(d => d.contains(document.activeElement))); }).observe(tools);
-
     if (mapView) mapView.destroy();
     mapView = new MapView($("#canvas", pane), {
       mode: "dm",
@@ -1702,7 +1709,11 @@ function renderMap() {
       onEdge: (key, tool) => paintEdge(key, tool),
       onWall: points => op("wall.add", { mapId: activeMap().id, wall: { points } }),
       onWallCut: (x, y) => op("wall.cut", { mapId: activeMap().id, x, y, r: 0.3 }),
-      onWallDoor: (x, y) => op("wall.door", { mapId: activeMap().id, x, y }),
+      onWallDoor: (x, y) => {
+        const w = mapView.freeWallAt(x, y);
+        if (mapMode === "jugar" && !(w && isDoor(w.type))) return noDoor();
+        op("wall.door", { mapId: activeMap().id, x, y });
+      },
       onPaintCell: (x, y, brush) => {
         const k = x + "," + y, mapId = activeMap().id;
         op("map.cells", { mapId, patch: { [k]: brush === "none" ? null : brush } });
@@ -1735,21 +1746,58 @@ function renderMap() {
     if (fullBtn) $("#board", pane).appendChild(fullBtn);
     mapView.drawColor = DRAW_COLORS[0];
     mapView.drawWidth = 0.08;
-    const pressOnly = b => pane.querySelectorAll("[data-tool],[data-shape],[data-brush],[data-layer],[data-draw]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    /* Fichas y Puerta están en Jugar y en Editar: se marcan las dos */
+    const same = (x, b) => ["tool", "shape", "brush", "layer", "value", "draw"].every(k => x.dataset[k] === b.dataset[k]);
+    const pressOnly = b => pane.querySelectorAll("[data-tool],[data-shape],[data-brush],[data-layer],[data-draw]").forEach(x => x.setAttribute("aria-pressed", String(same(x, b))));
+    const wrap = $(".map-wrap", pane);
+    const paintMode = () => {
+      const folded = ribbonFolded(), now = ribbonTab[mapMode];
+      wrap.classList.toggle("rb-folded", folded);
+      wrap.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === mapMode)));
+      wrap.querySelectorAll("[data-rb]").forEach(x => { const on = x.dataset.rb === now; x.hidden = modeOf(x.dataset.rb) !== mapMode; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
+      wrap.querySelectorAll(".rb-page").forEach(x => { x.hidden = x.dataset.panel !== now; });
+      const f = $(".rb-fold", wrap), t = folded ? "Enseñar la cinta" : "Plegar la cinta";
+      f.title = t; f.setAttribute("aria-label", t); f.setAttribute("aria-expanded", String(!folded));
+    };
+    /* Al cambiar de modo se vuelve a la herramienta normal, para no seguir
+       poniendo muros en plena partida */
+    const setMode = mode => {
+      if (mode !== mapMode) { mapMode = mode; $('[data-tool="token"]', pane).click(); }
+      paintMode();
+    };
+    const openRibbon = id => { ribbonTab[mapMode] = id; ribbonFolded(false); paintMode(); };
+    paintMode();
+    on(wrap, "click", "[data-mode]", (e, b) => setMode(b.dataset.mode));
+    on(wrap, "click", "[data-rb]", (e, b) => openRibbon(b.dataset.rb));
+    on(wrap, "dblclick", "[data-rb]", () => { ribbonFolded(true); paintMode(); });
+    on(wrap, "click", ".rb-fold", () => { ribbonFolded(!ribbonFolded()); paintMode(); });
+    on(wrap, "keydown", "[data-rb]", (e, b) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault(); e.stopPropagation();
+      const tabs = RIBBON[mapMode], i = tabs.findIndex(r => r[0] === b.dataset.rb), to = tabs[(i + step + tabs.length) % tabs.length][0];
+      openRibbon(to);
+      $("#rb-" + to, wrap).focus();
+    });
+    /* El tutorial pide enseñar un control que está en otra pestaña */
+    wrap.addEventListener("mesa:panel", e => {
+      const id = e.target.dataset.panel;
+      setMode(modeOf(id));
+      openRibbon(id);
+    });
     on(pane, "click", "[data-tool]", (e, b) => {
       mapTool = b.dataset.tool;
       arrivalFor = null;
       mapView.tool = mapTool;
       mapView.pending = null;
       pressOnly(b);
-      $("#drawOpts", pane).classList.toggle("hidden", mapTool !== "draw");
       const hint = {
         token: "Arrastra para mover · recuadro para elegir varias · Alt+clic para señalar",
         measure: "Arrastra de una casilla a otra para medir",
         wall: "Arrastra por los bordes para un muro recto, o empieza en el centro de una casilla para uno en diagonal",
         draw: "Dibuja con el ratón o el dedo; elige color y si lo ve la party",
         freewall: "Traza la pared como un dibujo (con Mayúsculas, recta). Puerta y Borrar valen igual",
-        door: "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
+        door: mapMode === "jugar" ? "Pulsa una puerta para abrirla o cerrarla" : "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
         erase: "Arrastra para quitar muros y puertas, también trozos de muro libre",
         pin: "Pulsa donde quieras clavar la nota",
         sound: "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre",
@@ -1766,7 +1814,6 @@ function renderMap() {
       mapView.layerValue = b.dataset.value === "1" ? 1 : b.dataset.value;
       mapView.pending = null;
       pressOnly(b);
-      $("#drawOpts", pane).classList.add("hidden");
       $("#mapHint", pane).textContent = {
         rough: "Pinta el terreno difícil: entrar en esas casillas cuesta el doble",
         rooms: roomHint(mapView.roomId),
@@ -1780,9 +1827,11 @@ function renderMap() {
     });
     on(pane, "click", "[data-draw]", async (e, b) => {
       if (b.dataset.draw === "erase") {
-        mapView.tool = mapView.tool === "drawErase" ? "draw" : "drawErase";
-        b.setAttribute("aria-pressed", String(mapView.tool === "drawErase"));
-        $("#mapHint", pane).textContent = mapView.tool === "drawErase" ? "Pulsa un trazo para borrarlo" : "Dibuja con el ratón o el dedo";
+        if (mapView.tool === "drawErase") return $('[data-tool="draw"]', pane).click();
+        mapView.tool = "drawErase";
+        mapView.pending = null;
+        pressOnly(b);
+        $("#mapHint", pane).textContent = "Pulsa un trazo para borrarlo";
       } else if (await confirmBox("¿Borrar todos los dibujos de este mapa?", { okLabel: "Borrar" })) {
         op("drawing.clear", { mapId: activeMap().id });
       }
@@ -1793,7 +1842,6 @@ function renderMap() {
       mapView.brush = b.dataset.brush;
       mapView.pending = null;
       pressOnly(b);
-      $("#drawOpts", pane).classList.add("hidden");
       $("#mapHint", pane).textContent = b.dataset.brush === "none"
         ? "Arrastra para dejar las casillas limpias"
         : "Arrastra para pintar casillas; cambia lo que la party alcanza a ver";
@@ -1801,7 +1849,7 @@ function renderMap() {
 
     /* Plantillas: la forma y sus medidas. Solo se enseñan los campos que
        usa la forma elegida. */
-    const shapeFields = kind => pane.querySelectorAll(".ms-shape-opts [data-for]").forEach(f => f.classList.toggle("hidden", !f.dataset.for.split(" ").includes(kind)));
+    const shapeFields = kind => pane.querySelectorAll('[data-panel="areas"] [data-for]').forEach(f => f.classList.toggle("hidden", !f.dataset.for.split(" ").includes(kind)));
     shapeFields("circle");
     on(pane, "click", "[data-shape-color]", (e, b) => {
       shapeColor = b.dataset.shapeColor;
@@ -1825,10 +1873,9 @@ function renderMap() {
       mapView.tool = "shape";
       mapView.pending = { ...shapeFromForm(kind), angle: 0, x: 0, y: 0, points: [] };
       pressOnly(b);
-      $("#drawOpts", pane).classList.add("hidden");
       $("#mapHint", pane).textContent = kind === "poly"
         ? "Pulsa los vértices de la forma; doble clic, Intro o el primer punto para cerrarla. Esc la deja"
-        : "Ajusta las medidas a la izquierda si quieres; pulsa para colocar y arrastra para girar";
+        : "Ajusta las medidas arriba si quieres; pulsa para colocar y arrastra para girar";
     });
     /* Cambiar una medida o el color cambia la plantilla que aún no se ha puesto */
     function refreshPending() {
@@ -1837,7 +1884,7 @@ function renderMap() {
       mapView.pending = { ...pd, ...shapeFromForm(pd.kind) };
       mapView.draw();
     }
-    $(".ms-shape-opts", pane).addEventListener("input", refreshPending);
+    $('[data-panel="areas"]', pane).addEventListener("input", refreshPending);
     on(pane, "click", "[data-map]", (e, b) => mapAction(b.dataset.map));
     /* El ambiente, en directo: la party lo ve cambiar poco a poco */
     const setAtmos = patch => { const m = activeMap(); patchMap(m.id, { atmos: normalizeAtmos({ ...m.atmos, ...patch }) }); };
@@ -1855,7 +1902,6 @@ function renderMap() {
   pick.innerHTML = doc().maps.map(m => `<option value="${m.id}" ${m.id === map.id ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   if (tokenPop) requestAnimationFrame(placeTokenMenu);
   const roomCam = $("#roomCamBtn", pane);
-  pane.querySelector(".map-wrap").classList.toggle("bar-hidden", barHidden());
   roomCam.setAttribute("aria-pressed", String(map.roomCamera));
   roomCam.classList.toggle("on", map.roomCamera);
   const at = normalizeAtmos(map.atmos);
@@ -2280,41 +2326,28 @@ function editPortal(seed) {
 
 const roomHint = id => `Sala ${id}: pinta a trazos, todo es la misma sala. Empieza dentro de otra para seguirla, o pulsa «Sala» otra vez para una nueva`;
 
+/* En Jugar, las puertas solo se abren y se cierran: ponerlas es de Editar */
+const isDoor = t => t === "door" || t === "doorOpen";
+const noDoor = () => { const h = $("#mapHint"); if (h) h.textContent = "Ahí no hay ninguna puerta. Para poner una, pasa a Editar"; };
 function paintEdge(key, tool) {
   const map = activeMap();
   const now = map.edges[key];
+  if (tool === "door" && mapMode === "jugar" && !isDoor(now)) return noDoor();
   const value = tool === "erase" ? null : tool === "wall" ? "wall"
     : tool === "door" ? (now === "door" ? "doorOpen" : "door") : null;   // una puerta solo se abre y se cierra; se quita con Borrar
   op("map.edges", { mapId: map.id, patch: { [key]: value } });
 }
 
-/* La barra de herramientas del mapa se pliega para dejar la vista limpia;
-   cada aparato recuerda cómo la dejó */
-const BAR_KEY = "mesa.mapbar.hidden";
-/* Qué secciones de la barra están abiertas: sin valor, abiertas las primeras */
-function secOpen(id, def, set) {
-  const k = "mesa.mapside." + id;
+/* La cinta del mapa se pliega para dejar la vista limpia; cada aparato recuerda
+   cómo la dejó. Sin haberla tocado, en un móvil empieza plegada. */
+function ribbonFolded(set) {
   try {
-    if (set !== undefined) { localStorage.setItem(k, set ? "1" : "0"); return set; }
-    const v = localStorage.getItem(k);
-    return v === null ? def : v === "1";
-  } catch { return def; }
+    if (set !== undefined) localStorage.setItem("mesa.mapribbon.folded", set ? "1" : "0");
+    const v = localStorage.getItem("mesa.mapribbon.folded");
+    return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
+  } catch { return false; }
 }
-/* Sin haberlo tocado, en un móvil las herramientas empiezan recogidas */
-function barHidden() {
-  let v = null;
-  try { v = localStorage.getItem(BAR_KEY); } catch {}
-  return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
-}
-function setBarHidden(on) {
-  try { localStorage.setItem(BAR_KEY, on ? "1" : "0"); } catch {}
-  const wrap = document.querySelector("#mapPane .map-wrap");
-  if (wrap) wrap.classList.toggle("bar-hidden", on);
-}
-
 function mapAction(what) {
-  if (what === "hideBar") return setBarHidden(true);
-  if (what === "showBar") return setBarHidden(false);
   const map = activeMap();
   if (what === "zoomIn") return mapView.zoomBy(1.25);
   if (what === "zoomOut") return mapView.zoomBy(1 / 1.25);
