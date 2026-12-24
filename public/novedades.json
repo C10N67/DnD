@@ -2,6 +2,28 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.36.0",
+      "fecha": "2026-12-24",
+      "titulo": { "es": "Un icono en el escritorio", "en": "An icon on the desktop" },
+      "resumen": {
+        "es": "En Windows, Mesa se abre desde un icono y en su propia ventana, también sin instalador.",
+        "en": "On Windows, Mesa opens from an icon and in its own window, even without the installer."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "«Crear icono de Mesa (Windows)», en la carpeta de Mesa, pone un icono en el escritorio. Mesa se abre en su ventana, entra como DM y no deja ninguna ventana negra.",
+          "en": "“Crear icono de Mesa (Windows)”, in the Mesa folder, puts an icon on the desktop. Mesa opens in its own window, signs in as DM and leaves no black window behind." },
+        { "tipo": "nuevo",
+          "es": "Descarga sin instalador, con todo dentro, para los ordenadores donde Windows bloquea los programas sin firma.",
+          "en": "A download without an installer, with everything inside, for computers where Windows blocks unsigned programs." }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual y siguen en la misma carpeta.",
+        "en": "Campaigns, sheets, maps and images are kept exactly as they are, in the same folder."
+      }
+    },
+    {
       "version": "2.35.0",
       "fecha": "2026-12-24",
       "titulo": { "es": "Invitar con un QR y arte a elegir", "en": "Invite with a QR and choose your art" },
