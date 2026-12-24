@@ -1023,6 +1023,12 @@ la ve en los enemigos, como no ve su CA. Debajo, apuntarle, atacar,
 estados, abrir la ficha, ocultarla, centrar la cámara de la party o sacarla del
 mapa.
 
+**Quién falta por poner.** En el panel **Dados y mesa** del DM, encima del
+registro, sale **Sin desplegar**: los personajes que no están en el mapa activo
+(también los que siguen en otro) y las criaturas que no están en ninguno. Se
+**arrastran a una casilla** del tablero; un recuadro marca dónde caen, y [[Esc]]
+lo cancela. Al estar todos puestos, la lista desaparece.
+
 **A quién se apunta.** Cuando alguien abre su ventana de ataques o de lanzar
 un conjuro y elige objetivo, los tres mapas (el del DM, el de los jugadores y
 la tele) dibujan una **flecha a rayas que avanza**, del color de quien ataca,

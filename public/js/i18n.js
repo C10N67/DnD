@@ -493,6 +493,7 @@ const EN = {
   "Apunta con la cámara del móvil": "Point your phone's camera at it",
   "Conéctate a esta misma wifi y apunta con la cámara del móvil": "Join this same wifi and point your phone's camera at it",
   "Este ordenador no está conectado a ninguna red": "This computer isn't connected to any network",
+  "Sin desplegar": "Not on the map", "Arrastrar al mapa": "Drag to the map", "Arrástralo hasta una casilla del mapa": "Drag it onto a square of the map",
   "Enseñar una imagen": "Show an image", "Un mapa del tesoro, una carta, un retrato": "A treasure map, a letter, a portrait",
   "Pedir una tirada": "Ask for a roll", "A quién, qué y con qué dificultad": "Who, what and how hard",
   "Partida": "Game", "Guardar copia": "Save a copy", "Descarga un archivo con toda la partida": "Downloads a file with the whole game",
