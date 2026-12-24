@@ -48,7 +48,7 @@ const photo = (kind, x, extra = "") => {
   /* El brillo va recortado con la propia imagen: en una figura sin fondo,
      solo reluce la figura. La ruta, absoluta (va dentro de una variable CSS) */
   const abs = new URL(src, location.href).href.replace(/['"()\\\s]/g, encodeURIComponent);
-  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
+  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${src.includes("/conjuntos/") ? "alt" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
 };
 const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
