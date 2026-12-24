@@ -375,8 +375,8 @@ const DM = {
         ["Map forge", "Draw your own maps inside Mesa, Dungeon Scrawl style, and use them here with their walls and doors already set. It has its own tutorial section."]),
       S("#mapPane .ambient-btn", ["Ambiente", "Enciende o apaga en este aparato los sonidos y la música que hayas puesto en el mapa."],
         ["Ambience", "Turns the sounds and music placed on the map on or off on this device."]),
-      S('[data-map="roomCam"]', ["Encuadrar salas", "Cuando la party entra en una sala marcada, la cámara de la tele y de los móviles la encuadra entera; al salir, vuelve a la de antes."],
-        ["Frame rooms", "When the party enters a marked room, the TV and phone cameras frame the whole room; on leaving, they return to the previous view."]),
+      S('[data-map="roomCam"]', ["Encuadrar salas", "Cuando la party entra en una sala marcada, la cámara de la tele y de los móviles encuadra todo lo que pintaste como esa sala, sin revelar lo que tapan los muros; al salir, vuelve a la de antes."],
+        ["Frame rooms", "When the party enters a marked room, the TV and phone cameras frame everything you painted as that room, without revealing what walls hide; on leaving, they return to the previous view."]),
       S(".rb-fold", ["Plegar la cinta", "La flecha, o un doble clic en una pestaña, pliega la cinta y el tablero gana ese alto. Pulsar una pestaña la vuelve a abrir."],
         ["Fold the ribbon", "The arrow, or a double-click on a tab, folds the ribbon and the board gains that height. Clicking a tab opens it again."])
     ]),

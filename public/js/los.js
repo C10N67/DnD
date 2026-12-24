@@ -526,25 +526,27 @@ function edgeBetween(map, x1, y1, x2, y2) {
 }
 
 /* La sala en la que está la party, como rectángulo de casillas, para que la
-   cámara la encuadre entera. Manda el personaje al que sigue la cámara; si no
-   sigue a nadie, la sala donde esté la mayoría de los personajes en pie. Si
-   están repartidos, ninguna: así la cámara no salta de una sala a otra. */
+   cámara la encuadre. Es todo lo que el DM pintó con ese número, aunque los
+   muros la partan: encuadrar no revela nada, la vista la sigue decidiendo
+   roomsOf. Manda el personaje al que sigue la cámara; si no sigue a nadie, la
+   sala donde esté la mayoría de los personajes en pie. Si están repartidos,
+   ninguna: así la cámara no salta de una sala a otra. */
 export function partyRoomFrame(doc, map, focusId = "") {
-  const rooms = roomsOf(map);
-  if (!rooms.list.length) return null;
-  const roomAt = c => { for (const [x, y] of occupied(c)) { const r = rooms.of.get(cellKey(x, y)); if (r && r.length) return r[0]; } return -1; };
+  const painted = map.rooms || {};
+  const roomAt = c => { for (const [x, y] of occupied(c)) { const id = painted[cellKey(x, y)]; if (id) return String(id); } return ""; };
   const focus = doc.chars.find(c => c.id === focusId && onMap(c, map));
-  let idx = -1;
-  if (focus) idx = roomAt(focus);
+  let room = "";
+  if (focus) room = roomAt(focus);
   else {
     const pcs = doc.chars.filter(c => c.kind === "pc" && c.hp > 0 && onMap(c, map));
     const count = new Map();
-    for (const c of pcs) { const r = roomAt(c); if (r >= 0) count.set(r, (count.get(r) || 0) + 1); }
-    for (const [r, n] of count) if (n * 2 > pcs.length) idx = r;
+    for (const c of pcs) { const r = roomAt(c); if (r) count.set(r, (count.get(r) || 0) + 1); }
+    for (const [r, n] of count) if (n * 2 > pcs.length) room = r;
   }
-  if (idx < 0) return null;
+  if (!room) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const k of rooms.list[idx]) {
+  for (const [k, v] of Object.entries(painted)) {
+    if (String(v) !== room) continue;
     const [x, y] = k.split(",").map(Number);
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   }

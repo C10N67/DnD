@@ -48,8 +48,16 @@ const enA = { chars: [pc("a", 3, 2, { vision: 0, light: 1 })] };
 test("un muro parte la sala aunque se pinte con el mismo número", () => {
   const m = dos(1);
   assert.equal(roomsOf(m).list.length, 2);
-  assert.deepEqual(partyRoomFrame(enA, m), { x: 2, y: 1, w: 4, h: 4 });
   assert.ok(!visibleCells(enA, m).has(cellKey(9, 4)));
+});
+
+test("la cámara encuadra todo lo pintado como una sala sin revelar lo que tapan los muros", () => {
+  const m = dos(1);
+  m.edges[edgeKey(6, 2, "v")] = "door";
+  assert.deepEqual(partyRoomFrame(enA, m), { x: 2, y: 1, w: 8, h: 4 });
+  const seen = visibleCells(enA, m);
+  assert.ok(seen.has(cellKey(2, 4)), "su lado se ve entero");
+  assert.ok(![...seen].some(k => Number(k.split(",")[0]) >= 6), "del otro, ni una casilla");
 });
 
 test("lo que hay tras una puerta cerrada no se ve hasta que el DM une la sala", () => {

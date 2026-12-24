@@ -1441,8 +1441,12 @@ recibe dónde están):
   una sala cortada por un muro en diagonal de pared a pared son dos trozos, y
   se revela solo el lado en el que estás. Un tramo diagonal suelto que no
   cierra nada no parte la sala.
-- **Unir habitaciones**: pulsa una sala ya pintada y se ve entera, y la cámara la
-  encuadra entera, **aunque la crucen muros, puertas o casillas sin pintar**.
+
+  Los muros cortan lo que se ve, no el encuadre: con **Encuadrar salas**, la
+  cámara abarca **todo lo que pintaste como esa sala**, y el lado al que la
+  party no ha entrado sigue en la niebla, con lo que haya dentro.
+- **Unir habitaciones**: pulsa una sala ya pintada y se ve entera,
+  **aunque la crucen muros, puertas o casillas sin pintar**.
   Sirve para que dos habitaciones contiguas cuenten como una. Una sala unida se
   pinta más llena y con el borde seguido; otra pulsación la separa. Ojo: los
   enemigos que haya al otro lado también quedan a la vista, salvo los ocultos.
