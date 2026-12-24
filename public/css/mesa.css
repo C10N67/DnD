@@ -4578,3 +4578,9 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 .menu-size { display: flex; align-items: center; gap: 8px; }
 .menu-size .btn { width: 34px; font-size: 17px; }
 .menu-size output { min-width: 50px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Las cartas del conjunto alternativo llevan aire a los lados para lo que se
+   sale del marco: manda el alto, y ese aire puede pasar de la columna */
+.bd-cards .bd-photo.cut.alt img, .bd-cards .bd-photo.cut.alt .bd-foil { left: -12%; width: 124%; max-width: none; pointer-events: none; }
+.bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: -30%; width: 160%; max-width: none; pointer-events: none; }
+@media (max-width: 760px) { .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: 0; width: 100%; } }

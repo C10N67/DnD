@@ -1,6 +1,7 @@
 /* Arranque: vuelve a la partida en la que estaba esta pestaña o abre el
    launcher, que es donde se elige campaña, papel y personaje. */
 
+import { useArtSet } from "./conjuntos.js";
 import { toast } from "./util.js";
 import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, onState, DEMO } from "./net.js";
 import { startI18n, loadSpellTexts } from "./i18n.js";
@@ -10,6 +11,15 @@ import { openLauncher } from "./launcher.js";
 import { fullscreenOnTouch } from "./fullscreen.js";
 
 const app = () => document.getElementById("app");
+
+/* Los botones laterales del ratón (3, atrás; 4, adelante) sacarían de la partida,
+   y el tablero los tomaría por el izquierdo. En el launcher, visto desde un
+   navegador, siguen sirviendo para ir atrás. */
+for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "auxclick"]) addEventListener(t, e => {
+  if (e.button !== 3 && e.button !== 4) return;
+  e.stopImmediatePropagation();
+  if (window.mesaEscritorio || store.session) e.preventDefault();
+}, true);
 
 /* La dirección puede pedir papel y campaña (?role=dm&c=…): así el DM lleva
    una campaña en cada pestaña y la tele se abre sola en el proyector. */
@@ -71,6 +81,9 @@ function firstState() {
   connect();
   return once;
 }
+
+/* Las imágenes que eligió el DM para esta campaña: antes de que nadie pinte */
+onState(doc => useArtSet(doc && doc.session && doc.session.artSet));
 
 /* ---------- Instalar como aplicación ----------
    Chrome y Edge avisan de que se puede instalar; Safari en iPhone no, así

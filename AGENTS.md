@@ -112,6 +112,4 @@ npm test    # todas las pruebas
 - Las cabeceras de reenvío (`x-forwarded-for`, `cf-connecting-ip`) solo se
   creen cuando la conexión viene de loopback, es decir, del túnel. Un
   cliente de la red local puede falsificarlas, y de ellas depende el
-  límite de intentos del código del DM. Esto vale en cuanto se fusione
-  #38, que es quien lo arregla (orden de fusión: #38 primero, este cambio
-  después), y a partir de ahí es un invariante que no se rompe.
+  límite de intentos del código del DM.
