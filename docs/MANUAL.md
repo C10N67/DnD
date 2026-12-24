@@ -527,12 +527,12 @@ proyección compartida.
 
 ## La mesa
 
-En el ordenador del DM se ve **como una mesa de verdad**: los personajes enfrente,
-sentados, y los enemigos a tu lado de la pantalla. Es solo tu vista: los jugadores
-no la ven. **Vista de tarjetas**, arriba a la derecha, vuelve a la cuadrícula, y
-Mesa recuerda la que elijas.
+**Vista de mesa**, arriba a la derecha, la enseña **como una mesa de verdad**: los
+personajes enfrente, sentados, y los enemigos a tu lado de la pantalla. Es solo tu
+vista: los jugadores no la ven. **Vista de tarjetas** vuelve a la cuadrícula, y Mesa
+recuerda la que elijas.
 
-**Cuando la party ve a un enemigo, su tarjeta sale de detrás de la pantalla** y se
+En la vista de mesa, **cuando la party ve a un enemigo, su tarjeta sale de detrás de la pantalla** y se
 pone en el centro de la mesa; en cuanto lo pierden de vista, vuelve. Es la misma
 regla que decide lo que ven los jugadores en su mapa: cuentan la distancia, la luz,
 los muros y las puertas. Uno oculto con el ojo, sin colocar o que solo recuerdan

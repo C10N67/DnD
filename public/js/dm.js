@@ -541,7 +541,7 @@ function renderTable() {
   const enc = encounterDifficulty(pcs(), monsters);
   const upright = pcs().filter(c => c.hp > 0);
 
-  const seats = foePref("mesa", "1") === "1";
+  const seats = foePref("mesa", "0") === "1";
   view.classList.toggle("seats", seats);
 
   view.innerHTML = `
@@ -761,7 +761,7 @@ function bindTable(root) {
       case "sheetTab": cardTabs.set(c.id, btn.dataset.tabId); return render();
       case "add": return newCharacter();
       case "foeView": setFoePref("view", btn.dataset.view); return render();
-      case "tableLook": setFoePref("mesa", foePref("mesa", "1") === "1" ? "0" : "1"); return render();
+      case "tableLook": setFoePref("mesa", foePref("mesa", "0") === "1" ? "0" : "1"); return render();
       case "foeFold": {
         const shut = new Set(foePref("shut", "").split(",").filter(Boolean)), k = btn.dataset.group;
         shut.has(k) ? shut.delete(k) : shut.add(k);
