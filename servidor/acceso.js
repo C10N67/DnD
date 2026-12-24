@@ -15,14 +15,41 @@ import { fileURLToPath } from "node:url";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/* Formato de Microsoft [MS-SHLLINK]: cabecera, dónde está el programa, textos
-   y la misma ruta otra vez en el bloque que Windows usa para resolverla */
+/* La ruta como la recorre el Explorador: Este equipo, la unidad y un elemento
+   por carpeta. Sin esto Windows da el acceso directo por vacío. */
+function idList(target) {
+  const parts = path.win32.normalize(target).split("\\"), drive = /^[a-z]:$/i.test(parts[0]);
+  if (!drive) return null;             // una carpeta de red: se queda con la ruta escrita
+  const item = body => { const n = Buffer.alloc(2); n.writeUInt16LE(body.length + 2); return Buffer.concat([n, body]); };
+  const disk = Buffer.alloc(23);
+  disk[0] = 0x2f; disk.write(parts[0] + "\\", 1, "latin1");
+  const items = [item(Buffer.from("1f50e04fd020ea3a6910a2d808002b30309d", "hex")), item(disk)];
+  parts.slice(1).forEach((name, i, all) => {
+    const file = i === all.length - 1, head = Buffer.alloc(12);
+    head[0] = file ? 0x32 : 0x31;
+    head.writeUInt16LE(file ? 0x20 : 0x10, 10);
+    let short = Buffer.from(name.replace(/[^\x20-\x7e]/g, "_") + "\0", "latin1");
+    if (short.length % 2) short = Buffer.concat([short, Buffer.alloc(1)]);
+    const long = Buffer.from(name + "\0", "utf16le"), ext = Buffer.alloc(20);
+    ext.writeUInt16LE(20 + long.length + 2, 0); ext.writeUInt16LE(3, 2);
+    ext.writeUInt32LE(0xbeef0004, 4); ext.writeUInt16LE(0x14, 16);
+    const at = Buffer.alloc(2);
+    at.writeUInt16LE(2 + head.length + short.length);
+    items.push(item(Buffer.concat([head, short, ext, long, at])));
+  });
+  const all = Buffer.concat([...items, Buffer.alloc(2)]), size = Buffer.alloc(2);
+  size.writeUInt16LE(all.length);
+  return Buffer.concat([size, all]);
+}
+
+/* Formato de Microsoft [MS-SHLLINK]: cabecera, elementos, ruta y textos */
 export function lnk({ target, args = "", dir = "", icon = "", name = "", minimized = false }) {
   const u16 = s => Buffer.from(s, "utf16le"), ansi = s => Buffer.from(s.replace(/[^\x20-\x7e]/g, "?") + "\0", "latin1");
   const head = Buffer.alloc(76);
   head.writeUInt32LE(76, 0);
   Buffer.from("0114020000000000c000000000000046", "hex").copy(head, 4);
-  head.writeUInt32LE(0x2 | 0x4 | 0x10 | 0x20 | 0x40 | 0x80 | 0x200, 20);
+  const ids = idList(target);
+  head.writeUInt32LE((ids ? 0x1 : 0) | 0x2 | 0x4 | 0x10 | 0x20 | 0x40 | 0x80, 20);
   head.writeUInt32LE(0x20, 24);
   head.writeUInt32LE(minimized ? 7 : 1, 60);
 
@@ -35,10 +62,7 @@ export function lnk({ target, args = "", dir = "", icon = "", name = "", minimiz
   [size, 36, 1, at[0], at[1], 0, at[2], at[3], at[4]].forEach((n, i) => info.writeUInt32LE(n, i * 4));
 
   const text = s => { const n = Buffer.alloc(2); n.writeUInt16LE(s.length); return Buffer.concat([n, u16(s)]); };
-  const env = Buffer.alloc(0x314);
-  env.writeUInt32LE(0x314, 0); env.writeUInt32LE(0xa0000001, 4);
-  a.copy(env, 8, 0, 259); w.copy(env, 268, 0, 518);
-  return Buffer.concat([head, info, vol, a, empty, w, wempty, text(name), text(dir), text(args), text(icon), env, Buffer.alloc(4)]);
+  return Buffer.concat([head, ids || Buffer.alloc(0), info, vol, a, empty, w, wempty, text(name), text(dir), text(args), text(icon), Buffer.alloc(4)]);
 }
 
 /* El escritorio puede estar en OneDrive: la ruta buena la sabe el registro */

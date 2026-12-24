@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -78,7 +78,8 @@ try {
   assert.ok(existsSync(lnk) && existsSync(menu));
   const s = JSON.parse(ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${lnk}'); ConvertTo-Json -Compress @($s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation)`));
   console.log("        " + s.join("\n        "));
-  assert.equal(path.normalize(s[0]).toLowerCase(), path.join(M, "node", "node.exe").toLowerCase());
+  assert.ok(s[0], "el acceso directo está vacío");
+  assert.equal(realpathSync.native(s[0]), realpathSync.native(path.join(M, "node", "node.exe")));
   assert.equal(s[1], `"${path.join(M, "servidor", "ventana.js")}"`);
   bien("el icono apunta donde debe, con espacios y acentos");
 

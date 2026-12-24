@@ -22,13 +22,23 @@ test("el acceso directo lleva la ruta entera, también con acentos", () => {
   const b = lnk({ target: "C:\\Señor\\node.exe", args: '"C:\\Señor\\ventana.js"', dir: "C:\\Señor", icon: "C:\\Señor\\mesa.ico", name: "Mesa", minimized: true });
   assert.equal(b.readUInt32LE(0), 76);
   assert.equal(b.readUInt32LE(60), 7);
-  const info = 76, size = b.readUInt32LE(info), at = info + b.readUInt32LE(info + 28);
+  /* Los elementos: Este equipo, C:\\, Señor y node.exe, con su nombre entero */
+  const names = [];
+  for (let q = 78; b.readUInt16LE(q); q += b.readUInt16LE(q)) {
+    const it = b.subarray(q, q + b.readUInt16LE(q));
+    if ((it[2] & 0xf0) !== 0x30) continue;
+    const e = it.readUInt16LE(it.length - 2);
+    assert.equal(it.readUInt32LE(e + 4), 0xbeef0004);
+    assert.equal(e + it.readUInt16LE(e), it.length);
+    names.push(it.subarray(e + 20, it.length - 4).toString("utf16le"));
+  }
+  assert.deepEqual(names, ["Señor", "node.exe"]);
+  const info = 78 + b.readUInt16LE(76), size = b.readUInt32LE(info), at = info + b.readUInt32LE(info + 28);
   assert.equal(b.subarray(at, at + 34).toString("utf16le"), "C:\\Señor\\node.exe");
   let p = info + size;
   const next = () => { const n = b.readUInt16LE(p), s = b.subarray(p + 2, p + 2 + n * 2).toString("utf16le"); p += 2 + n * 2; return s; };
   assert.deepEqual([next(), next(), next(), next()], ["Mesa", "C:\\Señor", '"C:\\Señor\\ventana.js"', "C:\\Señor\\mesa.ico"]);
-  assert.equal(b.readUInt32LE(p), 0x314);
-  assert.equal(b.length, p + 0x314 + 4);
+  assert.equal(b.length, p + 4);
 });
 
 test("se prefiere Edge, y Chrome si no está", () => {
