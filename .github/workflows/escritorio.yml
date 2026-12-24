@@ -10,6 +10,8 @@ on:
       - "server.js"
       - "servidor/**"
       - "public/js/launcher.js"
+      - "public/js/ventana.js"
+      - "*.bat"
       - "public/novedades.json"
       - "package.json"
       - ".github/workflows/escritorio.yml"
@@ -53,6 +55,16 @@ jobs:
           "$($f.Status)  $($f.SignerCertificate.Subject)"
           if ($f.Status -ne "Valid" -or $f.SignerCertificate.Subject -notmatch "Cloudflare") { exit 1 }
 
+      - name: Mesa sin instalador
+        run: node escritorio/ligera.mjs
+
+      - name: Usarla sin instalar, desde su icono
+        run: node escritorio/pruebas/ligera.mjs escritorio/salida/Mesa-sin-instalador.zip capturas
+
+      - name: Quitar esos iconos, que el instalador pone los suyos
+        shell: pwsh
+        run: Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Mesa.lnk", ([IO.Path]::Combine([Environment]::GetFolderPath("Desktop"), "Mesa.lnk"))
+
       - name: Instalar
         shell: pwsh
         run: |
@@ -93,7 +105,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Mesa-Instalador
-          path: escritorio/salida/Mesa-Instalador.exe
+          path: |
+            escritorio/salida/Mesa-Instalador.exe
+            escritorio/salida/Mesa-sin-instalador.zip
           compression-level: 0
 
   publicar:
@@ -114,5 +128,7 @@ jobs:
           V="$(node -p 'require("./escritorio/package.json").version')"
           TAG="escritorio-v$V"
           sha256sum Mesa-Instalador.exe | tee Mesa-Instalador.sha256.txt
+          sha256sum Mesa-sin-instalador.zip | tee Mesa-sin-instalador.sha256.txt
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Mesa para Windows $V" --notes-file escritorio/DESCARGA.md
-          gh release upload "$TAG" Mesa-Instalador.exe Mesa-Instalador.sha256.txt --clobber
+          gh release upload "$TAG" Mesa-Instalador.exe Mesa-Instalador.sha256.txt Mesa-sin-instalador.zip Mesa-sin-instalador.sha256.txt --clobber
+          gh release edit "$TAG" --notes-file escritorio/DESCARGA.md

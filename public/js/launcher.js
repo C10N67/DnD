@@ -682,6 +682,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   const setField = fields => launcher.command({ type: "patch", id: S.camp, fields }).catch(oops);
   function run(act, b) {
     const c = camp();
+    if (desk && act === "app-cerrar") return void confirmBox("Se guarda todo. Quien esté jugando se quedará sin conexión hasta que la vuelvas a abrir.", { danger: false, okLabel: "Cerrar Mesa" }).then(ok => ok && desk.hacer("cerrar").then(() => window.close()));
     if (desk && act.startsWith("app-")) return void desk.hacer(act.slice(4));
     switch (act) {
       case "play": return doPlay();
@@ -696,7 +697,8 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "net-open": return guard(async () => { await launcher.tunnel("open"); });
       case "net-own": return openOwn();
       case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox((S.info.tunnel || {}).fixed ? "Quien esté jugando desde fuera se quedará sin conexión hasta que la vuelvas a abrir." : "Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
-      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"]]);
+      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"], ["app-cerrar", "exit", "Cerrar Mesa"]]
+        .filter(([k]) => desk.menu ? desk.menu.includes(k.slice(4)) : k !== "app-cerrar"));
       case "newtab": return void window.open(`./?role=dm&c=${encodeURIComponent(S.camp)}`, "_blank");
       case "tele": return void window.open(`./?role=screen${c.live ? "" : "&c=" + encodeURIComponent(S.camp)}`, "_blank", "popup,width=1280,height=720");
       case "stop": return guard(async () => { if (await confirmBox("Tus jugadores volverán al launcher. La partida queda guardada como está.", { danger: false, okLabel: "Terminar la sesión" })) await launcher.command({ type: "stop" }); });

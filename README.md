@@ -55,7 +55,18 @@ La primera vez Windows avisa de que no reconoce el programa, porque no lleva
 una firma de pago: **Más información** y **Ejecutar de todas formas**. Si pregunta
 por la red, permítela en redes privadas: es por donde entran tus jugadores.
 
-### En Mac, en Linux o sin instalar
+### En Windows, sin instalador
+
+Para los ordenadores donde sale **Smart App Control** (Control inteligente de
+aplicaciones), que no dejan abrir programas sin firma. Lleva todo dentro.
+
+1. Descarga **[Mesa-sin-instalador.zip](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip)**.
+2. **Antes de extraerlo**, clic derecho, **Propiedades**, marca **Desbloquear** y acepta.
+3. Extráelo donde quieras dejarlo (Documentos, por ejemplo) y abre **Crear icono de Mesa (Windows)**.
+
+Desde entonces, ábrela con el icono del escritorio.
+
+### En Mac, en Linux o con Node.js
 
 1. Instala **[Node.js](https://nodejs.org)** (opción LTS). Es lo único que necesitas.
 2. Descarga este repositorio (**Code → Download ZIP**) y descomprímelo.
@@ -167,6 +178,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 │   ├── bestiario/ caras/  retratos y fotos de las criaturas
 │   ├── sonidos/           sonido ambiente y música
 │   └── vendor/            librerías de terceros (pdf.js)
+├── Crear icono de Mesa (…) icono en el escritorio y ventana propia, en Windows
 ├── escritorio/            el programa de Windows y su instalador (Electron)
 ├── test/                  pruebas automáticas
 ├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos)

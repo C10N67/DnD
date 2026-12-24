@@ -65,6 +65,7 @@ export const LAUNCHER_EN = {
   "Imágenes o sonidos que no se han podido traer:": "Images or sounds that couldn't be imported:", "Esto no existe en esta versión y no se ha traído:": "This doesn't exist in this version and wasn't imported:",
   "La mina perdida": "The lost mine", "Traer de un archivo": "Import from a file", "Una campaña exportada, de esta versión o de otra, o una copia antigua": "An exported campaign, from this version or another, or an old backup", "Crear campaña": "Create campaign",
   "Abrir en otra ventana": "Open in another window", "Preparar en otra ventana": "Prepare in another window",
+  "Cerrar Mesa": "Close Mesa", "Se guarda todo. Quien esté jugando se quedará sin conexión hasta que la vuelvas a abrir.": "Everything is saved. Anyone playing will lose their connection until you open it again.",
   "La aplicación": "The app", "Abrir la carpeta de mis partidas": "Open my games folder", "Abrir la carpeta de fotos": "Open the pictures folder",
   "Traer partidas de otra carpeta de Mesa": "Bring games from another Mesa folder", "Ver el registro del servidor": "View the server log", "Acerca de Mesa": "About Mesa",
   "Usar mi propio dominio": "Use my own domain", "Configurar la dirección fija": "Set up the fixed address", "Dirección fija": "Fixed address", "Dirección": "Address",

@@ -25,7 +25,7 @@ export function createRelay({ script, args, onMessage = () => {}, onAsk = () => 
 
   function launch(undo, canUndo) {
     let ready = false, killed = false;
-    child = fork(script, args, { stdio: ["inherit", "inherit", "inherit", "ipc"], execArgv: process.execArgv, env: { ...process.env, MESA_RELEVO: "1" } });
+    child = fork(script, args, { stdio: ["inherit", "inherit", "inherit", "ipc"], execArgv: process.execArgv, windowsHide: true, env: { ...process.env, MESA_RELEVO: "1" } });
     const timer = setTimeout(() => { if (!ready) { killed = true; child.kill("SIGKILL"); } }, START_LIMIT);
     child.on("message", m => {
       if (!m) return;
