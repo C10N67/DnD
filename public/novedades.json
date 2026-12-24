@@ -2,6 +2,67 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.37.0",
+      "fecha": "2026-12-24",
+      "titulo": { "es": "El mapa, en Jugar y Editar", "en": "The map, in Play and Edit" },
+      "resumen": {
+        "es": "El mapa del DM estrena cinta con dos modos, llegan las ventanas y las salas ya no revelan nada por sí solas.",
+        "en": "The DM's map gets a ribbon with two modes, windows arrive and rooms no longer reveal anything by themselves."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "El mapa del DM se divide en Jugar y Editar, con las herramientas en una cinta encima del tablero.",
+          "en": "The DM's map is split into Play and Edit, with the tools in a ribbon above the board." },
+        { "tipo": "nuevo",
+          "es": "Ventanas (Editar, Inicio): se ve a través de ellas, pero no se cruzan andando.",
+          "en": "Windows (Edit, Home): you can see through them, but not walk through them." },
+        { "tipo": "nuevo",
+          "es": "«Olvidar criaturas» (Jugar, Inicio): la party olvida dónde vio a cada monstruo. Los que tiene a la vista se quedan.",
+          "en": "“Forget creatures” (Play, Home): the party forgets where it saw each monster. Those in sight stay." },
+        { "tipo": "nuevo",
+          "es": "Once escenas pintadas para el launcher, cada una con música clásica de dominio público.",
+          "en": "Eleven painted scenes for the launcher, each with public domain classical music." },
+        { "tipo": "nuevo",
+          "es": "La biblioteca tiene su propia pestaña y, en pantallas anchas, el bestiario se acopla junto a los dados.",
+          "en": "The library has its own tab and, on wide screens, the bestiary docks next to the dice." },
+        { "tipo": "nuevo",
+          "es": "Vista de mesa, si la prefieres a las tarjetas: los jugadores enfrente y los monstruos tras tu pantalla.",
+          "en": "Table view, if you prefer it to cards: players across from you and monsters behind your screen." },
+        { "tipo": "mejora",
+          "es": "«Sala» ahora solo encuadra la cámara sobre todo lo que pintes. Lo que tapan muros, puertas o esquinas sigue en la niebla hasta que alguien lo ve.",
+          "en": "“Room” now only frames the camera on everything you paint. What walls, doors or corners hide stays in the fog until someone sees it." },
+        { "tipo": "mejora",
+          "es": "«Abrir ficha» enseña toda la información del monstruo, como en el bestiario.",
+          "en": "“Open sheet” shows everything about the monster, as in the bestiary." },
+        { "tipo": "mejora",
+          "es": "El bestiario se abre también desde Editar, Insertar.",
+          "en": "The bestiary also opens from Edit, Insert." },
+        { "tipo": "mejora",
+          "es": "Ajustes en dos columnas, por categorías y con buscador.",
+          "en": "Settings in two columns, by category and with a search box." },
+        { "tipo": "mejora",
+          "es": "En el programa de Windows, la pantalla de la party es una sola ventana y puedes cambiar el tamaño de la letra.",
+          "en": "In the Windows program, the party screen is a single window and you can change the text size." },
+        { "tipo": "mejora",
+          "es": "«Iniciar sesión» ahora se llama «Empezar partida».",
+          "en": "“Start session” is now called “Start the game”." },
+        { "tipo": "arreglo",
+          "es": "Vaciar las tiradas y la charla pregunta antes.",
+          "en": "Clearing rolls and chat asks first." }
+      ],
+      "datos": {
+        "estado": "manual",
+        "es": "Campañas, fichas y mapas se conservan. Antes de la próxima partida conviene repasar los mapas.",
+        "en": "Campaigns, sheets and maps are kept. Check your maps before the next session.",
+        "puntos": [
+          { "es": "«Sala» ya no enseña la sala entera al entrar. Para mostrar una zona a propósito, usa «Revelar».",
+            "en": "“Room” no longer shows the whole room on entering. To show an area on purpose, use “Reveal”." },
+          { "es": "Las ventanas de los planos hechos con la forja ya no se cruzan andando.",
+            "en": "Windows on plans made with the forge can no longer be walked through." }
+        ]
+      }
+    },
+    {
       "version": "2.36.0",
       "fecha": "2026-12-24",
       "titulo": { "es": "Un icono en el escritorio", "en": "An icon on the desktop" },
