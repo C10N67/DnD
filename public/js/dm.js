@@ -9,6 +9,7 @@ import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
 import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
+import { undeployed, deployTray } from "./despliegue.js";
 import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
 import { openBuilder, quickRandom } from "./creador.js";
@@ -192,6 +193,19 @@ export function mountDM(root) {
 
   const layout = root.querySelector(".layout");
   layout.appendChild(dicePanel({ isDM: true }));
+  paintTray = deployTray($("#deployTray", layout), {
+    list: () => undeployed(chars(), activeMap().id),
+    map: activeMap,
+    view: () => tab === "mapa" ? mapView : null,
+    face: miniFace,
+    note: c => c.kind === "pc" && c.mx !== null ? "en otro mapa" : c.kind === "pc" ? [c.className, "nivel " + c.level].filter(Boolean).join(" · ") : c.sizeType || "criatura",
+    openMap: () => {
+      if (tab !== "mapa") $('[data-tab="mapa"]', root).click();
+      $("#dock", root).classList.remove("open");      // en la tableta el panel tapa el mapa
+    },
+    drop: (c, x, y) => { op("token.move", { id: c.id, x, y, mapId: activeMap().id }); afterMove(c.id, x, y, { isDM: true }); },
+    hint: () => toast("Arrástralo hasta una casilla del mapa")
+  });
   startDice3D({ role: "dm", quiet: isQuiet });
   mountLibrary();
 
@@ -364,6 +378,7 @@ function noticeStep() {
 
 /* ---------- Pintado ---------- */
 let aimTurn = null;
+let paintTray = () => {};
 function render() {
   if (!doc()) return;
   /* El objetivo marcado a mano es para el turno en que se marcó: al cambiar
@@ -414,6 +429,7 @@ function render() {
     const pane = $(tab === "mesa" ? "#tableView" : "#mapPane");
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
   }
+  paintTray();
   renderLog($("#log"));
   renderPresence();
   if (drawerOpen) renderBestiary();
