@@ -435,7 +435,7 @@ export class MapView {
          decide la vista: dónde están los personajes, su luz y los muros */
       const key = [map.id, map.cols, map.rows, map.dark, map.radius, map.diagonals,
         ...(chars || []).filter(c => c.kind === "pc" && c.mapId === map.id).map(c => [c.id, c.mx, c.my, c.hp > 0, c.size, c.sizeType, c.vision, c.light].join())].join("|");
-      const parts = [map.edges, map.walls, map.cells, map.vis, map.rooms];
+      const parts = [map.edges, map.walls, map.cells, map.vis, map.rooms, map.joined];
       const same = m.parts && !reveal && m.seen && m.key === key && parts.every((v, i) => v === m.parts[i]);
       this._seenMemo = { map, chars, reveal, key, parts, seen: reveal ? null : same ? m.seen : visibleCells({ chars }, map) };
     }
@@ -770,6 +770,7 @@ export class MapView {
         return;
       }
       if (this.mode === "dm" && this.tool === "pin") return this.opts.onPin && this.opts.onPin(p.x, p.y);
+      if (this.mode === "dm" && this.tool === "join") return this.opts.onJoin && this.opts.onJoin(p.x, p.y);
       if (this.mode === "dm" && this.tool === "sound") return this.opts.onSound && this.opts.onSound(p.x, p.y);
       if (this.mode === "dm" && this.tool === "portal") return this.opts.onPortal && this.opts.onPortal(p.x, p.y);
 
@@ -1421,7 +1422,7 @@ export class MapView {
     const still = { map, seen, known, dm, preview, asParty, fxOn };
     if (fast) this.decor(ctx, g, still, X, Y);
     else {
-      const parts = [map.edges, map.walls, map.cells, map.rough, map.vis, map.rooms, map.shapes, map.portals, map.pins, map.sounds, map.drawings, map.hints, map.fringe, seen, known];
+      const parts = [map.edges, map.walls, map.cells, map.rough, map.vis, map.rooms, map.joined, map.shapes, map.portals, map.pins, map.sounds, map.drawings, map.hints, map.fringe, seen, known];
       const key = [cam, map.id, dm, preview, fxOn, this.tool === "sound"].join("|"), L = this._decor;
       let cv = L && L.cv;
       if (!L || L.key !== key || parts.some((v, i) => v !== L.parts[i])) {
@@ -2000,12 +2001,15 @@ export class MapView {
       ctx.restore();
     };
     const vis = Object.entries(map.vis || {});
-    /* Cada sala con su color, para distinguir dos pegadas */
+    /* Cada sala con su color, para distinguir dos pegadas. Las unidas, más
+       llenas y con el borde seguido */
+    const joined = new Set((map.joined || []).map(String));
     const byRoom = new Map();
     for (const [k, v] of Object.entries(map.rooms || {})) (byRoom.get(v) || byRoom.set(v, []).get(v)).push(k);
     for (const [id, keys] of byRoom) {
       const [r, gg, b] = ROOM_TONES[(Number(id) || 1) % ROOM_TONES.length];
-      tint(keys, `rgba(${r},${gg},${b},.12)`, `rgba(${r},${gg},${b},.8)`, true);
+      const one = joined.has(String(id));
+      tint(keys, `rgba(${r},${gg},${b},${one ? .26 : .12})`, `rgba(${r},${gg},${b},${one ? 1 : .8})`, !one);
     }
     tint(vis.filter(([, v]) => v === "show").map(([k]) => k), "rgba(79,157,93,.16)", "rgba(110,190,125,.8)", false);
     tint(vis.filter(([, v]) => v === "hide").map(([k]) => k), "rgba(60,40,90,.45)", "rgba(136,120,216,.85)", true);

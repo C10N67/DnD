@@ -424,7 +424,10 @@ export function litCells(doc, map) {
    Un muro diagonal parte su casilla en dos triángulos, y cada uno solo toca
    dos lados: el de arriba a la derecha de un «\» toca el norte y el este.
    Por eso el recorrido va por mitades de casilla y no por casillas: así un
-   muro diagonal corta la sala igual que uno recto. */
+   muro diagonal corta la sala igual que uno recto.
+
+   Si el DM une una sala («Unir habitaciones», map.joined), sus trozos cuentan
+   como uno solo aunque los separen muros, puertas o casillas sin pintar. */
 const N = 0, E = 1, S = 2, W = 3;
 const STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const roomCache = new WeakMap();
@@ -458,11 +461,14 @@ function cellParts(map, x, y) {
 export function roomsOf(map) {
   const painted = map.rooms || {};
   let hit = roomCache.get(painted);
-  if (hit && hit.edges === map.edges && hit.walls === map.walls) return hit.rooms;
+  if (hit && hit.edges === map.edges && hit.walls === map.walls && hit.joined === map.joined) return hit.rooms;
+  const joined = new Set((map.joined || []).map(String)), whole = new Map();
   const of = new Map();      // casilla -> salas que la tocan
   const rooms = [];
   const seen = new Set();    // "x,y#trozo"
   for (const start of Object.keys(painted)) {
+    const own = String(painted[start]);
+    if (joined.has(own)) { (whole.get(own) || whole.set(own, []).get(own)).push(start); continue; }
     const [sx, sy] = start.split(",").map(Number);
     for (const sp of cellParts(map, sx, sy)) {
       if (seen.has(start + "#" + sp)) continue;
@@ -489,7 +495,11 @@ export function roomsOf(map) {
       rooms.push([...cells]);
     }
   }
-  hit = { edges: map.edges, walls: map.walls, rooms: { of, list: rooms } };
+  for (const cells of whole.values()) {
+    for (const k of cells) of.set(k, [rooms.length]);
+    rooms.push(cells);
+  }
+  hit = { edges: map.edges, walls: map.walls, joined: map.joined, rooms: { of, list: rooms } };
   roomCache.set(painted, hit);
   return hit.rooms;
 }
@@ -544,11 +554,23 @@ export function partyRoomFrame(doc, map, focusId = "") {
 /* Número para una sala nueva: uno más que el mayor que haya */
 export function nextRoomId(map) {
   let max = 0;
-  for (const v of Object.values(map.rooms || {})) max = Math.max(max, Number(v) || 0);
+  for (const v of [...Object.values(map.rooms || {}), ...(map.joined || [])]) max = Math.max(max, Number(v) || 0);
   return max + 1;
 }
 
 /* Casillas que la party alcanza a ver ahora mismo. */
+/* Los enemigos que la party tiene delante ahora mismo, con la misma regla con
+   la que se les enseñan a los jugadores: en el mapa que ven, sin ocultar y con
+   alguna de sus casillas a la vista. Los recordados y las sombras no cuentan. */
+export function foesInSight(doc) {
+  const s = doc.session, map = doc.maps.find(m => m.id === s.activeMapId);
+  if (!map || !s.showMapToParty) return new Set();
+  const out = doc.chars.filter(c => c.kind === "monster" && !c.hidden && c.mx !== null && c.mapId === map.id);
+  if (!out.length || s.revealAll) return new Set(out.map(c => c.id));
+  const seen = visibleCells(doc, map);
+  return new Set(out.filter(c => occupied(c).some(([x, y]) => seen.has(cellKey(x, y)))).map(c => c.id));
+}
+
 export function visibleCells(doc, map) {
   const set = sightCells(doc, map);
   if (!map) return set;

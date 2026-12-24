@@ -11,7 +11,7 @@
      absorbImages(d) saca las imágenes incrustadas de una copia antigua
      onPresence()    avisa de que ha cambiado quién está conectado */
 
-import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe, conditionName } from "./schema.js";
+import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, normalizeJoined, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe, conditionName } from "./schema.js";
 import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame, feetApart } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
@@ -1214,6 +1214,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if ("walls" in fields) fields.walls = (Array.isArray(fields.walls) ? fields.walls : [])
           .map(normalizeWall).filter(w => w.points.length > 1).slice(0, MAX_WALLS);
         if ("fx" in fields) fields.fx = normalizeFx(fields.fx);
+        if ("joined" in fields) fields.joined = normalizeJoined(fields.joined);
         if ("animate" in fields) fields.animate = fields.animate !== false;
         if ("atmos" in fields) fields.atmos = normalizeAtmos(fields.atmos);
         Object.assign(m, fields);

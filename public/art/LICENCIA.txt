@@ -1,3 +1,12 @@
+Paisajes al óleo del launcher
+=============================
+
+Los de escenas/ y escenas/mini/ llamados desierto, paso, robledal, capital,
+pantano, llanura, fiordo, costa, ruinas y minas los generó C10N67
+(https://github.com/C10N67) con ChatGPT, a partir de descripciones de texto y
+de «puerto» como referencia de estilo. «puerto» lo generó C10N67 con Stable
+Diffusion XL 1.0.
+
 Fondo de la entrada de Mesa
 ===========================
 

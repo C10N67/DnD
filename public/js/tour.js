@@ -76,6 +76,9 @@ function findTarget(sel) {
     for (const node of document.querySelectorAll(s)) {
       /* Si está dentro de una sección plegada (la barra del mapa), se abre */
       for (let d = node.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
+      /* Y si está en otra página de los ajustes, se entra en ella */
+      const panel = node.closest("[data-panel]");
+      if (panel && !node.offsetWidth) panel.dispatchEvent(new CustomEvent("mesa:panel", { bubbles: true }));
       const r = node.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;
       const st = getComputedStyle(node);
@@ -219,7 +222,7 @@ function place(first = false) {
     node.scrollIntoView({ block: "nearest", inline: "nearest" });
     /* Que no quede debajo de la cabecera fija */
     const bar = document.querySelector(".topbar");
-    const top = bar && !node.closest(".topbar, .modal-back, .builder-back, .tome-back") ? bar.getBoundingClientRect().bottom : 0;
+    const top = bar && !node.closest(".topbar, .titlebar, .modal-back, .builder-back, .tome-back") ? bar.getBoundingClientRect().bottom : 0;
     const b = node.getBoundingClientRect();
     if (b.top < top + 8 || b.bottom > innerHeight - 20) node.scrollIntoView({ block: "center", inline: "nearest" });
   }
@@ -279,7 +282,7 @@ function place(first = false) {
 /* ---------- El índice ---------- */
 const fold = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function openTourIndex(prefer = null) {
+export function openTourIndex(prefer = null, open = modal) {
   const order = ["dm", "player", "screen", "gate"];
   const mine = TOURS.find(t => t.role === here);
   let current = (prefer && tourOf(prefer)) || mine || TOURS[0];
@@ -293,8 +296,10 @@ export function openTourIndex(prefer = null) {
   const input = body.querySelector("input");
   input.placeholder = L(["Busca un control: «niebla», «susurrar», «iniciativa»…", "Find a control: “fog”, “whisper”, “initiative”…"]);
   input.setAttribute("aria-label", L(["Buscar en el tutorial", "Search the tutorial"]));
-  const m = modal({ title: L(["Tutorial", "Tutorial"]), body, wide: true, actions: [{ label: L(["Cerrar", "Close"]) }] });
-  m.body.closest(".modal-back").classList.add("tour-host");
+  const m = open({ title: L(["Tutorial", "Tutorial"]), body, wide: true, actions: [{ label: L(["Cerrar", "Close"]) }] });
+  /* Dentro de los ajustes, empezar el recorrido los cierra enteros */
+  const leave = m.closeAll || m.close;
+  if (!m.closeAll) m.body.closest(".modal-back").classList.add("tour-host");
 
   const paint = () => {
     body.querySelectorAll("[data-tt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tt === current.id)));
@@ -338,9 +343,9 @@ export function openTourIndex(prefer = null) {
     const tt = e.target.closest("[data-tt]");
     if (tt) { current = tourOf(tt.dataset.tt); input.value = ""; return paint(); }
     const st = e.target.closest("[data-start]");
-    if (st) { const [si, k] = st.dataset.start.split(":").map(Number); m.close(); return setTimeout(() => startTour(current.id, { si, k }), 160); }
+    if (st) { const [si, k] = st.dataset.start.split(":").map(Number); leave(); return setTimeout(() => startTour(current.id, { si, k }), 160); }
     const hit = e.target.closest("[data-hit]");
-    if (hit) { const [id, at] = hit.dataset.hit.split("|"); const [si, k] = at.split(":").map(Number); m.close(); return setTimeout(() => startTour(id, { si, k }), 160); }
+    if (hit) { const [id, at] = hit.dataset.hit.split("|"); const [si, k] = at.split(":").map(Number); leave(); return setTimeout(() => startTour(id, { si, k }), 160); }
   });
   input.addEventListener("input", paint);
   paint();
@@ -358,7 +363,7 @@ export function tourButton(role, { label = false } = {}) {
 }
 
 /* La primera vez en cada pantalla se ofrece el recorrido, sin tapar nada:
-   un globo pequeño junto al botón de ayuda, que se va solo */
+   un globo pequeño abajo, que se va solo */
 export function inviteTour(role, anchor) {
   setTourRole(role);
   const tour = TOURS.find(t => t.role === role);
@@ -373,13 +378,16 @@ export function inviteTour(role, anchor) {
     </div></div>`);
   overlayHost().appendChild(note);
   const at = () => {
-    const w = note.offsetWidth;
-    if (!anchor || !anchor.isConnected) { note.style.left = Math.max(10, innerWidth - w - 16) + "px"; note.style.top = "70px"; return; }
-    const r = anchor.getBoundingClientRect(), mid = (r.left + r.right) / 2;
-    const left = Math.min(innerWidth - w - 10, Math.max(10, mid - w + 28));
-    note.style.left = left + "px";
-    note.style.top = r.bottom + 10 + "px";
-    note.style.setProperty("--arrow", Math.min(w - 22, Math.max(10, mid - left - 6)) + "px");
+    /* Abajo y centrado en lo que dejan libre el panel de dados y las pestañas:
+       arriba tapaba los primeros botones que se buscan */
+    let right = innerWidth, bottom = 0;
+    document.querySelectorAll("#dock, .tabbar").forEach(x => {
+      const r = x.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (r.left > innerWidth / 2) right = r.left; else if (r.top > innerHeight / 2) bottom = Math.max(bottom, innerHeight - r.top);
+    });
+    note.style.left = Math.max(10, (right - note.offsetWidth) / 2) + "px";
+    note.style.top = Math.max(10, innerHeight - bottom - note.offsetHeight - 16) + "px";
   };
   at();
   addEventListener("resize", at);

@@ -85,7 +85,7 @@ Código del DM  482193
 - **Tú** abres la primera dirección, eliges **DM** y escribes el código (solo la primera vez en cada aparato).
 - **Tus jugadores** abren la segunda en el móvil (mismo wifi), eligen **Jugador** y se quedan con un personaje o lo crean.
 - **La tele** abre la misma dirección y elige **Pantalla**.
-- Cuando estéis, pulsas **Iniciar sesión** y todos entran solos.
+- Cuando estéis, pulsas **Empezar partida** y todos entran solos.
 
 Deja esa ventana abierta mientras jugáis: es el servidor. Desde una terminal
 es lo mismo con `npm start`.

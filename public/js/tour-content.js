@@ -20,6 +20,12 @@ const closeModal = () => {
   if (x) x.click();
 };
 const dmTab = name => { const b = $(`.tabs [data-tab="${name}"]`); if (b && b.getAttribute("aria-selected") !== "true") b.click(); };
+/* A la biblioteca y, al salir, de vuelta a la pestaña de antes */
+const toLibrary = () => {
+  const on = $('.tabs [aria-selected="true"]'), before = on ? on.dataset.tab : "mesa";
+  dmTab("biblioteca");
+  return () => dmTab(before);
+};
 const pTab = name => { const b = $(`.tabbar [data-ptab="${name}"]`); if (b && b.getAttribute("aria-selected") !== "true") b.click(); };
 const firstPC = () => [...document.querySelectorAll("#tableView .card")].find(c => !c.querySelector('[data-act="hide"]'));
 const firstFoe = () => [...document.querySelectorAll("#tableView .card")].find(c => c.querySelector('[data-act="hide"]'));
@@ -135,7 +141,7 @@ export const SCENES = {
   },
   "dm.map": () => {
     dmTab("mapa");
-    if ($(".map-wrap.bar-hidden")) { click('[data-map="showBar"]'); return () => click('[data-map="hideBar"]'); }
+    if ($(".map-wrap.rb-folded")) { click(".rb-fold"); return () => { if (!$(".map-wrap.rb-folded")) click(".rb-fold"); }; }
     return null;
   },
   "dm.mapsettings": opens('[data-map="settings"]', async () => { dmTab("mapa"); await later(150); }),
@@ -164,23 +170,12 @@ export const SCENES = {
   "dm.rest": opens("#restBtn"),
   "dm.presence": opens("#presence"),
   "dm.menu": opens("#moreBtn"),
-  "dm.shelf": () => {
-    const s = $(".shelf");
-    if (!s || s.dataset.open === "1") return null;
-    click(".shelf-toggle");
-    return () => click('.shelf [data-shelf="hide"]');
-  },
+  "dm.shelf": () => toLibrary(),
   "dm.book": async () => {
-    const s = $(".shelf");
-    const wasClosed = s && s.dataset.open !== "1";
-    if (wasClosed) click(".shelf-toggle");
-    if (!click('[data-book="b-conjuros"]')) return null;
+    const back = toLibrary();
+    if (!click('[data-book="b-conjuros"]')) return back;
     await later(1100);
-    return async () => {
-      click('.tome [data-t="close"]');
-      await later(150);
-      if (wasClosed) click('.shelf [data-shelf="hide"]');
-    };
+    return async () => { click('.tome [data-t="close"]'); await later(150); back(); };
   },
   /* Jugador */
   "pl.sheet": () => { pTab("ficha"); },
@@ -229,8 +224,8 @@ const DM = {
     sec("inicio", "info", ["Primeros pasos", "La cabecera y cómo usar este tutorial"], ["First steps", "The header and how to use this tutorial"], "dm.table", [
       S(null, ["Bienvenida a Mesa", "Mesa lleva la partida en tres pantallas: la tuya, la del DM; el móvil de cada jugador; y la tele o el proyector de la mesa. Lo que cambias aquí llega al momento a los demás, y cada uno ve solo lo que debe ver.\nEl tutorial va por secciones. **Siguiente** avanza, **Índice** salta a cualquier parte o busca un control, y también valen las flechas [[←]] [[→]]. [[Esc]] lo cierra."],
         ["Welcome to Mesa", "Mesa runs the game on three screens: yours, the DM's; each player's phone; and the table's TV or projector. What you change here reaches everyone instantly, and each person only sees what they should.\nThe tutorial goes in sections. **Next** moves on, **Index** jumps anywhere or finds a control, and the [[←]] [[→]] arrow keys work too. [[Esc]] closes it."]),
-      S("#campaign", ["El nombre de la campaña", "Escribe aquí el nombre de tu partida. Sale en la entrada, en los móviles y en la tele."],
-        ["The campaign name", "Type your game's name here. It appears on the entrance screen, the phones and the TV."]),
+      S("#campaign", ["El nombre de la campaña", "Arriba, junto a Mesa. Esa barra es **parda** mientras preparas, con el botón **Empezar partida**, y **verde** con la partida abierta. El nombre sale en la entrada, en los móviles y en la tele. Se cambia en **⋯ → General → Nombre de la campaña**."],
+        ["The campaign name", "At the top, next to Mesa. That bar is **brown** while you prepare, with the **Start the game** button, and **green** while the game is open. The name appears on the entrance screen, the phones and the TV. Change it in **⋯ → General → Campaign name**."]),
       S(".topbar .tabs", ["La mesa y el mapa", "Dos pestañas. **La mesa** reúne las fichas de personajes y enemigos; **Mapa** es el tablero con muros, niebla y fichas. Cambia cuando quieras: no se pierde nada."],
         ["The table and the map", "Two tabs. **The table** gathers the character and enemy cards; **Map** is the board with walls, fog and tokens. Switch whenever you like: nothing is lost."]),
       S("#presence", ["Invitar", "Al pulsarlo salen el **QR** y la dirección para tus jugadores. El punto verde dice que estás conectado y el número, cuánta gente hay en la mesa. También ves quién lleva cada personaje y puedes liberarlo, expulsar a alguien o cerrar la mesa. Tiene su sección: «Gestionar la mesa»."],
@@ -285,8 +280,8 @@ const DM = {
         ["Target", "Marks this character as the **target**: attacks you open next have it preselected, and the maps show a crosshair (with an arrow from whoever has the turn). Example: target the goblin and when you press Attack on any sheet it is already chosen. On the map, [[Ctrl]]+click on a token does the same."]),
       S(`${EX_PC} .meta`, ["Etiquetas", "Lo que conviene ver de un vistazo. En Brisa:\n- **Iniciativa 14** y **Velocidad 30**\n- **Concentrado en Bendecir · tirar**: púlsala para la salvación de concentración\n- **Envenenado 2r**: el estado y las rondas que le quedan\n- **Inspiración**, quién la lleva (**Lu**, en verde si está conectado) y **En el mapa**"],
         ["Tags", "What is worth seeing at a glance. On Brisa:\n- **Initiative 14** and **Speed 30**\n- **Concentrating on Bless · roll**: click it for the concentration save\n- **Poisoned 2r**: the condition and its remaining rounds\n- **Inspiration**, who plays her (**Lu**, green when online) and **On the map**"]),
-      S(`${EX_PC} .st-av`, ["El estilo del personaje", "Cada personaje lleva el **estilo de su clase**: colores, marco, un sello con su motivo y efectos animados. Brisa es clériga: cabecera clara de marfil y oro, un sol que respira y motas de luz; un pícaro sería oscuro, con humo y un destello de daga.\n- la **especie** pone el color del anillo y de la gema del sello y una textura (escamas, piedra, filigrana…)\n- la **subclase** cambia el acento y a veces el ánimo: un paladín de venganza se vuelve oscuro y carmesí\nSale solo de la ficha y se ve igual en el móvil del jugador y en la tele. Todos, en **⋯ → Estilos de personaje**."],
-        ["The character's style", "Every character wears their **class's style**: colours, frame, a seal with its motif and animated effects. Brisa is a cleric: a light ivory-and-gold header, a breathing sun and motes of light; a rogue would be dark, with smoke and a dagger glint.\n- **species** sets the ring colour, the seal's gem and a texture (scales, stone, filigree…)\n- **subclass** changes the accent and sometimes the mood: an oath of vengeance paladin turns dark and crimson\nIt comes straight from the sheet and looks the same on the player's phone and on the TV. All of them in **⋯ → Character styles**."])
+      S(`${EX_PC} .st-av`, ["El estilo del personaje", "Cada personaje lleva el **estilo de su clase**: colores, marco, un sello con su motivo y efectos animados. Brisa es clériga: cabecera clara de marfil y oro, un sol que respira y motas de luz; un pícaro sería oscuro, con humo y un destello de daga.\n- la **especie** pone el color del anillo y de la gema del sello y una textura (escamas, piedra, filigrana…)\n- la **subclase** cambia el acento y a veces el ánimo: un paladín de venganza se vuelve oscuro y carmesí\nSale solo de la ficha y se ve igual en el móvil del jugador y en la tele. Todos, en **⋯ → Personajes → Estilos de personaje**."],
+        ["The character's style", "Every character wears their **class's style**: colours, frame, a seal with its motif and animated effects. Brisa is a cleric: a light ivory-and-gold header, a breathing sun and motes of light; a rogue would be dark, with smoke and a dagger glint.\n- **species** sets the ring colour, the seal's gem and a texture (scales, stone, filigree…)\n- **subclass** changes the accent and sometimes the mood: an oath of vengeance paladin turns dark and crimson\nIt comes straight from the sheet and looks the same on the player's phone and on the TV. All of them in **⋯ → Characters → Character styles**."])
     ]),
 
     sec("ficha", "shield", ["La ficha desplegada", "Tiradas, espacios, muerte, pestañas y efectos"], ["The unfolded sheet", "Rolls, slots, death saves, tabs and effects"], "dm.excard", [
@@ -315,8 +310,8 @@ const DM = {
         ["Into combat", "Choose **how many** and whether they get **random HP** (so two goblins don't last the same) and press **Into combat**: they join the table with numbered names and rolled initiative; then click a map square to place them. The pencil edits the creature and the cross restores the stock version or deletes your own."]),
       S('#drawer [data-beast="new"]', ["Crear una criatura", "Tu propio monstruo: retrato, tamaño, VD, CA, vida, características, sentidos, idiomas, resistencias, rasgos y acciones. Escribe los ataques como «+4 al ataque — 1d6+2 cortante» para poder tirarlos."],
         ["Create a creature", "Your own monster: portrait, size, CR, AC, hit points, abilities, senses, languages, resistances, traits and actions. Write attacks like “+4 to hit — 1d6+2 slashing” so they can be rolled."]),
-      S(EX_FOE, ["Los enemigos en la mesa", "Salen bajo **Enemigos**. Ejemplo: el **Goblin** tiene 4 de 7 PV; desplegado, su ficha de monstruo trae las acciones listas para tirar (Cimitarra, Arco corto). El **ojo** lo oculta a la party (para emboscadas), **duplicar** crea otro igual y **Retirar monstruos** los quita a todos al acabar. La party solo ve lo herido que parece, nunca su vida ni su CA. Los botones de arriba los ordenan: **vivos y derribados**, por **combate** o de la **A a la Z**."],
-        ["Enemies at the table", "They appear under **Enemies**. Example: the **Goblin** has 4 of 7 HP; unfolded, its stat block has the actions ready to roll (Scimitar, Shortbow). The **eye** hides it from the party (for ambushes), **duplicate** makes another and **Clear monsters** removes them all afterwards. The party only sees how hurt it looks, never its HP or AC. The buttons above sort them: **alive and down**, by **combat** or **A to Z**."], "dm.exfoe")
+      S(EX_FOE, ["Los enemigos en la mesa", "Salen bajo **Enemigos** (en la **Vista de mesa** esperan tras tu pantalla y pasan al centro mientras la party los ve). Ejemplo: el **Goblin** tiene 4 de 7 PV; desplegado, su ficha de monstruo trae las acciones listas para tirar (Cimitarra, Arco corto). El **ojo** lo oculta a la party (para emboscadas), **duplicar** crea otro igual y **Retirar monstruos** los quita a todos al acabar. La party solo ve lo herido que parece, nunca su vida ni su CA. Los botones de arriba los ordenan: **vivos y derribados**, por **combate** o de la **A a la Z**."],
+        ["Enemies at the table", "They wait behind your screen and move to the middle of the table while the party sees them (in card view they are under **Enemies**). Example: the **Goblin** has 4 of 7 HP; unfolded, its stat block has the actions ready to roll (Scimitar, Shortbow). The **eye** hides it from the party (for ambushes), **duplicate** makes another and **Clear monsters** removes them all afterwards. The party only sees how hurt it looks, never its HP or AC. The buttons above sort them: **alive and down**, by **combat** or **A to Z**."], "dm.exfoe")
     ]),
 
     sec("combate", "swords", ["Combate", "Iniciativa, turnos, ataques y conjuros"], ["Combat", "Initiative, turns, attacks and spells"], "dm.table", [
@@ -353,48 +348,54 @@ const DM = {
         ["The log", "Everything rolled and said stays here for everyone, except secrets. Filter by **All**, **Rolls** or **Chat**; criticals and fumbles are marked."]),
       S("#dock .chat-form", ["Hablar y susurrar", "Escribe a toda la mesa. El **bocadillo** abre la lista para **susurrar**: marca a uno o a varios y solo ellos lo leen. Un susurro nunca sale en la tele."],
         ["Talk and whisper", "Write to the whole table. The **speech bubble** opens the list to **whisper**: tick one or several people and only they read it. A whisper never shows on the TV."]),
-      S("#dock [data-clear]", ["Vaciar el registro", "Borra el registro para empezar la sesión limpio."],
-        ["Clear the log", "Wipes the log to start the session clean."]),
+      S("#dock [data-clear]", ["Vaciar el registro", "Borra las tiradas y la charla para empezar limpio. Pregunta antes."],
+        ["Clear the log", "Wipes rolls and chat to start clean. It asks first."]),
       S("#dock [data-toggle]", ["Plegar el panel", "En el ordenador lo pliega en una tira a la derecha y la mesa o el mapa ganan ese ancho; si llega algo nuevo, la tira lo marca con un punto. En pantallas estrechas abre y cierra el panel desde abajo."],
         ["Fold the panel", "On a computer it folds into a strip on the right and the table or map gains that width; new messages light a dot on the strip. On narrow screens it opens and closes the panel from the bottom."])
     ]),
 
     sec("mapa", "map", ["El mapa: moverse", "Elegir mapa, mover fichas, zoom y la barra"], ["The map: getting around", "Choosing a map, moving tokens, zoom and the toolbar"], "dm.map", [
-      S(".map-tools", ["La barra lateral", "Las herramientas del mapa están a la izquierda, en **secciones que se pliegan**: Mapa, Fichas y medidas, Muros y puertas, Terreno, Salas y zonas, Notas, sonido y accesos, Plantillas de área y Dibujo. Pulsa el título de una para abrirla o cerrarla; cada una recuerda cómo la dejaste."],
-        ["The side bar", "The map tools sit on the left, in **folding sections**: Map, Tokens and measuring, Walls and doors, Terrain, Rooms and zones, Notes, sound and passages, Area templates and Drawing. Click a title to open or close it; each one remembers how you left it."]),
-      S("#mapPick", ["El mapa activo", "El que ven todos, arriba de la barra. Se crean más desde **Ajustes del mapa** o dibujándolos en la **Forja de mapas**."],
-        ["The active map", "The one everybody sees, at the top of the bar. Make more from **Map settings** or by drawing them in the **Map forge**."]),
+      S(".ms-mode", ["Jugar y Editar", "El mapa tiene dos partes. **Jugar** trae lo de la partida: mover fichas, medir, abrir puertas, plantillas, dibujo y el tiempo. **Editar** trae lo de prepararlo: muros, terreno, salas, notas y ajustes. Al cambiar de una a otra vuelves a la herramienta de mover."],
+        ["Play and Edit", "The map has two parts. **Play** holds what you need during the game: moving tokens, measuring, opening doors, templates, drawing and the weather. **Edit** holds what you need to prepare it: walls, terrain, rooms, notes and settings. Switching goes back to the move tool."]),
+      S('[data-panel="fichas"]', ["Las herramientas de Jugar", "En una cinta con pestañas y grupos: **Inicio** (mover, medir, puertas y añadir gente), **Plantillas** (áreas de conjuros), **Dibujo** y **Ambiente** (hora, tiempo y sonido)."],
+        ["The Play tools", "In a ribbon with tabs and groups: **Home** (move, measure, doors and adding people), **Templates** (spell areas), **Drawing** and **Ambience** (time, weather and sound)."]),
+      S('[data-panel="inicio"]', ["Las herramientas de Editar", "Las de preparar el mapa, en otra cinta igual: **Inicio** (muros, puertas y terreno), **Insertar** (notas, accesos y sonido), **Visión** (salas y zonas) y **Mapa** (forja y ajustes)."],
+        ["The Edit tools", "The ones to prepare the map, in a similar ribbon: **Home** (walls, doors and terrain), **Insert** (notes, passages and sound), **Vision** (rooms and zones) and **Map** (forge and settings)."]),
+      S("#mapPick", ["El mapa activo", "El que ven todos. Se crean más desde **Ajustes del mapa** (en Editar, pestaña Mapa) o dibujándolos en la **Forja de mapas**."],
+        ["The active map", "The one everybody sees. Make more from **Map settings** (in Edit, Map tab) or by drawing them in the **Map forge**."]),
       S("#board", ["El tablero", "Rueda del ratón para acercar o alejar; botón derecho o central arrastrando para moverte; en el móvil, dos dedos. Arriba a la derecha se ve la casilla que hay bajo el puntero."],
         ["The board", "Mouse wheel to zoom; right or middle button drag to pan; on a phone, two fingers. The top-right corner shows the square under the pointer."]),
       S('[data-tool="token"]', ["Fichas", "La herramienta normal:\n- **arrastra** una ficha para moverla (se pinta su alcance)\n- un **recuadro** elige varias para moverlas juntas\n- **pulsa una ficha** para su globo: arriba, **vida** y **CA temporal**, cada una con − y +, sin cerrarlo; con la vida llena, el + sigue sumando como **vida temporal** (en azul) y el − gasta antes la temporal; en el mapa, la vida temporal es un arco azul y la CA temporal un aro verde con un escudo +N; debajo, apuntarle, atacar, estados, abrir la ficha, ocultarla, centrar la cámara de la party o sacarla del mapa\n- **pulsa una casilla vacía** para colocar a quien falte\n- [[Alt]]+clic señala un punto a todos y [[Ctrl]]+clic en una ficha la apunta"],
         ["Tokens", "The default tool:\n- **drag** a token to move it (its reach is painted)\n- a **box** selects several to move together\n- **click a token** for its bubble: at the top, **hit points** and **temporary AC**, each with − and +, without closing it; at full health, + keeps adding **temporary hit points** (in blue) and − spends the temporary ones first; on the map, temporary HP is a blue arc and temporary AC a green ring with a +N shield; below, target, attack, conditions, open the sheet, hide it, centre the party camera or take it off the map\n- **click an empty square** to place whoever is missing\n- [[Alt]]+click pings a spot for everyone and [[Ctrl]]+click on a token targets it"]),
-      S('[data-map="fit"]', ["Encajar y zoom", "**Encajar** vuelve a ver el mapa entero; **−** y **+** acercan y alejan."],
-        ["Fit and zoom", "**Fit** shows the whole map again; **−** and **+** zoom out and in."]),
+      S('[data-tool="measure"]', ["Regla", "Arrastra de una casilla a otra para medir en pies, con la regla de diagonales del mapa."],
+        ["Ruler", "Drag from one square to another to measure in feet, using the map's diagonal rule."]),
+      S('[data-map="fit"]', ["Encajar y zoom", "Abajo a la izquierda del tablero. **Encajar** vuelve a ver el mapa entero; **−** y **+** alejan y acercan."],
+        ["Fit and zoom", "At the bottom left of the board. **Fit** shows the whole map again; **−** and **+** zoom out and in."]),
       S('[data-map="forge"]', ["Forja de mapas", "Dibuja tus propios mapas dentro de Mesa, al estilo de Dungeon Scrawl, y úsalos aquí con sus muros y puertas ya puestos. Se explica en su propia sección del tutorial."],
         ["Map forge", "Draw your own maps inside Mesa, Dungeon Scrawl style, and use them here with their walls and doors already set. It has its own tutorial section."]),
       S("#mapPane .ambient-btn", ["Ambiente", "Enciende o apaga en este aparato los sonidos y la música que hayas puesto en el mapa."],
         ["Ambience", "Turns the sounds and music placed on the map on or off on this device."]),
       S('[data-map="roomCam"]', ["Encuadrar salas", "Cuando la party entra en una sala marcada, la cámara de la tele y de los móviles la encuadra entera; al salir, vuelve a la de antes."],
         ["Frame rooms", "When the party enters a marked room, the TV and phone cameras frame the whole room; on leaving, they return to the previous view."]),
-      S(".bar-fold", ["Ocultar la barra", "La flecha recoge la barra lateral y el tablero ocupa todo el ancho. El botón **Herramientas** de la esquina las vuelve a sacar."],
-        ["Hide the toolbar", "The arrow tucks the side bar away and the board takes the full width. The **Tools** button in the corner brings them back."])
+      S(".rb-fold", ["Plegar la cinta", "La flecha, o un doble clic en una pestaña, pliega la cinta y el tablero gana ese alto. Pulsar una pestaña la vuelve a abrir."],
+        ["Fold the ribbon", "The arrow, or a double-click on a tab, folds the ribbon and the board gains that height. Clicking a tab opens it again."])
     ]),
 
     sec("muros", "wall", ["El mapa: muros y visión", "Muros, puertas, terreno, salas y lo que ve la party"], ["The map: walls and vision", "Walls, doors, terrain, rooms and what the party sees"], "dm.map", [
-      S('[data-tool="measure"]', ["Regla", "Arrastra de una casilla a otra para medir en pies, con la regla de diagonales del mapa."],
-        ["Ruler", "Drag from one square to another to measure in feet, using the map's diagonal rule."]),
       S('[data-tool="wall"]', ["Muro", "Arrastra por los **bordes** de las casillas para un muro recto, o empieza en el **centro** de una casilla para uno en diagonal. Los muros cortan la vista y el paso."],
         ["Wall", "Drag along square **edges** for a straight wall, or start at a square's **centre** for a diagonal one. Walls block sight and movement."]),
       S('[data-tool="freewall"]', ["Muro libre", "Una pared a mano alzada, para cuevas y paredes redondas; con [[Mayús]], recta."],
         ["Free wall", "A freehand wall, for caves and round walls; hold [[Shift]] for a straight one."]),
-      S('[data-tool="door"]', ["Puerta", "Pulsa un borde, el centro de una casilla o un muro libre para poner una puerta. Otra pulsación la abre o la cierra; para quitarla, **Borrar**."],
-        ["Door", "Click an edge, a square's centre or a free wall to add a door. Another click opens or closes it; to remove it, **Erase**."]),
+      S(['.rb [data-tool="door"]', '[data-tool="door"]'], ["Puerta", "Pulsa un borde, el centro de una casilla o un muro libre para poner una puerta. Otra pulsación la abre o la cierra; para quitarla, **Borrar**. En **Jugar**, el botón **Puertas** solo abre y cierra las que ya están."],
+        ["Door", "Click an edge, a square's centre or a free wall to add a door. Another click opens or closes it; to remove it, **Erase**. In **Play**, the **Doors** button only opens and closes existing ones."]),
       S('[data-tool="erase"]', ["Borrar", "Arrastra para quitar muros, diagonales, trozos de muro libre y puertas."],
         ["Erase", "Drag to remove walls, diagonals, pieces of free wall and doors."]),
       S("#terrain", ["Terreno", "Pinta casillas:\n- **Niebla**: ver a través cuesta el triple\n- **Oscuridad**: no se ve a través\n- **Luz**: alumbra aunque el mapa esté a oscuras\n- **Difícil**: entrar cuesta el doble de movimiento\n- la **goma** lo limpia"],
         ["Terrain", "Paint squares:\n- **Fog**: seeing through costs triple\n- **Darkness**: cannot be seen through\n- **Light**: lit even on a dark map\n- **Difficult**: entering costs double movement\n- the **eraser** clears it"]),
       S("#zones", ["Salas y zonas", "- **Sala**: al entrar, la party ve la sala entera (cada pulsación empieza una sala nueva)\n- **Revelar**: la party lo ve siempre\n- **Ocultar**: no lo ve nunca, aunque lo tenga delante\n- la **goma** quita salas y zonas"],
         ["Rooms and zones", "- **Room**: on entering, the party sees the whole room (each click starts a new room)\n- **Reveal**: the party always sees it\n- **Hide**: they never see it, even right in front of them\n- the **eraser** removes rooms and zones"]),
+      S('[data-tool="join"]', ["Unir habitaciones", "Los muros y las puertas parten una sala, así que lo que hay detrás no se ve. Si quieres que dos habitaciones cuenten como una, píntalas como la misma sala y púlsala con esta herramienta: al entrar en una, la party ve las dos. Otra pulsación la separa."],
+        ["Join chambers", "Walls and doors split a room, so what is behind them stays unseen. If you want two chambers to count as one, paint them as the same room and click it with this tool: on entering one, the party sees both. Click again to split it."]),
       S("#board", ["Cómo ve la party", "Durante este paso ves el mapa **como lo ve la party**: lo negro no lo ven, lo gris es lo ya explorado y lo claro es lo que ven ahora. Cada personaje ve desde su ficha, con el radio de visión del mapa, los muros (una puerta cerrada corta la vista), la luz y su visión en la oscuridad. Lo que no ven no llega a sus pantallas: ni las fichas ni las notas. Si no hay nadie de la party en el mapa, lo ven todo a oscuras; «Revelar el mapa entero», en los ajustes, se lo enseña todo. Al pasar de paso vuelves a tu vista de DM, donde lo que ve la party sale iluminado."],
         ["How the party sees", "During this step you see the map **as the party sees it**: black is what they cannot see, grey is already explored and clear is what they see now. Each character sees from its token, with the map's vision radius, walls (a closed door blocks sight), light and darkvision. What they cannot see never reaches their screens: no tokens, no notes. With nobody from the party on the map they see everything dark; “Reveal the whole map”, in the settings, shows them everything. Moving on returns you to your DM view, where what the party sees is highlighted."], "dm.preview")
     ]),
@@ -466,12 +467,14 @@ const DM = {
         ["Show a picture", "A treasure map, a letter, the villain's portrait: it fills the TV and every phone. A bar at the top reminds you it is showing and hides it with one click."]),
       S('.modal [data-menu="ask"]', ["Pedir una tirada", "Qué pides («Percepción»), la fórmula, la dificultad y a quién. A cada jugador le sale un botón en el móvil; al pulsarlo tira y se anuncia si supera la CD."],
         ["Ask for a roll", "What you ask for (“Perception”), the formula, the DC and who. Each player gets a button on their phone; pressing it rolls and announces whether they beat the DC."]),
+      S('.modal [data-menu="rename"]', ["Nombre de la campaña", "Cambia el nombre de tu partida. Se actualiza al momento en la cabecera, en los móviles y en la tele."],
+        ["Campaign name", "Changes your game's name. It updates instantly in the header, on the phones and on the TV."]),
       S('.modal [data-menu="export"]', ["Copias de la partida", "**Guardar copia** descarga un archivo con toda la partida; **Cargar una copia** la sustituye por la de un archivo. Útil antes de una sesión importante o para llevarla a otro ordenador."],
         ["Game backups", "**Save backup** downloads a file with the whole game; **Load a backup** replaces it with one from a file. Handy before a big session or to move to another computer."]),
       S('.modal [data-menu="charsOut"]', ["Llevar personajes a otra campaña", "**Exportar personajes** guarda en un archivo uno, varios o toda la party, con la ficha entera (conjuros, equipo, ataques, rasgos, notas) y su retrato. **Importar personajes** los mete en otra partida como fichas nuevas, sin colocar y sin pisar a nadie (si se llaman igual, se numeran). Cada jugador puede además exportar la suya y traerla al entrar."],
         ["Taking characters to another campaign", "**Export characters** saves one, several or the whole party to a file, with the full sheet (spells, gear, attacks, features, notes) and portrait. **Import characters** brings them into another game as new sheets, unplaced and overwriting nobody (same names get a number). Each player can also export their own and bring it when joining."]),
-      S('.modal [data-menu="stop"], .modal [data-menu="live"]', ["La sesión y el launcher", "**Volver al launcher** te lleva a tus campañas sin cortar nada. **Terminar la sesión** guarda y devuelve a los jugadores a su launcher. En una campaña que solo estás preparando sale **Iniciar sesión**, y hasta que la pulses nadie la ve."],
-        ["The session and the launcher", "**Back to the launcher** takes you to your campaigns without interrupting anything. **End the session** saves and sends players back to their launcher. In a campaign you are only preparing you get **Start session**, and nobody sees it until you press it."]),
+      S('.modal [data-menu="stop"], .modal [data-menu="live"]', ["La sesión y el launcher", "**Volver al launcher** te lleva a tus campañas sin cortar nada. **Terminar la sesión** guarda y devuelve a los jugadores a su launcher. En una campaña que solo estás preparando sale **Empezar partida**, y hasta que la pulses nadie la ve."],
+        ["The session and the launcher", "**Back to the launcher** takes you to your campaigns without interrupting anything. **End the session** saves and sends players back to their launcher. In a campaign you are only preparing you get **Start the game**, and nobody sees it until you press it."]),
       S('.modal [data-menu="styles"]', ["Estilos de personaje", "La galería con los doce estilos, uno por clase. Elige una especie y una subclase en cada uno para ver cómo cambian. No hay que configurar nada: cada personaje toma el suyo de su ficha."],
         ["Character styles", "The gallery of the twelve styles, one per class. Pick a species and a subclass on each to see how they change. Nothing to set up: every character takes theirs from their sheet."]),
       S(".modal .menu-item.static", ["Idioma y salir", "El idioma cambia solo en este aparato. **Salir de la sesión** te devuelve a la entrada; la partida sigue guardada."],
@@ -479,18 +482,16 @@ const DM = {
     ]),
 
     sec("biblioteca", "book", ["La biblioteca", "Libros de reglas, conjuros, bestiario y tus documentos"], ["The library", "Rule books, spells, bestiary and your documents"], "dm.shelf", [
-      S(".shelf-books", ["La estantería", "Abajo a la izquierda, solo para ti. Cuatro libros de serie (reglas, manual del jugador, conjuros y bestiario) y los tuyos. Pulsa un lomo para abrirlo."],
-        ["The shelf", "Bottom left, for your eyes only. Four built-in books (rules, player's manual, spells and bestiary) plus your own. Click a spine to open it."]),
+      S(".shelf-books", ["Tus libros", "En la pestaña **Biblioteca**, solo para ti. Cinco libros de serie (reglas, manual del jugador, conjuros, bestiario y objetos) y, debajo, los tuyos. Pulsa una tapa para abrirlo."],
+        ["Your books", "In the **Library** tab, for your eyes only. Five built-in books (rules, player's manual, spells, bestiary and items) and your own below. Click a cover to open it."]),
       S(".tome .tome-toc", ["Dentro de un libro", "A la izquierda, el índice por secciones; a la derecha, el texto. Las flechas del pie o [[←]] [[→]] pasan de sección, [[Esc]] lo cierra y cada libro recuerda por dónde ibas."],
         ["Inside a book", "On the left, the index by sections; on the right, the text. The arrows at the foot or [[←]] [[→]] turn sections, [[Esc]] closes it and each book remembers where you were."], "dm.book"),
       S(".tome .tome-search", ["Buscar en el libro", "Sin tildes ni mayúsculas, en todo el libro o solo en la sección abierta. Los resultados llevan a su sitio y marcan lo encontrado."],
         ["Search the book", "Accent and case insensitive, in the whole book or just the open section. Results take you there and highlight the match."], "dm.book"),
-      S('.shelf [data-shelf="search"]', ["Buscar en toda la biblioteca", "Un conjuro, un monstruo o una regla en todos los libros a la vez."],
+      S('[data-shelf="search"]', ["Buscar en toda la biblioteca", "Un conjuro, un monstruo o una regla en todos los libros a la vez."],
         ["Search the whole library", "A spell, a monster or a rule across every book at once."]),
-      S('.shelf [data-shelf="add"]', ["Añadir documentos", "Un **PDF** (se saca su texto para buscar y su índice hace de secciones), un **texto o Markdown**, una **imagen** para enseñar a la mesa o un **cuaderno** para tus notas. Dentro de cada uno puedes renombrarlo, cambiar la tapa, descargarlo o quitarlo."],
-        ["Add documents", "A **PDF** (its text is extracted for searching and its outline becomes sections), a **text or Markdown** file, an **image** to show the table, or a **notebook** for your notes. Inside each one you can rename it, change the cover, download it or remove it."]),
-      S('.shelf [data-shelf="hide"]', ["Guardar la estantería", "La recoge y deja solo el botón **Biblioteca**, para una vista limpia."],
-        ["Put the shelf away", "Tucks it away leaving only the **Library** button, for a clean view."])
+      S('[data-shelf="add"]', ["Añadir documentos", "Un **PDF** (se saca su texto para buscar y su índice hace de secciones), un **texto o Markdown**, una **imagen** para enseñar a la mesa o un **cuaderno** para tus notas. Dentro de cada uno puedes renombrarlo, cambiar la tapa, descargarlo o quitarlo."],
+        ["Add documents", "A **PDF** (its text is extracted for searching and its outline becomes sections), a **text or Markdown** file, an **image** to show the table, or a **notebook** for your notes. Inside each one you can rename it, change the cover, download it or remove it."])
     ]),
 
     sec("atajos", "key", ["Atajos de teclado", "Todo lo que se hace sin ratón"], ["Keyboard shortcuts", "Everything you can do without the mouse"], null, [
@@ -630,8 +631,8 @@ const SCREEN = {
   invite: ["Un recorrido corto por lo que enseña la pantalla de la mesa.", "A short tour of what the table screen shows."],
   sections: [
     sec("tele", "tv", ["La pantalla", "Qué es y sus pocos botones"], ["The screen", "What it is and its few buttons"], null, [
-      S(null, ["Qué es", "La pantalla que ve toda la mesa: una tele, un proyector o un monitor. No tiene controles que se puedan tocar por error; lo que enseña lo decide el DM desde **⋯ → Pantalla de la party**."],
-        ["What it is", "The screen the whole table watches: a TV, a projector or a monitor. It has no controls to bump by accident; what it shows is decided by the DM from **⋯ → Party screen**."]),
+      S(null, ["Qué es", "La pantalla que ve toda la mesa: una tele, un proyector o un monitor. No tiene controles que se puedan tocar por error; lo que enseña lo decide el DM desde **⋯ → Pantalla y jugadores → Pantalla de la party**."],
+        ["What it is", "The screen the whole table watches: a TV, a projector or a monitor. It has no controls to bump by accident; what it shows is decided by the DM from **⋯ → Screen and players → Party screen**."]),
       S(".screen-tools", ["Arriba", "El punto de conexión, el nombre de la campaña, el idioma, el **sonido ambiente** (para que la tele sea el altavoz de la mesa), **pantalla completa** (también con doble clic) y salir."],
         ["At the top", "The connection dot, the campaign name, the language, **ambient sound** (so the TV is the table's speaker), **full screen** (also double-click) and leave."])
     ]),
@@ -675,8 +676,8 @@ const GATE = {
         ["The characters", "Those of the chosen campaign. Press one to see it large and take it; those someone else holds show their name. Your choice is kept even if the session hasn't started."], "gate.player"),
       S(".lz-create", ["Crear personaje", "Abre el creador paso a paso. Puedes hacerlo días antes: cuando el DM empiece, el personaje ya estará en la campaña."],
         ["Create a character", "Opens the step-by-step creator. You can do it days ahead: when the DM starts, the character will already be in the campaign."], "gate.player"),
-      S("#go", ["El botón grande", "Hace lo que toca: **Jugar**, **Iniciar sesión**, **Continuar**. Si la sesión aún no ha empezado, espera, y cuando el DM la inicia una cuenta atrás te mete dentro."],
-        ["The big button", "Does what fits the moment: **Play**, **Start session**, **Continue**. If the session hasn't started it waits, and when the DM starts it a countdown takes you in."]),
+      S("#go", ["El botón grande", "Hace lo que toca: **Jugar**, **Empezar partida**, **Continuar**. Si la sesión aún no ha empezado, espera, y cuando el DM la inicia una cuenta atrás te mete dentro."],
+        ["The big button", "Does what fits the moment: **Play**, **Start the game**, **Continue**. If the session hasn't started it waits, and when the DM starts it a countdown takes you in."]),
       S("#gateLang", ["Idioma", "Español o inglés, en este aparato."], ["Language", "Spanish or English, on this device."]),
       S("#install:not(.hidden)", ["Instalar como aplicación", "Mesa se puede instalar en el móvil o el ordenador y abrir como una app."],
         ["Install as an app", "Mesa can be installed on a phone or computer and opened like an app."]),

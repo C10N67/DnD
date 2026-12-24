@@ -2,7 +2,7 @@
    sale en la pantalla de los demás. El DM además puede tirar en secreto y
    cualquiera puede susurrarle sin que se entere la mesa. */
 
-import { el, on, esc, hhmm, toast, modal } from "./util.js";
+import { el, on, esc, hhmm, toast, modal, confirmBox } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { roll, detail, diceOf } from "./dice.js";
 import { store, addLog, op } from "./net.js";
@@ -97,6 +97,7 @@ export function dicePanel({ isDM = false } = {}) {
         ${isDM ? `<button class="icon-btn" data-clear title="Vaciar el registro">${icon("trash")}</button>` : ""}
         <button class="icon-btn" data-toggle title="Abrir o cerrar">${icon("up")}</button>
       </header>
+      ${isDM ? `<div class="dice-mat">` : ""}
       <div class="dice-pad">
         ${[4, 6, 8, 10, 12, 20, 100].map(d => `<button class="die" data-die="${d}">d${d}</button>`).join("")}
         <button class="die" data-die="20" data-many="2">2d20</button>
@@ -120,6 +121,7 @@ export function dicePanel({ isDM = false } = {}) {
         <input name="f" placeholder="1d20+5, 2d6, 8d6…" aria-label="Fórmula de dados" autocomplete="off">
         <button class="btn primary sm" type="submit">${withIcon("dice", "Tirar", 16)}</button>
       </form>
+      ${isDM ? "</div>" : ""}
       <div class="log-tabs">
         <button data-filter="todo" aria-pressed="true">Todo</button>
         <button data-filter="roll" aria-pressed="false">Tiradas</button>
@@ -241,7 +243,7 @@ export function dicePanel({ isDM = false } = {}) {
     else if (node.classList.contains("collapsed")) fold(false);
   });
   const clear = node.querySelector("[data-clear]");
-  if (clear) clear.addEventListener("click", () => op("log.clear"));
+  if (clear) clear.addEventListener("click", async () => { if (await confirmBox("¿Vaciar el registro? Se borran las tiradas y la charla de toda la mesa.", { okLabel: "Vaciar" })) op("log.clear"); });
 
   return node;
 }

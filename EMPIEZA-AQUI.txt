@@ -32,7 +32,7 @@ MESA — cómo arrancar
 
    Se abre el launcher: tus campañas a la izquierda y sus personajes a la
    derecha. Tus jugadores ya pueden crear o elegir el suyo. Cuando estéis todos,
-   pulsa "Iniciar sesión" y entran solos.
+   pulsa "Empezar partida" y entran solos.
 
    ¿Cada uno en su casa? En el launcher, «Cómo entrar» > «Abrir por internet».
    O abre en su lugar «Jugar por internet» (Windows o

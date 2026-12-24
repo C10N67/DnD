@@ -6,7 +6,7 @@ import { voiceWidget } from "./voice.js";
 import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
-import { feetChars, nextRoomId, visibleCells, roomsOf, hasSight, occupied } from "./los.js";
+import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
 import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
 import { undeployed, deployTray } from "./despliegue.js";
@@ -28,7 +28,7 @@ import { sheetTabsHTML, attackTableHTML, spellTableHTML, handleSheetAct } from "
 import { listEditor, linesToEntries, entriesToLines } from "./list-editor.js";
 import { ambientToggle, previewSound, stopPreview } from "./ambient.js";
 import { SOUND_LIBRARY, SOUND_CATS, libSound } from "./sound-library.js";
-import { mountLibrary, tuckShelf } from "./library.js";
+import { mountLibrary } from "./library.js";
 import { tourButton, inviteTour, openTourIndex } from "./tour.js";
 import { watchCombat, watchKnockouts, watchLevels } from "./efectos.js";
 import { FOE_VIEWS, groupFoes } from "./foes-order.js";
@@ -45,6 +45,14 @@ let openCards = new Set();
 const cardTabs = new Map();    // la pestaña abierta en cada ficha desplegada
 let mapView = null;
 let mapTool = "token";
+/* El mapa se abre siempre para jugar; ribbonTab es la pestaña abierta en cada modo */
+let mapMode = "jugar";
+const ribbonTab = { jugar: "fichas", editar: "inicio" };
+const RIBBON = {
+  jugar: [["fichas", "Inicio"], ["areas", "Plantillas"], ["dibujo", "Dibujo"], ["clima", "Ambiente"]],
+  editar: [["inicio", "Inicio"], ["insertar", "Insertar"], ["vision", "Visión"], ["mapa", "Mapa"]]
+};
+const modeOf = id => RIBBON.jugar.some(r => r[0] === id) ? "jugar" : "editar";
 let beastQuery = "";
 let beastType = "";         // filtro por tipo de criatura
 let beastBand = "";         // filtro por franja de VD
@@ -156,29 +164,30 @@ export function mountDM(root) {
   ensureStyles();
   root.innerHTML = `
     <div class="shell">
-      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
-      <div class="banner prep hidden" id="prep"><span>${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Iniciar sesión</button></div>
-      <header class="topbar">
+      <div class="titlebar">
         <div class="brand">
           <h1>Mesa</h1>
-          <input class="campaign" id="campaign" aria-label="Nombre de la campaña">
+          <span class="campaign" id="campaign"></span>
         </div>
+        <div class="prep hidden" id="prep"><span class="prep-text" title="En preparación: tus jugadores no ven esta campaña.">${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Empezar partida</button></div>
+      </div>
+      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
+      <header class="topbar">
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="mesa" aria-selected="true">${withIcon("users", "La mesa")}</button>
-          <button role="tab" data-tab="mapa" aria-selected="false">${withIcon("map", "Mapa")}</button>
+          <button role="tab" data-tab="mapa" aria-selected="false" title="Mapa">${withIcon("map", "Mapa")}</button>
+          <button role="tab" data-tab="biblioteca" aria-selected="false" title="Biblioteca">${withIcon("book", "Biblioteca")}</button>
         </nav>
         <span class="spacer"></span>
         <span id="voiceSlot"></span>
         <button class="presence" id="presence" type="button" title="Invitar y ver quién está conectado"></button>
         <div class="top-actions">
-          <button class="btn sm" id="bestiaryBtn" title="Bestiario">${withIcon("book", "Bestiario")}</button>
-          <button class="btn sm" id="combatBtn" title="Combate">${withIcon("swords", "Iniciar combate")}</button>
+          <button class="btn sm" id="combatBtn" title="Iniciar combate">${withIcon("swords", "Iniciar combate")}</button>
           <button class="btn sm" id="restBtn" title="Descansar">${withIcon("moon", "Descansar")}</button>
+          <i class="top-sep" aria-hidden="true"></i>
           <span id="tourSlot"></span>
           <button class="icon-btn" id="undoBtn" title="Deshacer el último cambio" aria-label="Deshacer el último cambio">${icon("undo")}</button>
           <button class="icon-btn" id="moreBtn" aria-label="Más opciones" title="Más opciones">${icon("more")}</button>
-          <button class="btn primary sm" id="addBtn" title="Añadir personaje">${withIcon("userPlus", "Añadir personaje")}</button>
-          <button class="btn sm" id="randomBtn" title="Personaje al azar, directo a la mesa y al mapa">${withIcon("dice", "Al azar")}</button>
         </div>
       </header>
       <div class="rail hidden" id="rail"></div>
@@ -187,6 +196,7 @@ export function mountDM(root) {
         <main>
           <section id="tableView"></section>
           <section id="mapPane" class="hidden"></section>
+          <section id="libraryPane" class="hidden"></section>
         </main>
       </div>
     </div>`;
@@ -207,32 +217,33 @@ export function mountDM(root) {
     hint: () => toast("Arrástralo hasta una casilla del mapa")
   });
   startDice3D({ role: "dm", quiet: isQuiet });
-  mountLibrary();
+  mountLibrary($("#libraryPane", root));
 
   /* Cabecera */
-  const campaign = $("#campaign", root);
-  campaign.addEventListener("change", () => patchSession({ title: campaign.value.trim() || "Campaña sin nombre" }));
   on(root, "click", "[data-tab]", (e, b) => {
     tab = b.dataset.tab;
     root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-    tuckShelf(tab === "mapa");
+    dockDrawer();
     render();
   });
-  $("#addBtn", root).addEventListener("click", newCharacter);
-  $("#randomBtn", root).addEventListener("click", () => quickRandom({ place: true }));
-  $("#bestiaryBtn", root).addEventListener("click", () => toggleDrawer());
+  /* Van en La mesa, que se repinta entera */
+  on(root, "click", "#bestiaryBtn, [data-go=bestiary]", () => toggleDrawer());
+  on(root, "click", "#addBtn, [data-go=add]", () => newCharacter());
+  on(root, "click", "#randomBtn, [data-go=random]", () => quickRandom({ place: true }));
   $("#combatBtn", root).addEventListener("click", toggleCombat);
   $("#restBtn", root).addEventListener("click", openRest);
   $("#undoBtn", root).addEventListener("click", () => { op("undo"); toast("Deshecho"); });
   $("#moreBtn", root).addEventListener("click", openMenu);
   $("#presence", root).addEventListener("click", openPresence);
+  fitTopbar($(".topbar", root));
+  if (window.mesaEscritorio && window.mesaEscritorio.letra) { const ask = () => window.mesaEscritorio.letra("").then(v => { size = v; }).catch(() => {}); ask(); addEventListener("resize", ask); }
   $("#voiceSlot", root).replaceWith(voiceWidget());
   const help = tourButton("dm");
   $("#tourSlot", root).replaceWith(help);
   setTimeout(() => inviteTour("dm", help), 1500);
 
   $("#goLive", root).addEventListener("click", goLive);
-  const showGame = info => { game = info; $("#prep", root).classList.toggle("hidden", !!info.live); };
+  const showGame = info => { game = info; $("#prep", root).classList.toggle("hidden", !!info.live); $(".titlebar", root).classList.toggle("live", !!info.live); };
   onGame(showGame);
   if (store.game) showGame(store.game);
   onStatus(ok => { const off = $("#offline", root) || $("#offline"); if (off) off.classList.toggle("hidden", ok); });
@@ -262,6 +273,30 @@ function renderPresence(list = store.presence) {
   host.classList.toggle("locked", !!locked);
   host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">Invitar</span>${others.length ? `<span class="count">${others.length}</span>` : ""}`;
   host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Invitar y ver quién está conectado";
+}
+
+/* El tamaño de la letra, en %. 0: esto no es la aplicación */
+let size = 0;
+/* Las pestañas llevan su nombre mientras quepa. Si falta sitio se quedan en
+   icono: primero la biblioteca y luego el mapa. */
+function fitTopbar(top) {
+  let queued = 0, seen = false;
+  const fit = () => {
+    queued = 0;
+    /* Al montarse aún puede no estar en la página: eso no es haberse ido */
+    if (!top.isConnected) return seen && stop();
+    seen = true;
+    for (let n = 0; n <= 2; n++) {
+      top.dataset.fit = n;
+      if (top.scrollWidth <= top.clientWidth + 1) return;
+    }
+  };
+  const ask = () => { queued = queued || requestAnimationFrame(fit); };
+  const box = new ResizeObserver(ask), text = new MutationObserver(ask);
+  const stop = () => { box.disconnect(); text.disconnect(); };
+  box.observe(top); text.observe(top, { childList: true, characterData: true, subtree: true });
+  if (document.fonts) document.fonts.ready.then(ask);
+  ask();
 }
 
 /* Invitar (el QR y la dirección) y quién está conectado, con qué personaje.
@@ -326,7 +361,7 @@ async function inviteBox(box, m) {
       <p><b>Que apunten aquí con la cámara del móvil</b><small>${kind === "internet" ? "Sirve con cualquier wifi o con datos." : "Tienen que estar en la misma wifi que este ordenador."}</small></p>
       <p><small>O que escriban esta dirección en el navegador:</small></p>
       <div class="addr-row"><code class="addr" data-keep>${esc(base)}</code><button class="btn sm" data-copy="${esc(base)}">${withIcon("copy", "Copiar", 16)}</button></div>
-      ${game.live ? "" : '<p class="invite-note">Podrán entrar a jugar cuando empieces la partida.</p>'}
+      ${game.live ? "" : '<p class="invite-note">Podrán entrar a jugar cuando pulses «Empezar partida».</p>'}
       <div class="invite-acts"><button class="btn sm" data-tvqr>${withIcon("tv", session().joinQR ? "Quitar el QR de la tele" : "Enseñar el QR en la tele", 16)}</button>${web ? "" : `<button class="btn sm" data-more>${withIcon("globe", "Alguien juega desde su casa", 16)}</button>`}</div></div>`;
   };
   paint();
@@ -390,17 +425,21 @@ function render() {
     aimTurn = turnNow;
   }
   const campaign = $("#campaign");
-  if (campaign && document.activeElement !== campaign) {
-    const t = session().title;
-    campaign.value = t === "Campaña sin nombre" ? "" : t;
-    campaign.placeholder = "Campaña sin nombre";
+  const name = session().title || "Campaña sin nombre";
+  if (campaign && campaign.dataset.name !== name) {
+    campaign.dataset.name = name;
+    /* Lo que escribe el DM no se traduce; el nombre de relleno, sí */
+    campaign.toggleAttribute("data-keep", name !== "Campaña sin nombre");
+    campaign.textContent = campaign.title = name;
   }
 
   $("#combatBtn").innerHTML = withIcon("swords", session().combat.on ? "Terminar combate" : "Iniciar combate");
+  $("#combatBtn").title = session().combat.on ? "Terminar combate" : "Iniciar combate";
   $("#combatBtn").classList.toggle("on", session().combat.on);
   if (tab !== "mapa") closeTokenMenu();
   $("#tableView").classList.toggle("hidden", tab !== "mesa");
   $("#mapPane").classList.toggle("hidden", tab !== "mapa");
+  $("#libraryPane").classList.toggle("hidden", tab !== "biblioteca");
 
   noticeStep();
 
@@ -419,10 +458,10 @@ function render() {
 
   renderRail();
   const switched = tab !== shownTab;
-  if (tab === "mesa") { renderTable(); tweenBars($("#tableView"), "dm:", switched); } else renderMap();
+  if (tab === "mesa") { renderTable(); tweenBars($("#tableView"), "dm:", switched); } else if (tab === "mapa") renderMap();
   if (switched) {
     shownTab = tab;
-    const pane = $(tab === "mesa" ? "#tableView" : "#mapPane");
+    const pane = $({ mesa: "#tableView", mapa: "#mapPane", biblioteca: "#libraryPane" }[tab]);
     pane.classList.remove("view-in"); void pane.offsetWidth; pane.classList.add("view-in");
   }
   paintTray();
@@ -510,24 +549,70 @@ function renderTable() {
   const enc = encounterDifficulty(pcs(), monsters);
   const upright = pcs().filter(c => c.hp > 0);
 
+  const seats = foePref("mesa", "0") === "1";
+  view.classList.toggle("seats", seats);
+
   view.innerHTML = `
-    <div class="band">
+    <div class="band"><div class="band-stats">
       <div class="stat"><b class="tnum">${pcs().length}</b><span>personajes</span></div>
       <div class="stat"><b class="tnum">${upright.reduce((s, c) => s + c.hp, 0)}</b><span>puntos de vida en pie</span></div>
       <div class="stat"><b class="tnum">${pcs().length - upright.length}</b><span>caídos</span></div>
-      ${monsters.length ? `<div class="stat"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b>
+      ${monsters.length && !seats ? `<div class="stat"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b>
         <span>enemigos · ${enc ? enc.adjusted + " PX ajustados, dificultad " + enc.label : ""}</span></div>` : ""}
+      </div>
+      <div class="band-acts">
+        <button class="btn sm" data-act="tableLook" title="${seats ? "Volver a las tarjetas en cuadrícula" : "Ver a los jugadores sentados a la mesa y a los enemigos tras tu pantalla"}">${seats ? withIcon("grid", "Vista de tarjetas") : withIcon("users", "Vista de mesa")}</button>
+        <button class="btn sm" id="bestiaryBtn" title="Bestiario (Ctrl+B)">${withIcon("book", "Bestiario")}</button>
+        <button class="btn primary sm" id="addBtn" title="Añadir personaje">${withIcon("userPlus", "Añadir personaje")}</button>
+        <button class="btn sm" id="randomBtn" title="Personaje al azar, directo a la mesa y al mapa">${withIcon("dice", "Al azar")}</button>
+      </div>
     </div>
-    ${shownPcs.length ? `<div class="grid">${shownPcs.map(cardHTML).join("")}</div>` : `
+    ${seats ? seatsHTML(shownPcs, shownFoes, monsters, enc) : `${shownPcs.length ? `<div class="grid">${shownPcs.map(cardHTML).join("")}</div>` : `
       <div class="empty">
         <h3>Aún no hay nadie en la mesa</h3>
         <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
-        <button class="btn primary" data-act="add" style="margin-top:12px">Añadir personaje</button>
       </div>`}
     ${shownFoes.length ? `
       <div class="section-title"><h2>Enemigos</h2><span class="line"></span>
         ${monsters.length ? '<button class="btn sm" data-act="clearFoes">Retirar monstruos</button>' : ""}</div>
-      ${foesHTML(monsters)}` : ""}`;
+      ${foesHTML(monsters)}` : ""}`}`;
+}
+
+/* La mesa vista desde la silla del DM: los jugadores enfrente, sentados, y los
+   enemigos a este lado de la pantalla. Son las mismas tarjetas. En cuanto la
+   party ve a un enemigo, su tarjeta pasa al centro de la mesa, y cuando lo
+   pierde de vista vuelve tras la pantalla. */
+let sightBefore = null;
+function seatsHTML(shownPcs, shownFoes, monsters, enc) {
+  const view = foePref("view", "vida"), n = shownPcs.length;
+  const list = monsters.length ? groupFoes(monsters, view, session().combat).flatMap(g => g.list) : [];
+  const inSight = foesInSight(doc()), before = sightBefore;
+  sightBefore = inSight;
+  const out = list.filter(c => inSight.has(c.id)), behind = list.filter(c => !inSight.has(c.id));
+  const cards = example ? [example.foe, ...behind] : behind;
+  const foe = c => `<div class="foe-spot ${before && before.has(c.id) !== inSight.has(c.id) ? "moved" : ""}">${cardHTML(c)}</div>`;
+  return `
+    <div class="far-side">
+      <div class="table-top"></div>
+      ${n ? `<div class="seat-row" style="--n:${n}">${shownPcs.map((c, i) => {
+        const t = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);
+        return `<div class="seat" style="--arc:${Math.round(t * t * 18)}px">${cardHTML(c)}</div>`;
+      }).join("")}</div>` : `
+      <div class="empty">
+        <h3>Aún no hay nadie en la mesa</h3>
+        <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
+      </div>`}
+      ${out.length ? `<section class="open-foes" aria-label="Enemigos a la vista de la party">${out.map(foe).join("")}</section>` : ""}
+    </div>
+    <section class="dm-screen ${out.length ? "some-out" : ""}" aria-label="Tu lado de la pantalla">
+      <div class="dm-screen-head"><h2>Tras la pantalla</h2>
+        ${monsters.length ? `<span class="dm-screen-sum"><b class="tnum">${monsters.filter(m => m.hp > 0).length}</b> <span>enemigos · ${enc ? enc.adjusted + " PX ajustados, dificultad " + enc.label : ""}</span></span>` : ""}
+        ${out.length ? `<span class="dm-screen-seen" title="Enemigos que la party ve ahora mismo">${icon("eye", 14)}<b class="tnum">${out.length}</b> <span>a la vista</span></span>` : ""}
+        ${monsters.length ? `<div class="foe-views" role="group" aria-label="Ordenar los enemigos">
+          ${FOE_VIEWS.map(([k, l, i]) => `<button type="button" class="foe-view" data-act="foeView" data-view="${k}" aria-pressed="${view === k}">${icon(i, 15)}<span>${l}</span></button>`).join("")}
+        </div><button class="btn sm" data-act="clearFoes">Retirar monstruos</button>` : ""}</div>
+      ${cards.length ? `<div class="grid">${cards.map(foe).join("")}</div>` : out.length ? '<p class="dm-screen-empty">La party ve a todos tus monstruos.</p>' : '<p class="dm-screen-empty">Aquí esperan tus monstruos. Sácalos del bestiario.</p>'}
+    </section>`;
 }
 
 /* Los enemigos, ordenados y por grupos. Cómo se ven lo recuerda este
@@ -576,7 +661,7 @@ function cardHTML(c) {
     <div class="head ${st ? "st-surface" : ""}">
       ${fxHTML(st)}
       ${avatar}
-      <div class="id">
+      <div class="id" title="${esc([c.name, ...(monster ? [c.sizeType] : [c.className, c.race])].filter(Boolean).join(" · "))}">
         <b>${esc(c.name)}</b>
         <small>${monster
           ? esc([c.sizeType, c.cr ? "VD " + c.cr : ""].filter(Boolean).join(" · "))
@@ -621,7 +706,7 @@ function cardHTML(c) {
       ${c.conditions.map(id => condPill(c, id, { act: "dropCond" })).join("")}
       ${c.inspiration ? `<span class="pill tag">${icon("star", 12)}Inspiración</span>` : ""}
       ${!monster && c.claimedBy ? holderPill(c) : ""}
-      ${c.mx !== null ? '<span class="pill tag">En el mapa</span>' : ""}
+      ${c.mx !== null ? '<span class="pill tag onmap">En el mapa</span>' : ""}
     </div>
 
     ${open ? detailHTML(c) : ""}
@@ -676,7 +761,7 @@ function bindTable(root) {
     /* Hay acciones que son de la mesa (pasar turno, tirar iniciativa) y otras
        que son de una ficha concreta. Si la segunda llega sin ficha, se deja
        pasar en vez de reventar. */
-    const sinFicha = ["add", "nextTurn", "prevTurn", "rollInit", "addToOrder", "delay", "attackNow", "clearFoes", "foeView", "foeFold"];
+    const sinFicha = ["add", "nextTurn", "prevTurn", "rollInit", "addToOrder", "delay", "attackNow", "clearFoes", "foeView", "foeFold", "tableLook"];
     if (!c && !sinFicha.includes(act)) return;
     if (c && handleSheetAct(c, act, btn, { mode: currentMode(), secret: isSecret(), spellCtx: dmSpellCtx() })) return;
 
@@ -684,6 +769,7 @@ function bindTable(root) {
       case "sheetTab": cardTabs.set(c.id, btn.dataset.tabId); return render();
       case "add": return newCharacter();
       case "foeView": setFoePref("view", btn.dataset.view); return render();
+      case "tableLook": setFoePref("mesa", foePref("mesa", "0") === "1" ? "0" : "1"); return render();
       case "foeFold": {
         const shut = new Set(foePref("shut", "").split(",").filter(Boolean)), k = btn.dataset.group;
         shut.has(k) ? shut.delete(k) : shut.add(k);
@@ -1141,10 +1227,32 @@ function openMonsterInstance(c) {
 }
 
 /* ---------- Bestiario ---------- */
+/* En el ordenador va acoplado a la izquierda de «Dados y mesa», como una
+   columna más: no tapa nada y se puede dejar abierto. En el mapa solo si la
+   ventana es ancha, que si no el tablero se queda en nada. En pantallas
+   estrechas, o con el tablero a pantalla completa, flota por encima. */
+function dockDrawer() {
+  const node = $("#drawer"), layout = $(".layout");
+  if (!layout) return;
+  const home = overlayHost(), beside = !!node && innerWidth > (tab === "mapa" ? 1599 : 1080) && home === document.body;
+  layout.classList.toggle("with-drawer", beside);
+  if (!node) return;
+  node.classList.toggle("docked", beside);
+  const dock = $("#dock"), there = beside ? node.nextElementSibling === dock && node.parentNode === layout : node.parentNode === home;
+  if (there) return;
+  const list = node.querySelector("#beastList"), top = list.scrollTop;   // al mudarlo se pierde
+  if (beside) layout.insertBefore(node, dock); else home.appendChild(node);
+  list.scrollTop = top;
+}
+addEventListener("resize", dockDrawer);
+/* En la captura: antes de que util.js mude lo flotante, que perdería por dónde iba la lista */
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, dockDrawer, true);
+
 function toggleDrawer(force) {
   drawerOpen = force === undefined ? !drawerOpen : force;
   let node = $("#drawer");
-  if (!drawerOpen) { if (node) node.remove(); return; }
+  if (!drawerOpen) { if (node) node.remove(); dockDrawer(); return; }
+  if (node) return;
   node = el(`
     <aside class="drawer" id="drawer">
       <header>
@@ -1177,7 +1285,15 @@ function toggleDrawer(force) {
       <div class="body" id="beastList"></div>
     </aside>`);
   overlayHost().appendChild(node);
-  const onEsc = e => { if (e.key === "Escape" && !document.querySelector(".modal-back")) { document.removeEventListener("keydown", onEsc); toggleDrawer(false); } };
+  dockDrawer();
+  /* Acoplado no estorba: Esc solo lo cierra si se está usando */
+  const onEsc = e => {
+    if (!node.isConnected) return document.removeEventListener("keydown", onEsc);
+    if (e.key !== "Escape" || document.querySelector(".modal-back")) return;
+    if (node.classList.contains("docked") && !node.contains(document.activeElement)) return;
+    document.removeEventListener("keydown", onEsc);
+    toggleDrawer(false);
+  };
   document.addEventListener("keydown", onEsc);
   node.querySelector("#beastSearch").addEventListener("input", e => { beastQuery = e.target.value; renderBestiary(); });
   node.querySelector("#beastType").addEventListener("change", e => { beastType = e.target.value; renderBestiary(); });
@@ -1266,7 +1382,7 @@ function renderBestiary() {
     .filter(b => { const v = crValue(b.cr); return v >= lo && v <= hi; })
     .sort((a, b) => crValue(a.cr) - crValue(b.cr) || a.name.localeCompare(b.name, "es"));
   const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
-  host.innerHTML = (list.length ? count : "") + list.map(b => {
+  const html = (list.length ? count : "") + list.map(b => {
     const draft = beastDraft.get(b.id) || { qty: 1, rollHp: true };
     const base = isBaseBeast(b.id);
     return `
@@ -1297,6 +1413,10 @@ function renderBestiary() {
       </div>
     </div>`;
   }).join("") || '<p class="prose">No hay ninguna criatura así.</p>';
+  /* Se queda abierto mientras se juega: sin cambios no se repinta, que son
+     cientos de criaturas y se perdería lo que se esté escribiendo */
+  if (host.drawn === html) return;
+  host.innerHTML = host.drawn = html;
 }
 
 function spawn(beast, row) {
@@ -1450,108 +1570,128 @@ function renderMap() {
   const map = activeMap();
   if (!pane.dataset.ready || !mapView) {
     pane.dataset.ready = "1";
-    /* Las herramientas, a la izquierda y por secciones que se pliegan. Cada
-       sección recuerda si estaba abierta. */
-    const sec = (id, title, ico, body, openDefault = true) => `<details class="ms-sec" data-sec="${id}" ${secOpen(id, openDefault) ? "open" : ""}>
-      <summary>${icon(ico, 15)}<span>${title}</span>${icon("down", 14)}</summary><div class="ms-body">${body}</div></details>`;
+    /* Dos maneras de usar el mapa: Jugar, con lo de la partida, y Editar, con lo
+       de prepararlo. Las dos llevan las herramientas en una cinta con pestañas
+       y grupos, encima del tablero. */
+    const group = (title, tools, id = "") => `<section class="rb-group" aria-label="${title}"><div class="tool-set"${id ? ` id="${id}"` : ""}>${tools}</div><small aria-hidden="true">${title}</small></section>`;
+    const form = (title, body, cls = "") => `<section class="rb-group" aria-label="${title}"><div class="rb-form ${cls}">${body}</div><small aria-hidden="true">${title}</small></section>`;
+    const page = (id, groups) => `<div class="rb-page" role="tabpanel" data-panel="${id}" aria-labelledby="rb-${id}" hidden>${groups.join("")}</div>`;
     rescueOverlays(pane);
     pane.innerHTML = `
-      <div class="map-wrap ${barHidden() ? "bar-hidden" : ""}">
-        <aside class="map-bar map-tools" aria-label="Herramientas del mapa">
-          <div class="ms-head">
-            <select id="mapPick" aria-label="Mapa activo"></select>
-            <button class="icon-btn bar-fold" data-map="hideBar" title="Ocultar las herramientas del mapa" aria-label="Ocultar las herramientas del mapa">${icon("prev")}</button>
-          </div>
-          ${sec("mapa", "Mapa", "map", `
-            <div class="ms-zoom">
-              <button class="btn sm" data-map="zoomOut" aria-label="Alejar">−</button>
-              <span class="pill" id="zoomLabel">100%</span>
-              <button class="btn sm" data-map="zoomIn" aria-label="Acercar">+</button>
-              <button class="btn sm" data-map="fit">Encajar</button>
-            </div>
-            <button class="btn sm wide" data-map="settings">${withIcon("gear", "Ajustes del mapa", 15)}</button>
-            <button class="btn sm wide" data-map="forge">${withIcon("map", "Forja de mapas", 15)}</button>
-            <button class="btn sm wide" data-map="roomCam" id="roomCamBtn" aria-pressed="false"
-              title="Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes">${withIcon("room", "Encuadrar salas", 15)}</button>
-            <span id="ambientSlot"></span>`)}
-          ${sec("clima", "Hora y tiempo", "cloud", `
-            <div class="ms-atmos" id="atmosBox">
-              <div class="ms-chips">${ATMOS_QUICK.map(([n], i) => `<button type="button" data-aquick="${i}">${esc(n)}</button>`).join("")}</div>
-              <select data-atmos="time" aria-label="Hora">${Object.entries(TIMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
-              <select data-atmos="weather" aria-label="Tiempo">${Object.entries(WEATHERS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
-              <select data-atmos="sea" aria-label="El mar">${Object.entries(SEAS).map(([k, n]) => `<option value="${k}">Mar: ${esc(n.toLowerCase())}</option>`).join("")}</select>
-              <label class="ms-range" title="Cuánto llueve, nieva, arde o se espesa la niebla">Intensidad <input type="range" data-atmos="intensity" min="0" max="1" step="0.05"></label>
-            </div>`, false)}
-          ${sec("fichas", "Fichas y medidas", "move", `
-            <div class="tool-set" id="tools">
-              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas">${icon("move", 15)}Fichas</button>
-              <button data-tool="measure" aria-pressed="false" title="Medir distancias">${icon("ruler", 15)}Regla</button>
-            </div>`)}
-          ${sec("muros", "Muros y puertas", "wall", `
-            <div class="tool-set">
-              <button data-tool="wall" aria-pressed="false" title="Muro: por los bordes, recto; desde el centro de una casilla, en diagonal">${icon("wall", 15)}Muro</button>
-              <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)">${icon("scribble", 15)}Muro libre</button>
-              <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 15)}Puerta</button>
-              <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres y puertas">${icon("eraser", 15)}Borrar</button>
-            </div>`)}
-          ${sec("terreno", "Terreno", "brush", `
-            <div class="tool-set" id="terrain" aria-label="Terreno">
-              <button data-brush="fog" title="Niebla: ver a través cuesta el triple">${icon("brush", 15)}Niebla</button>
-              <button data-brush="dark" title="Oscuridad: no se ve a través">${icon("brush", 15)}Oscuridad</button>
-              <button data-brush="lit" title="Luz fija: alumbra aunque el mapa esté a oscuras">${icon("brush", 15)}Luz</button>
-              <button data-layer="rough" data-value="1" title="Terreno difícil: entrar cuesta el doble de movimiento">${icon("boot", 15)}Difícil</button>
-              <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 15)}Limpiar</button>
-            </div>`, false)}
-          ${sec("zonas", "Salas y zonas", "room", `
-            <div class="tool-set" id="zones" aria-label="Zonas">
-              <button data-layer="rooms" data-value="1" title="Sala: al entrar, la party ve la sala entera">${icon("room", 15)}Sala</button>
-              <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 15)}Revelar</button>
-              <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 15)}Ocultar</button>
-              <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 15)}Quitar</button>
-            </div>`, false)}
-          ${sec("marcas", "Notas, sonido y accesos", "note", `
-            <div class="tool-set">
-              <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 15)}Nota</button>
-              <button data-tool="sound" aria-pressed="false" title="Sonido ambiente: una hoguera, un río, la música de la taberna">${icon("volume", 15)}Sonido</button>
-              <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 15)}Acceso</button>
-            </div>`, false)}
-          ${sec("areas", "Plantillas de área", "circle", `
-            <div class="tool-set" id="shapes">
-              <button data-shape="circle" title="Esfera o ráfaga (radio)">${icon("circle")}Esfera</button>
-              <button data-shape="cone" title="Cono (largo y abertura)">${icon("cone")}Cono</button>
-              <button data-shape="line" title="Línea (largo y ancho)">${icon("line")}Línea</button>
-              <button data-shape="square" title="Cubo">${icon("square")}Cubo</button>
-              <button data-shape="ring" title="Anillo (radio de fuera y de dentro): un muro de fuego redondo">${icon("circle")}Anillo</button>
-              <button data-shape="rect" title="Rectángulo girable (largo y ancho)">${icon("roomShape")}Rectángulo</button>
-              <button data-shape="poly" title="Forma libre: pulsa los vértices, doble clic o Intro para cerrar">${icon("polygon")}Libre</button>
-              <button data-shape="clear" title="Quitar todas las plantillas">${icon("close")}Quitar</button>
-            </div>
-            <div class="ms-shape-opts">
+      <div class="map-wrap">
+        <div class="ms-mode" role="group" aria-label="Qué quieres hacer con el mapa">
+          <button type="button" data-mode="jugar" title="Mover fichas, medir, plantillas y dibujo">${icon("play", 15)}<span>Jugar</span></button>
+          <button type="button" data-mode="editar" title="Muros, terreno, salas, notas y ajustes del mapa">${icon("pencil", 15)}<span>Editar</span></button>
+        </div>
+        <div class="ms-head">
+          <select id="mapPick" aria-label="Mapa activo"></select>
+        </div>
+        <div class="rb-tabs">
+          <div role="tablist" aria-label="Herramientas del mapa">${Object.values(RIBBON).flat().map(([id, name]) => `<button type="button" role="tab" data-rb="${id}" id="rb-${id}">${name}</button>`).join("")}</div>
+          <button class="icon-btn rb-fold">${icon("up", 16)}</button>
+        </div>
+        <div class="rb">
+          ${page("fichas", [
+            group("Fichas y medidas", `
+              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas">${icon("move", 20)}Mover</button>
+              <button data-tool="measure" aria-pressed="false" title="Medir distancias">${icon("ruler", 20)}Regla</button>
+              <button data-tool="door" aria-pressed="false" title="Abrir o cerrar una puerta que ya esté puesta">${icon("door", 20)}Puertas</button>`, "tools"),
+            group("Añadir", `
+              <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>
+              <button data-go="add" title="Añadir personaje">${icon("userPlus", 20)}Personaje</button>
+              <button data-go="random" title="Personaje al azar, directo a la mesa y al mapa">${icon("dice", 20)}Al azar</button>`)
+          ])}
+          ${page("areas", [
+            group("Plantillas de área", `
+          <button data-shape="circle" title="Esfera o ráfaga (radio)">${icon("circle")}Esfera</button>
+          <button data-shape="cone" title="Cono (largo y abertura)">${icon("cone")}Cono</button>
+          <button data-shape="line" title="Línea (largo y ancho)">${icon("line")}Línea</button>
+          <button data-shape="square" title="Cubo">${icon("square")}Cubo</button>
+          <button data-shape="ring" title="Anillo (radio de fuera y de dentro): un muro de fuego redondo">${icon("circle")}Anillo</button>
+          <button data-shape="rect" title="Rectángulo girable (largo y ancho)">${icon("roomShape")}Rectángulo</button>
+          <button data-shape="poly" title="Forma libre: pulsa los vértices, doble clic o Intro para cerrar">${icon("polygon")}Libre</button>
+          <button data-shape="clear" title="Quitar todas las plantillas">${icon("close")}Quitar</button>
+`, "shapes"),
+            form("Medidas", `
               <label class="field"><span>Tamaño (pies)</span><input type="number" id="shapeSize" min="5" max="300" step="5" value="20" title="Radio, largo o lado en pies" aria-label="Tamaño de la plantilla en pies"></label>
               <label class="field" data-for="line rect"><span>Ancho (pies)</span><input type="number" id="shapeWidth" min="5" max="60" step="5" value="5"></label>
               <label class="field" data-for="cone"><span>Abertura (grados)</span><input type="number" id="shapeAngle" min="10" max="360" step="5" value="60"></label>
-              <label class="field" data-for="ring"><span>Radio de dentro (pies)</span><input type="number" id="shapeInner" min="0" max="290" step="5" value="10"></label>
-              <label class="field"><span>Nombre</span><input id="shapeLabel" maxlength="40" placeholder="Bola de fuego"></label>
-              <div class="ms-colors">${SHAPE_COLORS.map((c, i) => `<button type="button" class="swatch" data-shape-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}</div>
+              <label class="field" data-for="ring"><span>Radio de dentro (pies)</span><input type="number" id="shapeInner" min="0" max="290" step="5" value="10"></label>`),
+            form("Aspecto", `
+              <input id="shapeLabel" maxlength="40" placeholder="Bola de fuego" aria-label="Nombre" title="Nombre">
               <label class="check mini"><input type="checkbox" id="shapeParty" checked> La ve la party</label>
-            </div>`, false)}
-          ${sec("dibujo", "Dibujo", "scribble", `
-            <div class="tool-set">
-              <button data-tool="draw" aria-pressed="false" title="Dibujar a mano alzada">${icon("scribble", 15)}Dibujar</button>
-            </div>
-            <div class="tool-set draw-opts hidden" id="drawOpts" aria-label="Dibujo">
-              ${DRAW_COLORS.map((c, i) => `<button class="swatch" data-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}
-              <label class="check mini" title="Si no, solo lo ves tú"><input type="checkbox" id="drawParty" checked> Lo ve la party</label>
-              <button data-draw="erase" title="Borrar un trazo">${icon("eraser", 15)}Trazo</button>
-              <button data-draw="clear" title="Borrar todos los dibujos de este mapa">${icon("trash", 15)}Todo</button>
-            </div>`, false)}
-        </aside>
+              <div class="rb-colors">${SHAPE_COLORS.map((c, i) => `<button type="button" class="swatch" data-shape-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}</div>`, "two")
+          ])}
+          ${page("dibujo", [
+            group("Dibujo", `
+              <button data-tool="draw" aria-pressed="false" title="Dibujar a mano alzada">${icon("scribble", 20)}Dibujar</button>`),
+            form("Aspecto", `
+              <div class="rb-colors">${DRAW_COLORS.map((c, i) => `<button type="button" class="swatch" data-color="${c}" aria-pressed="${i === 0}" title="Color" style="--sw:${c}"></button>`).join("")}</div>
+              <label class="check mini" title="Si no, solo lo ves tú"><input type="checkbox" id="drawParty" checked> Lo ve la party</label>`, "stack"),
+            group("Borrar", `
+              <button data-draw="erase" aria-pressed="false" title="Borrar un trazo">${icon("eraser", 20)}Trazo</button>
+              <button data-draw="clear" title="Borrar todos los dibujos de este mapa">${icon("trash", 20)}Todo</button>`)
+          ])}
+          ${page("clima", [
+            form("Hora y tiempo", `
+              <div class="rb-chips">${ATMOS_QUICK.map(([n], i) => `<button type="button" data-aquick="${i}">${esc(n)}</button>`).join("")}</div>
+              <div class="rb-atmos" id="atmosBox">
+                <select data-atmos="time" aria-label="Hora">${Object.entries(TIMES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+                <select data-atmos="weather" aria-label="Tiempo">${Object.entries(WEATHERS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+                <select data-atmos="sea" aria-label="El mar">${Object.entries(SEAS).map(([k, n]) => `<option value="${k}">Mar: ${esc(n.toLowerCase())}</option>`).join("")}</select>
+                <label title="Cuánto llueve, nieva, arde o se espesa la niebla">Intensidad <input type="range" data-atmos="intensity" min="0" max="1" step="0.05"></label>
+              </div>`),
+            group("Sonido", `<span id="ambientSlot"></span>`)
+          ])}
+          ${page("inicio", [
+            group("Selección", `
+              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas, y abrir lo que ya está puesto">${icon("move", 20)}Mover</button>`),
+            group("Muros y puertas", `
+              <button data-tool="wall" aria-pressed="false" title="Muro: por los bordes, recto; desde el centro de una casilla, en diagonal">${icon("wall", 20)}Muro</button>
+              <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)">${icon("scribble", 20)}Muro libre</button>
+              <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 20)}Puerta</button>
+              <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres y puertas">${icon("eraser", 20)}Borrar</button>`),
+            group("Terreno", `
+              <button data-brush="fog" title="Niebla: ver a través cuesta el triple">${icon("cloud", 20)}Niebla</button>
+              <button data-brush="dark" title="Oscuridad: no se ve a través">${icon("moon", 20)}Oscuridad</button>
+              <button data-brush="lit" title="Luz fija: alumbra aunque el mapa esté a oscuras">${icon("bulb", 20)}Luz</button>
+              <button data-layer="rough" data-value="1" title="Terreno difícil: entrar cuesta el doble de movimiento">${icon("boot", 20)}Difícil</button>
+              <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 20)}Limpiar</button>`, "terrain")
+          ])}
+          ${page("insertar", [
+            group("Marcas", `
+              <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 20)}Nota</button>
+              <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 20)}Acceso</button>`),
+            group("Ambiente", `
+              <button data-tool="sound" aria-pressed="false" title="Sonido ambiente: una hoguera, un río, la música de la taberna">${icon("volume", 20)}Sonido</button>`)
+          ])}
+          ${page("vision", [
+            group("Salas y zonas", `
+              <button data-layer="rooms" data-value="1" title="Sala: al entrar, la party ve la sala entera">${icon("room", 20)}Sala</button>
+              <button data-tool="join" aria-pressed="false" title="Pulsa una sala pintada: se ve entera aunque la crucen muros o puertas. Otra pulsación la separa">${icon("link", 20)}Unir habitaciones</button>
+              <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 20)}Revelar</button>
+              <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 20)}Ocultar</button>
+              <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 20)}Quitar</button>`, "zones"),
+            group("Cámara", `
+              <button data-map="roomCam" id="roomCamBtn" aria-pressed="false"
+                title="Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes">${icon("expand", 20)}Encuadrar salas</button>`)
+          ])}
+          ${page("mapa", [
+            group("Plano", `
+              <button data-map="forge" title="Dibujar el plano aquí mismo">${icon("map", 20)}Forja de mapas</button>`),
+            group("Mapa", `
+              <button data-map="settings" title="Imagen, cuadrícula, visión y cámara. También crear otro mapa">${icon("gear", 20)}Ajustes del mapa</button>`)
+          ])}
+        </div>
         <div class="board" id="board"><canvas id="canvas"></canvas><div class="coords" id="coords"></div>
           <div class="map-hint" id="mapHint"></div>
-          <button class="btn sm bar-show" data-map="showBar" title="Enseñar las herramientas del mapa">${withIcon("next", "Herramientas", 15)}</button></div>
+          <div class="ms-zoom board-zoom">
+            <button class="btn sm" data-map="zoomOut" aria-label="Alejar">−</button>
+            <span class="pill" id="zoomLabel">100%</span>
+            <button class="btn sm" data-map="zoomIn" aria-label="Acercar">+</button>
+            <button class="btn sm" data-map="fit">Encajar</button>
+          </div></div>
       </div>`;
-    pane.querySelectorAll(".ms-sec").forEach(d => d.addEventListener("toggle", () => secOpen(d.dataset.sec, null, d.open)));
-
     if (mapView) mapView.destroy();
     mapView = new MapView($("#canvas", pane), {
       mode: "dm",
@@ -1570,7 +1710,11 @@ function renderMap() {
       onEdge: (key, tool) => paintEdge(key, tool),
       onWall: points => op("wall.add", { mapId: activeMap().id, wall: { points } }),
       onWallCut: (x, y) => op("wall.cut", { mapId: activeMap().id, x, y, r: 0.3 }),
-      onWallDoor: (x, y) => op("wall.door", { mapId: activeMap().id, x, y }),
+      onWallDoor: (x, y) => {
+        const w = mapView.freeWallAt(x, y);
+        if (mapMode === "jugar" && !(w && isDoor(w.type))) return noDoor();
+        op("wall.door", { mapId: activeMap().id, x, y });
+      },
       onPaintCell: (x, y, brush) => {
         const k = x + "," + y, mapId = activeMap().id;
         op("map.cells", { mapId, patch: { [k]: brush === "none" ? null : brush } });
@@ -1590,6 +1734,7 @@ function renderMap() {
         if (afterArea) { lastArea = shape; const go = afterArea; afterArea = null; setTimeout(go, 350); }
       },
       onPin: (x, y) => editPin({ x, y }),
+      onJoin: (x, y) => joinRoom(x, y),
       onSound: (x, y) => editSound({ x, y }),
       onPortal: (x, y) => editPortal({ x, y }),
       onRoom: id => { const h = $("#mapHint"); if (h) h.textContent = roomHint(id); },
@@ -1603,23 +1748,61 @@ function renderMap() {
     if (fullBtn) $("#board", pane).appendChild(fullBtn);
     mapView.drawColor = DRAW_COLORS[0];
     mapView.drawWidth = 0.08;
-    const pressOnly = b => pane.querySelectorAll("[data-tool],[data-shape],[data-brush],[data-layer],[data-draw]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    /* Fichas y Puerta están en Jugar y en Editar: se marcan las dos */
+    const same = (x, b) => ["tool", "shape", "brush", "layer", "value", "draw"].every(k => x.dataset[k] === b.dataset[k]);
+    const pressOnly = b => pane.querySelectorAll("[data-tool],[data-shape],[data-brush],[data-layer],[data-draw]").forEach(x => x.setAttribute("aria-pressed", String(same(x, b))));
+    const wrap = $(".map-wrap", pane);
+    const paintMode = () => {
+      const folded = ribbonFolded(), now = ribbonTab[mapMode];
+      wrap.classList.toggle("rb-folded", folded);
+      wrap.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === mapMode)));
+      wrap.querySelectorAll("[data-rb]").forEach(x => { const on = x.dataset.rb === now; x.hidden = modeOf(x.dataset.rb) !== mapMode; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
+      wrap.querySelectorAll(".rb-page").forEach(x => { x.hidden = x.dataset.panel !== now; });
+      const f = $(".rb-fold", wrap), t = folded ? "Enseñar la cinta" : "Plegar la cinta";
+      f.title = t; f.setAttribute("aria-label", t); f.setAttribute("aria-expanded", String(!folded));
+    };
+    /* Al cambiar de modo se vuelve a la herramienta normal, para no seguir
+       poniendo muros en plena partida */
+    const setMode = mode => {
+      if (mode !== mapMode) { mapMode = mode; $('[data-tool="token"]', pane).click(); }
+      paintMode();
+    };
+    const openRibbon = id => { ribbonTab[mapMode] = id; ribbonFolded(false); paintMode(); };
+    paintMode();
+    on(wrap, "click", "[data-mode]", (e, b) => setMode(b.dataset.mode));
+    on(wrap, "click", "[data-rb]", (e, b) => openRibbon(b.dataset.rb));
+    on(wrap, "dblclick", "[data-rb]", () => { ribbonFolded(true); paintMode(); });
+    on(wrap, "click", ".rb-fold", () => { ribbonFolded(!ribbonFolded()); paintMode(); });
+    on(wrap, "keydown", "[data-rb]", (e, b) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault(); e.stopPropagation();
+      const tabs = RIBBON[mapMode], i = tabs.findIndex(r => r[0] === b.dataset.rb), to = tabs[(i + step + tabs.length) % tabs.length][0];
+      openRibbon(to);
+      $("#rb-" + to, wrap).focus();
+    });
+    /* El tutorial pide enseñar un control que está en otra pestaña */
+    wrap.addEventListener("mesa:panel", e => {
+      const id = e.target.dataset.panel;
+      setMode(modeOf(id));
+      openRibbon(id);
+    });
     on(pane, "click", "[data-tool]", (e, b) => {
       mapTool = b.dataset.tool;
       arrivalFor = null;
       mapView.tool = mapTool;
       mapView.pending = null;
       pressOnly(b);
-      $("#drawOpts", pane).classList.toggle("hidden", mapTool !== "draw");
       const hint = {
         token: "Arrastra para mover · recuadro para elegir varias · Alt+clic para señalar",
         measure: "Arrastra de una casilla a otra para medir",
         wall: "Arrastra por los bordes para un muro recto, o empieza en el centro de una casilla para uno en diagonal",
         draw: "Dibuja con el ratón o el dedo; elige color y si lo ve la party",
         freewall: "Traza la pared como un dibujo (con Mayúsculas, recta). Puerta y Borrar valen igual",
-        door: "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
+        door: mapMode === "jugar" ? "Pulsa una puerta para abrirla o cerrarla" : "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
         erase: "Arrastra para quitar muros y puertas, también trozos de muro libre",
         pin: "Pulsa donde quieras clavar la nota",
+        join: "Pulsa una sala pintada para que se vea entera aunque la crucen muros; otra pulsación la separa",
         sound: "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre",
         portal: "Pulsa donde esté la escalera"
       }[mapTool] || "";
@@ -1634,7 +1817,6 @@ function renderMap() {
       mapView.layerValue = b.dataset.value === "1" ? 1 : b.dataset.value;
       mapView.pending = null;
       pressOnly(b);
-      $("#drawOpts", pane).classList.add("hidden");
       $("#mapHint", pane).textContent = {
         rough: "Pinta el terreno difícil: entrar en esas casillas cuesta el doble",
         rooms: roomHint(mapView.roomId),
@@ -1648,9 +1830,11 @@ function renderMap() {
     });
     on(pane, "click", "[data-draw]", async (e, b) => {
       if (b.dataset.draw === "erase") {
-        mapView.tool = mapView.tool === "drawErase" ? "draw" : "drawErase";
-        b.setAttribute("aria-pressed", String(mapView.tool === "drawErase"));
-        $("#mapHint", pane).textContent = mapView.tool === "drawErase" ? "Pulsa un trazo para borrarlo" : "Dibuja con el ratón o el dedo";
+        if (mapView.tool === "drawErase") return $('[data-tool="draw"]', pane).click();
+        mapView.tool = "drawErase";
+        mapView.pending = null;
+        pressOnly(b);
+        $("#mapHint", pane).textContent = "Pulsa un trazo para borrarlo";
       } else if (await confirmBox("¿Borrar todos los dibujos de este mapa?", { okLabel: "Borrar" })) {
         op("drawing.clear", { mapId: activeMap().id });
       }
@@ -1661,7 +1845,6 @@ function renderMap() {
       mapView.brush = b.dataset.brush;
       mapView.pending = null;
       pressOnly(b);
-      $("#drawOpts", pane).classList.add("hidden");
       $("#mapHint", pane).textContent = b.dataset.brush === "none"
         ? "Arrastra para dejar las casillas limpias"
         : "Arrastra para pintar casillas; cambia lo que la party alcanza a ver";
@@ -1669,7 +1852,7 @@ function renderMap() {
 
     /* Plantillas: la forma y sus medidas. Solo se enseñan los campos que
        usa la forma elegida. */
-    const shapeFields = kind => pane.querySelectorAll(".ms-shape-opts [data-for]").forEach(f => f.classList.toggle("hidden", !f.dataset.for.split(" ").includes(kind)));
+    const shapeFields = kind => pane.querySelectorAll('[data-panel="areas"] [data-for]').forEach(f => f.classList.toggle("hidden", !f.dataset.for.split(" ").includes(kind)));
     shapeFields("circle");
     on(pane, "click", "[data-shape-color]", (e, b) => {
       shapeColor = b.dataset.shapeColor;
@@ -1693,10 +1876,9 @@ function renderMap() {
       mapView.tool = "shape";
       mapView.pending = { ...shapeFromForm(kind), angle: 0, x: 0, y: 0, points: [] };
       pressOnly(b);
-      $("#drawOpts", pane).classList.add("hidden");
       $("#mapHint", pane).textContent = kind === "poly"
         ? "Pulsa los vértices de la forma; doble clic, Intro o el primer punto para cerrarla. Esc la deja"
-        : "Ajusta las medidas a la izquierda si quieres; pulsa para colocar y arrastra para girar";
+        : "Ajusta las medidas arriba si quieres; pulsa para colocar y arrastra para girar";
     });
     /* Cambiar una medida o el color cambia la plantilla que aún no se ha puesto */
     function refreshPending() {
@@ -1705,7 +1887,7 @@ function renderMap() {
       mapView.pending = { ...pd, ...shapeFromForm(pd.kind) };
       mapView.draw();
     }
-    $(".ms-shape-opts", pane).addEventListener("input", refreshPending);
+    $('[data-panel="areas"]', pane).addEventListener("input", refreshPending);
     on(pane, "click", "[data-map]", (e, b) => mapAction(b.dataset.map));
     /* El ambiente, en directo: la party lo ve cambiar poco a poco */
     const setAtmos = patch => { const m = activeMap(); patchMap(m.id, { atmos: normalizeAtmos({ ...m.atmos, ...patch }) }); };
@@ -1723,7 +1905,6 @@ function renderMap() {
   pick.innerHTML = doc().maps.map(m => `<option value="${m.id}" ${m.id === map.id ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   if (tokenPop) requestAnimationFrame(placeTokenMenu);
   const roomCam = $("#roomCamBtn", pane);
-  pane.querySelector(".map-wrap").classList.toggle("bar-hidden", barHidden());
   roomCam.setAttribute("aria-pressed", String(map.roomCamera));
   roomCam.classList.toggle("on", map.roomCamera);
   const at = normalizeAtmos(map.atmos);
@@ -1943,7 +2124,7 @@ function editSound(seed) {
       <summary>${icon("music", 15)}<span>Biblioteca de Mesa</span><small class="tnum">${SOUND_LIBRARY.length}</small></summary>
       <div class="lib-cats" role="tablist">${SOUND_CATS.map(([k, l], i) => `<button type="button" role="tab" data-lcat="${k}" aria-selected="${i === 0}">${l}</button>`).join("")}</div>
       <div class="lib-list"></div>
-      <p class="prose small-note">Sonidos y música hechos para Mesa: se pueden usar sin pedir permiso a nadie.</p>
+      <p class="prose small-note" id="libNote"></p>
     </details>
     <div class="cols2">
       <label class="field"><span>Cómo se oye</span><select name="mode">
@@ -1972,6 +2153,9 @@ function editSound(seed) {
   let hearing = "";
   const paintLib = () => {
     body.querySelectorAll("[data-lcat]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.lcat === cat)));
+    body.querySelector("#libNote").textContent = cat === "clasica"
+      ? "Grabaciones históricas de otros intérpretes, de dominio público. Los detalles están en LICENCIA-CLASICA.txt."
+      : "Sonidos y música hechos para Mesa: se pueden usar sin pedir permiso a nadie.";
     body.querySelector(".lib-list").innerHTML = SOUND_LIBRARY.filter(x => x.cat === cat).map(x => `<div class="lib-item ${x.id === lib ? "on" : ""}">
         <button type="button" class="icon-btn" data-lplay="${x.id}" aria-pressed="${x.id === hearing}" title="Escuchar o parar" aria-label="Escuchar o parar">${icon("play", 15)}</button>
         <span class="lib-name"><b>${esc(x.name)}</b><small class="tnum">${Math.round(x.len)} s</small></span>
@@ -2146,43 +2330,38 @@ function editPortal(seed) {
   });
 }
 
+/* Unir o separar una sala: unida, los muros y las puertas no la parten */
+function joinRoom(x, y) {
+  const map = activeMap(), id = Number((map.rooms || {})[x + "," + y]);
+  if (!id) return toast("Ahí no hay ninguna sala. Píntala antes con «Sala»");
+  const on = !(map.joined || []).includes(id);
+  patchMap(map.id, { joined: on ? [...(map.joined || []), id] : map.joined.filter(n => n !== id) });
+  toast(on ? "Habitaciones unidas: al entrar en una, la party ve toda la sala" : "Los muros y las puertas vuelven a separar esta sala");
+}
 const roomHint = id => `Sala ${id}: pinta a trazos, todo es la misma sala. Empieza dentro de otra para seguirla, o pulsa «Sala» otra vez para una nueva`;
 
+/* En Jugar, las puertas solo se abren y se cierran: ponerlas es de Editar */
+const isDoor = t => t === "door" || t === "doorOpen";
+const noDoor = () => { const h = $("#mapHint"); if (h) h.textContent = "Ahí no hay ninguna puerta. Para poner una, pasa a Editar"; };
 function paintEdge(key, tool) {
   const map = activeMap();
   const now = map.edges[key];
+  if (tool === "door" && mapMode === "jugar" && !isDoor(now)) return noDoor();
   const value = tool === "erase" ? null : tool === "wall" ? "wall"
     : tool === "door" ? (now === "door" ? "doorOpen" : "door") : null;   // una puerta solo se abre y se cierra; se quita con Borrar
   op("map.edges", { mapId: map.id, patch: { [key]: value } });
 }
 
-/* La barra de herramientas del mapa se pliega para dejar la vista limpia;
-   cada aparato recuerda cómo la dejó */
-const BAR_KEY = "mesa.mapbar.hidden";
-/* Qué secciones de la barra están abiertas: sin valor, abiertas las primeras */
-function secOpen(id, def, set) {
-  const k = "mesa.mapside." + id;
+/* La cinta del mapa se pliega para dejar la vista limpia; cada aparato recuerda
+   cómo la dejó. Sin haberla tocado, en un móvil empieza plegada. */
+function ribbonFolded(set) {
   try {
-    if (set !== undefined) { localStorage.setItem(k, set ? "1" : "0"); return set; }
-    const v = localStorage.getItem(k);
-    return v === null ? def : v === "1";
-  } catch { return def; }
+    if (set !== undefined) localStorage.setItem("mesa.mapribbon.folded", set ? "1" : "0");
+    const v = localStorage.getItem("mesa.mapribbon.folded");
+    return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
+  } catch { return false; }
 }
-/* Sin haberlo tocado, en un móvil las herramientas empiezan recogidas */
-function barHidden() {
-  let v = null;
-  try { v = localStorage.getItem(BAR_KEY); } catch {}
-  return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
-}
-function setBarHidden(on) {
-  try { localStorage.setItem(BAR_KEY, on ? "1" : "0"); } catch {}
-  const wrap = document.querySelector("#mapPane .map-wrap");
-  if (wrap) wrap.classList.toggle("bar-hidden", on);
-}
-
 function mapAction(what) {
-  if (what === "hideBar") return setBarHidden(true);
-  if (what === "showBar") return setBarHidden(false);
   const map = activeMap();
   if (what === "zoomIn") return mapView.zoomBy(1.25);
   if (what === "zoomOut") return mapView.zoomBy(1 / 1.25);
@@ -2427,34 +2606,178 @@ async function endSession() {
 
 /* ---------- Menú ---------- */
 function openMenu() {
-  const item = (key, ico, title, sub, tone = "") => `<button class="menu-item ${tone}" data-menu="${key}">
+  /* Dos columnas: a la izquierda, buscador y categorías, con los apartados de
+     la que está abierta; a la derecha, sus opciones. En estrecho, primero la
+     lista y luego la página. */
+  const item = (key, ico, title, sub, value = "") => `<button class="menu-item" data-menu="${key}">
       <span class="menu-ico">${icon(ico, 20)}</span>
       <span class="menu-text"><b>${title}</b><small>${sub}</small></span>
+      ${value ? `<span class="set-val">${value}</span>` : ""}<span class="menu-go">${icon("next", 16)}</span>
     </button>`;
-  const body = el(`<div class="menu-list">
-    <h4 class="menu-sec">En la mesa</h4>
-    ${item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña")}
-    ${item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")}
-    ${DEMO ? "" : session().joinQR ? item("qr", "qr", "Quitar el QR", "Está puesto en la pantalla de la party") : item("qr", "qr", "Mostrar el QR para entrar", "En la pantalla de la party: lo escanean y ya están dentro")}
-    ${item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato")}
-    ${item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")}
-    ${item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")}
-    ${item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")}
-    <h4 class="menu-sec">Partida</h4>
-    ${item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")}
-    ${item("import", "upload", "Cargar una copia", "Sustituye la partida por la de un archivo")}
-    <h4 class="menu-sec">Personajes</h4>
-    ${item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")}
-    ${item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")}
-    <div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>
-    <h4 class="menu-sec">Sesión</h4>
-    ${item("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
-    ${game.live ? item("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : item("live", "play", "Iniciar sesión", "Tus jugadores entran en cuanto la inicies")}
+  const tv = () => store.presence.some(p => p.role === "screen");
+  /* El tamaño de la letra lo lleva la aplicación; en el navegador está el suyo */
+  const app = window.mesaEscritorio;
+  const cats = () => [
+    { id: "table", ico: "dice", name: "En la mesa", secs: [
+      ["Imágenes", item("handout", "image", "Enseñar una imagen", "Un mapa del tesoro, una carta, un retrato", session().handoutId ? "En pantalla" : "")],
+      ["Tiradas", item("ask", "dice", "Pedir una tirada", "A quién, qué y con qué dificultad")]] },
+    { id: "screen", ico: "tv", name: "Pantalla y jugadores", secs: [
+      ["La tele", item("screen", "tv", "Pantalla de la party", "Abrir la tele o el proyector y elegir qué enseña", tv() ? "Abierta" : "Cerrada")],
+      ["Entrar a la partida", item("link", "wifi", "Cómo entran mis jugadores", "La dirección y el código para unirse")
+        + (DEMO ? "" : session().joinQR ? item("qr", "qr", "Quitar el QR", "Está puesto en la pantalla de la party", "Puesto") : item("qr", "qr", "Mostrar el QR para entrar", "En la pantalla de la party: lo escanean y ya están dentro"))]] },
+    { id: "chars", ico: "users", name: "Personajes", secs: [
+      ["Llevar y traer", item("charsOut", "download", "Exportar personajes", "Uno, varios o toda la party, con sus retratos, para otra campaña")
+        + item("charsIn", "upload", "Importar personajes", "Fichas de otra campaña: entran como nuevas, sin pisar a nadie")],
+      ["Aspecto", item("styles", "sparkle", "Estilos de personaje", "Cada clase con su piel; la especie y la subclase la matizan")]] },
+    { id: "copies", ico: "save", name: "Copias de la partida", secs: [
+      ["Copias de la partida", item("export", "download", "Guardar copia", "Descarga un archivo con toda la partida")
+        + item("import", "upload", "Cargar una copia", "Sustituye la partida por la de un archivo")]] },
+    { id: "general", ico: "gear", name: "General", secs: [
+      ["Campaña", item("rename", "pencil", "Nombre de la campaña", "Sale en la cabecera, en los móviles y en la tele", session().title && session().title !== "Campaña sin nombre" ? `<span data-keep>${esc(session().title)}</span>` : "Sin nombre")],
+      ["Idioma", `<div class="menu-item static"><span class="menu-ico">${icon("lang", 20)}</span><span class="menu-text"><b>Idioma</b><small>Solo cambia en este aparato</small></span><span id="menuLang"></span></div>`],
+      ...(size ? [["Tamaño de letra", `<div class="menu-item static"><span class="menu-ico">${icon("search", 20)}</span><span class="menu-text"><b>Tamaño de letra</b><small>Agranda toda la aplicación. También con Ctrl y +, Ctrl y − o Ctrl y 0</small></span><span class="menu-size"><button class="btn sm" data-size="menos" aria-label="Letra más pequeña" title="Letra más pequeña" ${size <= 80 ? "disabled" : ""}>−</button><output>${size} %</output><button class="btn sm" data-size="mas" aria-label="Letra más grande" title="Letra más grande" ${size >= 200 ? "disabled" : ""}>+</button></span></div>`]] : []),
+      ["Ayuda", item("tour", "help", "Tutorial", "Un recorrido guiado por cada pantalla, por secciones")]] }
+  ];
+  const list = cats();
+  const navCat = c => `<button class="set-cat" data-cat="${c.id}">${icon(c.ico, 18)}<span>${c.name}</span></button>
+    ${c.secs.length > 1 ? `<div class="set-subs" data-subs="${c.id}" hidden>${c.secs.map(([t], i) => `<button data-sec="${i}">${t}</button>`).join("")}</div>` : ""}`;
+  const navAct = (key, ico, title, tip, tone = "") => `<button class="set-cat ${tone}" data-menu="${key}" title="${tip}">${icon(ico, 18)}<span>${title}</span></button>`;
+  const body = el(`<div class="set">
+    <nav class="set-nav" data-panel="nav">
+      <label class="set-find">${icon("search", 16)}<input type="search" placeholder="Buscar" aria-label="Buscar en los ajustes" autocomplete="off" spellcheck="false"></label>
+      ${list.slice(0, 4).map(navCat).join("")}
+      <hr><h4>Ajustes</h4>
+      ${navCat(list[4])}
+      <hr><h4>Sesión</h4>
+      ${navAct("leave", "grid", "Volver al launcher", game.live ? "Tus campañas y las novedades. La sesión sigue en directo" : "Tus campañas y las novedades")}
+      ${game.live ? navAct("stop", "exit", "Terminar la sesión", "Se guarda todo y los jugadores vuelven al launcher", "danger") : navAct("live", "play", "Empezar partida", "Tus jugadores entran en cuanto la inicies")}
+    </nav>
+    <div class="set-main">
+      ${list.map(c => `<div class="set-page" data-panel="${c.id}" hidden></div>`).join("")}
+      <p class="set-none" hidden>No hay ningún ajuste con ese nombre</p>
+    </div>
     <input type="file" id="handoutFile" accept="image/*" hidden>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>`);
-  const m = modal({ title: "Partida", body, actions: [{ label: "Cerrar" }] });
-  body.querySelector("#menuLang").appendChild(langPicker());
+  const m = modal({ title: "Ajustes", body, cls: "settings", onClose: () => leaveSub(false) });
+
+  const back = body.closest(".modal-back"), main = body.querySelector(".set-main"), find = body.querySelector(".set-find input");
+  const pages = [...main.querySelectorAll(".set-page")];
+  const goBack = el(`<button class="icon-btn set-back" title="Volver" aria-label="Volver">${icon("prev")}</button>`);
+  back.querySelector("header").prepend(goBack);
+  /* Las opciones se pintan aparte: enseñan estados (el nombre, la tele, el QR)
+     que cambian con la ventana abierta */
+  const paintPages = () => {
+    const now = cats();
+    pages.forEach(p => { p.innerHTML = now.find(c => c.id === p.dataset.panel).secs.map(([t, rows]) => `<section><h3>${t}</h3>${rows}</section>`).join(""); });
+    main.querySelector("#menuLang").appendChild(langPicker());
+  };
+  const state = () => [session().title, session().joinQR, session().handoutId, tv(), size].join("|");
+  let said = state();
+  paintPages();
+  on(main, "click", "[data-size]", async (e, b) => {
+    const k = b.dataset.size;
+    size = await app.letra(k).catch(() => size);
+    said = state(); paintPages(); filter();
+    (main.querySelector(`[data-size="${k}"]:not(:disabled)`) || main.querySelector("[data-size]:not(:disabled)")).focus();
+  });
+  const live = setInterval(() => {
+    if (!body.isConnected) return clearInterval(live);
+    if (state() === said) return;
+    said = state();
+    const key = main.contains(document.activeElement) && document.activeElement.dataset.menu;
+    paintPages(); filter();
+    if (key) { const b = main.querySelector(`[data-menu="${key}"]`); if (b) b.focus(); }
+  }, 400);
+
+  /* Lo que abre una opción se ve aquí dentro, como una carpeta: arriba la ruta
+     para volver. Quien lo abre recibe «inside», que hace lo mismo que modal().
+     Si entre medias se ha ido a otro sitio (hay que esperar al servidor), no
+     se le planta encima. */
+  let sub = null, turn = 0;
+  function leaveSub(focus = true) {
+    if (!sub) return;
+    const { node, key, onClose } = sub;
+    sub = null; turn++;
+    node.remove();
+    body.classList.remove("in-sub");
+    if (onClose) onClose();
+    const b = focus && main.querySelector(`[data-menu="${key}"]`);
+    if (b) b.focus();
+  }
+  const inside = key => {
+    const mine = turn;
+    return ({ title, body: content, actions = [], onOpen, onClose }) => {
+      if (!body.isConnected || turn !== mine) return { close() {}, closeAll() {}, body: el("<div></div>") };
+      if (sub) { const old = sub; sub = null; old.node.remove(); if (old.onClose) old.onClose(); }
+      const name = list.find(c => c.id === at).name;
+      const node = el(`<div class="set-sub">
+        <nav class="set-path" aria-label="Ruta"><button class="icon-btn" data-up title="Volver" aria-label="Volver">${icon("prev")}</button><button class="set-crumb" data-up>${name}</button>${icon("next", 14)}<b aria-current="page">${esc(title)}</b></nav>
+        <div class="set-sub-body"></div><footer></footer></div>`);
+      const host = node.querySelector(".set-sub-body");
+      if (typeof content === "string") host.innerHTML = content; else host.appendChild(content);
+      const me = { node, key, onClose };
+      const close = () => { if (sub === me) leaveSub(); };
+      /* Los botones que solo cerraban sobran: para eso está la ruta */
+      actions.filter(a => a.run).forEach(a => {
+        const b = el(`<button class="btn ${a.tone || ""}">${esc(a.label)}</button>`);
+        b.addEventListener("click", () => { if (a.run(host) === false) return; close(); });
+        node.querySelector("footer").appendChild(b);
+      });
+      node.querySelectorAll("[data-up]").forEach(b => b.addEventListener("click", close));
+      sub = me;
+      body.appendChild(node);
+      body.classList.add("in-sub", "in-page"); mark(Math.max(0, [...main.querySelectorAll(`[data-panel="${at}"] section`)].findIndex(s => s.querySelector(`[data-menu="${key}"]`))));
+      (host.querySelector("input, textarea, select, button") || node.querySelector("[data-up]")).focus();
+      if (onOpen) onOpen(host, close);
+      return { close, closeAll: m.close, body: host };
+    };
+  };
+
+  const filter = () => {
+    const plain = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), q = plain(find.value.trim());
+    let hits = 0;
+    main.querySelectorAll("section").forEach(s => {
+      let any = 0;
+      const head = q && plain(s.querySelector("h3").textContent).includes(q);
+      s.querySelectorAll(".menu-item").forEach(i => { const ok = !q || head || plain(i.querySelector(".menu-text").textContent).includes(q); i.hidden = !ok; any += ok; });
+      s.hidden = !any; hits += any;
+    });
+    pages.forEach(p => { p.hidden = q ? !p.querySelector("section:not([hidden])") : p.dataset.panel !== at; });
+    main.querySelector(".set-none").hidden = hits > 0;
+    body.classList.toggle("finding", !!q);
+  };
+  const mark = i => body.querySelectorAll(`[data-subs="${at}"] button`).forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  let at = "", quiet = 0;
+  const show = (key, open = true) => {
+    leaveSub(false); turn++;
+    at = key; find.value = ""; filter();
+    body.classList.toggle("in-page", open);
+    body.querySelectorAll("[data-cat]").forEach(b => b.setAttribute("aria-current", String(b.dataset.cat === key)));
+    body.querySelectorAll("[data-subs]").forEach(s => { s.hidden = s.dataset.subs !== key; });
+    main.scrollTop = 0; mark(0);
+  };
+  show("table", false);
+  if (!matchMedia("(hover: hover)").matches) body.querySelector("[data-cat]").focus();
+  goBack.addEventListener("click", () => { if (sub) return leaveSub(); find.value = ""; filter(); body.classList.remove("in-page"); });
+  find.addEventListener("input", () => { leaveSub(false); filter(); });
+  on(body, "click", "[data-cat]", (e, b) => show(b.dataset.cat));
+  on(body, "click", "[data-sec]", (e, b) => {
+    if (find.value || sub) show(at);
+    const i = +b.dataset.sec, s = main.querySelectorAll(`[data-panel="${at}"] section`)[i];
+    quiet = Date.now() + 600; mark(i);
+    s.scrollIntoView({ block: "nearest" });
+    s.classList.remove("ping"); void s.offsetWidth; s.classList.add("ping");
+  });
+  main.addEventListener("scroll", () => {
+    if (find.value || Date.now() < quiet) return;
+    const secs = [...main.querySelectorAll(`[data-panel="${at}"] section`)], top = main.getBoundingClientRect().top + 60;
+    mark(Math.max(0, secs.findLastIndex(s => s.getBoundingClientRect().top < top)));
+  }, { passive: true });
+  /* Esc sube un nivel; si no, borra la búsqueda. Y el tutorial abre la página que explica */
+  back.addEventListener("keydown", e => { if (e.key === "Escape" && sub) { e.stopPropagation(); e.preventDefault(); leaveSub(); } else if (e.key === "Escape" && find.value) { e.stopPropagation(); e.preventDefault(); find.value = ""; filter(); find.focus(); } });
+  body.addEventListener("mesa:panel", e => { const k = e.target.dataset.panel; if (k === "nav") body.classList.remove("in-page"); else show(k); });
+
   const hand = body.querySelector("#handoutFile");
   hand.addEventListener("change", async () => {
     if (!hand.files[0]) return;
@@ -2481,6 +2804,9 @@ function openMenu() {
 
   on(body, "click", "[data-menu]", (e, b) => {
     const what = b.dataset.menu;
+    /* Desde un resultado de la búsqueda, la ruta es la de su página */
+    const page = b.closest(".set-page");
+    if (page && find.value) show(page.dataset.panel);
     if (what === "export") {
       const blob = new Blob([JSON.stringify({ doc: doc() }, null, 1)], { type: "application/json" });
       const a = document.createElement("a");
@@ -2490,27 +2816,36 @@ function openMenu() {
       URL.revokeObjectURL(a.href);
     }
     if (what === "import") file.click();
-    if (what === "charsOut") { m.close(); openExportChars(chars().filter(c => !isExample(c.id))); }
-    if (what === "charsIn") { m.close(); importChars({ isDM: true }); }
+    if (what === "charsOut") openExportChars(chars().filter(c => !isExample(c.id)), inside(what));
+    if (what === "charsIn") importChars({ isDM: true, open: inside(what) });
     if (what === "handout") {
       if (session().handoutId) {
-        modal({ title: "Ya estás enseñando una imagen", body: '<p class="prose">Puedes cambiarla o guardarla.</p>',
+        inside(what)({ title: "Ya estás enseñando una imagen", body: '<p class="prose">Puedes cambiarla o guardarla.</p>',
           actions: [{ label: "Guardar la imagen", run: () => patchSession({ handoutId: "", handoutText: "" }) }, { label: "Cambiarla", tone: "primary", run: () => hand.click() }] });
       } else hand.click();
     }
-    if (what === "qr") { m.close(); toggleQR(); }
-    if (what === "ask") { m.close(); askForRoll(); }
-    if (what === "tour") { m.close(); setTimeout(() => openTourIndex(), 160); }
-    if (what === "styles") { m.close(); setTimeout(() => openStyleGallery(), 160); }
-    if (what === "screen") { m.close(); openScreenPanel(); }
-    if (what === "link") {
-      m.close();
-      showJoinInfo();
-    }
+    if (what === "qr") toggleQR(inside(what));
+    if (what === "ask") askForRoll(inside(what));
+    if (what === "rename") renameCampaign(inside(what));
+    if (what === "tour") openTourIndex(null, inside(what));
+    if (what === "styles") openStyleGallery(inside(what));
+    if (what === "screen") openScreenPanel(inside(what));
+    if (what === "link") showJoinInfo(inside(what));
     if (what === "leave") leave();
     if (what === "live") { m.close(); goLive(); }
     if (what === "stop") { m.close(); endSession(); }
   });
+}
+
+/* El nombre de la campaña: en la cabecera solo se lee, se cambia aquí */
+function renameCampaign(open = modal) {
+  const now = session().title === "Campaña sin nombre" ? "" : session().title;
+  const body = el(`<label class="field"><span>Nombre</span><input id="campName" maxlength="60" value="${esc(now)}" placeholder="Campaña sin nombre" autocomplete="off"></label>`);
+  const input = body.querySelector("input");
+  const save = () => { const title = input.value.trim() || "Campaña sin nombre"; if (title !== session().title) patchSession({ title }); };
+  const m = open({ title: "Nombre de la campaña", body, actions: [{ label: "Cancelar" }, { label: "Guardar", tone: "primary", run: save }] });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); m.close(); } });
+  setTimeout(() => { input.focus(); input.select(); }, 60);
 }
 
 /* Cómo entran los jugadores. Desde el ordenador del DM la dirección es
@@ -2523,7 +2858,7 @@ async function toggleQR(open = modal) {
   const put = kind => {
     patchSession({ joinQR: kind });
     if (store.presence.some(p => p.role === "screen")) toast("El QR ya está en la pantalla de la party", "good");
-    else openScreenPanel();
+    else openScreenPanel(open);
   };
   const info = await lobby().catch(() => ({}));
   if (!info.publicUrl) return put("wifi");
@@ -2586,15 +2921,45 @@ async function showJoinInfo(open = modal) {
 }
 
 /* La tele de la mesa: una sesión aparte, que el DM gobierna desde aquí. */
-function openScreenPanel() {
-  const connected = store.presence.filter(p => p.role === "screen");
+/* En la aplicación hay una sola pantalla y la maneja el programa: los botones
+   dicen lo que se puede hacer con ella ahora mismo */
+async function appScreen(box) {
+  const app = window.mesaEscritorio, camp = game.live || !game.id ? "" : game.id;
+  const b = (k, label, main) => `<button type="button" class="btn ${main ? "primary" : ""}" data-tele="${k}">${label}</button>`;
+  const paint = s => {
+    if (!s) return;
+    const two = s.monitores > 1;
+    box.innerHTML = s.abierta
+      ? b("frente", "Traerla al frente", true) + (two ? b("monitor", "Pasarla al otro monitor") : "") + b("cerrar", "Cerrar la pantalla")
+      : two ? b("abrir", "Abrir en el otro monitor", true) + b("ventana", "Abrir en una ventana") : b("abrir", "Abrir la pantalla", true);
+  };
+  on(box, "click", "[data-tele]", async (e, x) => {
+    box.querySelectorAll("button").forEach(y => { y.disabled = true; });
+    try { paint(await app.tele(x.dataset.tele === "frente" ? "abrir" : x.dataset.tele, camp)); }
+    catch (err) { toast(err.message, "bad"); paint(await app.tele("estado").catch(() => null)); }
+  });
+  paint(await app.tele("estado").catch(() => null));
+  /* Puede cerrarse o enchufarse un monitor con este panel abierto */
+  let last = "";
+  const t = setInterval(async () => {
+    if (!box.isConnected) return clearInterval(t);
+    const s = await app.tele("estado").catch(() => null), k = JSON.stringify(s && [s.abierta, s.monitores]);
+    if (s && k !== last && !box.querySelector("button:disabled")) { last = k; paint(s); }
+  }, 1000);
+}
+
+function openScreenPanel(open = modal) {
+  const inApp = !!(window.mesaEscritorio && window.mesaEscritorio.tele);
+  const count = () => {
+    const connected = store.presence.filter(p => p.role === "screen");
+    return connected.length
+      ? `Hay <b>${connected.length}</b> pantalla${connected.length > 1 ? "s" : ""} conectada${connected.length > 1 ? "s" : ""}: ${esc(connected.map(p => p.name).join(", "))}.`
+      : "Ahora mismo no hay ninguna pantalla conectada.";
+  };
   const body = el(`<div>
-    <p class="prose" style="font-size:13px">
-      ${connected.length
-        ? `Hay <b>${connected.length}</b> pantalla${connected.length > 1 ? "s" : ""} conectada${connected.length > 1 ? "s" : ""}: ${esc(connected.map(p => p.name).join(", "))}.`
-        : "Ahora mismo no hay ninguna pantalla conectada."}
-    </p>
-    <div class="screen-open">
+    <p class="prose" data-screens style="font-size:13px">${count()}</p>
+    ${inApp ? `<div class="screen-open"></div>
+    <p class="prose" style="font-size:12px;margin:0 0 14px">Doble clic o F11 dentro de la pantalla la pone y la quita de pantalla completa.</p>` : `<div class="screen-open">
       <button type="button" class="btn primary" data-open="window">Abrir en una ventana aparte</button>
       ${"getScreenDetails" in window ? `<button type="button" class="btn" data-open="other">Abrir en el otro monitor</button>` : ""}
       <button type="button" class="btn" data-open="tab">${window.mesaEscritorio ? "Abrir en otra ventana" : "Abrir en otra pestaña"}</button>
@@ -2603,7 +2968,7 @@ function openScreenPanel() {
       Para la tele: arrastra esa ventana al monitor o al proyector, o compártela
       con Chromecast desde el menú del navegador (Enviar… → Enviar pestaña).
       Doble clic dentro la pone a pantalla completa.
-    </p>
+    </p>`}
     <fieldset>
       <legend>Qué enseña</legend>
       <label class="check"><input type="checkbox" name="map" ${session().showMapToParty ? "checked" : ""}> El mapa</label>
@@ -2612,12 +2977,12 @@ function openScreenPanel() {
       <label class="check" style="margin-top:8px"><input type="checkbox" name="reveal" ${session().revealAll ? "checked" : ""}> El mapa entero, sin niebla</label>
     </fieldset>
     <p class="prose" style="font-size:12px">
-      La tele entra con su propia sesión: no hereda la tuya y no puede tocar nada.
+      ${inApp ? "La pantalla solo enseña: desde ella no se puede tocar nada de la partida." : `La tele entra con su propia sesión: no hereda la tuya y no puede tocar nada.
       Si la abres en este mismo ordenador, seguirás siendo el DM en esta ventana.
-      Desde la tele, el botón de salir vuelve al menú.
+      Desde la tele, el botón de salir vuelve al menú.`}
     </p>
   </div>`);
-  const win = modal({
+  const win = open({
     title: "Pantalla de la party", body,
     actions: [{ label: "Cerrar" }, {
       label: "Guardar", tone: "primary",
@@ -2627,6 +2992,13 @@ function openScreenPanel() {
       }
     }]
   });
+  if (inApp) appScreen(body.querySelector(".screen-open"));
+  let said = count();
+  const live = setInterval(() => {
+    if (!body.isConnected) return clearInterval(live);
+    const now = count();
+    if (now !== said) { said = now; body.querySelector("[data-screens]").innerHTML = now; }
+  }, 700);
   body.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
     openScreenWindow(b.dataset.open);
     win.close();
@@ -2653,7 +3025,7 @@ async function openScreenWindow(where) {
 }
 
 /* Pedir una tirada: al jugador le sale un botón grande en su móvil. */
-function askForRoll() {
+function askForRoll(open = modal) {
   const body = el(`<div>
     <label class="field"><span>Qué pides</span><input name="label" placeholder="Salvación de Destreza" value="Percepción"></label>
     <div class="cols2">
@@ -2665,7 +3037,7 @@ function askForRoll() {
       ${pcs().map(c => `<label><input type="checkbox" value="${c.id}" checked>${esc(c.name)}</label>`).join("")}
     </div>
   </div>`);
-  modal({
+  open({
     title: "Pedir una tirada", body, wide: true,
     actions: [{ label: "Cancelar" }, {
       label: "Pedirla", tone: "primary",

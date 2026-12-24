@@ -46,7 +46,7 @@ export async function exportChars(list, name) {
 }
 
 /* El DM elige a quién exportar */
-export function openExportChars(all) {
+export function openExportChars(all, open = modal) {
   const pcs = all.filter(c => c.kind === "pc"), foes = all.filter(c => c.kind !== "pc");
   const row = (c, on) => `<label class="pick-row"><input type="checkbox" value="${esc(c.id)}" ${on ? "checked" : ""}>
     <span class="avatar sm" style="--tone:${esc(c.color)}">${esc(initials(c.name))}</span>
@@ -56,7 +56,7 @@ export function openExportChars(all) {
     ${pcs.length ? `<h4 class="menu-sec">Personajes</h4><div class="pick-list">${pcs.map(c => row(c, true)).join("")}</div>` : ""}
     ${foes.length ? `<h4 class="menu-sec">Criaturas en la mesa</h4><div class="pick-list">${foes.map(c => row(c, false)).join("")}</div>` : ""}
   </div>`);
-  modal({ title: "Exportar personajes", body, wide: true, actions: [{ label: "Cancelar" }, { label: "Exportar", tone: "primary", run: host => {
+  open({ title: "Exportar personajes", body, wide: true, actions: [{ label: "Cancelar" }, { label: "Exportar", tone: "primary", run: host => {
     const ids = [...host.querySelectorAll("input:checked")].map(i => i.value);
     exportChars(all.filter(c => ids.includes(c.id)));
   } }] });
@@ -75,7 +75,7 @@ async function blobFromData(data) {
 }
 
 /* Importar: se marca a quién y entran como fichas nuevas */
-export function importChars({ isDM = true, onDone } = {}) {
+export function importChars({ isDM = true, onDone, open = modal } = {}) {
   const input = document.createElement("input");
   input.type = "file"; input.accept = "application/json,.json";
   input.addEventListener("change", async () => {
@@ -91,7 +91,7 @@ export function importChars({ isDM = true, onDone } = {}) {
         ${/^data:image\/(png|jpeg|webp|gif);base64,/.test(c.avatar || "") ? `<img class="avatar sm" src="${esc(c.avatar)}" alt="">` : `<span class="avatar sm" style="--tone:${/^#[0-9a-f]{3,8}$/i.test(c.color || "") ? c.color : "#c89b4a"}">${esc(initials(c.name || "?"))}</span>`}
         <span><b>${esc(c.name || "Sin nombre")}</b><small>${esc(c.kind === "monster" ? c.sizeType || "criatura" : [c.className, c.race, "nivel " + (c.level || 1)].filter(Boolean).join(" · "))}</small></span></label>`).join("")}</div>
     </div>`);
-    modal({ title: isDM ? "Importar personajes" : "Traer mi ficha", body, wide: true, actions: [{ label: "Cancelar" }, { label: "Importar", tone: "primary", run: async host => {
+    open({ title: isDM ? "Importar personajes" : "Traer mi ficha", body, wide: true, actions: [{ label: "Cancelar" }, { label: "Importar", tone: "primary", run: async host => {
       const picks = [...host.querySelectorAll("input:checked")].map(i => list[+i.value]);
       const out = [];
       for (const raw of picks) {

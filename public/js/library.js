@@ -1,4 +1,4 @@
-/* La biblioteca del DM: una estantería abajo a la izquierda con sus libros.
+/* La biblioteca del DM: una página con sus libros en baldas.
 
    Cuatro vienen de serie y no se pueden quitar: las reglas, el manual del
    jugador, el compendio de conjuros y el bestiario. Los demás los pone el DM:
@@ -7,7 +7,7 @@
 
    Cada libro se abre en doble página: a la izquierda el índice y el buscador,
    a la derecha la sección en pergamino. Los libros de serie se cargan solo al
-   abrirlos, así que no pesan nada mientras la estantería está cerrada. */
+   abrirlos, así que no pesan nada mientras no se usan. */
 
 import { el, esc, toast, modal, confirmBox, imgURL, overlayHost, trapFocus } from "./util.js";
 import { icon, withIcon } from "./icons.js";
@@ -39,62 +39,38 @@ const RUNES = [
 export const rune = (i, size = 18) => `<svg class="rune" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${RUNES[i % RUNES.length]}"/></svg>`;
 
 /* ---------- Estado de la estantería ---------- */
-const SHELF_KEY = "mesa.shelf.open", MARK_KEY = "mesa.book.mark.";
+const MARK_KEY = "mesa.book.mark.";
 const memo = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 const userBooks = () => (store.doc && store.doc.library) || [];
 const isBuiltin = id => BUILTIN.some(b => b.id === id);
 
-let tuck = () => {};
-export const tuckShelf = onMap => tuck(onMap);
-
-export function mountLibrary() {
-  const shelf = el(`<aside class="shelf" aria-label="Biblioteca">
-    <button type="button" class="shelf-toggle" title="Biblioteca" aria-label="Biblioteca">${icon("book", 18)}<span>Biblioteca</span></button>
-    <div class="shelf-wood">
-      <div class="shelf-books" role="list"></div>
-      <div class="shelf-tools">
-        <button type="button" class="icon-btn" data-shelf="search" title="Buscar en toda la biblioteca" aria-label="Buscar en toda la biblioteca">${icon("search", 16)}</button>
-        <button type="button" class="icon-btn" data-shelf="add" title="Añadir un documento o un cuaderno" aria-label="Añadir un documento o un cuaderno">${icon("plus", 16)}</button>
-        <button type="button" class="icon-btn" data-shelf="hide" title="Guardar la biblioteca" aria-label="Guardar la biblioteca">${icon("down", 16)}</button>
-      </div>
-    </div>
-  </aside>`);
-  document.querySelectorAll(".shelf").forEach(x => x.remove());
-  document.body.appendChild(shelf);
-  /* El hueco que ocupa la estantería abajo a la izquierda: la barra del mapa
-     deja ese sitio libre para que no le tape nada */
-  const setOpen = (on, keep = true) => {
-    shelf.dataset.open = on ? "1" : "0"; if (keep) memo(SHELF_KEY, on ? "1" : "0");
-    document.documentElement.style.setProperty("--shelf-space", on ? "186px" : "66px");
-  };
-  const home = () => memo(SHELF_KEY) !== "0" && innerWidth > 700 && innerHeight > 560;
-  setOpen(home());
-  /* En el mapa las herramientas van justo debajo: si no sobra pantalla, la
-     estantería se recoge al entrar y vuelve como estaba al salir */
-  tuck = onMap => setOpen(home() && !(onMap && (innerWidth < 1600 || innerHeight < 950)), false);
-  shelf.querySelector(".shelf-toggle").addEventListener("click", () => setOpen(shelf.dataset.open !== "1"));
-  shelf.addEventListener("click", e => {
+/* La página de la biblioteca: los libros de cara sobre sus baldas */
+export function mountLibrary(host) {
+  host.innerHTML = `<div class="bookroom">
+    <header class="bookroom-head"><h2>Biblioteca</h2>
+      <button type="button" class="btn sm" data-shelf="search" title="Buscar en toda la biblioteca">${withIcon("search", "Buscar en toda la biblioteca")}</button></header>
+    <section class="bookcase"><h3>Libros de Mesa</h3><div class="shelf-books" role="list" data-shelf-of="mesa"></div></section>
+    <section class="bookcase"><h3>Tus documentos</h3><div class="shelf-books" role="list" data-shelf-of="dm"></div></section>
+  </div>`;
+  host.addEventListener("click", e => {
     const b = e.target.closest("[data-shelf], [data-book]");
     if (!b) return;
     if (b.dataset.book) return openBook(b.dataset.book, b);
-    const what = b.dataset.shelf;
-    if (what === "hide") return setOpen(false);
-    if (what === "add") return addDocument();
-    if (what === "search") return searchAll();
+    return b.dataset.shelf === "add" ? addDocument() : searchAll();
   });
   let last = "";
+  const cover = (b, builtin) => `<div class="book-spot" role="listitem"><button type="button" class="book-cover" data-book="${esc(b.id)}" style="--c:${esc(b.color)}" title="${esc(b.title)}">
+      <span class="book-seal">${rune(builtin ? b.rune : b.title.length, 26)}</span><b ${builtin ? "" : "data-keep"}>${esc(b.title)}</b><small>${esc(b.subtitle || subtitleOf(b))}</small></button></div>`;
   const paint = () => {
-    const key = JSON.stringify(userBooks().map(b => [b.id, b.title, b.color, b.kind]));
+    const key = JSON.stringify(userBooks().map(b => [b.id, b.title, b.color, b.kind, b.pages]));
     if (key === last) return;
     last = key;
-    const spine = (b, builtin) => `<button type="button" class="spine ${builtin ? "builtin" : ""} k-${b.kind || "book"}" role="listitem" data-book="${esc(b.id)}"
-        style="--c:${esc(b.color)};--h:${builtin ? 0 : (b.title.length % 4) * 6}px" title="${esc(b.title)}">
-        <i class="spine-band"></i>${rune(builtin ? b.rune : b.title.length, 14)}<span>${esc(b.spine || b.title)}</span><i class="spine-band low"></i></button>`;
-    shelf.querySelector(".shelf-books").innerHTML = BUILTIN.map(b => spine(b, true)).join("") + userBooks().map(b => spine(b, false)).join("");
+    host.querySelector('[data-shelf-of="mesa"]').innerHTML = BUILTIN.map(b => cover(b, true)).join("");
+    host.querySelector('[data-shelf-of="dm"]').innerHTML = userBooks().map(b => cover(b, false)).join("") +
+      `<div class="book-spot" role="listitem"><button type="button" class="book-cover add" data-shelf="add" title="Añadir un documento o un cuaderno">${icon("plus", 26)}<b>Añadir</b><small>Un PDF, un texto, una imagen o un cuaderno</small></button></div>`;
   };
   paint();
   onState(paint);
-  return shelf;
 }
 
 /* ---------- Cargar un libro ----------

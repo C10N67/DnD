@@ -102,7 +102,7 @@ Código del DM  482193
 Tú entras por la primera dirección y eliges «DM» con ese código. Tus jugadores
 abren la segunda en su móvil, eligen «Jugador» y se quedan con su personaje.
 La tele o el proyector entran por la misma dirección y eligen «Pantalla».
-Cuando pulsas **Iniciar sesión**, entran todos.
+Cuando pulsas **Empezar partida**, entran todos.
 
 Esa ventana tiene que quedarse abierta mientras jugáis: es el servidor.
 
@@ -121,7 +121,7 @@ partida se guarda en su ordenador y los demás se conectan a él.
 o `Jugar por internet (Mac y Linux).command`. La primera vez instala un
 programa gratuito de Cloudflare (`cloudflared`) que abre un túnel: una
 dirección `https://…trycloudflare.com` que la ventana del servidor enseña y
-que también sale en **⋯ → Cómo entran mis jugadores**, con botón de copiar.
+que también sale en **⋯ → Pantalla y jugadores → Cómo entran mis jugadores**, con botón de copiar.
 Por esa dirección los móviles pueden además **instalar Mesa como
 aplicación**, porque es HTTPS. Desde una terminal es
 `node server.js --internet`.
@@ -245,9 +245,9 @@ empezar sale una cuenta atrás y entras solo.
 
 **Si eres el DM**, el código se pide una vez en cada aparato. Después:
 
-- **Nueva** crea una campaña con su nombre, su frase, una de las seis escenas
+- **Nueva** crea una campaña con su nombre, su frase, una de las diecisiete escenas
   animadas y un emblema, o la trae de un archivo. Caben 24.
-- **Iniciar sesión** la pone en directo. Solo hay una en directo: si había otra,
+- **Empezar partida** la pone en directo. Solo hay una en directo: si había otra,
   sus jugadores vuelven al launcher y su partida queda guardada.
 - **Preparar sin abrirla** (en la flecha junto al botón) entra a trabajar en ella
   sin que nadie la vea. Con **Preparar en otra pestaña** puedes tener varias
@@ -349,7 +349,7 @@ en blanco.
 
 ## Entrar con un QR
 
-El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Mostrar el QR para entrar**. Se escanea con la
+El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Pantalla y jugadores → Mostrar el QR para entrar**. Se escanea con la
 cámara del móvil, que abre el navegador ya en Mesa. En móviles y tabletas pasa a
 pantalla completa al primer toque; Safari en iPhone no lo permite.
 
@@ -384,11 +384,11 @@ dirección de la wifi no funciona: hace falta la de internet.
 
 ### Llevar personajes a otra campaña
 
-**⋯ → Exportar personajes** guarda en un archivo `.mesa-personajes.json`
+**⋯ → Personajes → Exportar personajes** guarda en un archivo `.mesa-personajes.json`
 uno, varios o toda la party (y las criaturas que marques), con la ficha
 entera —ataques, conjuros con sus retoques, equipo, rasgos, notas— y el
 **retrato dentro**, porque las imágenes viven en cada partida. **⋯ →
-Importar personajes** los mete en otra partida como **fichas nuevas**: con
+Personajes → Importar personajes** los mete en otra partida como **fichas nuevas**: con
 un identificador nuevo, sin colocar en el mapa y sin pisar a nadie (si ya
 hay uno con el mismo nombre, el nuevo sale numerado, «Aria 2»). No viaja lo
 que es de la partida vieja: dónde estaba, quién lo llevaba, la iniciativa o
@@ -399,13 +399,13 @@ Cada jugador tiene además en su ficha el botón **Exportar mi ficha**, y al
 entrar en otra partida sin personaje, **Traer mi ficha de otra partida**: entra
 como suya.
 
-En **⋯ → Cómo entran mis jugadores** sale la dirección de la red del
+En **⋯ → Pantalla y jugadores → Cómo entran mis jugadores** sale la dirección de la red del
 ordenador del DM (la de `localhost` no le sirve a nadie más), con un botón
 para copiarla.
 
 ## Idioma
 
-Arriba a la derecha (o en **⋯ → Idioma**, y en la propia pantalla de entrada)
+Arriba a la derecha (o en **⋯ → General → Idioma**, y en la propia pantalla de entrada)
 se elige entre **español** e **inglés**, y cada persona lo elige para su
 aparato: el DM puede tenerlo en español y un jugador en inglés en la misma
 partida. Al cambiarlo, la página se recarga sola y no se pierde nada.
@@ -448,8 +448,7 @@ eso y no solo adaptada:
 - En el launcher, elegir DM, Jugador o Pantalla está junto al botón de entrar.
 - El DM también cabe: en un teléfono las herramientas del mapa empiezan
   recogidas (botón **Herramientas**) y lo del turno va en una fila que se
-  desliza. En una tableta apaisada empieza plegado el panel de dados y la
-  biblioteca se recoge al entrar en el mapa. Cada aparato recuerda cómo lo dejas.
+  desliza. En una tableta apaisada empieza plegado el panel de dados. Cada aparato recuerda cómo lo dejas.
 
 **Fluidez.** El mapa se pinta como mucho una vez por fotograma, reutiliza lo que
 no cambia (fondo, muros, terreno) mientras lo arrastras o lo amplías y, si el
@@ -460,7 +459,7 @@ teléfonos.
 ## Tutorial guiado
 
 Cada pantalla trae su **recorrido guiado**, al que se llega desde el botón
-**?** de la cabecera (el DM también desde **⋯ → Tutorial**, y en la entrada
+**?** de la cabecera (el DM también desde **⋯ → General → Tutorial**, y en la entrada
 desde **Tutorial**). La primera vez se ofrece solo, con un aviso pequeño junto
 a ese botón que desaparece en cuanto empiezas a usar la pantalla.
 
@@ -532,7 +531,7 @@ guerreros y brujos, **oscura**. Sobre esa base:
   siempre la misma.
 
 Así, cualquier combinación de clase, especie y subclase tiene su estilo. Los
-monstruos no llevan. En **⋯ → Estilos de personaje** está la galería con las
+monstruos no llevan. En **⋯ → Personajes → Estilos de personaje** está la galería con las
 doce, para probar cada especie y subclase. Las animaciones solo mueven capas
 ligeras y se apagan si el sistema pide reducir el movimiento.
 
@@ -554,6 +553,17 @@ descubrir mirando el inspector del navegador. Es la diferencia de fondo con una
 proyección compartida.
 
 ## La mesa
+
+**Vista de mesa**, arriba a la derecha, la enseña **como una mesa de verdad**: los
+personajes enfrente, sentados, y los enemigos a tu lado de la pantalla. Es solo tu
+vista: los jugadores no la ven. **Vista de tarjetas** vuelve a la cuadrícula, y Mesa
+recuerda la que elijas.
+
+En la vista de mesa, **cuando la party ve a un enemigo, su tarjeta sale de detrás de la pantalla** y se
+pone en el centro de la mesa; en cuanto lo pierden de vista, vuelve. Es la misma
+regla que decide lo que ven los jugadores en su mapa: cuentan la distancia, la luz,
+los muros y las puertas. Uno oculto con el ojo, sin colocar o que solo recuerdan
+sigue tras la pantalla.
 
 Cada personaje tiene su tarjeta con vida, CA, estados y, al desplegarla con
 **Ver más** (solo se abre esa: las de al lado no se estiran),
@@ -710,7 +720,7 @@ trucos y conjuros preparados elige y de qué nivel, y los recursos que crecen
 (Furia, Imposición de manos, Canalizar divinidad, Forma salvaje…). Como en
 2024, el paladín y el explorador lanzan conjuros desde el nivel 1.
 
-**Al azar** (arriba, junto a «Añadir personaje») crea un personaje entero de
+**Al azar** (junto a «Añadir personaje», arriba a la derecha en La mesa y en el Mapa, en Jugar) crea un personaje entero de
 nivel 1 con un clic y lo sienta directamente en la mesa y en el mapa, en la
 primera casilla libre junto a la party: especie, clase, trasfondo,
 características repartidas según la clase, habilidades, conjuros, equipo y un
@@ -867,6 +877,12 @@ al mimeto. Cuatro no están en el SRD de
 dice una etiqueta en su ficha («Ficha 2014»). Al sacarlas a la mesa, la
 iniciativa se tira con su bonificador de 2024 y sus salvaciones usan su
 competencia.
+
+En el ordenador se abre **acoplado a Dados y mesa**, como una columna a su
+izquierda que no tapa nada: puedes dejarlo abierto, mandar criaturas **al
+combate** y arrastrarlas al mapa desde **Sin desplegar**. En el **Mapa** solo se
+acopla si la ventana mide 1600 píxeles o más; si no, y también en pantallas estrechas
+o con el tablero a pantalla completa, sale por encima, como un cajón.
 
 Arriba del bestiario se busca por nombre, sin tildes y también en inglés
 («owlbear» encuentra al oso lechuza, «dragon azul» a los cuatro azules) y se filtra **por tipo** y **por VD** (0 a 1/2, 1 a
@@ -1033,14 +1049,22 @@ puertas** sobre el plano, con un control de sensibilidad, para revisarlos
 antes de ponerlos. Es una propuesta: se corrige con las herramientas de
 siempre. Las dos ventanas están también en los ajustes del mapa.
 
-Las herramientas del DM están en una **barra a la izquierda**, por
-**secciones que se pliegan**: Mapa (zoom, ajustes, forja, encuadrar salas,
-ambiente), Fichas y medidas, Muros y puertas, Terreno, Salas y zonas, Notas,
-sonido y accesos, Plantillas de área y Dibujo. Cada sección recuerda en ese
-navegador si la dejaste abierta. La flecha junto al selector de mapa **oculta
-la barra** y el tablero ocupa todo el ancho; un botón pequeño en la esquina del
-plano la vuelve a sacar. La casilla bajo el puntero se lee **arriba a la
-derecha** del tablero, donde no la tapa la estantería de la biblioteca.
+El mapa del DM tiene **dos partes**, y se cambia con los botones de arriba a la
+izquierda. Se abre siempre en Jugar.
+
+- **Jugar**: lo de la partida. **Inicio** (mover, regla, puertas y añadir gente),
+  **Plantillas** (áreas de conjuros, con sus medidas), **Dibujo** y **Ambiente**
+  (hora, tiempo y sonido). Aquí **Puertas** solo abre y cierra las que ya están.
+- **Editar**: lo de preparar el mapa. **Inicio** (mover, muros, puertas y
+  terreno), **Insertar** (notas, accesos y sonido), **Visión** (salas, zonas y
+  encuadrar salas) y **Mapa** (forja y ajustes).
+
+En las dos, las herramientas van en una **cinta** encima del tablero, con pestañas
+y grupos. La flecha, o un doble clic en una pestaña, la pliega, y cada navegador
+recuerda cómo la dejaste; en un móvil empieza plegada.
+
+El zoom y **Encajar** están abajo a la izquierda del tablero. La casilla bajo el puntero se lee **arriba a la
+derecha** del tablero.
 
 **Pulsar una ficha** abre su globo: arriba, la **vida** y la **CA temporal**,
 cada una con **−** y **+** de uno en uno, sin cerrarlo, para ir rápido en
@@ -1417,6 +1441,11 @@ recibe dónde están):
   una sala cortada por un muro en diagonal de pared a pared son dos trozos, y
   se revela solo el lado en el que estás. Un tramo diagonal suelto que no
   cierra nada no parte la sala.
+- **Unir habitaciones**: pulsa una sala ya pintada y se ve entera, y la cámara la
+  encuadra entera, **aunque la crucen muros, puertas o casillas sin pintar**.
+  Sirve para que dos habitaciones contiguas cuenten como una. Una sala unida se
+  pinta más llena y con el borde seguido; otra pulsación la separa. Ojo: los
+  enemigos que haya al otro lado también quedan a la vista, salvo los ocultos.
 - **Revelar**: la party ve esas casillas siempre, esté donde esté. Para un
   patio a la luz del día o una sala que ya conocen.
 - **Ocultar**: la party **no** ve esas casillas nunca, aunque las tenga
@@ -1444,8 +1473,12 @@ alcantarillas), magia y nueve piezas de música (taberna, exploración, descanso
 bosque feérico, misterio, lamento, combate, batalla épica y terror). Al elegir
 uno se propone cómo colocarlo; todo se puede cambiar.
 
-Están **sintetizados para Mesa** con `tools/sonidos/generar.mjs` (hace falta
-ffmpeg): no hay grabaciones ni música de nadie, así que se pueden usar y
+Además hay once fragmentos de **música clásica** de dominio público
+(`public/sonidos/LICENCIA-CLASICA.txt`), los mismos que suenan con los paisajes
+al óleo del launcher.
+
+Los otros 36 están **sintetizados para Mesa** con `tools/sonidos/generar.mjs` (hace falta
+ffmpeg): en ellos no hay grabaciones ni música de nadie, así que se pueden usar y
 compartir sin pedir permiso. Van en estéreo y se apoyan en modelos físicos:
 las gotas son golpes y burbujas que resuenan como en el agua de verdad. La
 gente no habla en primer plano (una voz sintética de cerca suena a robot):
@@ -1457,13 +1490,12 @@ memoria los que llevan un rato sin sonar.
 
 ## La biblioteca del DM
 
-Abajo a la izquierda, solo en la vista del DM, hay una **estantería** con los
-libros de la partida. Un toque en un lomo lo saca de la balda y lo abre en
-doble página: a la izquierda el índice y el buscador, a la derecha el texto
+La pestaña **Biblioteca**, junto a La mesa y Mapa y solo en la vista del DM,
+enseña los libros de la partida de cara, en sus baldas. Un toque en una tapa lo
+abre en doble página: a la izquierda el índice y el buscador, a la derecha el texto
 en pergamino, con letra capitular, filigranas y las runas de la tapa
 encendidas. Las flechas del pie (o `←` `→`) pasan de sección con su paso de
-página, `Esc` lo cierra y cada libro recuerda por dónde ibas. La flecha de la
-estantería la guarda y deja solo un botón «Biblioteca» para la vista limpia.
+página, `Esc` lo cierra y cada libro recuerda por dónde ibas.
 
 Vienen **cinco libros de serie**, que no se pueden quitar:
 
@@ -1497,10 +1529,10 @@ los dones épicos desde el 19, con su +1 a la característica que permitan
 
 **Buscar** no distingue mayúsculas ni tildes («bola de fuego», «dragon rojo»),
 marca lo encontrado y lleva a la sección; se puede buscar en todo el libro o
-solo en la sección abierta. La lupa de la estantería busca en **todos los
-libros a la vez**.
+solo en la sección abierta. **Buscar en toda la biblioteca**, arriba, mira
+en **todos los libros a la vez**.
 
-Con el **+** añades tus documentos:
+Con **Añadir**, en la balda de abajo, sumas tus documentos:
 
 - **PDF** (hasta 150 MB): al subirlo se saca su texto en tu navegador, con
   pdf.js, para poder buscar; su índice se convierte en secciones (y, si no
@@ -1701,7 +1733,7 @@ estrecha a la derecha y la mesa o el mapa ganan ese ancho; si llega algo nuevo
 al registro, la tira lo marca con un punto. Se despliega con la misma flecha o
 tocando la tira, y cada aparato recuerda cómo lo dejaste.
 
-Desde **⋯ → Pedir una tirada a la party** eliges qué pides, a quién y con qué
+Desde **⋯ → En la mesa → Pedir una tirada a la party** eliges qué pides, a quién y con qué
 CD; a cada jugador le sale un botón grande en su móvil y, al pulsarlo, tira y se
 anuncia si supera la dificultad. Y con **Enseñar una imagen a la mesa** sale a
 pantalla completa en la tele y en el móvil de todos: mapas de tesoro, cartas,
@@ -1713,7 +1745,7 @@ sigas enseñando; cuando la guardas, se cierra en todos y el botón desaparece.
 
 La tele es **una sesión aparte**, con su propio nombre y su propio testigo: no
 hereda la tuya aunque la abras en el mismo ordenador, y no puede tocar nada de
-la partida. Desde **⋯ → Pantalla de la party** la abres, ves cuántas hay
+la partida. Desde **⋯ → Pantalla y jugadores → Pantalla de la party** la abres, ves cuántas hay
 conectadas y decides qué enseña: el mapa, los puntos de vida exactos de la
 party y si se revela el plano entero. La propia pantalla tiene, arriba y muy
 discreto, el botón de pantalla completa y el de salir, que devuelve al menú de
@@ -1752,7 +1784,12 @@ todo se apila con el mapa primero.
 
 ### Proyectar la tele
 
-La pantalla es una ventana más del navegador del DM. En **⋯ → Pantalla de la
+En el programa de Windows hay una sola pantalla y la maneja él: con dos monitores
+se abre en el que no usas, a pantalla completa; con uno, en una ventana. Desde ⋯ →
+**Pantalla y jugadores → Pantalla de la party** la traes al frente, la cambias de monitor o la cierras.
+Lo que sigue es para el navegador.
+
+La pantalla es una ventana más del navegador del DM. En **⋯ → Pantalla y jugadores → Pantalla de la
 party**:
 
 - **Abrir en una ventana aparte**: sale sin barras y se arrastra al segundo
@@ -1805,7 +1842,7 @@ retratos, `copias/` con las copias de antes de actualizar, y `wallmodel.json` co
 propuesta de muros y los planos con los que se enseñó. Se guarda solo, unas décimas después de cada
 cambio, y sobrevive a que cierres la ventana.
 
-Desde **⋯ → Guardar copia de la partida** te llevas un `.json` con todo, y
+Desde **⋯ → Copias de la partida → Guardar copia** te llevas un `.json` con todo, y
 **Cargar una copia** lo devuelve. Las copias de la versión anterior de Mesa (la
 de escritorio) se cargan igual: personajes, bestiario, mapas, muros y retratos
 se convierten solos. Los planos y las caras, que en aquellos archivos iban

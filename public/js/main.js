@@ -12,6 +12,7 @@ import { openLauncher } from "./launcher.js";
 import { fullscreenOnTouch } from "./fullscreen.js";
 
 const app = () => document.getElementById("app");
+if (window.mesaEscritorio && window.mesaEscritorio.barra) document.documentElement.classList.add("ventana");
 
 /* Los botones laterales del ratón (3, atrás; 4, adelante) sacarían de la partida,
    y el tablero los tomaría por el izquierdo. En el launcher, visto desde un

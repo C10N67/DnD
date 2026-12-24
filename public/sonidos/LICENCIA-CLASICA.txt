@@ -1,0 +1,47 @@
+Música clásica de Mesa
+======================
+
+Fragmentos de unos 90 segundos, con fundidos y el volumen igualado
+(tools/sonidos/clasica.py).
+
+Grabaciones de Musopen, liberadas al dominio público
+(marca de dominio público 1.0, https://creativecommons.org/publicdomain/mark/1.0/).
+Origen: https://archive.org/details/MusopenCollectionAsFlac
+
+  clasica-desierto.mp3
+      Aleksandr Borodín, «En las estepas del Asia Central» (1880)
+  clasica-paso.mp3
+      Felix Mendelssohn, Sinfonía n.º 3 «Escocesa», op. 56, I (1842)
+  clasica-robledal.mp3
+      Bedřich Smetana, «Vltava» (El Moldava), de «Mi patria» (1874)
+  clasica-capital.mp3
+      Felix Mendelssohn, Sinfonía n.º 4 «Italiana», op. 90, II (1833)
+  clasica-pantano.mp3
+      Aleksandr Borodín, Cuarteto n.º 2, III, Nocturno (1881)
+  clasica-llanura.mp3
+      Joseph Haydn, Cuarteto op. 64 n.º 5 «La alondra», I (1790)
+  clasica-fiordo.mp3
+      Edvard Grieg, «Peer Gynt», suite n.º 1, op. 46, «La mañana» (1875)
+  clasica-ruinas.mp3
+      W. A. Mozart, Cuarteto n.º 19 K. 465, II, Andante cantabile (1785)
+  clasica-minas.mp3
+      Antonín Dvořák, Cuarteto n.º 12 «Americano», op. 96, I (1893)
+  clasica-puerto.mp3
+      Felix Mendelssohn, «Las Hébridas», op. 26 (1830)
+
+Grabación histórica, publicada en 1916:
+
+  clasica-costa.mp3
+      «Hawaiian Medley Two-Step» (Maui; Aloha Oe), Helen Louise y Frank Ferera,
+      guitarras hawaianas. Columbia A2016, marzo de 1916.
+      Origen: https://archive.org/details/hawaiian-medley-two-step_202102
+      Esa página no indica licencia. Se usa porque, por su fecha, los derechos
+      sobre la grabación han vencido:
+      - En Estados Unidos, el 31 de diciembre de 2021, como todas las publicadas
+        antes de 1923:
+        https://www.copyright.gov/music-modernization/pre1972-soundrecordings/
+      - En España duran 70 años desde que se publicó, así que acabaron en 1986
+        (Ley de Propiedad Intelectual, artículo 119):
+        https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930#a119
+      «Aloha Oe» es de Liliuokalani, que murió en 1917. La página no dice quién
+      compuso «Maui». En otros países el plazo puede ser distinto.
