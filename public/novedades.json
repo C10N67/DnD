@@ -2,6 +2,43 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.35.0",
+      "fecha": "2026-12-24",
+      "titulo": { "es": "Invitar con un QR y arte a elegir", "en": "Invite with a QR and choose your art" },
+      "resumen": {
+        "es": "Tus jugadores entran apuntando con la cámara, cada campaña elige su arte y quien falte en el mapa se arrastra hasta él.",
+        "en": "Your players join by pointing their camera, each campaign picks its art and anyone missing from the map can be dragged onto it."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "«Invitar» enseña un QR, la dirección y quién está conectado. El QR también se puede poner en la tele.",
+          "en": "“Invite” shows a QR code, the address and who is connected. The QR can also go up on the TV." },
+        { "tipo": "nuevo",
+          "es": "Interruptor «Arte nuevo» en cada campaña, con otras imágenes para 84 criaturas, 9 clases y 8 trasfondos. Apagado se juega con el arte oficial. Se cambia en la pestaña Campaña del launcher, con la sesión terminada.",
+          "en": "A “New art” switch in every campaign, with different images for 84 creatures, 9 classes and 8 backgrounds. Off, you play with the official art. Change it in the launcher's Campaign tab while the session is ended." },
+        { "tipo": "nuevo",
+          "es": "«Sin desplegar», en el panel de dados del DM: los personajes y criaturas que faltan en el mapa se arrastran hasta su casilla, con ratón o con el dedo.",
+          "en": "“Not on the map”, in the DM's dice panel: drag the characters and creatures missing from the map onto their square, with a mouse or a finger." },
+        { "tipo": "arreglo",
+          "es": "Los botones laterales del ratón ya no te sacan de la partida.",
+          "en": "The side buttons on your mouse no longer take you out of the game." },
+        { "tipo": "arreglo",
+          "es": "La espera tras fallar el código del DM ya no se puede saltar desde la red local.",
+          "en": "The wait after a wrong DM code can no longer be skipped from the local network." },
+        { "tipo": "arreglo",
+          "es": "Si Cloudflare no reconoce la clave de tu dirección fija, Mesa lo dice al momento.",
+          "en": "If Cloudflare does not recognize the key for your fixed address, Mesa tells you right away." },
+        { "tipo": "arreglo",
+          "es": "La lupa del buscador de personajes ya no tapa lo que escribes.",
+          "en": "The magnifying glass in the character search no longer covers what you type." }
+      ],
+      "datos": {
+        "estado": "igual",
+        "es": "Campañas, fichas, mapas e imágenes se conservan tal cual. Tus campañas siguen con el arte oficial hasta que enciendas el nuevo.",
+        "en": "Campaigns, sheets, maps and images are kept exactly as they are. Your campaigns keep the official art until you turn the new one on."
+      }
+    },
+    {
       "version": "2.34.0",
       "fecha": "2026-12-22",
       "titulo": { "es": "Siempre en el mismo sitio", "en": "Always in the same place" },
