@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyDoc, normalizeMap, normalizeChar, cellKey, edgeKey } from "../public/js/schema.js";
+import { emptyDoc, normalizeMap, normalizeChar, normalizePin, cellKey, edgeKey } from "../public/js/schema.js";
 import { partyRoomFrame, roomsOf, visibleCells, reachableCells, hasSight, fits } from "../public/js/los.js";
 import { doorAt } from "../public/js/freewalls.js";
 import { createEngine } from "../public/js/engine.js";
@@ -109,4 +109,23 @@ test("olvidar criaturas borra el recuerdo y deja las que la party tiene delante"
   assert.equal(cerca.discovered, true);
   assert.deepEqual([lejos.discovered, lejos.lastSeen], [false, null]);
   await assert.rejects(async () => { const r = await eng.run({ id: "p", name: "Ana", role: "player", charId: "a" }, [{ type: "foes.forget" }]); if (r && r.error) throw new Error(r.error); }, /Solo el DM/);
+});
+
+test("restablecer la niebla olvida lo explorado, las notas y las criaturas, y se puede deshacer", async () => {
+  const doc = emptyDoc(), m = doc.maps[0], seen = { mapId: m.id, x: 24, y: 10, ts: 1 };
+  Object.assign(m, { cols: 30, rows: 20, radius: 5, explored: ["24,10"], remember: true, pins: [normalizePin({ id: "n1", x: 24, y: 10, discovered: true })] });
+  Object.assign(doc.session, { activeMapId: m.id, showMapToParty: true });
+  const foe = id => normalizeChar({ id, kind: "monster", name: id, hp: 5, maxHp: 5, mapId: m.id, mx: 25, my: 10, discovered: true, lastSeen: { ...seen } });
+  doc.chars = [pc("a", 10, 10, { mapId: m.id }), foe("lejos"), foe("luchando")];
+  doc.session.combat = { ...doc.session.combat, on: true, order: ["a", "luchando"], index: 0, round: 1 };
+  const eng = createEngine({ rid: () => "v" }), dm = { id: "d", name: "DM", role: "dm" };
+  eng.doc = doc;
+  const now = () => { const mp = eng.doc.maps[0], c = id => eng.doc.chars.find(x => x.id === id); return [mp.explored.includes("24,10"), mp.pins[0].discovered, c("lejos").discovered, c("luchando").discovered]; };
+  await eng.run({ id: "p", name: "Ana", role: "player", charId: "a" }, [{ type: "fog.set", mapId: m.id }]).catch(() => {});
+  assert.deepEqual(now(), [true, true, true, true], "un jugador no puede");
+  await eng.run(dm, [{ type: "fog.set", mapId: m.id }]);
+  assert.deepEqual(now(), [false, false, false, true], "quien está en combate no se olvida");
+  await eng.run(dm, [{ type: "fog.set", mapId: m.id, explored: ["24,10", "malo"], pins: ["n1"], foes: [{ id: "lejos", lastSeen: seen }] }]);
+  assert.deepEqual(now(), [true, true, true, true]);
+  assert.ok(!eng.doc.maps[0].explored.includes("malo"));
 });

@@ -1219,6 +1219,26 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         Object.assign(m, fields);
         break;
       }
+      /* Lo que la party sabe de un mapa. Sin listas, lo olvida todo; con ellas,
+         vuelve a lo que había. Quien está en combate no se olvida: su sitio en
+         la iniciativa ya lo conocen. */
+      case "fog.set": {
+        if (!dm) return "Solo el DM";
+        const m = doc.maps.find(x => x.id === op.mapId);
+        if (!m) return "No existe ese mapa";
+        const list = v => Array.isArray(v) ? v : [];
+        m.explored = list(op.explored).filter(k => /^\d+,\d+$/.test(k)).slice(-20000);
+        const pins = new Set(list(op.pins)), foes = new Map(list(op.foes).filter(f => f && f.id).map(f => [f.id, f.lastSeen]));
+        m.pins = (m.pins || []).map(p => ({ ...p, discovered: pins.has(p.id) }));
+        const combat = doc.session.combat, inCombat = new Set(combat && combat.on ? combat.order || [] : []);
+        for (const c of doc.chars) {
+          if (c.kind !== "monster" || !(c.mapId === m.id || (c.lastSeen && c.lastSeen.mapId === m.id) || foes.has(c.id))) continue;
+          const seen = foes.get(c.id);
+          c.lastSeen = seen && seen.mapId === m.id && Number.isFinite(seen.x) && Number.isFinite(seen.y) ? { mapId: m.id, x: seen.x, y: seen.y, ts: +seen.ts || Date.now() } : null;
+          if (!inCombat.has(c.id)) c.discovered = foes.has(c.id);
+        }
+        break;
+      }
       case "map.add": {
         if (!dm) return "Solo el DM";
         const map = claimId(normalizeMap(op.map), new Set(doc.maps.map(m => String(m.id))));

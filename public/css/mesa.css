@@ -4876,6 +4876,7 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 .rb-tabs [role=tablist] { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .rb-tabs [role=tab] { padding: 8px 14px 7px; font-weight: 700; font-size: 13.5px; color: var(--dim); border-bottom: 3px solid transparent; white-space: nowrap; }
 .rb-tabs [role=tab][hidden] { display: none; }
+@media (max-width: 430px) { .rb-tabs { gap: 2px; } .rb-tabs [role=tab] { padding-inline: 7px; font-size: 13px; } }
 .rb-tabs [role=tab]:hover { color: var(--vellum); }
 .rb-tabs [role=tab][aria-selected=true] { color: var(--gold-soft); border-bottom-color: var(--accent); }
 .rb-fold .ico { transition: transform .18s ease; }
@@ -4892,6 +4893,16 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 .rb .tool-set button:hover { background: var(--stone-3); }
 .rb .tool-set button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 .rb .tool-set button .ico { width: 20px; height: 20px; }
+/* Rótulos de dos palabras, en dos líneas para que quepan más */
+.rb .tool-set button.two { width: 82px; min-width: 0; gap: 2px; padding: 3px 4px; white-space: normal; line-height: 1.12; text-align: center; }
+.rb .tool-set button.two .ico { width: 18px; height: 18px; flex: none; }
+.cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+.map-checks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 14px; }
+.map-learned { margin: 0 0 14px; padding: 10px 0; border-block: 1px solid var(--edge); }
+.map-learned summary { cursor: pointer; font-weight: 600; }
+.toast.has-action { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+.toast button { font-weight: 700; color: var(--gold-soft); text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+@media (max-width: 700px) { .cols3 { grid-template-columns: 1fr 1fr; } }
 /* Las formas son muchas: en dos filas, con el icono al lado */
 .rb #shapes { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; }
 .rb #shapes button { flex-direction: row; justify-content: flex-start; min-width: 0; min-height: 26px; padding: 2px 8px; gap: 6px; }
@@ -4921,6 +4932,11 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
    las formas se entienden por el nombre */
 @container (max-width: 860px) { .rb-chips { display: none; } }
 @container (max-width: 800px) { .rb #shapes button .ico { display: none; } }
+@container (max-width: 960px) {
+  .rb-group { padding: 0 5px; }
+  .rb .tool-set button { min-width: 48px; padding-inline: 4px; font-size: 11.5px; }
+  .rb .tool-set button.two { width: 68px; padding-inline: 1px; }
+}
 .board-zoom { position: absolute; left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4; padding: 3px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(16, 19, 22, .92); }
 .board-zoom .pill { flex: none; min-width: 52px; }
 #mapPane .map-hint { bottom: 60px; }

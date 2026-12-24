@@ -1052,17 +1052,19 @@ imagen para confirmarla o corregirla: se puede arrastrar, cambiar de tamaño o
 probar «casilla al doble» y «a la mitad». Después **propone los muros y las
 puertas** sobre el plano, con un control de sensibilidad, para revisarlos
 antes de ponerlos. Es una propuesta: se corrige con las herramientas de
-siempre. Las dos ventanas están también en los ajustes del mapa.
+siempre. Las dos ventanas están también en **Editar → Mapa** (**Encajar
+cuadrícula** y **Detectar muros**).
 
 El mapa del DM tiene **dos partes**, y se cambia con los botones de arriba a la
 izquierda. Se abre siempre en Jugar.
 
 - **Jugar**: lo de la partida. **Inicio** (mover, regla, puertas y añadir gente),
-  **Plantillas** (áreas de conjuros, con sus medidas), **Dibujo** y **Ambiente**
-  (hora, tiempo y sonido). Aquí **Puertas** solo abre y cierra las que ya están.
+  **Plantillas** (áreas de conjuros, con sus medidas), **Dibujo**, **Ambiente**
+  (hora, tiempo y sonido) y **Party** (qué ven y qué pueden hacer los
+  jugadores). Aquí **Puertas** solo abre y cierra las que ya están.
 - **Editar**: lo de preparar el mapa. **Inicio** (mover, muros, puertas, ventanas y
-  terreno), **Insertar** (bestiario, notas, accesos y sonido), **Visión** (salas, zonas y
-  encuadrar salas) y **Mapa** (forja y ajustes).
+  terreno), **Insertar** (bestiario, notas, accesos y sonido), **Visión** (niebla de
+  guerra, salas, zonas y encuadrar salas) y **Mapa** (plano, muros y ajustes).
 
 En las dos, las herramientas van en una **cinta** encima del tablero, con pestañas
 y grupos. La flecha, o un doble clic en una pestaña, la pliega, y cada navegador
@@ -1099,8 +1101,8 @@ y una **mira roja** que gira alrededor del objetivo; cambia al cambiar de
 objetivo y se quita al cerrar la ventana. El objetivo que el DM deja marcado
 desde el globo (o con [[Ctrl]]+clic) sale apuntado por quien tiene el turno y
 pasa al siguiente al avanzar la iniciativa. **El DM lo ve siempre**; para la
-party y la tele está encendido de serie y se apaga en **Ajustes del mapa →
-Enseñar a la party a quién se apunta**. Lo que se tira en secreto, y las
+party y la tele está encendido de serie y se apaga en **Jugar → Party → A quién
+se apunta**. Lo que se tira en secreto, y las
 criaturas que la party no ve, no se enseñan.
 
 **Los jugadores apuntan en su turno.** Cuando le toca, el jugador pulsa en su
@@ -1243,7 +1245,7 @@ tiene delante dejan de estar en su lista. Las que están a la vista no cambian.
 
 Lo que **no** saben nunca, salvo que tú lo abras, es cuánta vida le queda a un
 enemigo: ni el aro del mapa, ni la etiqueta de herida, ni el daño acumulado.
-El dato ni siquiera viaja a su navegador. Está en los ajustes del mapa y en el
+El dato ni siquiera viaja a su navegador. Está en **Jugar → Party** y en el
 panel de la pantalla, por si en tu mesa preferís jugar con las cifras a la
 vista.
 
@@ -1297,14 +1299,26 @@ mapa, si se queda a caballo de un muro o si hay otra debajo. Mientras arrastras,
 la casilla de destino se marca en rojo cuando no cabe. Un ogro de 2×2 no pasa
 por una puerta de una casilla, que es justo lo que se quiere que se note.
 
-En **Ajustes del mapa** decides si la party ve el mapa, si se revela entero, si
-cada jugador puede mover su ficha desde el móvil, si los jugadores pueden
-**dibujar** en el mapa (quitado, desaparece su botón y el servidor rechaza
-cualquier trazo; tú sigues dibujando), si la party ve **los muros y las
-puertas** dibujados (quitado, no les llega ni el trazo: siguen cortando la
-vista y el paso igual, solo deja de verse la línea), si puede acercarse y alejarse,
-si se pinta el alcance al arrastrar, cuántos pies mide una casilla, cómo cuentan
-las diagonales y si la cámara enseña todo el plano o sigue al personaje.
+**Lo que ve y puede hacer la party** se enciende y se apaga en la cinta, y se
+aplica al pulsar:
+
+- **Jugar → Party**: si ven el mapa, si ven dibujados **los muros y las puertas**
+  (apagado, no les llega ni el trazo: siguen cortando la vista y el paso igual),
+  la vida de los enemigos y a quién se apunta; y si pueden mover su ficha,
+  **dibujar** (apagado, desaparece su botón y el servidor rechaza cualquier trazo;
+  tú sigues dibujando) y acercarse y alejarse. Vale para toda la partida, menos
+  el zoom, que es de cada mapa.
+- **Editar → Visión**, en **Niebla de guerra**: **Revelar todo**, **Recordar
+  explorado** y **Mapa a oscuras**. **Restablecer niebla** hace que la party
+  olvide lo explorado, las notas halladas y las criaturas vistas en ese mapa (las
+  que están en combate, no); el aviso trae **Deshacer**. **Probar el mapa**
+  restablece la niebla y abre la pantalla de la party, para ensayarlo antes de
+  jugar.
+
+**Limpiar todo**, en el terreno, y **Vaciar muros** (rectos, diagonales, libres y
+de la forja, con sus puertas y ventanas) preguntan antes. En **Ajustes del mapa** queda lo que
+se decide una vez: nombre, tamaño, radio de visión, pies por casilla, diagonales,
+la cámara de la party, la cuadrícula, la animación y el alcance al arrastrar.
 
 En una **partida o un mapa nuevos**, de serie: los jugadores **no mueven** sus
 fichas, **no dibujan** y **no ven muros ni puertas**; la cámara de la party
@@ -1325,7 +1339,7 @@ acción y todavía no hay a quién seguir, encuadra a la party.
 
 ### Forja de mapas
 
-**Mapa → Forja de mapas** (también en los ajustes del mapa) abre un editor de
+**Mapa → Forja de mapas** abre un editor de
 planos a pantalla completa, al estilo de **Dungeon Scrawl**, para dibujar tus
 mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
 
@@ -1429,7 +1443,7 @@ party, para poder llevar la partida. Es **solo visual**: no cambia lo que ve cad
 Si se quiere que la niebla o el humo de la forja además estorben la vista, al
 usar el plano se marca «que estorben la vista» y pasan a ser casillas de
 niebla. La niebla que el DM pinta casilla a casilla también se mece. Se apaga
-para todos en **Ajustes del mapa → Animar el plano**; se para sola si el
+para todos en **Editar → Mapa → Ajustes del mapa → Animar el plano**; se para sola si el
 aparato pide menos movimiento o la pestaña no está a la vista, y va a unos
 24 fotogramas por segundo para no cargar la tele ni el móvil.
 
@@ -1461,7 +1475,7 @@ recibe dónde están):
   criaturas que estén ahí viajan a sus aparatos.
 - La goma de ese grupo quita salas y zonas.
 
-Si en los ajustes del mapa está «revelar entero», manda eso: se ve todo,
+Si en **Visión** está encendido **Revelar todo**, manda eso: se ve todo,
 también lo ocultado.
 
 ### Sonido ambiente y música

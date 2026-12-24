@@ -248,12 +248,20 @@ if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("webkitfullscreenchange", () => reparentOverlays());
 }
 let toastHost = null;
-export function toast(message, tone = "") {
+/* action: { label, run } pone un botón en el aviso, que entonces dura más */
+export function toast(message, tone = "", action = null) {
   if (!toastHost) toastHost = el('<div class="toasts" role="status" aria-live="polite"></div>');
   overlayHost().appendChild(toastHost);
   const node = el(`<div class="toast ${tone}">${esc(message)}</div>`);
   toastHost.appendChild(node);
-  setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, 3200);
+  const bye = () => { node.classList.add("out"); setTimeout(() => node.remove(), 300); };
+  if (action) {
+    const b = el(`<button type="button">${esc(action.label)}</button>`);
+    b.addEventListener("click", () => { action.run(); bye(); }, { once: true });
+    node.classList.add("has-action");
+    node.appendChild(b);
+  }
+  setTimeout(bye, action ? 9000 : 3200);
 }
 
 /* ---------- Ventanas ---------- */
