@@ -911,10 +911,11 @@ cambiar una, sustituye su archivo (o suelta la foto nueva con el nombre de la
 criatura, «Dragón rojo adulto.webp») y lanza `node tools/caras.mjs`, que la
 renombra y rehace la lista `public/js/caras.js`.
 
-**Imágenes alternativas**: al crear una campaña, o en su página del launcher antes
-de empezarla, se elige entre **Las de siempre** y **Alternativas**, con otras para
-84 criaturas, 9 clases y 8 trasfondos. Las de siempre no se tocan y son las que
-salen si no se elige nada. Están en `public/art/conjuntos/oleo`, con sus créditos
+**Arte nuevo**: cada campaña tiene un interruptor, al crearla y en su pestaña
+**Campaña** del launcher. Apagado (así empieza) se juega con el arte oficial;
+encendido, cambian 84 criaturas, 9 clases y 8 trasfondos. Se toca con la sesión
+terminada, y ni **Deshacer** ni **Cargar una copia** lo cambian. El arte oficial
+sigue en su sitio; el nuevo está en `public/art/conjuntos/oleo`, con sus créditos
 y licencias, que no son la del código.
 
 Además, en cada ordenador se puede tapar cualquiera sin tocar la aplicación:

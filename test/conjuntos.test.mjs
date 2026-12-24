@@ -41,3 +41,19 @@ test("se elige al crear la campaña o antes de empezarla, no con la partida en m
   t.patch(a, { artSet: "oleo" }); assert.equal(de(a), "oleo");
   t.start(a); t.patch(a, { artSet: "" }); assert.equal(de(a), "oleo");
 });
+
+test("ni deshacer ni cargar una copia cambian el arte elegido para la campaña", async () => {
+  let n = 0;
+  const t = createCampaigns({ rid: (len = 8) => (++n).toString(36).padStart(len * 2, "0"), pin: "1234", storage: {
+    readIndex: async () => null, writeIndex: async () => {}, readGame: async () => null, writeGame: async () => {}, dropGame: async () => {}, undropGame: async () => true, readLegacy: async () => null } });
+  await t.boot();
+  const id = t.create({ title: "Una" }).id, { engine } = t.games.get(id), dm = { id: "dm1", role: "dm", name: "DM" };
+  t.start(id);
+  const copia = structuredClone(engine.doc);
+  await engine.run(dm, [{ type: "session.patch", fields: { title: "Otra" } }]);
+  t.stop(id); t.patch(id, { artSet: "oleo" }); t.start(id);
+  await engine.run(dm, [{ type: "undo" }]);
+  assert.deepEqual([engine.doc.session.title, engine.doc.session.artSet], ["Una", "oleo"]);
+  await engine.run(dm, [{ type: "doc.replace", doc: copia }]);
+  assert.equal(engine.doc.session.artSet, "oleo");
+});
