@@ -23,7 +23,9 @@ async function until(que, fn, ms = 30000) {
 }
 const bien = que => console.log("  bien  " + que);
 const api = async (p, body) => (await fetch(`http://127.0.0.1:${PUERTO}${p}`, body && { method: "POST", body: JSON.stringify(body) })).json();
-const ps = orden => execFileSync("powershell.exe", ["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + orden], { encoding: "utf8" }).trim();
+/* GitHub lanza esto desde otro PowerShell, y sus módulos no sirven en el de Windows */
+const SIN_MODULOS = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "psmodulepath"));
+const ps = orden => execFileSync("powershell.exe", ["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + orden], { encoding: "utf8", env: SIN_MODULOS, stdio: ["ignore", "pipe", "inherit"] }).trim();
 const TAR = path.join(process.env.SystemRoot, "System32", "tar.exe");
 
 const tmp = await mkdtemp(path.join(tmpdir(), "mesa-ligera-")), sitio = path.join(tmp, "Señor de las Mazmorras (casa)"), M = path.join(sitio, "Mesa");
@@ -65,7 +67,7 @@ const cerrarVentana = () => ps(`Get-CimInstance Win32_Process -Filter "Name='mse
 
 try {
   execFileSync(TAR, ["-xf", path.resolve(zip), "-C", sitio]);
-  const firmas = ps(`Get-ChildItem -LiteralPath '${M}' -Recurse -Include *.exe,*.dll,*.node,*.msi | ForEach-Object { $f = Get-AuthenticodeSignature -LiteralPath $_.FullName; "$($_.Name) $($f.Status) $($f.SignerCertificate.Subject)" }`).split(/\r?\n/);
+  const firmas = ps(`Get-ChildItem -LiteralPath '${M}' -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.node','.msi','.com','.scr' } | ForEach-Object { $f = Get-AuthenticodeSignature -LiteralPath $_.FullName; "$($_.Name) $($f.Status) $($f.SignerCertificate.Subject)" }`).split(/\r?\n/);
   console.log(firmas.map(f => "        " + f).join("\n"));
   assert.equal(firmas.length, 2);
   assert.ok(firmas.every(f => /^(node\.exe Valid .*OpenJS|cloudflared\.exe Valid .*Cloudflare)/.test(f)), "todo lo que se ejecuta va firmado");
