@@ -320,6 +320,15 @@ código y las imágenes (planos y retratos no se vuelven a descargar), nunca el
 estado. Si el servidor no está en marcha, la entrada lo dice en vez de quedarse
 en blanco.
 
+## Entrar con un QR
+
+El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Mostrar el QR para entrar**. Se escanea con la
+cámara del móvil, que abre el navegador ya en Mesa. En móviles y tabletas pasa a
+pantalla completa al primer toque; Safari en iPhone no lo permite.
+
+Si la wifi separa los aparatos (redes de invitados, algunas de hotel o trabajo), la
+dirección de la wifi no funciona: hace falta la de internet.
+
 ## Jugadores, personajes y sesiones
 
 - **Cada personaje lo lleva una sola persona.** En el launcher, los que ya
@@ -886,6 +895,13 @@ cambiar una, sustituye su archivo (o suelta la foto nueva con el nombre de la
 criatura, «Dragón rojo adulto.webp») y lanza `node tools/caras.mjs`, que la
 renombra y rehace la lista `public/js/caras.js`.
 
+**Arte nuevo**: cada campaña tiene un interruptor, al crearla y en su pestaña
+**Campaña** del launcher. Apagado (así empieza) se juega con el arte oficial;
+encendido, cambian 84 criaturas, 9 clases y 8 trasfondos. Se toca con la sesión
+terminada, y ni **Deshacer** ni **Cargar una copia** lo cambian. El arte oficial
+sigue en su sitio; el nuevo está en `public/art/conjuntos/oleo`, con sus créditos
+y licencias, que no son la del código.
+
 Además, en cada ordenador se puede tapar cualquiera sin tocar la aplicación:
 una carpeta `fotos` junto a `server.js` (o la que digas con `--fotos ruta` o
 `MESA_FOTOS`) con imágenes que se llamen como la criatura, en castellano o en
@@ -1013,6 +1029,12 @@ de la ficha y un escudo con el extra (+2), en rojo si la CA baja. La party no
 la ve en los enemigos, como no ve su CA. Debajo, apuntarle, atacar,
 estados, abrir la ficha, ocultarla, centrar la cámara de la party o sacarla del
 mapa.
+
+**Quién falta por poner.** En el panel **Dados y mesa** del DM, encima del
+registro, sale **Sin desplegar**: los personajes que no están en el mapa activo
+(también los que siguen en otro) y las criaturas que no están en ninguno. Se
+**arrastran a una casilla** del tablero; un recuadro marca dónde caen, y [[Esc]]
+lo cancela. Al estar todos puestos, la lista desaparece.
 
 **A quién se apunta.** Cuando alguien abre su ventana de ataques o de lanzar
 un conjuro y elige objetivo, los tres mapas (el del DM, el de los jugadores y

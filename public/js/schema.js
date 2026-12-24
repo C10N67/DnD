@@ -1,6 +1,7 @@
 /* Forma de los datos. Lo usan el servidor y el navegador, así que aquí no
    puede haber nada que dependa del DOM. */
 
+import { artSetOK } from "./conjuntos.js";
 import { CATALOG, CATALOG_BY_ID, isStockAvatar } from "./catalog.js";
 import { normalizeFx } from "./mapfx.js";
 import { normalizeAtmos } from "./atmos-core.js";
@@ -803,6 +804,7 @@ const SESSION_DEFAULTS = {
   ping: null,           // señal efímera en el mapa
   handoutId: "",        // imagen que el DM enseña a todos
   handoutText: "",
+  joinQR: "",           // el QR para entrar, en la tele: "" | "wifi" | "internet"
   requests: [],         // tiradas pedidas a los jugadores
   showFoeHP: false,     // ¿enseñar a la party la vida de los enemigos?
   showMoveRange: true,  // pintar el alcance al arrastrar
@@ -813,6 +815,7 @@ const SESSION_DEFAULTS = {
   aims: [],             // quién apunta a quién (efímero): { from, to, src, secret }
   showAims: true,       // ¿la party y la tele ven a quién se apunta?
   /* Nuevo en 2.21 */
+  artSet: "",           // otro conjunto de imágenes (conjuntos.js); "" son las de siempre
   creatorArt: {}        // imágenes del creador subidas por el DM: { "clase/barbaro": idDeImagen }
 };
 
@@ -917,6 +920,7 @@ export function migrate(raw) {
   session.aims = [];
   session.creatorArt = Object.fromEntries(Object.entries(session.creatorArt && typeof session.creatorArt === "object" ? session.creatorArt : {})
     .filter(([k, v]) => /^(clase|especie|trasfondo)\/[a-z0-9_-]{1,40}$/.test(k) && typeof v === "string" && v.length < 200));
+  session.artSet = artSetOK(session.artSet);
   if (!maps.some(m => m.id === session.activeMapId)) session.activeMapId = maps[0].id;
   if (src.activeMapId && maps.some(m => m.id === src.activeMapId)) session.activeMapId = src.activeMapId;
   chars.forEach(c => { if (c.mx !== null && !maps.some(m => m.id === c.mapId)) c.mapId = session.activeMapId; });

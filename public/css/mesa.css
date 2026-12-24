@@ -500,6 +500,13 @@ legend { padding: 0 6px; color: var(--dim); font-size: 12px; }
 }
 .handout img { max-width: 84%; max-height: 78%; border-radius: 12px; border: 1px solid var(--edge); }
 .handout span { font-family: var(--sans); font-size: 22px; color: var(--vellum); }
+.join-qr { z-index: 6; padding: 3vmin; text-align: center; }
+/* Salir, pantalla completa e idioma siguen a mano con el QR puesto */
+.stage:has(> .join-qr:not(.hidden)) > .screen-tools { position: relative; z-index: 7; opacity: .85; }
+.join-qr h2 { margin: 0; font-family: var(--display); font-size: 6vmin; color: var(--vellum); }
+.join-qr .qr { width: min(58vmin, 90%); height: auto; border-radius: 12px; }
+.join-qr code { font-size: 4vmin; color: var(--vellum); }
+.handout.join-qr span { font-family: var(--sans); font-weight: 500; font-size: 3vmin; }
 
 /* --- Iniciativa en la pantalla de la party --- */
 .init-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
@@ -1745,6 +1752,28 @@ button.mon-abil:hover { background: rgba(130, 32, 0, .1); }
 .secret-toggle[aria-pressed=true] .switch i { transform: translateX(18px); }
 .dice-form { padding: 14px 14px 12px; margin-top: 14px; border-top: 1px solid var(--edge); }
 .log-tabs { padding: 0 14px 10px; border-bottom: 1px solid var(--edge); }
+/* Quién falta por poner en el mapa: se arrastra de aquí al tablero */
+.deploy-tray { flex: none; padding: 10px 14px; border-bottom: 1px solid var(--edge); }
+.deploy-title { margin: 0 0 8px; font: 700 11px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .07em; color: var(--dim); }
+.deploy-title b { color: var(--accent-soft); }
+.deploy-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 148px; overflow-y: auto; overscroll-behavior: contain; }
+.deploy {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 7px; text-align: left; cursor: grab;
+  border: 1px solid var(--edge); border-radius: 4px; background: var(--stone); color: var(--vellum);
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.deploy:hover { border-color: var(--accent); }
+.deploy .avatar { flex: none; pointer-events: none; }
+.deploy > span:last-child { display: grid; min-width: 0; line-height: 1.2; }
+.deploy b, .deploy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deploy b { font-size: 12px; }
+.deploy small { font-size: 11px; color: var(--dim); }
+.deploy.lifting { opacity: .4; }
+.deploying, .deploying * { cursor: grabbing !important; }
+.deploy-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .6)); }
+.deploy-mark { position: fixed; z-index: 9998; pointer-events: none; border: 2px solid var(--accent); background: var(--accent-wash); }
+/* Ventana no muy alta: una sola fila, para que quepan el registro y el chat */
+@media (max-height: 980px) and (min-width: 1081px) { .deploy-tray { padding: 7px 14px; } .deploy-title { margin-bottom: 5px; } .deploy-list { max-height: 44px; } }
 .log-new {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;
@@ -4475,3 +4504,21 @@ body.vfx-flying .stage .who-card.is-turn .avatar { visibility: hidden; }
 }
 /* El degradado fijo del fondo obliga a repintar la página entera al rodar */
 @media (pointer: coarse) { body { background-attachment: scroll; } }
+
+/* ---------- Invitar: el QR y la dirección ---------- */
+.invite { display: flex; gap: 18px; align-items: center; min-height: 208px; margin-bottom: 14px; }
+.invite .qr { flex: none; width: 200px; height: 200px; border-radius: 10px; }
+.invite-side { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.invite-side p { margin: 0; display: grid; gap: 3px; font-size: 15px; }
+.invite-side small { font-size: 13px; color: var(--dim); }
+.invite-side .addr-row { margin: 0; } .invite-side .addr { padding: 10px 9px; font-size: 14.5px; } .shell > .topbar .presence { color: var(--vellum); }
+.invite-side .invite-note { font-size: 13px; color: var(--accent-soft); }
+.invite-kind .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.invite-acts, .invite-kind { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 560px) { .invite { flex-direction: column; } .invite-side { width: 100%; } }
+
+/* Las cartas del conjunto alternativo llevan aire a los lados para lo que se
+   sale del marco: manda el alto, y ese aire puede pasar de la columna */
+.bd-cards .bd-photo.cut.alt img, .bd-cards .bd-photo.cut.alt .bd-foil { left: -12%; width: 124%; max-width: none; pointer-events: none; }
+.bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: -30%; width: 160%; max-width: none; pointer-events: none; }
+@media (max-width: 760px) { .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: 0; width: 100%; } }

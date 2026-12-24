@@ -11,6 +11,7 @@
    Todo llega por un flujo en directo (net.js, launcher.stream): si alguien
    coge un personaje o el DM abre otra campaña, se ve al momento. */
 
+import { useArtSet, altImage } from "./conjuntos.js";
 import { $, el, esc, on, toast, modal, confirmBox, initials, imgURL, reducedMotion } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { store, join, ping, launcher, dmKey, setDMKey, savedSeat, saveSeat, forgetSeat, DEMO } from "./net.js";
@@ -142,6 +143,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     if (S.leaving) return;
     const c = camp();
     app.dataset.role = S.role;
+    useArtSet(c && c.artSet);
     app.classList.toggle("lz-tv", S.role === "screen");
     app.classList.toggle("lz-live", !!(c && c.live));
     app.classList.toggle("lz-offline", S.offline);
@@ -273,7 +275,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     clearTimeout(ui.hero._t);
     app.classList.add("has-hero");
     const st = styleOf(x), me = mine(), own = me && me.id === x.id;
-    const art = st.cls !== "neutral" ? `<img class="lz-hero-art" src="${x.avatarId ? imgURL(x.avatarId) : `art/creador/fotos/clase/${st.cls}.webp`}" data-alt="art/creador/${st.cls}.svg" alt="">` : x.avatarId ? `<img class="lz-hero-art" src="${imgURL(x.avatarId)}" alt="">` : `<span class="lz-hero-ini" style="--tone:${esc(x.color)}">${esc(initials(x.name))}</span>`;
+    const art = st.cls !== "neutral" ? `<img class="lz-hero-art" src="${x.avatarId ? imgURL(x.avatarId) : altImage(`art/creador/fotos/clase/${st.cls}.webp`)}" data-alt="art/creador/${st.cls}.svg" alt="">` : x.avatarId ? `<img class="lz-hero-art" src="${imgURL(x.avatarId)}" alt="">` : `<span class="lz-hero-ini" style="--tone:${esc(x.color)}">${esc(initials(x.name))}</span>`;
     const swap = ui.hero._id !== x.id;
     const changed = put(ui.hero, `<article class="lz-champ ${st.classes}" style="--tone:${esc(x.color)}">
         <div class="lz-champ-art">${art}${fxHTML(st)}</div>
@@ -416,6 +418,11 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       ${S.role === "dm" && i.pin ? `<div class="lz-box"><h3>${icon("key", 17)}<span>Código del DM</span></h3><p>Para entrar como DM desde otro aparato. No se lo des a tus jugadores.</p>${row(i.pin)}</div>` : ""}`}</div>`;
   }
 
+  /* Arte oficial o arte nuevo: un interruptor por campaña, antes de empezarla */
+  const artSwitch = (cur, attr, off = false) => `<label class="lz-switch lz-art"><input type="checkbox" role="switch" ${attr} ${cur === "oleo" ? "checked" : ""} ${off ? "disabled" : ""}><i></i>
+    <span><b>Arte nuevo</b><small>Apagado se juega con el arte oficial. Encendido cambian 84 criaturas, 9 clases y 8 trasfondos.</small>${off ? "<small>Para cambiarlo, termina antes la sesión.</small>" : ""}</span>
+    <span class="lz-art-view" aria-hidden="true">${[["caras/cat-ogro.webp", "Oficial"], ["art/conjuntos/oleo/caras/cat-ogro.webp", "Nuevo"]].map(([img, name]) => `<figure><img src="${img}" alt="" loading="lazy"><figcaption>${name}</figcaption></figure>`).join("")}</span></label>`;
+
   /* ---------- La campaña, por dentro ---------- */
   function campHTML() {
     const c = camp();
@@ -425,6 +432,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
         <label class="field"><span>Una frase para el launcher</span><input data-field="tagline" maxlength="180" value="${esc(c.tagline)}" placeholder="Lo que verán tus jugadores antes de entrar"></label></div>
       <h3 class="lz-sub">Escena</h3>${scenePick(c.scene)}
       <h3 class="lz-sub">Emblema</h3>${emblemPick(c.emblem)}
+      <h3 class="lz-sub">Arte</h3>${artSwitch(c.artSet, `data-field="artSet" data-on="oleo"`, c.live)}
       <label class="lz-switch"><input type="checkbox" data-field="hidden" ${c.hidden ? "checked" : ""} ${c.live ? "disabled" : ""}><i></i><span><b>Solo la veo yo</b><small>No sale en el launcher de tus jugadores hasta que la inicies.</small></span></label>
       <h3 class="lz-sub">Llevar y traer</h3>
       <div class="lz-grid">
@@ -593,13 +601,14 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   }
   function openNew() {
     const next = SCENES[S.info.campaigns.length % SCENES.length][0];
-    const pickd = { scene: next, emblem: EMBLEMS[S.info.campaigns.length % EMBLEMS.length] };
+    const pickd = { scene: next, emblem: EMBLEMS[S.info.campaigns.length % EMBLEMS.length], artSet: "" };
     const body = el(`<div class="lz-newcamp"><label class="field"><span>Nombre</span><input id="ncTitle" maxlength="60" placeholder="La mina perdida"></label>
       <label class="field"><span>Una frase para el launcher</span><input id="ncTag" maxlength="180" placeholder="Lo que verán tus jugadores antes de entrar"></label>
-      <h3 class="lz-sub">Escena</h3>${scenePick(pickd.scene)}<h3 class="lz-sub">Emblema</h3>${emblemPick(pickd.emblem)}
+      <h3 class="lz-sub">Escena</h3>${scenePick(pickd.scene)}<h3 class="lz-sub">Emblema</h3>${emblemPick(pickd.emblem)}<h3 class="lz-sub">Arte</h3>${artSwitch("", "data-new-art")}
       <button type="button" class="lz-tile" data-im>${icon("upload", 20)}<span><b>Traer de un archivo</b><small>Una campaña exportada, de esta versión o de otra, o una copia antigua</small></span></button></div>`);
     const radio = (sel, key) => on(body, "click", `[${sel}]`, (e, b) => { pickd[key] = b.getAttribute(sel); body.querySelectorAll(`[${sel}]`).forEach(x => x.setAttribute("aria-checked", String(x === b))); if (key === "scene") setScene(pickd.scene); });
     radio("data-scene", "scene"); radio("data-emblem", "emblem");
+    on(body, "change", "[data-new-art]", (e, b) => { pickd.artSet = b.checked ? "oleo" : ""; });
     const m = modal({ title: "Nueva campaña", body, wide: true, onClose: () => setScene((camp() || {}).scene), actions: [{ label: "Cancelar" }, { label: "Crear", tone: "primary", run: () => {
       const title = $("#ncTitle", body).value.trim();
       if (!title) { $("#ncTitle", body).focus(); return false; }
@@ -726,7 +735,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   on(app, "click", "[data-restore]", (e, b) => guard(async () => { const out = await launcher.command({ type: "restore", id: b.dataset.restore }); S.wantCamp = out.id; toast("Campaña recuperada", "good"); }));
   on(app, "click", ".lz-page [data-scene]", (e, b) => { b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); setScene(b.dataset.scene); if (scenes) { scenes.dim(1); setTimeout(() => S.tab !== "resumen" && scenes.dim(.38), 1900); } setField({ scene: b.dataset.scene }); });
   on(app, "click", ".lz-page [data-emblem]", (e, b) => setField({ emblem: b.dataset.emblem }));
-  app.addEventListener("change", e => { const f = e.target.dataset && e.target.dataset.field; if (f) setField({ [f]: e.target.type === "checkbox" ? e.target.checked : e.target.value }); });
+  app.addEventListener("change", e => { const t = e.target, f = t.dataset && t.dataset.field; if (f) setField({ [f]: t.type !== "checkbox" ? t.value : t.dataset.on ? (t.checked ? t.dataset.on : "") : t.checked }); });
   app.addEventListener("submit", e => { if (!e.target.matches(".lz-login")) return; e.preventDefault(); doLogin($("#pin", app).value.trim()); });
   app.addEventListener("input", e => {
     if (e.target.id === "lzFind") { S.query = e.target.value; paintPanel(); }
