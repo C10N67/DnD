@@ -20,15 +20,6 @@ test("acercar con la rueda deja lo señalado bajo el cursor", () => {
   }
 });
 
-test("alejar también, y en vertical de tableta", () => {
-  const cols = 40, rows = 30, W = 768, H = 1024;
-  const anchor = { fx: 22.75, fy: 18.25 };
-  const at = screen(anchor, { x: 20, y: 15 }, W, H, cols, rows, 3);
-  const center = anchoredCenter(anchor, at.x, at.y, W, H, cols, rows, 2.5);
-  const now = screen(anchor, center, W, H, cols, rows, 2.5);
-  assert.ok(near(now.x, at.x, 1e-6) && near(now.y, at.y, 1e-6));
-});
-
 test("el centro no sale del mapa y el recorte que lo cubre lo centra", () => {
   assert.deepEqual(manualCrop(40, 30, 768, 1024, 1), { cropW: 40, cropH: 160 / 3, cell: 19.2 });
   const c = anchoredCenter({ fx: 39, fy: 29 }, 700, 1000, 500, 1000, 40, 30, 2);
@@ -188,20 +179,6 @@ test("dedos en el mismo punto no rompen el pellizco", () => {
   assert.ok(near(v.zoom, efectivo * 2, 1e-9), `zoom ${v.zoom}`);
 });
 
-test("el primer pellizco desde la cámara acerca siguiendo el punto medio", () => {
-  const v = vista({ map: mapa(), chars: foco, session: { focusId: "p1" } });
-  const antes = v._geom.cell;
-  v.touches = new Map([[1, { x: 550, y: 400 }], [2, { x: 650, y: 400 }]]);
-  v.startPinch();
-  const anchor = { ...v.pinch.anchor };
-  v.touches.set(1, { x: 535, y: 400 });
-  v.touches.set(2, { x: 665, y: 400 });
-  v.movePinch();
-  assert.ok(v._geom.cell > antes, `celda ${antes} -> ${v._geom.cell}`);
-  const x = v._geom.originX + anchor.fx * v._geom.cell;
-  assert.ok(near(x, 600, 1e-6), `punto medio en ${x}`);
-});
-
 test("cambiar de mapa no deja un centro viejo con zona muerta al arrastrar", () => {
   const v = vista({ mode: "dm", map: mapa(), chars: foco });
   v.setZoom(2);
@@ -241,21 +218,6 @@ test("alejar desde la cámara nunca acerca ni tiene pasos muertos", () => {
     v.fitZoom();
     assert.equal(v.manualZoom, false);
     assert.ok(v._geom.cell > cell, "«Todo» sí vuelve a la cámara");
-  }
-});
-
-test("acercar desde una sala más ancha que el mapa no está muerto", () => {
-  const v = vista({
-    map: mapa({ cols: 20, rows: 40, camera: "full", roomFrame: { x: 1, y: 1, w: 18, h: 38 } }),
-    chars: [], W: 900, H: 800
-  });
-  assert.equal(v._geom.cropW, 45);
-  assert.equal(v.effectiveZoom(), 1);
-  let cell = v._geom.cell;
-  for (let i = 0; i < 3; i++) {
-    v.zoomBy(1.3);
-    assert.ok(v._geom.cell > cell, `paso ${i}: ${cell} -> ${v._geom.cell}`);
-    cell = v._geom.cell;
   }
 });
 

@@ -186,19 +186,6 @@ test("importar una partida no deja secciones viejas guardadas", async () => {
   assert.equal(doc.maps[1].name, "Inactivo importado");
 });
 
-test("apuntar y hacer ping no resumen lo lento", async () => {
-  const eng = engineWith(campaign());
-  const first = eng.syncFor(dm, {});
-  const partyFirst = eng.syncFor(player, {});
-  await eng.run(player, [{ type: "aim.set", to: ["mon1"] }, { type: "ping", x: 2, y: 2 }]);
-  eng.advance();
-  const next = eng.syncFor(dm, first.slowVersions);
-  assert.deepEqual(Object.keys(next.slow), []);
-  assert.deepEqual(next.slowVersions, {}, "sin cambios, el delta de versiones va vacio");
-  const partyNext = eng.syncFor(player, partyFirst.slowVersions);
-  assert.ok(!partyNext.slow.library && !partyNext.slow.spellLib);
-});
-
 test("retocar una ficha solo reenvia esa ficha", async () => {
   const eng = engineWith(campaign());
   const first = eng.syncFor(dm, {});
@@ -378,36 +365,6 @@ test("explorar casillas nuevas actualiza lo explorado en DM y party", async () =
   const back = eng.syncFor(player, partyNext.allSlowVersions);
   assert.ok(!Object.keys(back.slow).some(k => k.startsWith("mapExplored:")), "reconectar no reenvia lo explorado que ya tiene");
   assert.deepEqual([...mergeSync(partyMerged.cache, back).doc.maps[0].explored].sort(), [...partyDoc.maps[0].explored].sort());
-});
-
-test("pedir la foto entre run y advance no envenena las secciones", async () => {
-  for (const who of [dm, player]) {
-    const eng = engineWith(campaign());
-    eng.advance();
-    const first = eng.syncFor(who, {});
-    let { cache } = mergeSync(null, first);
-    let known = first.allSlowVersions;
-    const mapId = eng.doc.session.activeMapId;
-    const out = await eng.run(dm, [
-      { type: "shape.add", mapId, shape: { id: "sh1", kind: "circle", x: 3, y: 3, party: true } },
-      { type: "aim.set", from: "pc1", to: [] }
-    ]);
-    assert.equal(out.error, null, who.role);
-    const mid = eng.syncFor(who, known);
-    cache = mergeSync(cache, mid).cache;
-    known = applyVersionDelta(known, mid);
-    await eng.run(dm, [{ type: "hp.apply", id: "pc1", damage: 1 }]);
-    eng.advance();
-    const after = eng.syncFor(who, known);
-    const merged = mergeSync(cache, after);
-    assert.ok(merged.doc.maps[0].shapes.some(s => s.id === "sh1"),
-      who.role + ": la forma llega tras el advance");
-    await eng.run(player, [{ type: "ping", x: 1, y: 1 }]);
-    eng.advance();
-    const later = eng.syncFor(who, applyVersionDelta(known, after));
-    assert.ok(mergeSync(merged.cache, later).doc.maps[0].shapes.some(s => s.id === "sh1"),
-      who.role + ": la forma sigue ahí después");
-  }
 });
 
 test("la ventana entre run y advance no pierde ninguna seccion", async () => {

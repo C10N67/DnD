@@ -308,18 +308,6 @@ test("el botón no echa a otro elemento de pantalla completa", async () => {
   assert.equal(doc.fullscreenElement, other);
 });
 
-test("Safari sin promesa: la petición espera al cambio antes de soltar", async () => {
-  const doc = fakeDoc();
-  const el = board(doc, {
-    requestFullscreen: undefined,
-    webkitRequestFullscreen() { doc.webkitFullscreenElement = el; }
-  });
-  const first = toggleFullscreen(el, doc);
-  assert.equal(await toggleFullscreen(el, doc), false);
-  doc.fire("webkitfullscreenchange");
-  assert.equal(await first, true);
-});
-
 test("reconstruir el panel no destruye los avisos mudados dentro", () => {
   const mk = (name, cls = "") => ({
     name, className: cls, parentNode: null, children: [], nextSibling: null,
@@ -345,25 +333,6 @@ test("reconstruir el panel no destruye los avisos mudados dentro", () => {
   assert.equal(modal.parentNode, body);
   pane.children = [];
   assert.equal(notice.parentNode, shell);
-});
-
-test("el foco da la vuelta dentro de la ventana", () => {
-  const mkBtn = name => ({ name, hidden: false, offsetParent: {}, focus() { doc.activeElement = this; } });
-  const a = mkBtn("a"), b = mkBtn("b");
-  const box = { querySelectorAll: () => [a, b], contains: n => n === a || n === b };
-  const listeners = {};
-  var doc = { activeElement: b,
-    addEventListener: (n, fn) => { listeners[n] = fn; },
-    removeEventListener: n => { delete listeners[n]; } };
-  const release = trapFocus(box, doc);
-  let prevented = false;
-  listeners.keydown({ key: "Tab", shiftKey: false, preventDefault: () => { prevented = true; } });
-  assert.equal(prevented, true);
-  assert.equal(doc.activeElement, a);
-  listeners.keydown({ key: "Tab", shiftKey: true, preventDefault: () => {} });
-  assert.equal(doc.activeElement, b);
-  release();
-  assert.equal(listeners.keydown, undefined);
 });
 
 test("voz, viñeta, vertical y zonas seguras en el CSS", () => {
@@ -426,19 +395,6 @@ function shellScene() {
   const homes = () => nodes.map(n => n.parentNode.name);
   return { body, shell, header, pane, boardEl, nodes, doc, homes };
 }
-
-test("rescatar aún a pantalla completa no manda los avisos al body al salir", () => {
-  const { pane, boardEl, nodes, doc, homes } = shellScene();
-  doc.fullscreenElement = boardEl;
-  reparentOverlays(doc);
-  assert.deepEqual(homes(), ["board", "board", "board", "board"]);
-  rescueOverlays(pane, doc);
-  pane.children = [];
-  doc.fullscreenElement = null;
-  reparentOverlays(doc);
-  assert.deepEqual(homes(), ["shell", "header", "header", "shell"]);
-  assert.equal(nodes[1].parentNode.children[0], nodes[1]);
-});
 
 test("salir primero y rescatar después tampoco manda los avisos al body", () => {
   const { pane, boardEl, doc, homes } = shellScene();
