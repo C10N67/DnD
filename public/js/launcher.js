@@ -19,7 +19,7 @@ import { langPicker, currentLang, t } from "./i18n.js";
 import { tourButton } from "./tour.js";
 import { styleOf, fxHTML, sigilHTML, ensureStyles, styleLabel } from "./estilos.js";
 import { createScenes } from "./escenas.js";
-import { DEFAULT_SCENE } from "./campanas.js";
+import { DEFAULT_SCENE } from "./escena-inicial.js";
 
 const ROLES = [["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", "tv", "Pantalla"]];
 
