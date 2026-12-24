@@ -6,6 +6,7 @@
 
 import { store } from "./net.js";
 import { imgURL } from "./util.js";
+import { altImage } from "./conjuntos.js";
 
 let files = null, loading = null;
 export function loadCreatorArt() {
@@ -18,7 +19,7 @@ export function artSrc(kind, id) {
   const key = `${kind}/${id}`;
   const up = store.doc && store.doc.session && store.doc.session.creatorArt && store.doc.session.creatorArt[key];
   if (up) return imgURL(up);
-  return (files && files[key]) || "";
+  return altImage((files && files[key]) || "");
 }
 export const uploadedArt = (kind, id) => !!(store.doc && store.doc.session && (store.doc.session.creatorArt || {})[`${kind}/${id}`]);
 

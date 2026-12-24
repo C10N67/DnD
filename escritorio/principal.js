@@ -139,6 +139,9 @@ app.on("web-contents-created", (e, wc) => {
     return { action: "deny" };
   });
   wc.on("will-navigate", (ev, url) => { if (!esMia(url) && !url.startsWith("file:")) { ev.preventDefault(); fuera(url); } });
+  /* Mesa no es un navegador: sin historial, los botones laterales del ratón y
+     Alt+flecha no pueden sacar de la partida ni volver a la pantalla de carga */
+  wc.on("did-navigate", () => wc.navigationHistory.clear());
   wc.on("will-attach-webview", ev => ev.preventDefault());
   wc.on("before-input-event", (ev, k) => {
     if (k.type !== "keyDown") return;
