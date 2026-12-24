@@ -10,6 +10,15 @@ import { openLauncher } from "./launcher.js";
 
 const app = () => document.getElementById("app");
 
+/* Los botones laterales del ratón (3, atrás; 4, adelante) sacarían de la partida,
+   y el tablero los tomaría por el izquierdo. En el launcher, visto desde un
+   navegador, siguen sirviendo para ir atrás. */
+for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "auxclick"]) addEventListener(t, e => {
+  if (e.button !== 3 && e.button !== 4) return;
+  e.stopImmediatePropagation();
+  if (window.mesaEscritorio || store.session) e.preventDefault();
+}, true);
+
 /* La dirección puede pedir papel y campaña (?role=dm&c=…): así el DM lleva
    una campaña en cada pestaña y la tele se abre sola en el proyector. */
 const asked = () => {
