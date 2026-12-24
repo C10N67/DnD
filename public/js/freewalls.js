@@ -71,10 +71,10 @@ export function cutWalls(walls, x, y, r = 0.3) {
   return changed ? out : walls;
 }
 
-/* La herramienta Puerta sobre un muro libre, en (x, y). Sobre un muro: el
-   trozo de una casilla alrededor del punto pasa a ser puerta. Sobre una
-   puerta: se abre o se cierra. */
-export function doorAt(walls, x, y, r = 0.3, size = 1) {
+/* La herramienta Puerta (o Ventana) sobre un muro libre, en (x, y). Sobre un
+   muro: el trozo de una casilla alrededor del punto pasa a ser lo elegido.
+   Puerta sobre puerta: se abre o se cierra. */
+export function doorAt(walls, x, y, r = 0.3, size = 1, kind = "door") {
   let best = null;
   walls.forEach((w, i) => {
     const hit = nearestOn(w.points, x, y);
@@ -82,15 +82,16 @@ export function doorAt(walls, x, y, r = 0.3, size = 1) {
   });
   if (!best) return null;
   const w = walls[best.i], rest = walls.filter((_, i) => i !== best.i);
-  if (w.type === "door") return [...rest, { ...w, type: "doorOpen" }];
-  if (w.type === "doorOpen") return [...rest, { ...w, type: "door" }];
+  if (kind === "door" && w.type === "door") return [...rest, { ...w, type: "doorOpen" }];
+  if (kind === "door" && w.type === "doorOpen") return [...rest, { ...w, type: "door" }];
+  if (w.type === kind) return null;
   /* Un trazo corto entero se vuelve puerta; en uno largo se recorta una casilla */
   const L = lengthOf(w.points);
-  if (L <= size * 1.5) return [...rest, { ...w, type: "door" }];
+  if (L <= size * 1.5) return [...rest, { ...w, type: kind }];
   const s0 = Math.max(0, Math.min(L - size, best.s - size / 2)), s1 = s0 + size;
   const out = [...rest];
   if (s0 > 0.05) out.push({ ...w, points: slice(w.points, 0, s0) });
-  out.push(piece(w, slice(w.points, s0, s1), "door"));
+  out.push(piece(w, slice(w.points, s0, s1), kind));
   if (L - s1 > 0.05) out.push(piece(w, slice(w.points, s1, L)));
   return out;
 }

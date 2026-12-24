@@ -622,7 +622,6 @@ const MAP_DEFAULTS = {
      tipo que un borde: muro, puerta, puerta abierta o ventana. Se comportan
      igual que los muros de la cuadrícula. */
   walls: [],
-  joined: [],           // salas unidas por el DM: los muros no las parten
   /* Lo que se mueve en el plano (agua, marea, fuego, niebla, humo), sacado
      de la forja. Solo se ve: no cuenta para la vista ni para moverse. */
   fx: [],
@@ -670,14 +669,10 @@ export function normalizeMap(raw = {}) {
   const layer = v => v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {};
   m.rough = layer(m.rough);
   m.rooms = layer(m.rooms);
-  m.joined = normalizeJoined(m.joined);
   m.vis = layer(m.vis);
   m.drawings = Array.isArray(m.drawings) ? m.drawings.map(normalizeDrawing).filter(d => d.points.length > 1).slice(-150) : [];
   return m;
 }
-
-/* Números de las salas unidas, sin repetir */
-export const normalizeJoined = v => Array.isArray(v) ? [...new Set(v.filter(n => Number.isInteger(n) && n > 0 && n < 100000))].slice(0, 500) : [];
 
 export const MAX_WALLS = 800;
 export function normalizeWall(raw = {}) {

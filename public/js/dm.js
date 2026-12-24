@@ -1196,8 +1196,13 @@ async function longRest() {
 }
 
 /* ---------- Monstruo ya en la mesa ---------- */
+/* La ficha entera, como en el bestiario, y debajo lo que se ajusta en la mesa */
 function openMonsterInstance(c) {
+  const beast = bestiaryOf(doc()).find(x => x.id === c.monsterKey);
   const body = el(`<div>
+    ${statBlockHTML({ ...c, origin: beast && beast.origin, srd: beast && beast.srd }, { hp: `${c.hp} / ${c.maxHp}` })}
+    <details class="mon-tune">
+    <summary>Ajustar en la mesa</summary>
     <div class="cols2">
       <label class="field"><span>Nombre</span><input name="name" value="${esc(c.name)}"></label>
       <label class="field"><span>Clase de armadura</span><input name="ac" type="number" value="${c.ac}"></label>
@@ -1208,11 +1213,13 @@ function openMonsterInstance(c) {
     </div>
     <label class="field"><span>Notas del DM sobre esta criatura</span><textarea name="notes">${esc(c.notes)}</textarea></label>
     <label class="check"><input type="checkbox" name="hidden" ${c.hidden ? "checked" : ""}> Oculto para la party</label>
+    </details>
   </div>`);
   modal({
-    title: "Ajustes de " + c.name,
+    title: "Ficha de " + c.name,
     body,
-    actions: [{ label: "Cancelar" }, {
+    wide: true,
+    actions: [{ label: "Cerrar" }, {
       label: "Guardar", tone: "primary",
       run: host => {
         const v = n => host.querySelector(`[name="${n}"]`).value;
@@ -1442,6 +1449,9 @@ function spawn(beast, row) {
   let n = chars().filter(c => c.name.replace(/\s\d+$/, "") === beast.name).length;
   list.forEach(m => { n++; m.name = qty > 1 || n > 1 ? `${beast.name} ${n}` : beast.name; });
   op("char.add", { chars: list });
+  /* Con Muro o Nota en la mano, el toque para colocarlos pintaría en el plano */
+  const move = document.querySelector('[data-tool="token"]');
+  if (move && mapTool !== "token") move.click();
   toast(`${qty} × ${beast.name} al encuentro. Pulsa una casilla del mapa para colocarlos.`, "good");
 }
 
@@ -1599,7 +1609,9 @@ function renderMap() {
             group("Añadir", `
               <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>
               <button data-go="add" title="Añadir personaje">${icon("userPlus", 20)}Personaje</button>
-              <button data-go="random" title="Personaje al azar, directo a la mesa y al mapa">${icon("dice", 20)}Al azar</button>`)
+              <button data-go="random" title="Personaje al azar, directo a la mesa y al mapa">${icon("dice", 20)}Al azar</button>`),
+            group("Memoria", `
+              <button data-map="forgetFoes" title="La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí">${icon("eyeOff", 20)}Olvidar criaturas</button>`)
           ])}
           ${page("areas", [
             group("Plantillas de área", `
@@ -1650,7 +1662,8 @@ function renderMap() {
               <button data-tool="wall" aria-pressed="false" title="Muro: por los bordes, recto; desde el centro de una casilla, en diagonal">${icon("wall", 20)}Muro</button>
               <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)">${icon("scribble", 20)}Muro libre</button>
               <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 20)}Puerta</button>
-              <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres y puertas">${icon("eraser", 20)}Borrar</button>`),
+              <button data-tool="window" aria-pressed="false" title="Ventana: deja ver a través, pero no se cruza. Recta, en diagonal o en un muro libre">${icon("window", 20)}Ventana</button>
+              <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres, puertas y ventanas">${icon("eraser", 20)}Borrar</button>`),
             group("Terreno", `
               <button data-brush="fog" title="Niebla: ver a través cuesta el triple">${icon("cloud", 20)}Niebla</button>
               <button data-brush="dark" title="Oscuridad: no se ve a través">${icon("moon", 20)}Oscuridad</button>
@@ -1659,6 +1672,8 @@ function renderMap() {
               <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 20)}Limpiar</button>`, "terrain")
           ])}
           ${page("insertar", [
+            group("Añadir", `
+              <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>`),
             group("Marcas", `
               <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 20)}Nota</button>
               <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 20)}Acceso</button>`),
@@ -1667,8 +1682,7 @@ function renderMap() {
           ])}
           ${page("vision", [
             group("Salas y zonas", `
-              <button data-layer="rooms" data-value="1" title="Sala: al entrar, la party ve la sala entera">${icon("room", 20)}Sala</button>
-              <button data-tool="join" aria-pressed="false" title="Pulsa una sala pintada: se ve entera aunque la crucen muros o puertas. Otra pulsación la separa">${icon("link", 20)}Unir habitaciones</button>
+              <button data-layer="rooms" data-value="1" title="Sala: la cámara de la party la encuadra entera. No revela nada">${icon("room", 20)}Sala</button>
               <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 20)}Revelar</button>
               <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 20)}Ocultar</button>
               <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 20)}Quitar</button>`, "zones"),
@@ -1713,7 +1727,7 @@ function renderMap() {
       onWallDoor: (x, y) => {
         const w = mapView.freeWallAt(x, y);
         if (mapMode === "jugar" && !(w && isDoor(w.type))) return noDoor();
-        op("wall.door", { mapId: activeMap().id, x, y });
+        op("wall.door", { mapId: activeMap().id, x, y, kind: mapView.tool === "window" ? "window" : "door" });
       },
       onPaintCell: (x, y, brush) => {
         const k = x + "," + y, mapId = activeMap().id;
@@ -1734,7 +1748,6 @@ function renderMap() {
         if (afterArea) { lastArea = shape; const go = afterArea; afterArea = null; setTimeout(go, 350); }
       },
       onPin: (x, y) => editPin({ x, y }),
-      onJoin: (x, y) => joinRoom(x, y),
       onSound: (x, y) => editSound({ x, y }),
       onPortal: (x, y) => editPortal({ x, y }),
       onRoom: id => { const h = $("#mapHint"); if (h) h.textContent = roomHint(id); },
@@ -1800,9 +1813,9 @@ function renderMap() {
         draw: "Dibuja con el ratón o el dedo; elige color y si lo ve la party",
         freewall: "Traza la pared como un dibujo (con Mayúsculas, recta). Puerta y Borrar valen igual",
         door: mapMode === "jugar" ? "Pulsa una puerta para abrirla o cerrarla" : "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
-        erase: "Arrastra para quitar muros y puertas, también trozos de muro libre",
+        window: "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Se ve a través; para quitarla, Borrar",
+        erase: "Arrastra para quitar muros, puertas y ventanas, también trozos de muro libre",
         pin: "Pulsa donde quieras clavar la nota",
-        join: "Pulsa una sala pintada para que se vea entera aunque la crucen muros; otra pulsación la separa",
         sound: "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre",
         portal: "Pulsa donde esté la escalera"
       }[mapTool] || "";
@@ -2330,14 +2343,6 @@ function editPortal(seed) {
   });
 }
 
-/* Unir o separar una sala: unida, los muros y las puertas no la parten */
-function joinRoom(x, y) {
-  const map = activeMap(), id = Number((map.rooms || {})[x + "," + y]);
-  if (!id) return toast("Ahí no hay ninguna sala. Píntala antes con «Sala»");
-  const on = !(map.joined || []).includes(id);
-  patchMap(map.id, { joined: on ? [...(map.joined || []), id] : map.joined.filter(n => n !== id) });
-  toast(on ? "Habitaciones unidas: al entrar en una, la party ve toda la sala" : "Los muros y las puertas vuelven a separar esta sala");
-}
 const roomHint = id => `Sala ${id}: pinta a trazos, todo es la misma sala. Empieza dentro de otra para seguirla, o pulsa «Sala» otra vez para una nueva`;
 
 /* En Jugar, las puertas solo se abren y se cierran: ponerlas es de Editar */
@@ -2347,7 +2352,7 @@ function paintEdge(key, tool) {
   const map = activeMap();
   const now = map.edges[key];
   if (tool === "door" && mapMode === "jugar" && !isDoor(now)) return noDoor();
-  const value = tool === "erase" ? null : tool === "wall" ? "wall"
+  const value = tool === "erase" ? null : tool === "wall" || tool === "window" ? tool
     : tool === "door" ? (now === "door" ? "doorOpen" : "door") : null;   // una puerta solo se abre y se cierra; se quita con Borrar
   op("map.edges", { mapId: map.id, patch: { [key]: value } });
 }
@@ -2366,6 +2371,7 @@ function mapAction(what) {
   if (what === "zoomIn") return mapView.zoomBy(1.25);
   if (what === "zoomOut") return mapView.zoomBy(1 / 1.25);
   if (what === "fit") return mapView.fitZoom();
+  if (what === "forgetFoes") { op("foes.forget"); return toast("La party olvida las criaturas que no tiene a la vista"); }
   if (what === "settings") return openMapSettings(map);
   if (what === "forge") return openMapForge(map);
   if (what === "roomCam") {

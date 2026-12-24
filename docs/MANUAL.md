@@ -852,6 +852,11 @@ medio, difícil o mortal antes de que empiece.
 
 ## Bestiario
 
+El bestiario se abre desde el mapa, tanto en Jugar como en Editar. Al pulsar un
+monstruo de la mesa, **Abrir ficha** enseña su ficha completa, la misma del
+bestiario, y debajo, en «Ajustar en la mesa», su vida, armadura, iniciativa y
+tus notas. Solo la ves tú.
+
 Trae **396 criaturas listas**: **todas las del SRD 5.2.1** (las reglas de
 2024), cuatro de 2014 y 62 de la casa (ver «Criaturas de la casa» más
 abajo), de VD 0 a 30. Del
@@ -1055,8 +1060,8 @@ izquierda. Se abre siempre en Jugar.
 - **Jugar**: lo de la partida. **Inicio** (mover, regla, puertas y añadir gente),
   **Plantillas** (áreas de conjuros, con sus medidas), **Dibujo** y **Ambiente**
   (hora, tiempo y sonido). Aquí **Puertas** solo abre y cierra las que ya están.
-- **Editar**: lo de preparar el mapa. **Inicio** (mover, muros, puertas y
-  terreno), **Insertar** (notas, accesos y sonido), **Visión** (salas, zonas y
+- **Editar**: lo de preparar el mapa. **Inicio** (mover, muros, puertas, ventanas y
+  terreno), **Insertar** (bestiario, notas, accesos y sonido), **Visión** (salas, zonas y
   encuadrar salas) y **Mapa** (forja y ajustes).
 
 En las dos, las herramientas van en una **cinta** encima del tablero, con pestañas
@@ -1159,13 +1164,16 @@ así que no hay que volver a enseñarlos nunca:
   visión y es pared; abierta deja ver y pasar, también por su casilla si es
   diagonal. En el plano se ven como un bloque: macizo si está cerrada y hueco
   si está abierta.
+- **Ventana**, puesta igual que una puerta (en un borde, en diagonal o sobre
+  un muro libre): **se ve a través, pero no se cruza andando**. Se dibuja en
+  azul y se quita con **Borrar**.
 - **Muro libre**, a mano alzada como **Dibujar**, para paredes redondas,
   cuevas o edificios girados que no siguen la cuadrícula (con `Mayús`, en
   línea recta). Es un muro como los demás: corta la visión y el paso, separa
   salas, **Puerta** convierte en puerta el trozo de una casilla que pulses (y
   luego la abre y la cierra) y **Borrar** quita solo el trozo por el que
   pasas. A los jugadores solo les llega lo que ya han visto.
-- **Borrar** quita muros, diagonales, muros libres y puertas.
+- **Borrar** quita muros, diagonales, muros libres, puertas y ventanas.
 - **Difícil** pinta terreno difícil (escombros, barro, maleza): **entrar en
   esas casillas cuesta el doble**. Se ve con un rayado suave en todas las
   pantallas, el alcance que se pinta al arrastrar ya lo descuenta, y el
@@ -1228,6 +1236,10 @@ vuelven a mirar esa casilla y la ven vacía, la marca se cae**: ya saben que se
 ha movido, dejársela ahí sería engañarles. Cuando vuelven a tenerla delante, se
 actualiza. En su lista aparecen aparte, bajo «Vistos antes». Si apagas
 «recordar lo explorado», no se recuerda nada ni de mapa ni de enemigos.
+
+Para borrar esa memoria de golpe está **Olvidar criaturas** (Jugar, pestaña
+Inicio): desaparecen las marcas de «visto antes» y las criaturas que la party no
+tiene delante dejan de estar en su lista. Las que están a la vista no cambian.
 
 Lo que **no** saben nunca, salvo que tú lo abras, es cuánta vida le queda a un
 enemigo: ni el aro del mapa, ni la etiqueta de herida, ni el daño acumulado.
@@ -1426,30 +1438,21 @@ aparato pide menos movimiento o la pestaña no está a la vista, y va a unos
 Tres pinceles más, en el grupo **Zonas**, que solo ve el DM (la party nunca
 recibe dónde están):
 
-- **Sala**: pinta la zona de una sala grande, la del jefe, o un pasillo largo.
-  **En cuanto un personaje entra, la party ve la sala entera**, aunque la luz
-  o el radio de visión no lleguen al fondo. Al salir, deja de verse (o se
-  queda como recuerdo, si está activado «recordar lo explorado»).
+- **Sala**: marca el **encuadre**. Pinta la zona de una sala, o de dos juntas, y
+  con **Encuadrar salas** activado, cuando la party entra la cámara la abarca
+  entera. **No revela nada**: cada uno sigue viendo lo que alcanza desde su
+  ficha, así que la otra habitación tras un muro o una puerta cerrada, o la
+  esquina de una sala en L, siguen en la niebla hasta que alguien las mire.
+  Para enseñar una zona a propósito está **Revelar**.
 
   Cada pulsación del botón **Sala empieza una sala nueva**, con su propio
   color; todos los trazos que hagas después son de esa misma sala, así que se
   puede pintar fila a fila. Para seguir pintando una que ya existe, empieza el
-  trazo dentro de ella. Por eso **dos salas pegadas, sin pared entre ellas,
-  se revelan por separado**: entrar en la primera no enseña la segunda.
+  trazo dentro de ella.
 
-  Además, los muros y las puertas parten una sala, **también los diagonales**:
-  una sala cortada por un muro en diagonal de pared a pared son dos trozos, y
-  se revela solo el lado en el que estás. Un tramo diagonal suelto que no
-  cierra nada no parte la sala.
-
-  Los muros cortan lo que se ve, no el encuadre: con **Encuadrar salas**, la
-  cámara abarca **todo lo que pintaste como esa sala**, y el lado al que la
-  party no ha entrado sigue en la niebla, con lo que haya dentro.
-- **Unir habitaciones**: pulsa una sala ya pintada y se ve entera,
-  **aunque la crucen muros, puertas o casillas sin pintar**.
-  Sirve para que dos habitaciones contiguas cuenten como una. Una sala unida se
-  pinta más llena y con el borde seguido; otra pulsación la separa. Ojo: los
-  enemigos que haya al otro lado también quedan a la vista, salvo los ocultos.
+  Las salas sirven además para el sonido «en toda la sala» y para proponerte
+  quién entra en combate. Para esas dos cosas, los muros, las puertas y las
+  ventanas la parten, **también los diagonales**.
 - **Revelar**: la party ve esas casillas siempre, esté donde esté. Para un
   patio a la luz del día o una sala que ya conocen.
 - **Ocultar**: la party **no** ve esas casillas nunca, aunque las tenga

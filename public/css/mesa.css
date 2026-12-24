@@ -1764,6 +1764,8 @@ button.mon-abil:hover { background: rgba(130, 32, 0, .1); }
   border-bottom: 1px solid var(--parch-head); margin: 12px 0 4px; padding-bottom: 2px;
 }
 .card .statblock { margin-top: 2px; }
+.mon-tune { margin-top: 12px; }
+.mon-tune summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 
 /* ---------- Bestiario ---------- */
 .drawer { background: var(--pitch); border-left: 2px solid var(--accent); }

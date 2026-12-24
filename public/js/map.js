@@ -22,6 +22,7 @@ const COLORS = {
   wall: "#e4e1da",
   door: "#e69a28",
   doorOpen: "rgba(230,154,40,.45)",
+  window: "#8fcbe8",
   fog: "#07080a",
   known: "rgba(5,6,10,.24)",     // lo ya explorado: se distingue, pero muy poco
   dark: "rgba(4,5,9,.55)",
@@ -435,7 +436,7 @@ export class MapView {
          decide la vista: dónde están los personajes, su luz y los muros */
       const key = [map.id, map.cols, map.rows, map.dark, map.radius, map.diagonals,
         ...(chars || []).filter(c => c.kind === "pc" && c.mapId === map.id).map(c => [c.id, c.mx, c.my, c.hp > 0, c.size, c.sizeType, c.vision, c.light].join())].join("|");
-      const parts = [map.edges, map.walls, map.cells, map.vis, map.rooms, map.joined];
+      const parts = [map.edges, map.walls, map.cells, map.vis];
       const same = m.parts && !reveal && m.seen && m.key === key && parts.every((v, i) => v === m.parts[i]);
       this._seenMemo = { map, chars, reveal, key, parts, seen: reveal ? null : same ? m.seen : visibleCells({ chars }, map) };
     }
@@ -743,18 +744,19 @@ export class MapView {
         cv.setPointerCapture(e.pointerId);
         return this.draw();
       }
-      /* Sobre un muro libre, la goma y la puerta actúan sobre él */
-      if (this.mode === "dm" && (this.tool === "erase" || this.tool === "door") && this.freeWallAt(p.fx, p.fy)) {
-        if (this.tool === "door") return this.opts.onWallDoor && this.opts.onWallDoor(p.fx, p.fy);
+      /* Sobre un muro libre, la goma, la puerta y la ventana actúan sobre él */
+      const opening = this.tool === "door" || this.tool === "window";
+      if (this.mode === "dm" && (this.tool === "erase" || opening) && this.freeWallAt(p.fx, p.fy)) {
+        if (opening) return this.opts.onWallDoor && this.opts.onWallDoor(p.fx, p.fy);
         this.painting = "eraseFree";
         this.opts.onWallCut && this.opts.onWallCut(p.fx, p.fy);
         cv.setPointerCapture(e.pointerId);
         return;
       }
-      if (this.mode === "dm" && (this.tool === "wall" || this.tool === "door" || this.tool === "erase")) {
+      if (this.mode === "dm" && (this.tool === "wall" || opening || this.tool === "erase")) {
         this.painting = this.tool;
-        /* La puerta vale también en diagonal; la goma quita lo que haya */
-        this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, this.tool === "door" ? "any" : this.tool === "erase" ? "existing" : false), this.tool);
+        /* Puerta y ventana valen también en diagonal; la goma quita lo que haya */
+        this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, opening ? "any" : this.tool === "erase" ? "existing" : false), this.tool);
         cv.setPointerCapture(e.pointerId);
         return;
       }
@@ -770,7 +772,6 @@ export class MapView {
         return;
       }
       if (this.mode === "dm" && this.tool === "pin") return this.opts.onPin && this.opts.onPin(p.x, p.y);
-      if (this.mode === "dm" && this.tool === "join") return this.opts.onJoin && this.opts.onJoin(p.x, p.y);
       if (this.mode === "dm" && this.tool === "sound") return this.opts.onSound && this.opts.onSound(p.x, p.y);
       if (this.mode === "dm" && this.tool === "portal") return this.opts.onPortal && this.opts.onPortal(p.x, p.y);
 
@@ -1422,7 +1423,7 @@ export class MapView {
     const still = { map, seen, known, dm, preview, asParty, fxOn };
     if (fast) this.decor(ctx, g, still, X, Y);
     else {
-      const parts = [map.edges, map.walls, map.cells, map.rough, map.vis, map.rooms, map.joined, map.shapes, map.portals, map.pins, map.sounds, map.drawings, map.hints, map.fringe, seen, known];
+      const parts = [map.edges, map.walls, map.cells, map.rough, map.vis, map.rooms, map.shapes, map.portals, map.pins, map.sounds, map.drawings, map.hints, map.fringe, seen, known];
       const key = [cam, map.id, dm, preview, fxOn, this.tool === "sound"].join("|"), L = this._decor;
       let cv = L && L.cv;
       if (!L || L.key !== key || parts.some((v, i) => v !== L.parts[i])) {
@@ -1698,7 +1699,7 @@ export class MapView {
     /* Los muros rectos, todos de un trazo */
     ctx.lineWidth = thick;
     ctx.lineCap = "round";
-    for (const [list, tone, dash] of [[solid, COLORS.wall, []], [glass, COLORS.doorOpen, [thick, thick * 1.6]]]) {
+    for (const [list, tone, dash] of [[solid, COLORS.wall, []], [glass, COLORS.window, []]]) {
       if (!list.length) continue;
       ctx.strokeStyle = tone;
       ctx.setLineDash(dash);
@@ -1715,8 +1716,8 @@ export class MapView {
     ctx.lineWidth = thick;
     for (const w of map.walls || []) {
       const type = w.type || "wall";
-      ctx.strokeStyle = type === "door" ? COLORS.door : type === "doorOpen" ? COLORS.doorOpen : COLORS.wall;
-      ctx.setLineDash(type === "doorOpen" ? [thick, thick * 1.6] : type === "window" ? [thick * 0.6, thick] : []);
+      ctx.strokeStyle = type === "door" ? COLORS.door : type === "doorOpen" ? COLORS.doorOpen : type === "window" ? COLORS.window : COLORS.wall;
+      ctx.setLineDash(type === "doorOpen" ? [thick, thick * 1.6] : []);
       ctx.beginPath();
       w.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
       ctx.stroke();
@@ -2001,15 +2002,12 @@ export class MapView {
       ctx.restore();
     };
     const vis = Object.entries(map.vis || {});
-    /* Cada sala con su color, para distinguir dos pegadas. Las unidas, más
-       llenas y con el borde seguido */
-    const joined = new Set((map.joined || []).map(String));
+    /* Cada sala con su color, para distinguir dos pegadas */
     const byRoom = new Map();
     for (const [k, v] of Object.entries(map.rooms || {})) (byRoom.get(v) || byRoom.set(v, []).get(v)).push(k);
     for (const [id, keys] of byRoom) {
       const [r, gg, b] = ROOM_TONES[(Number(id) || 1) % ROOM_TONES.length];
-      const one = joined.has(String(id));
-      tint(keys, `rgba(${r},${gg},${b},${one ? .26 : .12})`, `rgba(${r},${gg},${b},${one ? 1 : .8})`, !one);
+      tint(keys, `rgba(${r},${gg},${b},.12)`, `rgba(${r},${gg},${b},.8)`, true);
     }
     tint(vis.filter(([, v]) => v === "show").map(([k]) => k), "rgba(79,157,93,.16)", "rgba(110,190,125,.8)", false);
     tint(vis.filter(([, v]) => v === "hide").map(([k]) => k), "rgba(60,40,90,.45)", "rgba(136,120,216,.85)", true);
