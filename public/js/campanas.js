@@ -19,12 +19,11 @@
 import { createEngine } from "./engine.js";
 import { artSetOK } from "./conjuntos.js";
 import { migrate, emptyDoc } from "./schema.js";
+import { DEFAULT_SCENE } from "./escena-inicial.js";
 
 /* Los fondos animados del launcher (escenas.js) y los emblemas (icons.js) */
 export const SCENE_IDS = ["castillo", "dragon", "bosque", "tormenta", "cripta", "portal",
   "desierto", "paso", "robledal", "capital", "pantano", "llanura", "fiordo", "costa", "ruinas", "minas", "puerto"];
-/* La que se ve al abrir Mesa y la de la primera campaña */
-export const DEFAULT_SCENE = "castillo";
 export const EMBLEM_IDS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
 export const MAX_CAMPAIGNS = 24;
 

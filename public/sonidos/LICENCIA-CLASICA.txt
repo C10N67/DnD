@@ -35,6 +35,13 @@ Grabación histórica, publicada en 1916:
       «Hawaiian Medley Two-Step» (Maui; Aloha Oe), Helen Louise y Frank Ferera,
       guitarras hawaianas. Columbia A2016, marzo de 1916.
       Origen: https://archive.org/details/hawaiian-medley-two-step_202102
-      Esa página no indica licencia. Por su fecha, la grabación está en dominio
-      público en Estados Unidos (las publicadas antes de 1923, desde 2022:
-      https://www.copyright.gov/music-modernization/pre1972-soundrecordings/).
+      Esa página no indica licencia. Se usa porque, por su fecha, los derechos
+      sobre la grabación han vencido:
+      - En Estados Unidos, el 31 de diciembre de 2021, como todas las publicadas
+        antes de 1923:
+        https://www.copyright.gov/music-modernization/pre1972-soundrecordings/
+      - En España duran 70 años desde que se publicó, así que acabaron en 1986
+        (Ley de Propiedad Intelectual, artículo 119):
+        https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930#a119
+      «Aloha Oe» es de Liliuokalani, que murió en 1917. La página no dice quién
+      compuso «Maui». En otros países el plazo puede ser distinto.
