@@ -1434,12 +1434,18 @@ recibe dónde están):
   Cada pulsación del botón **Sala empieza una sala nueva**, con su propio
   color; todos los trazos que hagas después son de esa misma sala, así que se
   puede pintar fila a fila. Para seguir pintando una que ya existe, empieza el
-  trazo dentro de ella.
+  trazo dentro de ella. Por eso **dos salas pegadas, sin pared entre ellas,
+  se revelan por separado**: entrar en la primera no enseña la segunda.
 
-  **Manda lo que pintas, no los muros.** Si pintas dos habitaciones como la
-  misma sala, la party ve las dos a la vez y la cámara las encuadra juntas,
-  aunque las separe un muro, una puerta o un hueco sin pintar. Para que se
-  descubran por separado, píntalas como dos salas distintas.
+  Además, los muros y las puertas parten una sala, **también los diagonales**:
+  una sala cortada por un muro en diagonal de pared a pared son dos trozos, y
+  se revela solo el lado en el que estás. Un tramo diagonal suelto que no
+  cierra nada no parte la sala.
+- **Unir habitaciones**: pulsa una sala ya pintada y se ve entera, y la cámara la
+  encuadra entera, **aunque la crucen muros, puertas o casillas sin pintar**.
+  Sirve para que dos habitaciones contiguas cuenten como una. Una sala unida se
+  pinta más llena y con el borde seguido; otra pulsación la separa. Ojo: los
+  enemigos que haya al otro lado también quedan a la vista, salvo los ocultos.
 - **Revelar**: la party ve esas casillas siempre, esté donde esté. Para un
   patio a la luz del día o una sala que ya conocen.
 - **Ocultar**: la party **no** ve esas casillas nunca, aunque las tenga

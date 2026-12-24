@@ -1668,6 +1668,7 @@ function renderMap() {
           ${page("vision", [
             group("Salas y zonas", `
               <button data-layer="rooms" data-value="1" title="Sala: al entrar, la party ve la sala entera">${icon("room", 20)}Sala</button>
+              <button data-tool="join" aria-pressed="false" title="Pulsa una sala pintada: se ve entera aunque la crucen muros o puertas. Otra pulsación la separa">${icon("link", 20)}Unir habitaciones</button>
               <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 20)}Revelar</button>
               <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 20)}Ocultar</button>
               <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 20)}Quitar</button>`, "zones"),
@@ -1733,6 +1734,7 @@ function renderMap() {
         if (afterArea) { lastArea = shape; const go = afterArea; afterArea = null; setTimeout(go, 350); }
       },
       onPin: (x, y) => editPin({ x, y }),
+      onJoin: (x, y) => joinRoom(x, y),
       onSound: (x, y) => editSound({ x, y }),
       onPortal: (x, y) => editPortal({ x, y }),
       onRoom: id => { const h = $("#mapHint"); if (h) h.textContent = roomHint(id); },
@@ -1800,6 +1802,7 @@ function renderMap() {
         door: mapMode === "jugar" ? "Pulsa una puerta para abrirla o cerrarla" : "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
         erase: "Arrastra para quitar muros y puertas, también trozos de muro libre",
         pin: "Pulsa donde quieras clavar la nota",
+        join: "Pulsa una sala pintada para que se vea entera aunque la crucen muros; otra pulsación la separa",
         sound: "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre",
         portal: "Pulsa donde esté la escalera"
       }[mapTool] || "";
@@ -2121,7 +2124,7 @@ function editSound(seed) {
       <summary>${icon("music", 15)}<span>Biblioteca de Mesa</span><small class="tnum">${SOUND_LIBRARY.length}</small></summary>
       <div class="lib-cats" role="tablist">${SOUND_CATS.map(([k, l], i) => `<button type="button" role="tab" data-lcat="${k}" aria-selected="${i === 0}">${l}</button>`).join("")}</div>
       <div class="lib-list"></div>
-      <p class="prose small-note">Sonidos y música hechos para Mesa: se pueden usar sin pedir permiso a nadie.</p>
+      <p class="prose small-note" id="libNote"></p>
     </details>
     <div class="cols2">
       <label class="field"><span>Cómo se oye</span><select name="mode">
@@ -2150,6 +2153,9 @@ function editSound(seed) {
   let hearing = "";
   const paintLib = () => {
     body.querySelectorAll("[data-lcat]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.lcat === cat)));
+    body.querySelector("#libNote").textContent = cat === "clasica"
+      ? "Grabaciones históricas de otros intérpretes, de dominio público. Los detalles están en LICENCIA-CLASICA.txt."
+      : "Sonidos y música hechos para Mesa: se pueden usar sin pedir permiso a nadie.";
     body.querySelector(".lib-list").innerHTML = SOUND_LIBRARY.filter(x => x.cat === cat).map(x => `<div class="lib-item ${x.id === lib ? "on" : ""}">
         <button type="button" class="icon-btn" data-lplay="${x.id}" aria-pressed="${x.id === hearing}" title="Escuchar o parar" aria-label="Escuchar o parar">${icon("play", 15)}</button>
         <span class="lib-name"><b>${esc(x.name)}</b><small class="tnum">${Math.round(x.len)} s</small></span>
@@ -2324,6 +2330,14 @@ function editPortal(seed) {
   });
 }
 
+/* Unir o separar una sala: unida, los muros y las puertas no la parten */
+function joinRoom(x, y) {
+  const map = activeMap(), id = Number((map.rooms || {})[x + "," + y]);
+  if (!id) return toast("Ahí no hay ninguna sala. Píntala antes con «Sala»");
+  const on = !(map.joined || []).includes(id);
+  patchMap(map.id, { joined: on ? [...(map.joined || []), id] : map.joined.filter(n => n !== id) });
+  toast(on ? "Habitaciones unidas: al entrar en una, la party ve toda la sala" : "Los muros y las puertas vuelven a separar esta sala");
+}
 const roomHint = id => `Sala ${id}: pinta a trazos, todo es la misma sala. Empieza dentro de otra para seguirla, o pulsa «Sala» otra vez para una nueva`;
 
 /* En Jugar, las puertas solo se abren y se cierran: ponerlas es de Editar */
