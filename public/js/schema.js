@@ -804,6 +804,7 @@ const SESSION_DEFAULTS = {
   ping: null,           // señal efímera en el mapa
   handoutId: "",        // imagen que el DM enseña a todos
   handoutText: "",
+  joinQR: "",           // el QR para entrar, en la tele: "" | "wifi" | "internet"
   requests: [],         // tiradas pedidas a los jugadores
   showFoeHP: false,     // ¿enseñar a la party la vida de los enemigos?
   showMoveRange: true,  // pintar el alcance al arrastrar

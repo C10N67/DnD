@@ -320,6 +320,15 @@ código y las imágenes (planos y retratos no se vuelven a descargar), nunca el
 estado. Si el servidor no está en marcha, la entrada lo dice en vez de quedarse
 en blanco.
 
+## Entrar con un QR
+
+El DM lo tiene en el botón **Invitar**, arriba, junto a la dirección. También puede ponerlo en la tele desde ahí o desde ⋯ → **Mostrar el QR para entrar**. Se escanea con la
+cámara del móvil, que abre el navegador ya en Mesa. En móviles y tabletas pasa a
+pantalla completa al primer toque; Safari en iPhone no lo permite.
+
+Si la wifi separa los aparatos (redes de invitados, algunas de hotel o trabajo), la
+dirección de la wifi no funciona: hace falta la de internet.
+
 ## Jugadores, personajes y sesiones
 
 - **Cada personaje lo lleva una sola persona.** En el launcher, los que ya
@@ -1019,6 +1028,12 @@ de la ficha y un escudo con el extra (+2), en rojo si la CA baja. La party no
 la ve en los enemigos, como no ve su CA. Debajo, apuntarle, atacar,
 estados, abrir la ficha, ocultarla, centrar la cámara de la party o sacarla del
 mapa.
+
+**Quién falta por poner.** En el panel **Dados y mesa** del DM, encima del
+registro, sale **Sin desplegar**: los personajes que no están en el mapa activo
+(también los que siguen en otro) y las criaturas que no están en ninguno. Se
+**arrastran a una casilla** del tablero; un recuadro marca dónde caen, y [[Esc]]
+lo cancela. Al estar todos puestos, la lista desaparece.
 
 **A quién se apunta.** Cuando alguien abre su ventana de ataques o de lanzar
 un conjuro y elige objetivo, los tres mapas (el del DM, el de los jugadores y

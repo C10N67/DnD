@@ -125,6 +125,7 @@ export function dicePanel({ isDM = false } = {}) {
         <button data-filter="roll" aria-pressed="false">Tiradas</button>
         <button data-filter="chat" aria-pressed="false">Charla</button>
       </div>
+      ${isDM ? `<section class="deploy-tray hidden" id="deployTray" aria-label="Sin desplegar"></section>` : ""}
       <div class="log-wrap">
         <div class="log" id="log" aria-live="polite"></div>
         <button class="log-new hidden" data-log-new type="button">${icon("down", 14)}<span>Mensajes nuevos</span></button>

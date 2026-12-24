@@ -41,6 +41,7 @@ import { createRelay, isRelay } from "./servidor/relevo.js";
 import { addressReady } from "./servidor/tunel.js";
 import { fixedReady, KEY_REFUSED, keyRefused, LOCAL_PORT, mergeFixed, readFixed, refusedTwice, whyNot, writeFixed } from "./servidor/direccion.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
+import { clientKey, loopback } from "./servidor/quien.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, "public");
@@ -326,7 +327,9 @@ function serveStatic(req, res, file) {
 const clientOf = token => (table.find(token) || {}).client;
 
 /* Quién llama, para contar intentos fallidos. Detrás del túnel todo llega
-   desde este mismo ordenador, así que se usa la cabecera que pone Cloudflare. */
+   desde este mismo ordenador, así que se usa la cabecera que pone Cloudflare,
+   pero solo si quien conecta es este ordenador: en la red local cualquiera
+   puede inventarse esa cabecera y saltarse la espera cambiando de valor. */
 const pinFails = new Map();
 const PIN_WAIT = "Demasiados intentos con el código del DM. Espera unos minutos.";
 const pinBlocked = who => { const t = pinFails.get(who); return !!t && t.n >= 5 && Date.now() - t.since < 10 * 60 * 1000; };
@@ -335,17 +338,13 @@ function pinFailed(who) {
   const t = old && Date.now() - old.since < 10 * 60 * 1000 ? old : { n: 0, since: Date.now() };
   t.n++;
   pinFails.set(who, t);
+  if (pinFails.size > 512) for (const [k, v] of pinFails) if (Date.now() - v.since >= 10 * 60 * 1000) pinFails.delete(k);
 }
-function clientKey(req) {
-  const h = req.headers;
-  return String(h["cf-connecting-ip"] || String(h["x-forwarded-for"] || "").split(",")[0] || req.socket.remoteAddress || "?").trim();
-}
-
 /* ¿Se pide desde este mismo ordenador? Lo que entra por el túnel también llega
    de 127.0.0.1, pero trae las cabeceras de Cloudflare y otro nombre. */
 function fromHere(req) {
-  const h = req.headers, ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
-  return (ip === "127.0.0.1" || ip === "::1") && !h["cf-connecting-ip"] && !h["cf-ray"] && !h["x-forwarded-for"]
+  const h = req.headers;
+  return loopback(req) && !h["cf-connecting-ip"] && !h["cf-ray"] && !h["x-forwarded-for"]
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(h.host || ""));
 }
 
