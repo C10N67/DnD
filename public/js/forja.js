@@ -1,6 +1,8 @@
 /* La forja de mapas: el editor.
 
-   Se dibuja el suelo (salas, círculos, polígonos, pincel de casillas,
+   Se parte de un escenario fotográfico (forja-scenes.js), de una imagen propia
+   o de un terreno liso, y encima se ponen decorados de la biblioteca, luces y
+   efectos. También se dibuja: el suelo (salas, círculos, polígonos, pincel de casillas,
    cuevas), y las paredes salen solas alrededor. Encima van puertas, muros
    sueltos, agua, caminos, objetos, textos y luces, por capas. Se puede
    generar una mazmorra al azar, cambiar el estilo entero, deshacer, guardar
@@ -12,16 +14,18 @@
    T texto · I luz · K camino · G terreno · F niebla y humo · X sumar/recortar · Ctrl+Z / Ctrl+Y ·
    Supr borrar · Ctrl+C / Ctrl+V / Ctrl+D · flechas mover · Q/W girar. */
 
-import { el, esc, toast, confirmBox, modal, clamp, overlayHost } from "./util.js";
+import { el, esc, toast, confirmBox, modal, clamp, overlayHost, imgURL, reducedMotion } from "./util.js";
 import { icon } from "./icons.js";
 import * as F from "./forja-core.js";
-import { renderDesign, drawProp, drawDoor, itemOutline, PROPS, PROP_GROUPS } from "./forja-draw.js";
-import { SCENES, makeScene } from "./forja-scenes.js";
+import { renderDesign, drawProp, drawDoor, itemOutline, loadAssets, motionMask, motionData, PROPS, PROP_GROUPS } from "./forja-draw.js";
+import { SCENES, sceneName, sceneThumb, loadScene, sceneDesign } from "./forja-scenes.js";
+import { getMotion, nextMotionKey } from "./mapmotion.js";
 import { drawFx } from "./mapfx.js";
 import { getAtmos } from "./atmos.js";
 import { TIMES, WEATHERS, SEAS, normalizeAtmos, isPlain } from "./atmos-core.js";
-import { loadMats } from "./forja-mats.js";
-import { reducedMotion } from "./util.js";
+import { hasMat, matColor } from "./forja-mats.js";
+import { translateLine } from "./i18n.js";
+import { SPRITES, spriteURL, loadSprites } from "./forja-sprites.js";
 
 const TOOLS = [
   ["select", "pointer", "Elegir y mover", "V"], ["hand", "hand", "Mover la vista", "H"],
@@ -34,13 +38,24 @@ const TOOLS = [
   null,
   ["prop", "stairs", "Objeto", "O"], ["text", "type", "Texto", "T"], ["light", "bulb", "Luz", "I"], ["fx", "cloud", "Niebla y humo", "F"]
 ];
+const ITEM_ICONS = { floor: "roomShape", water: "drop", area: "leaf", wall: "wall", door: "door", path: "route", text: "type", light: "bulb", fx: "cloud" };
 const KEYS = Object.fromEntries(TOOLS.filter(Boolean).map(t => [t[3].toLowerCase(), t[0]]));
 const DOOR_NAMES = { door: "Puerta", open: "Puerta abierta", double: "Puerta doble", secret: "Puerta secreta", portcullis: "Rastrillo", arch: "Arco (hueco)", window: "Ventana" };
+const THUMB = 116;                               // el doble de lo que se ve: nítida también en pantallas densas
 const DRAFT = id => "mesa.forja." + (id || "nuevo");
 
-/* Opciones de material en un desplegable: "" es «el del estilo» */
-const matOptions = (use, cur, def = "Como el estilo") => `<option value="">${def}</option>` +
-  F.matsFor(use).map(([k, n]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${n}</option>`).join("");
+/* Elegir material viéndolo: una muestra de cada textura. attr es el dato que
+   cambia (data-p, data-o o data-s); def, el nombre de «ninguno en concreto»
+   (sin él, no se ofrece). */
+const texture = k => (hasMat(k) ? `background:${matColor(k)} url(${new URL(`../tex/${k}.webp`, import.meta.url).href}) 0 0/170%` : `background:${k ? "#2b5f73" : "none"}`);
+const matPicker = (label, attr, use, cur, def = "", defMat = "") => `<fieldset class="field fj-mats"><legend>${label}</legend>${
+  [...(def ? [["", def]] : []), ...F.matsFor(use)].map(([k, n]) => `<label title="${esc(n)}"><input type="radio" name="${attr}" ${attr} value="${k}" ${k === (cur || "") ? "checked" : ""}><i style="${texture(k || defMat)}"></i><span>${esc(n)}</span></label>`).join("")}</fieldset>`;
+
+/* Las imágenes propias que ya se han subido, para volver a usarlas */
+const MINE = "mesa.forja.mias";
+const myPics = () => { try { const l = JSON.parse(localStorage.getItem(MINE)); return Array.isArray(l) ? l.filter(p => p && p.img) : []; } catch { return []; } };
+const plain = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const TINTS = [["hue", "Tono", -180, 180, 1, 0], ["sat", "Saturación", 0, 2, 0.02, 1], ["bri", "Brillo", 0.2, 2, 0.02, 1], ["con", "Contraste", 0.3, 2, 0.02, 1], ["alpha", "Opacidad", 0.1, 1, 0.05, 1]];
 
 /* Ambientes de un toque */
 const ATMOS_PRESETS = [
@@ -52,9 +67,8 @@ const ATMOS_PRESETS = [
   ["Incendio", { time: "night", weather: "wildfire" }], ["Volcán", { time: "dusk", weather: "volcano" }],
   ["Mar en calma", { sea: "calm" }], ["Mar en temporal", { sea: "storm", weather: "storm" }], ["Bajo tierra", { time: "underground", weather: "clear" }]
 ];
-const matName = k => ((F.MATERIALS[k] || {}).name || "liso").toLowerCase();
 
-/* opts: { design, title, onUse(design, { lights }) } */
+/* opts: { design, title, onUse(design, { lights }), upload(blob) → id } */
 export function openForja(opts = {}) {
   const saved = opts.design || draft(opts.draftId);
   let design = F.normalizeDesign(saved || F.newDesign({ cols: opts.cols || 28, rows: opts.rows || 18 }));
@@ -67,6 +81,9 @@ export function openForja(opts = {}) {
   let shapeOpts = { r: 0, rough: 0, smooth: false, radius: 1.2, doorKind: "door", doorLen: 1, prop: "barrel", textSize: 0.7,
     lightRadius: 4, lightColor: "#ffcf7a", pathWidth: 1, pathColor: "#8a6d45", wallKind: "wall",
     floorMat: "", areaMat: "grass", areaShape: "ellipse", pathMat: null, lightAnim: "fire", fxKind: "fog", fxShape: "ellipse", fxDensity: 0.6 };
+  let lib = { q: "", group: "" };                 // lo que se busca en la biblioteca
+  const openLayers = new Set();                   // capas desplegadas en «Capas»
+  let guides = false;                             // ver los muros y luces de la foto
   let animate = !reducedMotion();
   /* El material de un camino nuevo: el elegido o, si no, el del estilo */
   const curPathMat = () => (shapeOpts.pathMat === null ? F.styleOf(design).pathMat : shapeOpts.pathMat) || "";
@@ -88,16 +105,18 @@ export function openForja(opts = {}) {
         <button class="btn sm" data-fj="fit">Encajar</button>
       </div>
       <span class="spacer"></span>
+      <button class="icon-btn" data-fj="guides" title="Ver los muros, puertas y luces que ya trae la foto" aria-label="Ver los muros de la foto" aria-pressed="false">${icon("wall")}</button>
       <button class="icon-btn" data-fj="anim" title="Ver el agua, el fuego y la niebla en movimiento" aria-label="Animación">${icon("play")}</button>
-      <button class="btn sm" data-fj="new">${icon("map", 15)} Escenario</button>
+      <button class="btn sm" data-fj="new">${icon("map", 15)} Escenarios</button>
       <button class="btn sm" data-fj="generate" title="Generar una mazmorra al azar">${icon("wand", 15)} Generar</button>
-      <button class="btn sm" data-fj="open">${icon("upload", 15)} Abrir</button>
-      <button class="btn sm" data-fj="save">${icon("save", 15)} Guardar proyecto</button>
-      <button class="btn sm" data-fj="png">${icon("image", 15)} Exportar imagen</button>
+      <button class="icon-btn" data-fj="open" title="Abrir un proyecto" aria-label="Abrir un proyecto">${icon("upload")}</button>
+      <button class="icon-btn" data-fj="save" title="Guardar el proyecto (Ctrl+S)" aria-label="Guardar el proyecto (Ctrl+S)">${icon("save")}</button>
+      <button class="icon-btn" data-fj="png" title="Exportar imagen" aria-label="Exportar imagen">${icon("image")}</button>
       <button class="icon-btn" data-fj="help" title="Atajos de teclado" aria-label="Atajos de teclado">${icon("help")}</button>
       ${opts.onUse ? `<button class="btn sm primary" data-fj="use">${icon("check", 15)} Usar en este mapa</button>` : ""}
       <button class="icon-btn" data-fj="close" title="Cerrar" aria-label="Cerrar">${icon("close")}</button>
       <input type="file" accept="application/json,.json,.mesaplano" hidden data-fj-file>
+      <input type="file" accept="image/*" hidden data-fj-pic>
     </header>
     <nav class="fj-tools" aria-label="Herramientas">
       ${TOOLS.map(t => t ? `<button data-tool="${t[0]}" title="${esc(t[2])} (${t[3]})" aria-label="${esc(t[2])}">${icon(t[1], 19)}<span>${esc(t[2])}</span></button>` : `<hr>`).join("")}
@@ -107,10 +126,11 @@ export function openForja(opts = {}) {
     <div class="fj-stage"><canvas></canvas><div class="fj-hint" data-fj-hint></div><div class="fj-coords tnum" data-fj-coords></div></div>
     <aside class="fj-side">
       <nav class="fj-tabs" role="tablist">
-        <button role="tab" data-tab="props" aria-selected="true">${icon("pencil", 15)} Pieza</button>
-        <button role="tab" data-tab="layers" aria-selected="false">${icon("layers", 15)} Capas</button>
-        <button role="tab" data-tab="style" aria-selected="false">${icon("palette", 15)} Estilo</button>
-        <button role="tab" data-tab="atmos" aria-selected="false">${icon("cloud", 15)} Ambiente</button>
+        <button role="tab" data-tab="lib" aria-selected="true">${icon("leaf", 16)} Decorados</button>
+        <button role="tab" data-tab="props" aria-selected="false">${icon("pencil", 16)} Pieza</button>
+        <button role="tab" data-tab="layers" aria-selected="false">${icon("layers", 16)} Capas</button>
+        <button role="tab" data-tab="style" aria-selected="false">${icon("image", 16)} Fondo</button>
+        <button role="tab" data-tab="atmos" aria-selected="false">${icon("cloud", 16)} Ambiente</button>
       </nav>
       <div class="fj-panel" data-fj-panel></div>
     </aside>
@@ -119,7 +139,7 @@ export function openForja(opts = {}) {
   document.documentElement.classList.add("forja-open");
   const canvas = root.querySelector("canvas"), stage = root.querySelector(".fj-stage");
   const ctx = canvas.getContext("2d");
-  let tab = "props";
+  let tab = "lib";
 
   /* ---------- Historia ---------- */
   const commit = (next, { keepSel = false } = {}) => {
@@ -169,19 +189,30 @@ export function openForja(opts = {}) {
   const snapP = (p, e) => ({ x: snapV(p.x, e), y: snapV(p.y, e) });
   const center = (p, e) => { const m = e && e.altKey ? "free" : snap; return m === "free" ? { x: p.x, y: p.y } : m === "half" ? { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 } : { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 }; };
 
+  /* El plano de antes de empezar a arrastrar un control (de una pieza, del
+     estilo o de una capa), mientras dura el arrastre */
+  let live = null, liveStyle = null, liveLayer = null, liveBase = null;
   /* El plano pintado se guarda en un lienzo aparte mientras no cambie */
-  let cache = { design: null, ppc: 0, canvas: null };
-  const planImage = ppc => {
+  let cache = { design: null, ppc: 0, canvas: null }, planCost = 0;
+  /* Al mover objetos, el plano se queda como está sin ellos y se pintan aparte:
+     no hay que rehacerlo a cada paso */
+  const lifted = () => (drag && drag.still && drag.moved ? drag.still : null);
+  const planImage = (ppc, design) => {
     /* A escalones (no a cada paso de la rueda): pintar el plano entero cuesta */
     const STEPS = [12, 16, 20, 24, 30, 36, 44, 54, 66, 80, 96];
     ppc = STEPS.find(v => v >= Math.min(96, ppc)) || 96;
     if (Math.max(design.cols, design.rows) * ppc > 7000) ppc = Math.floor(7000 / Math.max(design.cols, design.rows));
-    const live = (!!atmos() || animate) && fxList().length > 0;
-    if (cache.design === design && cache.ppc === ppc && cache.live === live) return cache;
-    const c = cache.canvas || document.createElement("canvas");
+    /* Mientras se arrastra algo, si el plano tarda en pintarse, se pinta en
+       pequeño y al soltar se rehace */
+    if (planCost > 70 && !lifted() && (live || liveStyle || liveLayer || liveBase || (drag && drag.base))) ppc = Math.min(ppc, 24);
+    const moving = (!!atmos() || animate) && fxList().length > 0;
+    if (cache.design !== design) loadAssets(design).then(news => { if (news && root.isConnected) { cache.design = maskMemo.design = null; draw(); } });
+    if (cache.design === design && cache.ppc === ppc && cache.live === moving) return cache;
+    const c = cache.canvas || document.createElement("canvas"), t0 = performance.now();
     c.width = design.cols * ppc; c.height = design.rows * ppc;
-    renderDesign(c.getContext("2d"), design, { ppc, live });
-    cache = { design, ppc, live, canvas: c };
+    renderDesign(c.getContext("2d"), design, { ppc, live: moving });
+    if (ppc > 24) planCost = performance.now() - t0;
+    cache = { design, ppc, live: moving, canvas: c, key: nextMotionKey() };
     return cache;
   };
   /* Lo que se mueve: se saca del plano una vez por cambio */
@@ -190,9 +221,15 @@ export function openForja(opts = {}) {
     if (fxMemo.design !== design) fxMemo = { design, list: F.fxOf(design) };
     return fxMemo.list;
   };
+  /* Lo que se mueve en la propia imagen. Mientras se arrastra vale la de antes. */
+  let maskMemo = { design: null, canvas: null, key: 0 };
+  const motion = () => {
+    if (maskMemo.design !== design && !(drag && drag.base) && !live && !liveBase) maskMemo = { design, canvas: motionMask(design), key: nextMotionKey() };
+    return maskMemo;
+  };
   /* El ambiente (hora, tiempo, mar) con la tarjeta gráfica, si la hay */
   const atmos = () => getAtmos("forja");
-  const moves = () => fxList().length > 0 || !isPlain(design.atmos);
+  const moves = () => fxList().length > 0 || !isPlain(design.atmos) || !!motion().canvas;
   /* Mientras haya algo que se mueva, se repinta unas 25 veces por segundo */
   let animTimer = 0, frozen = 7.3;
   const animLoop = () => {
@@ -201,8 +238,6 @@ export function openForja(opts = {}) {
     if (animate && !document.hidden && moves()) draw();
     animTimer = setTimeout(animLoop, 40);
   };
-  /* Las fotos de los materiales: cuando lleguen, se repinta */
-  loadMats().then(() => { cache.design = null; if (root.isConnected) { draw(); paintThumbsSoon(); } });
 
   let raf = 0;
   const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
@@ -213,11 +248,15 @@ export function openForja(opts = {}) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#0d0f14"; ctx.fillRect(0, 0, g.r.width, g.r.height);
-    const img = planImage(g.cell * dpr);
+    const img = planImage(g.cell * dpr, lifted() || design);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img.canvas, g.ox, g.oy, design.cols * g.cell, design.rows * g.cell);
-    const A = atmos(), t = animate ? performance.now() / 1000 : frozen;
-    if (A && (moves() || img.live)) {
+    const A = atmos(), t = animate ? performance.now() / 1000 : frozen, sway = motion(), M = animate && sway.canvas ? getMotion("forja") : null;
+    if (M) {
+      M.setImage(img.key, img.canvas, img.canvas.width, img.canvas.height); M.setMask(sway.key, sway.canvas);
+      M.render(ctx, { x: g.ox, y: g.oy, cell: g.cell, cols: design.cols, rows: design.rows, vw: g.r.width, vh: g.r.height, dpr, wind: normalizeAtmos(design.atmos).wind }, t);
+    }
+    if (A && (fxList().length || !isPlain(design.atmos))) {
       A.setScene(fxList(), design.cols, design.rows);
       A.setAtmos(design.atmos);
       A.render(ctx, { x: g.ox, y: g.oy, cell: g.cell, cols: design.cols, rows: design.rows, vw: g.r.width, vh: g.r.height, dpr }, t);
@@ -233,6 +272,8 @@ export function openForja(opts = {}) {
 
     ctx.save();
     ctx.translate(g.ox, g.oy);
+    if (lifted()) for (const id of sel) drawProp(ctx, findItem(id), g.cell, F.styleOf(design));
+    if (guides || tool === "wall" || tool === "door" || tool === "light") paintGuides(g);
     /* Lo que se está dibujando */
     if (preview) paintPreview(g);
     /* Lo elegido */
@@ -245,7 +286,11 @@ export function openForja(opts = {}) {
       const b = F.boundsOf(it);
       ctx.setLineDash([]); ctx.strokeStyle = "rgba(127,208,255,.6)"; ctx.lineWidth = 1;
       ctx.strokeRect(b.x * g.cell - 3, b.y * g.cell - 3, b.w * g.cell + 6, b.h * g.cell + 6);
-      for (const h of handles(it)) { ctx.fillStyle = "#7fd0ff"; ctx.fillRect(h.x * g.cell - 5, h.y * g.cell - 5, 10, 10); ctx.strokeStyle = "#0d0f14"; ctx.strokeRect(h.x * g.cell - 5, h.y * g.cell - 5, 10, 10); }
+      for (const h of handles(it, g.cell)) {
+        ctx.fillStyle = "#7fd0ff"; ctx.strokeStyle = "#0d0f14";
+        if (h.turn) { ctx.beginPath(); ctx.arc(h.x * g.cell, h.y * g.cell, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); continue; }
+        ctx.fillRect(h.x * g.cell - 5, h.y * g.cell - 5, 10, 10); ctx.strokeRect(h.x * g.cell - 5, h.y * g.cell - 5, 10, 10);
+      }
       ctx.restore();
     }
     if (band) {
@@ -255,6 +300,21 @@ export function openForja(opts = {}) {
     }
     ctx.restore();
     const z = root.querySelector("[data-fj-zoom]"); if (z) z.textContent = Math.round(view.zoom * 100) + "%";
+  }
+
+  /* Lo que la foto ya trae: muros en azul, puertas en dorado, ventanas en
+     blanco y luces con su color */
+  function paintGuides(g) {
+    ctx.save(); ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    for (const it of F.shownItems(design)) {
+      if (!it.ghost) continue;
+      ctx.beginPath();
+      if (it.type === "light") { ctx.strokeStyle = it.color; ctx.arc(it.x * g.cell, it.y * g.cell, 6, 0, Math.PI * 2); }
+      else if (it.type === "door") { ctx.strokeStyle = "#f0c870"; ctx.moveTo(it.x1 * g.cell, it.y1 * g.cell); ctx.lineTo(it.x2 * g.cell, it.y2 * g.cell); }
+      else { ctx.strokeStyle = it.kind === "window" ? "#ffffff" : "#4fb3ff"; it.points.forEach(([x, y], i) => (i ? ctx.lineTo(x * g.cell, y * g.cell) : ctx.moveTo(x * g.cell, y * g.cell))); }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function paintPreview(g) {
@@ -273,7 +333,7 @@ export function openForja(opts = {}) {
     if (p.kind === "ghost") {
       const it = F.normalizeItem(p.item);
       ctx.globalAlpha = 0.7;
-      if (it.type === "prop") drawProp(ctx, it, c, F.styleOf(design).wall);
+      if (it.type === "prop") drawProp(ctx, it, c, F.styleOf(design));
       if (it.type === "light") { ctx.beginPath(); ctx.arc(it.x * c, it.y * c, it.radius * c, 0, Math.PI * 2); ctx.setLineDash([5, 4]); ctx.stroke(); }
       if (it.type === "text") { ctx.font = `${Math.round(it.size * c)}px Georgia, serif`; ctx.textAlign = "center"; ctx.fillStyle = ink; ctx.fillText("Texto", it.x * c, it.y * c); }
     }
@@ -281,13 +341,20 @@ export function openForja(opts = {}) {
   }
 
   /* Asas para cambiar el tamaño o mover un vértice */
-  function handles(it) {
+  function handles(it, cell = 40) {
+    if (it.type === "prop") {
+      const a = it.rot * Math.PI / 180, w = it.scale / 2, h = it.kind === "img" ? w / it.ar : w, at = (x, y) => ({ x: it.x + x * Math.cos(a) - y * Math.sin(a), y: it.y + x * Math.sin(a) + y * Math.cos(a) });
+      return [{ i: 0, size: true, ...at(w, h) }, { i: 1, turn: true, ...at(0, -h - 22 / cell) }];
+    }
     if ((it.type === "floor" || it.type === "water" || it.type === "area" || it.type === "fx") && (it.shape === "rect" || it.shape === "ellipse"))
       return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b], i) => ({ i, x: it.x + a * it.w, y: it.y + b * it.h }));
     if (it.points && it.shape !== "cave" && it.shape !== "cells") return it.points.map(([x, y], i) => ({ i, x, y, vertex: true }));
     if (it.type === "door") return [{ i: 0, x: it.x1, y: it.y1, end: 1 }, { i: 1, x: it.x2, y: it.y2, end: 2 }];
     return [];
   }
+
+  /* El decorado elegido en la biblioteca, a su tamaño de serie */
+  const newProp = c => ({ type: "prop", kind: shapeOpts.prop, x: c.x, y: c.y, rot: 0, scale: PROPS[shapeOpts.prop].size || 1, ...(shapeOpts.prop === "img" ? shapeOpts.pic : {}) });
 
   /* ---------- Ratón ---------- */
   let drag = null, band = null, spaceDown = false;
@@ -336,8 +403,8 @@ export function openForja(opts = {}) {
       }
       case "prop": {
         const c = center(p, e);
-        const [it] = addItems([{ type: "prop", kind: shapeOpts.prop, x: c.x, y: c.y, rot: shapeOpts.propRot || 0, scale: shapeOpts.propScale || 1 }]);
-        sel = [it.id]; paintPanel();
+        const [it] = addItems([newProp(c)]);
+        sel = [it.id];
         break;
       }
       case "light": {
@@ -370,7 +437,7 @@ export function openForja(opts = {}) {
       if (tool === "door") { preview = { kind: "door", hover: true, item: { type: "door", kind: shapeOpts.doorKind, ...doorAt(p, e) } }; draw(); preview = null; }
       if (tool === "prop" || tool === "light" || tool === "text") {
         const c = center(p, e);
-        preview = { kind: "ghost", hover: true, item: tool === "prop" ? { type: "prop", kind: shapeOpts.prop, x: c.x, y: c.y, rot: shapeOpts.propRot || 0, scale: shapeOpts.propScale || 1 }
+        preview = { kind: "ghost", hover: true, item: tool === "prop" ? newProp(c)
           : tool === "light" ? { type: "light", x: c.x, y: c.y, radius: shapeOpts.lightRadius } : { type: "text", x: c.x, y: c.y, size: shapeOpts.textSize } };
         draw(); preview = null;
       }
@@ -458,9 +525,9 @@ export function openForja(opts = {}) {
     for (const id of sel) {
       const it = findItem(id);
       if (!it) continue;
-      for (const h of handles(it)) {
+      for (const h of handles(it, g.cell)) {
         if (Math.hypot(h.x - p.x, h.y - p.y) * g.cell < 9) {
-          drag = { select: true, handle: h, id, orig: it, start: p, base: design };
+          drag = { select: true, handle: h, id, orig: it, start: p, base: design, still: it.type === "prop" ? removeIds(sel) : null };
           return;
         }
       }
@@ -473,8 +540,9 @@ export function openForja(opts = {}) {
     }
     if (e.shiftKey) sel = sel.includes(hit.item.id) ? sel.filter(i => i !== hit.item.id) : [...sel, hit.item.id];
     else if (!sel.includes(hit.item.id)) sel = [hit.item.id];
-    drag = { select: true, start: p, base: design, moved: false };
-    tab = "props"; paintPanel(); draw();
+    drag = { select: true, start: p, base: design, moved: false, still: sel.every(id => (findItem(id) || {}).type === "prop") ? removeIds(sel) : null };
+    if (tab === "lib") tab = "props";
+    paintPanel(); draw();
   }
   function selectMove(e, p) {
     const dx0 = p.x - drag.start.x, dy0 = p.y - drag.start.y;
@@ -486,7 +554,9 @@ export function openForja(opts = {}) {
     if (drag.handle) {
       const it = drag.orig, h = drag.handle, s = snapP(p, e);
       let out = it;
-      if (h.vertex) out = { ...it, points: it.points.map((pt, i) => i === h.i ? [s.x, s.y] : pt) };
+      if (h.size) out = { ...it, scale: clamp(Math.round(it.scale * Math.hypot(p.x - it.x, p.y - it.y) / Math.max(0.05, Math.hypot(h.x - it.x, h.y - it.y)) * 100) / 100, 0.1, 40) };
+      else if (h.turn) { const d = Math.atan2(p.y - it.y, p.x - it.x) * 180 / Math.PI + 90; out = { ...it, rot: ((e.altKey ? Math.round(d) : Math.round(d / 15) * 15) + 360) % 360 }; }
+      else if (h.vertex) out = { ...it, points: it.points.map((pt, i) => i === h.i ? [s.x, s.y] : pt) };
       else if (h.end) out = h.end === 1 ? { ...it, x1: s.x, y1: s.y } : { ...it, x2: s.x, y2: s.y };
       else {
         const ax = h.i === 0 || h.i === 3 ? it.x + it.w : it.x, ay = h.i < 2 ? it.y + it.h : it.y;
@@ -570,7 +640,7 @@ export function openForja(opts = {}) {
     wall: "Pulsa los puntos de un muro suelto (un tabique, una columna). Doble clic o Intro para acabar.",
     door: "Pulsa junto a un borde para una puerta recta, o en el centro de una casilla para una en diagonal. Corta la pared sola.",
     path: "Pulsa los puntos de un camino o un río; doble clic o Intro para acabar.",
-    prop: "Elige un objeto a la derecha y pulsa donde va. Q/W lo giran una vez colocado.",
+    prop: "Elige un decorado a la derecha y pulsa donde va, o arrástralo al mapa. Con las asas se gira y cambia de tamaño.",
     text: "Pulsa donde va el texto y escríbelo a la derecha.",
     light: "Pulsa donde va la luz: una antorcha, un brasero, una ventana. Con «Fuego» titila en Mesa.",
     area: "Arrastra para una zona de terreno (hierba, arena, tierra, adoquines…) sin paredes: un claro, una playa, una plaza.",
@@ -582,7 +652,7 @@ export function openForja(opts = {}) {
     root.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
     root.querySelector("[data-fj-hint]").textContent = HINTS[t] || "";
     canvas.style.cursor = t === "hand" ? "grab" : t === "select" ? "default" : "crosshair";
-    if (t !== "select") { tab = "props"; }
+    if (t === "prop") tab = "lib"; else if (t !== "select") tab = "props";
     paintPanel(); draw();
   }
   function setMode(m) {
@@ -597,7 +667,12 @@ export function openForja(opts = {}) {
   function paintPanel() {
     root.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     const host = root.querySelector("[data-fj-panel]");
-    if (tab === "layers") host.innerHTML = layersHTML();
+    /* La biblioteca no depende del plano: se deja como está, con su
+       desplazamiento, al ir poniendo decorados */
+    if (tab === "lib" && host.dataset.on === "lib") return markProp();
+    host.dataset.on = tab;
+    if (tab === "lib") { host.innerHTML = libraryHTML(); fillLibrary(); }
+    else if (tab === "layers") host.innerHTML = layersHTML();
     else if (tab === "style") host.innerHTML = styleHTML();
     else if (tab === "atmos") host.innerHTML = atmosHTML();
     else host.innerHTML = sel.length ? itemHTML() : toolHTML();
@@ -614,11 +689,11 @@ export function openForja(opts = {}) {
     if (t === "wall") parts.push(field("Tipo", `<select data-o="wallKind"><option value="wall">Muro</option><option value="window" ${shapeOpts.wallKind === "window" ? "selected" : ""}>Ventana</option></select>`));
     if (t === "door") parts.push(field("Tipo", `<select data-o="doorKind">${Object.entries(DOOR_NAMES).map(([k, n]) => `<option value="${k}" ${k === shapeOpts.doorKind ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       field("Ancho (casillas)", `<select data-o="doorLen">${[1, 2, 3].map(n => `<option ${n === shapeOpts.doorLen ? "selected" : ""}>${n}</option>`).join("")}</select>`));
-    if (["rect", "ellipse", "poly", "cells", "cave"].includes(t)) parts.push(field("Material del suelo", `<select data-o="floorMat">${matOptions("floor", shapeOpts.floorMat, "Como el estilo (" + matName(F.styleOf(design).floorMat) + ")")}</select>`));
-    if (t === "area") parts.push(field("Material", `<select data-o="areaMat">${matOptions("area", shapeOpts.areaMat).replace(/^<option value="">[^<]*<\/option>/, "")}</select>`),
+    if (["rect", "ellipse", "poly", "cells", "cave"].includes(t)) parts.push(matPicker("Material del suelo", "data-o=\"floorMat\"", "floor", shapeOpts.floorMat, "Como el estilo", F.styleOf(design).floorMat));
+    if (t === "area") parts.push(matPicker("Material", "data-o=\"areaMat\"", "area", shapeOpts.areaMat),
       field("Forma", `<select data-o="areaShape">${[["ellipse", "Óvalo"], ["rect", "Rectángulo"]].map(([k, n]) => `<option value="${k}" ${k === shapeOpts.areaShape ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       field("Borde irregular", range("rough", 0, 1, 0.05, shapeOpts.rough)));
-    if (t === "path") parts.push(field("Material", `<select data-o="pathMat">${matOptions("path", curPathMat(), "Color liso")}</select>`),
+    if (t === "path") parts.push(matPicker("Material", "data-o=\"pathMat\"", "path", curPathMat(), "Color liso"),
       field("Ancho (casillas)", range("pathWidth", 0.2, 4, 0.1, shapeOpts.pathWidth)), field("Color (si es liso)", `<input type="color" data-o="pathColor" value="${shapeOpts.pathColor}">`));
     if (t === "light") parts.push(field("Radio (casillas)", range("lightRadius", 1, 12, 0.5, shapeOpts.lightRadius)), field("Color", `<input type="color" data-o="lightColor" value="${shapeOpts.lightColor}">`),
       field("Efecto", `<select data-o="lightAnim">${Object.entries(F.LIGHT_ANIMS).map(([k, n]) => `<option value="${k}" ${k === shapeOpts.lightAnim ? "selected" : ""}>${n}</option>`).join("")}</select>`));
@@ -626,15 +701,77 @@ export function openForja(opts = {}) {
       field("Forma", `<select data-o="fxShape">${[["ellipse", "Óvalo"], ["rect", "Rectángulo"]].map(([k, n]) => `<option value="${k}" ${k === shapeOpts.fxShape ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       field("Densidad", range("fxDensity", 0.1, 1, 0.05, shapeOpts.fxDensity)));
     if (t === "text") parts.push(field("Tamaño", range("textSize", 0.3, 3, 0.1, shapeOpts.textSize)));
-    if (t === "prop") parts.push(propLibraryHTML());
     if (["rect", "ellipse", "poly", "cells", "cave", "water", "area"].includes(t)) parts.push(`<p class="fj-note">${mode === "cut" ? "Ahora recorta: quita suelo (X para sumar)." : "Ahora suma suelo (X para recortar)."}</p>`);
     parts.push(`<p class="fj-note">Capa: <b>${esc((design.layers.find(l => l.id === activeLayer) || {}).name || "")}</b> (cámbiala en «Capas»).</p>`);
     return parts.join("");
   }
-  function propLibraryHTML() {
-    return `<div class="fj-props">${PROP_GROUPS.map(([g, list]) => `<h5>${esc(g)}</h5><div class="fj-prop-grid">${list.map(k =>
-      `<button type="button" data-prop="${k}" aria-pressed="${k === shapeOpts.prop}" title="${esc(PROPS[k].name)}"><canvas width="44" height="44" data-thumb="${k}"></canvas><span>${esc(PROPS[k].name)}</span></button>`).join("")}</div>`).join("")}</div>`;
+  /* ---------- La biblioteca de decorados ---------- */
+  const libList = () => {
+    const pics = myPics().map(p => ({ kind: "img", name: p.name || "Imagen propia", pic: p })), q = plain(lib.q.trim());
+    const groups = [["Mis imágenes", pics], ...PROP_GROUPS.map(([g, list]) => [g, list.map(kind => ({ kind, name: PROPS[kind].name }))])];
+    /* Buscando se mira en todas, también por el nombre de la categoría y en inglés */
+    if (q) return groups.map(([g, list]) => [g, plain(g + " " + translateLine(g)).includes(q) ? list : list.filter(d => plain(d.name + " " + translateLine(d.name) + " " + d.kind).includes(q))]).filter(([, l]) => l.length);
+    return groups.filter(([g, l]) => (lib.group ? g === lib.group : l.length));
+  };
+  function libraryHTML() {
+    const n = Object.keys(PROPS).length;
+    return `<div class="fj-lib-top">
+      <input type="search" data-lib="q" value="${esc(lib.q)}" placeholder="Buscar decorados" aria-label="Buscar decorados">
+      <select data-lib="group" aria-label="Categoría"><option value="">Todas las categorías</option>${["Mis imágenes", ...PROP_GROUPS.map(g => g[0])].map(g => `<option ${g === lib.group ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>
+      ${opts.upload ? `<button type="button" class="btn sm" data-lib-up>${icon("upload", 15)} Subir un decorado</button>` : ""}
+      </div><div class="fj-props ${F.styleOf(design).real ? "" : "ink"}" data-lib-list data-n="${n}"></div>`;
   }
+  function fillLibrary() {
+    const host = root.querySelector("[data-lib-list]");
+    if (!host) return;
+    const real = F.styleOf(design).real, groups = libList();
+    const thumb = d => d.pic ? `<img src="${esc(imgURL(d.pic.img))}" alt="" loading="lazy" draggable="false">`
+      : (real || !PROPS[d.kind].draw) && SPRITES[d.kind] ? `<img src="${spriteURL(d.kind)}" alt="" loading="lazy" draggable="false">` : `<canvas width="${THUMB}" height="${THUMB}" data-thumb="${d.kind}"></canvas>`;
+    host.innerHTML = groups.length ? groups.map(([g, list]) => `<h5>${esc(g)}</h5><div class="fj-prop-grid">${list.map(d =>
+      `<button type="button" data-prop="${d.kind}" ${d.pic ? `data-pic="${esc(d.pic.img)}"` : ""} title="${esc(d.name)}">${thumb(d)}<span>${esc(d.name)}</span></button>`).join("")}</div>`).join("")
+      : `<p class="fj-note">${lib.group === "Mis imágenes" && !lib.q ? "Aquí salen las imágenes que subas: un PNG con fondo transparente queda como un decorado más." : "No hay ningún decorado con ese nombre."}</p>`;
+    host.querySelectorAll("[data-thumb]").forEach(cv => drawProp(cv.getContext("2d"), F.normalizeItem({ id: "0", type: "prop", kind: cv.dataset.thumb, x: 0.5, y: 0.5, scale: 0.86 }), THUMB, F.styleOf(design)));
+    markProp();
+  }
+  const markProp = () => root.querySelectorAll("[data-prop]").forEach(b => b.setAttribute("aria-pressed", String(tool === "prop" && b.dataset.prop === shapeOpts.prop && (b.dataset.pic || "") === ((shapeOpts.prop === "img" && shapeOpts.pic && shapeOpts.pic.img) || ""))));
+  function pickProp(b) {
+    shapeOpts.prop = b.dataset.prop;
+    if (b.dataset.pic) shapeOpts.pic = myPics().find(p => p.img === b.dataset.pic) || null;
+    loadSprites([shapeOpts.prop]).then(news => news && draw());
+    if (tool !== "prop") setTool("prop"); else markProp();
+  }
+  /* Una imagen del DM, para el fondo o como decorado: se sube a la mesa y en el
+     plano queda solo su nombre de archivo */
+  let picFor = "prop";
+  async function takePicture(f) {
+    let bmp;
+    try { bmp = await createImageBitmap(f); } catch { return toast("Ese archivo no es una imagen", "bad"); }
+    const max = picFor === "base" ? 4096 : 1024, k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/webp", 0.9));
+    try {
+      const img = await opts.upload(blob), ar = c.width / c.height, name = f.name.replace(/\.\w+$/, "").slice(0, 60);
+      if (picFor === "base") {
+        const rows = clamp(Math.round(design.cols / ar), 5, 150);
+        sel = [];
+        commit({ ...design, scene: "", ...(hasContent() ? {} : { rows }), base: F.normalizeBase({ img, x: 0, y: 0, w: design.cols, h: design.cols / ar }, design.cols, rows) });
+        tab = "style"; paintPanel(); fit();
+        return toast("Fondo puesto. Ajusta su tamaño hasta que cuadre con las casillas.", "good");
+      }
+      const pic = { img, ar, name };
+      try { localStorage.setItem(MINE, JSON.stringify([pic, ...myPics()].slice(0, 60))); } catch {}
+      lib = { q: "", group: "Mis imágenes" }; shapeOpts.prop = "img"; shapeOpts.pic = pic;
+      delete root.querySelector("[data-fj-panel]").dataset.on;
+      setTool("prop");
+    } catch (err) { toast(err.message || "No se pudo subir la imagen", "bad"); }
+  }
+
+  const itemTitle = it => it.type === "floor" ? (it.op === "cut" ? "Recorte" : { rect: "Sala", ellipse: "Círculo", poly: "Polígono", cells: "Casillas", cave: "Cueva" }[it.shape])
+    : it.type === "text" ? it.text || "Texto" : it.type === "prop" && it.name ? it.name
+    : { water: "Agua", area: "Terreno", fx: F.FX_AREAS[it.kind], wall: it.kind === "window" ? "Ventana" : "Muro suelto", door: DOOR_NAMES[it.kind], prop: (PROPS[it.kind] || {}).name || "Objeto", light: "Luz", path: it.mat === "river" ? "Río" : "Camino" }[it.type] || "Pieza";
+  /* Tono, saturación, brillo, contraste y opacidad, con el dato que cambian */
+  const tintHTML = (attr, v) => TINTS.map(([k, n, a, b, st]) => field(n, `<input type="range" ${attr}="${k}" min="${a}" max="${b}" step="${st}" value="${v[k]}">`)).join("");
 
   function itemHTML() {
     const items = sel.map(findItem).filter(Boolean);
@@ -653,14 +790,13 @@ export function openForja(opts = {}) {
     const P = (key, html) => field(key, html);
     const num = (k, v, step = 0.5, min = -999) => `<input type="number" data-p="${k}" value="${Math.round(v * 100) / 100}" step="${step}" min="${min}">`;
     const rows = [];
-    const title = it.type === "floor" ? (it.op === "cut" ? "Recorte" : { rect: "Sala", ellipse: "Círculo", poly: "Polígono", cells: "Casillas", cave: "Cueva" }[it.shape])
-      : { water: "Agua", area: "Terreno", fx: F.FX_AREAS[it.kind], wall: it.kind === "window" ? "Ventana" : "Muro suelto", door: DOOR_NAMES[it.kind], prop: (PROPS[it.kind] || {}).name || "Objeto", text: "Texto", light: "Luz", path: it.mat === "river" ? "Río" : "Camino" }[it.type];
+    const title = itemTitle(it);
     if ((it.type === "floor" || it.type === "water" || it.type === "area" || it.type === "fx") && (it.shape === "rect" || it.shape === "ellipse")) {
       rows.push(`<div class="fj-grid4">${P("X", num("x", it.x))}${P("Y", num("y", it.y))}${P("Ancho", num("w", it.w, 0.5, 0.2))}${P("Alto", num("h", it.h, 0.5, 0.2))}</div>`);
       if (it.shape === "rect") rows.push(P("Esquinas redondeadas", `<input type="range" data-p="r" min="0" max="${Math.min(it.w, it.h) / 2}" step="0.25" value="${it.r}">`));
     }
-    if (it.type === "floor" && it.op !== "cut") rows.push(P("Material", `<select data-p="mat">${matOptions("floor", it.mat, "Como el estilo (" + matName(F.styleOf(design).floorMat) + ")")}</select>`));
-    if (it.type === "area") rows.push(P("Material", `<select data-p="mat">${matOptions("area", it.mat).replace(/^<option value="">[^<]*<\/option>/, "")}</select>`),
+    if (it.type === "floor" && it.op !== "cut") rows.push(matPicker("Material", "data-p=\"mat\"", "floor", it.mat, "Como el estilo", F.styleOf(design).floorMat));
+    if (it.type === "area") rows.push(matPicker("Material", "data-p=\"mat\"", "area", it.mat),
       P("Efecto", `<select data-p="op"><option value="add">Pone terreno</option><option value="cut" ${it.op === "cut" ? "selected" : ""}>Lo quita</option></select>`));
     if (it.type === "fx") rows.push(P("Qué es", `<select data-p="kind">${Object.entries(F.FX_AREAS).map(([k, n]) => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       P("Forma", `<select data-p="shape"><option value="ellipse">Óvalo</option><option value="rect" ${it.shape === "rect" ? "selected" : ""}>Rectángulo</option></select>`),
@@ -676,10 +812,10 @@ export function openForja(opts = {}) {
     }
     if (it.type === "wall") rows.push(P("Tipo", `<select data-p="kind"><option value="wall">Muro</option><option value="window" ${it.kind === "window" ? "selected" : ""}>Ventana</option></select>`), `<label class="check"><input type="checkbox" data-p="smooth" ${it.smooth ? "checked" : ""}> Curvas suaves</label>`);
     if (it.type === "door") rows.push(P("Tipo", `<select data-p="kind">${Object.entries(DOOR_NAMES).map(([k, n]) => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${n}</option>`).join("")}</select>`));
-    if (it.type === "path") rows.push(P("Material", `<select data-p="mat">${matOptions("path", it.mat, "Color liso")}</select>`), P("Ancho", `<input type="range" data-p="width" min="0.2" max="4" step="0.1" value="${it.width}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`), `<label class="check"><input type="checkbox" data-p="dashed" ${it.dashed ? "checked" : ""}> A trazos (un sendero)</label>`);
-    if (it.type === "prop") rows.push(`<div class="fj-grid4">${P("X", num("x", it.x))}${P("Y", num("y", it.y))}${P("Giro (°)", num("rot", it.rot, 15))}${P("Tamaño", num("scale", it.scale, 0.25, 0.2))}</div>`,
-      P("Objeto", `<select data-p="kind">${Object.entries(PROPS).map(([k, d]) => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>`),
-      P("Color", `<input type="color" data-p="color" value="${it.color || "#9a6a3c"}">`), `<button class="btn sm" data-act="nocolor">Color de serie</button>`);
+    if (it.type === "path") rows.push(matPicker("Material", "data-p=\"mat\"", "path", it.mat, "Color liso"), P("Ancho", `<input type="range" data-p="width" min="0.2" max="4" step="0.1" value="${it.width}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`), `<label class="check"><input type="checkbox" data-p="dashed" ${it.dashed ? "checked" : ""}> A trazos (un sendero)</label>`);
+    if (it.type === "prop") rows.push(`<div class="fj-grid4">${P("X", num("x", it.x, 0.1))}${P("Y", num("y", it.y, 0.1))}${P("Giro (°)", num("rot", it.rot, 15))}${P("Tamaño", num("scale", it.scale, 0.1, 0.1))}</div>`,
+      it.kind === "img" ? "" : P("Objeto", `<select data-p="kind">${PROP_GROUPS.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(k => `<option value="${k}" ${k === it.kind ? "selected" : ""}>${esc(PROPS[k].name)}</option>`).join("")}</optgroup>`).join("")}</select>`),
+      tintHTML("data-p", it), P("Teñir de un color", `<input type="color" data-p="color" value="${it.color || "#9a6a3c"}">`), `<button class="btn sm" data-act="nocolor">Colores de serie</button>`);
     if (it.type === "text") rows.push(P("Texto", `<input data-p="text" value="${esc(it.text)}" maxlength="120">`),
       `<div class="fj-grid4">${P("Tamaño", num("size", it.size, 0.1, 0.2))}${P("Giro (°)", num("rot", it.rot, 15))}${P("X", num("x", it.x))}${P("Y", num("y", it.y))}</div>`,
       P("Letra", `<select data-p="font">${[["serif", "Clásica"], ["sans", "Moderna"], ["mono", "Máquina"], ["hand", "A mano"]].map(([k, n]) => `<option value="${k}" ${k === it.font ? "selected" : ""}>${n}</option>`).join("")}</select>`),
@@ -688,20 +824,24 @@ export function openForja(opts = {}) {
       `<label class="check"><input type="checkbox" data-p="bold" ${it.bold ? "checked" : ""}> Negrita</label><label class="check"><input type="checkbox" data-p="shadow" ${it.shadow ? "checked" : ""}> Sombra</label>`);
     if (it.type === "light") rows.push(P("Radio", `<input type="range" data-p="radius" min="1" max="12" step="0.5" value="${it.radius}">`), P("Color", `<input type="color" data-p="color" value="${it.color}">`),
       P("Efecto", `<select data-p="anim">${Object.entries(F.LIGHT_ANIMS).map(([k, n]) => `<option value="${k}" ${k === it.anim ? "selected" : ""}>${n}</option>`).join("")}</select>`));
-    return `<h4 class="fj-h">${esc(title || "Pieza")}</h4>${rows.join("")}${common}`;
+    if (["wall", "door", "light"].includes(it.type)) rows.push(`<label class="check"><input type="checkbox" data-p="ghost" ${it.ghost ? "checked" : ""}> Invisible: cuenta en Mesa pero no se pinta (ya está en la foto)</label>`);
+    return `<h4 class="fj-h">${esc(title)}</h4>${rows.join("")}${common}`;
   }
 
   function layersHTML() {
-    return `<h4 class="fj-h">Capas</h4><p class="fj-note">Lo nuevo va a la capa marcada. Las de abajo se pintan primero.</p>
+    return `<h4 class="fj-h">Capas</h4><p class="fj-note">Lo nuevo va a la capa marcada. Las de abajo se pintan primero. Despliega una para elegir u ocultar sus piezas.</p>
       <div class="fj-layers">${design.layers.slice().reverse().map(l => `<div class="fj-layer ${l.id === activeLayer ? "on" : ""}" data-layer="${l.id}">
         <button class="icon-btn" data-l="vis" title="${l.visible ? "Ocultar" : "Enseñar"}" aria-label="${l.visible ? "Ocultar" : "Enseñar"}">${icon(l.visible ? "eye" : "eyeOff", 15)}</button>
         <button class="icon-btn" data-l="lock" title="${l.locked ? "Desbloquear" : "Bloquear"}" aria-label="${l.locked ? "Desbloquear" : "Bloquear"}">${icon(l.locked ? "lock" : "unlock", 15)}</button>
         <input data-l="name" value="${esc(l.name)}" aria-label="Nombre de la capa">
-        <span class="fj-count tnum">${l.items.length}</span>
+        <button class="fj-count tnum" data-l="open" aria-expanded="${openLayers.has(l.id)}" title="Ver sus piezas" aria-label="Ver sus piezas">${l.items.length} ${icon(openLayers.has(l.id) ? "up" : "down", 12)}</button>
         <button class="icon-btn" data-l="up" title="Subir" aria-label="Subir">${icon("up", 15)}</button>
         <button class="icon-btn" data-l="down" title="Bajar" aria-label="Bajar">${icon("down", 15)}</button>
         <button class="icon-btn" data-l="del" title="Quitar la capa" aria-label="Quitar la capa">${icon("trash", 15)}</button>
         <input type="range" data-l="opacity" min="0.1" max="1" step="0.05" value="${l.opacity}" aria-label="Opacidad" title="Opacidad">
+        ${openLayers.has(l.id) ? `<ul class="fj-items">${l.items.slice(-200).reverse().map(it => `<li class="${sel.includes(it.id) ? "on" : ""} ${it.hidden ? "off" : ""}">
+          <button data-pick="${it.id}">${it.type === "prop" && SPRITES[it.kind] ? `<img src="${spriteURL(it.kind)}" alt="" loading="lazy">` : icon(ITEM_ICONS[it.type] || "image", 14)}<span>${esc(itemTitle(it))}</span></button>
+          <button class="icon-btn" data-hide="${it.id}" title="${it.hidden ? "Enseñar" : "Ocultar"}" aria-label="${it.hidden ? "Enseñar" : "Ocultar"}">${icon(it.hidden ? "eyeOff" : "eye", 13)}</button></li>`).join("") || `<li><span class="fj-note">Vacía</span></li>`}</ul>` : ""}
       </div>`).join("")}</div>
       <button class="btn sm" data-l-add>${icon("plus", 15)} Nueva capa</button>`;
   }
@@ -709,25 +849,54 @@ export function openForja(opts = {}) {
   function styleHTML() {
     const st = F.styleOf(design), c = design.style.custom || {};
     const color = (k, label) => field(label, `<input type="color" data-s="${k}" value="${st[k]}">`);
-    return `<h4 class="fj-h">Estilo</h4>
-      <div class="fj-presets">${Object.entries(F.STYLES).map(([k, s]) => `<button type="button" data-preset="${k}" aria-pressed="${design.style.preset === k}" style="--bg:${s.bg};--fl:${s.floor};--wl:${s.wall}"><i></i>${esc(s.name)}</button>`).join("")}</div>
+    return `${baseHTML()}
+      <h4 class="fj-h fj-sep">Lo que dibujes encima</h4>
+      <div class="fj-presets">${Object.entries(F.STYLES).map(([k, s]) => `<button type="button" data-preset="${k}" aria-pressed="${design.style.preset === k}" style="--bg:${s.bg};--fl:${s.floor};--wl:${s.wall}">${s.real ? `<i class="tex"><b style="${texture(s.ground)}"></b><b style="${texture(s.floorMat)}"></b></i>` : "<i></i>"}${esc(s.name)}</button>`).join("")}</div>
       <div class="fj-grid2">
-        ${field("Terreno de fondo", `<select data-s="ground">${matOptions("ground", st.ground, "Liso (color de fondo)")}</select>`)}
-        ${field("Suelo de las salas", `<select data-s="floorMat">${matOptions("floor", st.floorMat, "Liso (color del suelo)")}</select>`)}
-        ${field("Caminos nuevos", `<select data-s="pathMat">${matOptions("path", st.pathMat, "Color liso")}</select>`)}
+        ${field("Acabado", `<select data-s="real"><option value="1">Realista</option><option value="" ${st.real ? "" : "selected"}>A tinta</option></select>`)}
+        ${st.real ? field("Muros", `<select data-s="wallMat">${Object.entries(F.WALL_MATS).map(([k, n]) => `<option value="${k}" ${k === st.wallMat ? "selected" : ""}>${n}</option>`).join("")}</select>`) : ""}
         ${field("El agua", `<select data-s="waterMotion">${[["still", "Quieta (lago, estanque)"], ["sea", "Mar, con marea"], ["swamp", "Pantano"]].map(([k, n]) => `<option value="${k}" ${k === st.waterMotion ? "selected" : ""}>${n}</option>`).join("")}</select>`)}
       </div>
-      <div class="fj-grid2">${color("floor", "Suelo")}${color("wall", "Paredes")}${field("Paredes, segundo tono", `<input type="color" data-s="wallInner" value="${st.wallInner || st.wall}">`)}${color("bg", "Fondo")}${color("hatchColor", "Rayado")}${color("water", "Agua")}${color("gridColor", "Cuadrícula")}${color("text", "Textos")}</div>
-      ${field("Grosor de las paredes", `<input type="range" data-s="wallWidth" min="0.05" max="0.4" step="0.01" value="${st.wallWidth}">`)}
-      <label class="check"><input type="checkbox" data-s="hatch" ${st.hatch ? "checked" : ""}> Rayado de roca alrededor</label>
-      ${field("Ancho del rayado", `<input type="range" data-s="hatchWidth" min="0.3" max="2.5" step="0.1" value="${st.hatchWidth}">`)}
-      <label class="check"><input type="checkbox" data-s="shadow" ${st.shadow ? "checked" : ""}> Sombra bajo el suelo</label>
+      ${matPicker("Terreno de fondo", "data-s=\"ground\"", "ground", st.ground, "Liso")}
+      ${matPicker("Suelo de las salas", "data-s=\"floorMat\"", "floor", st.floorMat, "Liso")}
+      ${matPicker("Caminos nuevos", "data-s=\"pathMat\"", "path", st.pathMat, "Liso")}
+      <div class="fj-grid2">${st.floorMat ? "" : color("floor", "Suelo")}${st.real ? "" : color("wall", "Paredes")}${st.ground ? "" : color("bg", "Fondo")}${st.hatch ? color("hatchColor", "Rayado") : ""}${color("water", "Agua")}${color("gridColor", "Cuadrícula")}${color("text", "Textos")}</div>
+      ${field("Grosor de las paredes", `<input type="range" data-s="wallWidth" min="0.05" max="0.6" step="0.01" value="${st.wallWidth}">`)}
+      ${st.real ? "" : `<label class="check"><input type="checkbox" data-s="hatch" ${st.hatch ? "checked" : ""}> Rayado de roca alrededor</label>`}
+      ${st.hatch && !st.real ? field("Ancho del rayado", `<input type="range" data-s="hatchWidth" min="0.3" max="2.5" step="0.1" value="${st.hatchWidth}">`) : ""}
+      <label class="check"><input type="checkbox" data-s="shadow" ${st.shadow ? "checked" : ""}> Sombras</label>
       ${field("Cuadrícula", `<select data-s="grid"><option value="floor" ${st.grid === "floor" ? "selected" : ""}>Solo en el suelo</option><option value="all" ${st.grid === "all" ? "selected" : ""}>En todo el plano</option><option value="none" ${st.grid === "none" ? "selected" : ""}>Sin cuadrícula</option></select>`)}
       ${field("Fuerza de la cuadrícula", `<input type="range" data-s="gridAlpha" min="0" max="0.6" step="0.02" value="${st.gridAlpha}">`)}
-      ${field("Textura del suelo", `<input type="range" data-s="texture" min="0" max="0.4" step="0.02" value="${st.texture}">`)}
+      ${st.real ? "" : field("Textura del suelo", `<input type="range" data-s="texture" min="0" max="0.4" step="0.02" value="${st.texture}">`)}
       ${Object.keys(c).length ? `<button class="btn sm" data-s-reset>Volver al estilo de serie</button>` : ""}
       <h4 class="fj-h" style="margin-top:16px">Tamaño del plano</h4>
       <div class="fj-grid2">${field("Columnas", `<input type="number" data-size="cols" min="5" max="150" value="${design.cols}">`)}${field("Filas", `<input type="number" data-size="rows" min="5" max="150" value="${design.rows}">`)}</div>`;
+  }
+
+  /* La foto de fondo: el escenario o la imagen del DM, dónde va y sus colores */
+  function baseHTML() {
+    const b = design.base, num = (k, v, min) => `<input type="number" data-b="${k}" value="${Math.round(v * 100) / 100}" step="0.1" ${min ? `min="${min}"` : ""}>`;
+    const pick = `<div class="fj-row"><button class="btn sm" data-base="scenes">${icon("map", 15)} ${b ? "Cambiar de escenario" : "Elegir un escenario"}</button>
+      ${opts.upload ? `<button class="btn sm" data-base="import">${icon("upload", 15)} Importar un fondo</button>` : ""}${b ? `<button class="btn sm danger" data-base="del">${icon("trash", 15)} Quitar</button>` : ""}</div>`;
+    if (!b) return `<h4 class="fj-h">Fondo</h4><p class="fj-note">Sin foto de fondo: se pinta el terreno elegido más abajo.</p>${pick}`;
+    return `<h4 class="fj-h">Fondo</h4>
+      <div class="fj-base"><img src="${esc(b.scene ? sceneThumb(b.scene) : imgURL(b.img))}" alt=""><b>${esc(b.scene ? sceneName(b.scene) : "Imagen propia")}</b></div>${pick}
+      <div class="fj-grid4">${field("X", num("x", b.x))}${field("Y", num("y", b.y))}${field("Ancho", num("w", b.w, 1))}${field("Alto", num("h", b.h, 1))}</div>
+      ${tintHTML("data-b", b)}
+      <button class="btn sm" data-base="plain">Colores de serie</button>`;
+  }
+  function setBase(patch, liveOnly = false) {
+    const next = { ...design, base: F.normalizeBase({ ...design.base, ...patch }, design.cols, design.rows) };
+    if (liveOnly) { if (!liveBase) liveBase = design; design = next; return draw(); }
+    const base = liveBase || design; liveBase = null; design = base;
+    commit(next, { keepSel: true });
+  }
+  async function baseAction(what) {
+    if (what === "scenes") return openScenes();
+    if (what === "import") { picFor = "base"; return picFile.click(); }
+    if (what === "plain") return setBase(F.normalizeTint({}));
+    /* Al quitar la foto se van con ella sus muros, puertas y luces */
+    if (what === "del") return commit({ ...design, scene: "", base: null, layers: design.layers.map(l => ({ ...l, items: l.items.filter(i => !i.ghost) })) });
   }
 
   /* El ambiente: la hora, el tiempo y el mar. Se ve al momento en el plano
@@ -752,29 +921,25 @@ export function openForja(opts = {}) {
     const base = liveAtmos || design; liveAtmos = null; design = base;
     commit(next, { keepSel: true });
   }
-  const paintThumbsSoon = () => setTimeout(paintThumbs, 0);
-  const paintThumbs = () => root.querySelectorAll("[data-thumb]").forEach(cv => {
-    const x = cv.getContext("2d"); x.clearRect(0, 0, 44, 44);
-    drawProp(x, F.normalizeItem({ type: "prop", kind: cv.dataset.thumb, x: 0.5, y: 0.5, scale: 0.9 }), 44, "#2b2116");
-  });
-  const panelObserver = new MutationObserver(paintThumbs);
-  panelObserver.observe(root.querySelector("[data-fj-panel]"), { childList: true });
-
   /* Cambios desde los paneles */
   const panel = root.querySelector("[data-fj-panel]");
   panel.addEventListener("input", e => {
     const t = e.target;
     if (t.dataset.o) { shapeOpts[t.dataset.o] = t.type === "checkbox" ? t.checked : t.type === "range" || t.type === "number" ? +t.value : (t.dataset.o === "doorLen" ? +t.value : t.value); if (t.dataset.o === "doorLen") shapeOpts.doorLen = +t.value; return; }
-    if (t.dataset.p && sel.length && (t.type === "range" || t.type === "color" || t.type === "text" || t.tagName === "INPUT")) setProp(t, e.type);
+    if (t.dataset.p && sel.length && t.tagName === "INPUT" && t.type !== "radio") setProp(t, e.type);
     if (t.dataset.s && (t.type === "range" || t.type === "color")) setStyle(t.dataset.s, t.type === "range" ? +t.value : t.value, true);
+    if (t.dataset.lib === "q") { lib.q = t.value; return fillLibrary(); }
+    if (t.dataset.b && t.type === "range") setBase({ [t.dataset.b]: +t.value }, true);
     if (t.dataset.l === "opacity") setLayer(t.closest("[data-layer]").dataset.layer, { opacity: +t.value }, true);
     if (t.dataset.a && t.type === "range") setAtmos(t.dataset.a, +t.value, true);
   });
   panel.addEventListener("change", e => {
     const t = e.target;
     if (t.dataset.o) { shapeOpts[t.dataset.o] = t.type === "checkbox" ? t.checked : (t.dataset.o === "doorLen" ? +t.value : t.value); return; }
+    if (t.dataset.lib === "group") { lib.group = t.value; return fillLibrary(); }
+    if (t.dataset.b) setBase({ [t.dataset.b]: +t.value });
     if (t.dataset.p && sel.length) setProp(t, "change");
-    if (t.dataset.s) setStyle(t.dataset.s, t.type === "checkbox" ? t.checked : t.type === "range" ? +t.value : t.value);
+    if (t.dataset.s) setStyle(t.dataset.s, t.type === "checkbox" ? t.checked : t.dataset.s === "real" ? !!t.value : t.type === "range" ? +t.value : t.value);
     if (t.dataset.a) setAtmos(t.dataset.a, t.type === "range" ? +t.value : t.value);
     if (t.dataset.l === "name") setLayer(t.closest("[data-layer]").dataset.layer, { name: t.value.trim() || "Capa" });
     if (t.dataset.l === "opacity") setLayer(t.closest("[data-layer]").dataset.layer, { opacity: +t.value });
@@ -789,7 +954,6 @@ export function openForja(opts = {}) {
   });
   /* Un cambio de propiedad mientras se arrastra un control: se ve al momento
      pero solo se apunta en la historia al soltarlo */
-  let live = null;
   function setProp(t, kind) {
     const it = findItem(sel[0]);
     if (!it) return;
@@ -807,14 +971,12 @@ export function openForja(opts = {}) {
     design = base;
     commit(replaceItemIn(base, it.id, next), { keepSel: true });
   }
-  let liveStyle = null;
   function setStyle(k, v, liveOnly = false) {
     const next = { ...design, style: { ...design.style, custom: { ...design.style.custom, [k]: v } } };
     if (liveOnly) { if (!liveStyle) liveStyle = design; design = next; return draw(); }
     const base = liveStyle || design; liveStyle = null; design = base;
     commit(next);
   }
-  let liveLayer = null;
   function setLayer(id, patch, liveOnly = false) {
     const next = withLayers(l => l.id === id ? { ...l, ...patch } : l);
     if (liveOnly) { if (!liveLayer) liveLayer = design; design = next; return draw(); }
@@ -825,7 +987,16 @@ export function openForja(opts = {}) {
   panel.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.prop) { shapeOpts.prop = b.dataset.prop; panel.querySelectorAll("[data-prop]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); return; }
+    if (b.dataset.prop) return pickProp(b);
+    if (b.hasAttribute("data-lib-up")) { picFor = "prop"; return picFile.click(); }
+    if (b.dataset.pick) {
+      const id = b.dataset.pick;
+      sel = e.shiftKey ? (sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]) : [id];
+      if (tool !== "select") setTool("select");
+      paintPanel(); return draw();
+    }
+    if (b.dataset.hide) { const it = findItem(b.dataset.hide); return commit(replaceItem(it.id, F.normalizeItem({ ...it, hidden: !it.hidden })), { keepSel: true }); }
+    if (b.dataset.base) return baseAction(b.dataset.base);
     if (b.dataset.preset) return commit({ ...design, style: { preset: b.dataset.preset, custom: {} } });
     if (b.dataset.apreset) return commit({ ...design, atmos: normalizeAtmos({ ...design.atmos, ...ATMOS_PRESETS[+b.dataset.apreset][1] }) }, { keepSel: true });
     if (b.hasAttribute("data-s-reset")) return commit({ ...design, style: { ...design.style, custom: {} } });
@@ -837,6 +1008,7 @@ export function openForja(opts = {}) {
     const row = b.closest("[data-layer]");
     if (row && b.dataset.l) {
       const id = row.dataset.layer, i = design.layers.findIndex(l => l.id === id), L = design.layers[i];
+      if (b.dataset.l === "open") { openLayers.has(id) ? openLayers.delete(id) : openLayers.add(id); return paintPanel(); }
       if (b.dataset.l === "vis") return setLayer(id, { visible: !L.visible });
       if (b.dataset.l === "lock") return setLayer(id, { locked: !L.locked });
       if (b.dataset.l === "up" || b.dataset.l === "down") {
@@ -865,7 +1037,26 @@ export function openForja(opts = {}) {
       return { ...l, items: act === "front" ? [...rest, ...mine] : [...mine, ...rest] };
     }), { keepSel: true });
     if (act === "reseed") return commit(withLayers(l => ({ ...l, items: l.items.map(i => sel.includes(i.id) ? { ...i, seed: Math.floor(Math.random() * 1e6), rough: i.rough || 0.3 } : i) })), { keepSel: true });
-    if (act === "nocolor") return commit(withLayers(l => ({ ...l, items: l.items.map(i => sel.includes(i.id) ? { ...i, color: "" } : i) })), { keepSel: true });
+    if (act === "nocolor") return commit(withLayers(l => ({ ...l, items: l.items.map(i => sel.includes(i.id) ? { ...i, color: "", tone: 0, ...F.normalizeTint({}) } : i) })), { keepSel: true });
+  });
+  /* Arrastrar un decorado de la biblioteca al mapa */
+  let carry = null;
+  panel.addEventListener("pointerdown", e => {
+    const b = e.target.closest("[data-prop]");
+    if (b && e.pointerType !== "touch") carry = { b, x: e.clientX, y: e.clientY, on: false };
+  });
+  const over = e => { const r = stage.getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
+  root.addEventListener("pointermove", e => {
+    if (!carry) return;
+    if (!carry.on && Math.hypot(e.clientX - carry.x, e.clientY - carry.y) > 8) { carry.on = true; pickProp(carry.b); }
+    if (!carry.on || !over(e)) return;
+    preview = { kind: "ghost", hover: true, item: newProp(center(toCell(e.clientX, e.clientY), e)) }; paint(); preview = null;
+  });
+  root.addEventListener("pointerup", e => {
+    const c = carry; carry = null;
+    if (!c || !c.on || !over(e) || !ensureActive()) return;
+    const [it] = addItems([newProp(center(toCell(e.clientX, e.clientY), e))]);
+    sel = [it.id]; setTool("select"); tab = "lib"; paintPanel();
   });
   /* Pulsar una capa la hace la activa */
   panel.addEventListener("pointerdown", e => {
@@ -882,6 +1073,8 @@ export function openForja(opts = {}) {
   });
   root.querySelector(".fj-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; paintPanel(); } });
   root.querySelector("[data-fj-snap]").addEventListener("change", e => { snap = e.target.value; });
+  const picFile = root.querySelector("[data-fj-pic]");
+  picFile.addEventListener("change", () => { const f = picFile.files[0]; picFile.value = ""; if (f) takePicture(f); });
   const file = root.querySelector("[data-fj-file]");
   file.addEventListener("change", async () => {
     const f = file.files[0];
@@ -905,6 +1098,7 @@ export function openForja(opts = {}) {
     if (what === "fit") return fit();
     if (what === "generate") return openGenerator();
     if (what === "new") return openScenes();
+    if (what === "guides") { guides = !guides; b.setAttribute("aria-pressed", String(guides)); return draw(); }
     if (what === "anim") { animate = !animate; paintAnimBtn(); return draw(); }
     if (what === "open") return file.click();
     if (what === "save") return saveProject();
@@ -913,7 +1107,7 @@ export function openForja(opts = {}) {
     if (what === "use") return use();
     if (what === "close") return close();
   });
-  const hasContent = () => design.layers.some(l => l.items.length);
+  const hasContent = () => design.layers.some(l => l.items.some(i => !i.ghost));
 
   function fit() { view = { zoom: 1, x: 0, y: 0 }; draw(); }
   function paintAnimBtn() {
@@ -924,95 +1118,70 @@ export function openForja(opts = {}) {
   }
 
   /* ---------- Escenarios ----------
-     Al entrar sin plano, y con el botón «Escenario»: se elige dónde pasa la
-     escena y sale un plano de partida con su estilo, sus materiales y lo que
-     se mueve. */
+     Al entrar sin plano, y con el botón «Escenarios»: se elige dónde pasa la
+     escena, por categorías, o un terreno liso para dibujar desde cero. */
   function openScenes({ first = false } = {}) {
-    let pick = design.scene || SCENES[0].id, seed = Math.floor(Math.random() * 1e6), sized = false, last = null;
-    const sizeOf = id => { const sc = SCENES.find(x => x.id === id); return sc ? sc.size : [design.cols, design.rows]; };
-    const [c0, r0] = sizeOf(pick);
+    const flat = SCENES.flatMap(([g, list]) => list.map(([id, name, blurb]) => ({ id, name, blurb, g })));
+    let pick = (design.base && design.base.scene) || flat[0].id, group = "", flips = { flipX: false, flipY: false }, ground = "grass", want = 0;
     const body = el(`<div class="fj-scenes">
-      <div class="fj-scene-grid" role="listbox" aria-label="Escenarios">
-        ${SCENES.map(sc => `<button type="button" role="option" data-scene="${sc.id}" aria-selected="${sc.id === pick}">
-          <canvas width="160" height="104" data-scene-thumb="${sc.id}"></canvas><b>${esc(sc.name)}</b><small>${esc(sc.blurb)}</small></button>`).join("")}
-        <button type="button" role="option" data-scene="" aria-selected="false"><canvas width="160" height="104" data-scene-thumb=""></canvas><b>En blanco</b><small>Pergamino vacío, para dibujar desde cero</small></button>
+      <div>
+        <nav class="fj-chips" aria-label="Categorías">${["", ...SCENES.map(g => g[0])].map(g => `<button type="button" data-group="${esc(g)}" aria-pressed="${!g}">${esc(g || "Todos los escenarios")}</button>`).join("")}</nav>
+        <div class="fj-scene-grid" role="listbox" aria-label="Escenarios">
+          <button type="button" role="option" data-scene="" aria-selected="false"><i style="${texture("grass")}"></i><b>Terreno liso</b><small>Para dibujar desde cero</small></button>
+          ${flat.map(sc => `<button type="button" role="option" data-scene="${sc.id}" data-in="${esc(sc.g)}" aria-selected="${sc.id === pick}"><img src="${sceneThumb(sc.id)}" alt="" loading="lazy"><b>${esc(sc.name)}</b><small>${esc(sc.blurb)}</small></button>`).join("")}
+        </div>
       </div>
-      <div class="fj-scene-side">
-        <canvas class="fj-scene-prev" width="460" height="300"></canvas>
-        <div class="fj-grid2">${field("Columnas", `<input type="number" name="cols" min="12" max="150" value="${c0}">`)}${field("Filas", `<input type="number" name="rows" min="10" max="150" value="${r0}">`)}</div>
-        <label class="check"><input type="checkbox" name="content" checked> Con salas, objetos y efectos de ejemplo</label>
-        <button type="button" class="btn sm" data-reseed>${icon("dice", 15)} Otra versión</button>
-        <p class="fj-note">Todo se puede cambiar después: materiales, objetos, luces y efectos. En Mesa el agua, el fuego y la niebla se mueven (solo se ve; no cambia las reglas).</p>
-      </div>
+      <div class="fj-scene-side" data-side></div>
     </div>`);
-    const v = n => body.querySelector(`[name="${n}"]`);
-    const build = (id, o) => id ? makeScene(id, o) : F.newDesign({ cols: o.cols, rows: o.rows });
-    const thumb = (cv, d) => {
-      const x = cv.getContext("2d"), ppc = Math.min(cv.width / d.cols, cv.height / d.rows);
-      x.fillStyle = "#0d0f14"; x.fillRect(0, 0, cv.width, cv.height);
-      x.save(); x.translate((cv.width - d.cols * ppc) / 2, (cv.height - d.rows * ppc) / 2);
-      renderDesign(x, d, { ppc, grid: false, live: true }); x.restore();
-      return { x, ppc, ox: (cv.width - d.cols * ppc) / 2, oy: (cv.height - d.rows * ppc) / 2 };
-    };
-    const prev = body.querySelector(".fj-scene-prev");
-    let prevView = null, prevFx = [], prevTimer = 0, base = null;
-    const PA = getAtmos("escenas");
+    const side = body.querySelector("[data-side]");
     const show = () => {
-      const cols = clamp(Math.trunc(+v("cols").value || 28), 12, 150), rows = clamp(Math.trunc(+v("rows").value || 18), 10, 150);
-      last = build(pick, { cols, rows, seed, content: v("content").checked });
-      prevView = thumb(prev, last);
-      base = document.createElement("canvas"); base.width = prev.width; base.height = prev.height;
-      base.getContext("2d").drawImage(prev, 0, 0);
-      prevFx = F.fxOf(last);
+      const sc = flat.find(x => x.id === pick), my = ++want;
+      side.innerHTML = sc ? `<div class="fj-scene-prev"><img src="${sceneThumb(sc.id)}" alt="${esc(sc.name)}"></div>
+        <b class="fj-h">${esc(sc.name)}</b><p class="fj-note">${esc(sc.blurb)} <span data-size></span></p>
+        <div class="fj-row"><label class="check"><input type="checkbox" name="flipX" ${flips.flipX ? "checked" : ""}> Espejo</label><label class="check"><input type="checkbox" name="flipY" ${flips.flipY ? "checked" : ""}> Boca abajo</label></div>
+        <p class="fj-note">Trae sus muros, puertas y luces ya puestos. Encima puedes añadir decorados, luces y efectos, y cambiar la hora y el tiempo en «Ambiente».</p>`
+        : `<div class="fj-scene-prev" style="${texture(ground)}"></div>
+        <div class="fj-grid2">${field("Columnas", `<input type="number" name="cols" min="12" max="150" value="32">`)}${field("Filas", `<input type="number" name="rows" min="10" max="150" value="20">`)}</div>
+        ${matPicker("Terreno de fondo", 'name="ground"', "ground", ground)}`;
+      if (!sc) return;
+      const prev = side.querySelector(".fj-scene-prev img"), turn = () => { prev.style.transform = `scale(${flips.flipX ? -1 : 1}, ${flips.flipY ? -1 : 1})`; };
+      turn(); side.onchange = e => { if (e.target.name in flips) { flips[e.target.name] = e.target.checked; turn(); } };
+      const big = new Image();
+      big.onload = () => { if (my === want) prev.src = big.src; };
+      big.src = sceneThumb(sc.id).replace("-p.webp", ".webp");
+      loadScene(sc.id).then(d => { const n = side.querySelector("[data-size]"); if (my === want && n) n.textContent = `· ${d.cols} × ${d.rows}`; }).catch(() => {});
     };
-    /* La vista previa grande también se mueve */
-    const tick = () => {
-      if (!body.isConnected) return;
-      if (base && prevView && (prevFx.length || !isPlain(last.atmos))) {
-        const x = prevView.x, tt = animate ? performance.now() / 1000 : 7.3;
-        x.drawImage(base, 0, 0);
-        if (PA) {
-          PA.setScene(prevFx, last.cols, last.rows); PA.setAtmos(last.atmos);
-          PA.render(x, { x: prevView.ox, y: prevView.oy, cell: prevView.ppc, cols: last.cols, rows: last.rows, vw: prev.width, vh: prev.height, dpr: 1 }, tt);
-        } else {
-          x.save(); x.translate(prevView.ox, prevView.oy); x.scale(prevView.ppc, prevView.ppc);
-          x.beginPath(); x.rect(0, 0, last.cols, last.rows); x.clip();
-          drawFx(x, prevFx, tt, prevView.ppc); x.restore();
-        }
-      }
-      prevTimer = setTimeout(tick, 50);
-    };
+    side.addEventListener("change", e => { if (e.target.name === "ground" && !pick) { ground = e.target.value; side.querySelector(".fj-scene-prev").style.cssText = texture(ground); } });
     body.addEventListener("click", e => {
-      const b = e.target.closest("[data-scene]");
-      if (b) {
-        pick = b.dataset.scene;
-        body.querySelectorAll("[data-scene]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-        if (!sized && pick) { const [c, r] = sizeOf(pick); v("cols").value = c; v("rows").value = r; }
-        return show();
+      const g = e.target.closest("[data-group]"), b = e.target.closest("[data-scene]");
+      if (g) {
+        group = g.dataset.group;
+        body.querySelectorAll("[data-group]").forEach(x => x.setAttribute("aria-pressed", String(x === g)));
+        body.querySelectorAll("[data-scene]").forEach(x => { x.hidden = !!group && x.dataset.in !== group; });
       }
-      if (e.target.closest("[data-reseed]")) { seed = Math.floor(Math.random() * 1e6); show(); }
+      if (b) { pick = b.dataset.scene; body.querySelectorAll("[data-scene]").forEach(x => x.setAttribute("aria-selected", String(x === b))); show(); }
     });
-    body.addEventListener("change", e => { if (e.target.name === "cols" || e.target.name === "rows") sized = true; show(); });
-    /* Miniaturas: una por escenario, poco a poco para no trabar la ventana */
-    const thumbs = [...body.querySelectorAll("[data-scene-thumb]")];
-    const nextThumb = () => {
-      const cv = thumbs.shift();
-      if (!cv || !document.body.contains(body)) return;
-      const id = cv.dataset.sceneThumb, [c, r] = id ? sizeOf(id) : [28, 18];
-      thumb(cv, id ? makeScene(id, { cols: c, rows: r, seed: 7 }) : F.newDesign({ cols: 28, rows: 18 }));
-      setTimeout(nextThumb, 10);
-    };
-    loadMats().then(() => setTimeout(() => { show(); tick(); nextThumb(); }, 10));
-    modal({ title: first ? "¿Dónde pasa la escena?" : "Elegir escenario", body, wide: true, cls: "fj-scenes-modal", onClose: () => clearTimeout(prevTimer),
-      actions: [{ label: first ? "Pergamino en blanco" : "Cancelar" },
-        { label: "Empezar con este", tone: "primary", run: async () => {
-          if (!last) return false;
-          if (!first && hasContent() && !(await confirmBox("El escenario nuevo sustituye al plano de ahora. Se puede volver atrás con Deshacer.", { okLabel: "Sustituir" }))) return;
-          activeLayer = (last.layers.find(l => l.name === "Suelo y paredes") || last.layers[0]).id; sel = [];
-          shapeOpts.pathMat = null;
-          commit(last); fit();
-          setTool(last.layers.some(l => l.items.length) ? "select" : "rect");
-        } }] });
+    show();
+    const win = modal({ title: first ? "¿Dónde pasa la escena?" : "Elegir escenario", body, wide: true, cls: "fj-scenes-modal", actions: [{ label: "Cancelar" },
+      { label: "Empezar con este", tone: "primary", run: () => { start().then(ok => ok && win.close()); return false; } }] });
+    async function start() {
+      const v = n => +(side.querySelector(`[name="${n}"]`) || {}).value;
+      let next;
+      try {
+        next = pick ? sceneDesign(await loadScene(pick), flips)
+          : F.normalizeDesign({ ...F.newDesign({ cols: clamp(Math.trunc(v("cols") || 32), 12, 150), rows: clamp(Math.trunc(v("rows") || 20), 10, 150) }), style: { preset: "mazmorra", custom: { ground, depths: false, grid: "none" } } });
+      } catch { toast("No se pudo cargar el escenario", "bad"); return false; }
+      if (!first && hasContent()) {
+        const keep = await new Promise(res => modal({ title: "Ya hay cosas puestas", body: `<p class="prose">¿Qué hago con los decorados, luces y salas que ya has puesto?</p>`, onClose: () => res(null),
+          actions: [{ label: "Empezar de cero", run: () => res(false) }, { label: "Conservarlos", tone: "primary", run: () => res(true) }] }));
+        if (keep === null) return false;
+        if (keep) next.layers = [...next.layers.filter(l => l.items.length), ...design.layers.map(l => ({ ...l, items: l.items.filter(i => !i.ghost) })).filter(l => l.items.length || !l.locked)];
+      }
+      activeLayer = (next.layers.find(l => l.name === "Objetos") || next.layers[next.layers.length - 1]).id; sel = [];
+      shapeOpts.pathMat = null;
+      commit(next); fit(); setTool("select"); tab = "lib"; paintPanel();
+      return true;
+    }
   }
 
   function close() {
@@ -1020,7 +1189,6 @@ export function openForja(opts = {}) {
     document.removeEventListener("keydown", keys, true);
     document.removeEventListener("keyup", keys, true);
     window.removeEventListener("resize", onResize);
-    panelObserver.disconnect();
     root.remove();
     document.documentElement.classList.remove("forja-open");
     opts.onClose && opts.onClose(design);
@@ -1037,7 +1205,8 @@ export function openForja(opts = {}) {
     toast("Proyecto guardado en tus descargas", "good");
   }
   /* La imagen final, a la resolución que se pida */
-  function renderPNG(ppc, grid = true, live = false) {
+  async function renderPNG(ppc, grid = true, live = false) {
+    await loadAssets(design);
     const c = document.createElement("canvas");
     c.width = design.cols * ppc; c.height = design.rows * ppc;
     renderDesign(c.getContext("2d"), design, { ppc, grid: grid ? undefined : false, live });
@@ -1047,30 +1216,38 @@ export function openForja(opts = {}) {
     const body = el(`<div>
       ${field("Resolución", `<select id="ppc">${[[50, "50 píxeles por casilla"], [70, "70 (la de Roll20 y Foundry)"], [100, "100"], [140, "140 (para imprimir)"]].map(([v, n]) => `<option value="${v}" ${v === 70 ? "selected" : ""}>${n}</option>`).join("")}</select>`)}
       <label class="check"><input type="checkbox" id="pngGrid" checked> Con cuadrícula</label>
+      <label class="check"><input type="checkbox" id="pngAtmos" checked> Con la luz y el ambiente (hora, agua, fuego y niebla)</label>
       <p class="fj-note">Se descarga como PNG. ${design.cols} × ${design.rows} casillas.</p></div>`);
-    modal({ title: "Exportar imagen", body, actions: [{ label: "Cancelar" }, { label: "Descargar", tone: "primary", run: host => {
+    modal({ title: "Exportar imagen", body, actions: [{ label: "Cancelar" }, { label: "Descargar", tone: "primary", run: async host => {
       let ppc = +host.querySelector("#ppc").value;
       if (Math.max(design.cols, design.rows) * ppc > 12000) ppc = Math.floor(12000 / Math.max(design.cols, design.rows));
-      renderPNG(ppc, host.querySelector("#pngGrid").checked).toBlob(b => download(b, `${(opts.title || "plano").replace(/[^\w-]+/g, "-")}-${design.cols}x${design.rows}.png`), "image/png");
+      const A = host.querySelector("#pngAtmos").checked && moves() ? getAtmos("png") : null;
+      const c = await renderPNG(ppc, host.querySelector("#pngGrid").checked, !!A);
+      if (A) {
+        await A.ready;
+        A.maxPixels = 16e6;
+        A.setScene(fxList(), design.cols, design.rows); A.setAtmos(design.atmos);
+        A.render(c.getContext("2d"), { x: 0, y: 0, cell: ppc, cols: design.cols, rows: design.rows, vw: c.width, vh: c.height, dpr: 1 }, 7.3);
+      }
+      c.toBlob(b => download(b, `${(opts.title || "plano").replace(/[^\w-]+/g, "-")}-${design.cols}x${design.rows}.png`), "image/png");
     } }] });
   }
   async function use() {
-    if (!hasContent()) return toast("El plano está vacío: dibuja algo o genera una mazmorra", "bad");
-    const s = F.solve(design);
-    if (!s.floorLoops.length && !design.layers.some(l => l.items.some(i => i.type === "wall"))) return toast("Dibuja algo de suelo primero", "bad");
+    if (!hasContent() && !design.base) return toast("El plano está vacío: elige un escenario o dibuja algo", "bad");
     const lights = design.layers.some(l => l.items.some(i => i.type === "light"));
-    const fx = F.fxOf(design), clouds = design.layers.some(l => l.visible && l.items.some(i => i.type === "fx"));
+    await loadAssets(design);
+    const mask = motionData(design), fx = [...F.fxOf(design), ...(mask ? [{ k: "motion", m: mask }] : [])], clouds = design.layers.some(l => l.visible && l.items.some(i => i.type === "fx"));
     const body = el(`<div>
       <p class="prose small"><span>El plano pasa a ser el fondo de este mapa, con la cuadrícula ya encajada (${design.cols} × ${design.rows} casillas), y sus paredes, puertas y ventanas sustituyen a los muros que tenga.</span></p>
       ${fx.length ? `<p class="prose small"><span>El agua, el fuego, la niebla y el humo del plano se animan en Mesa, por encima del plano y por debajo de la niebla de guerra. Es solo para la vista: no cambia lo que ve cada ficha. Se puede apagar en los ajustes del mapa.</span></p>` : ""}
       ${lights ? `<label class="check"><input type="checkbox" id="useLights"> Que las luces del plano alumbren en Mesa (casillas de luz fija)</label>` : ""}
       ${clouds ? `<label class="check"><input type="checkbox" id="useFog"> Que la niebla y el humo además estorben la vista (casillas de niebla)</label>` : ""}
     </div>`);
-    modal({ title: "Usar en este mapa", body, actions: [{ label: "Cancelar" }, { label: "Usar el plano", tone: "primary", run: host => {
+    modal({ title: "Usar en este mapa", body, actions: [{ label: "Cancelar" }, { label: "Usar el plano", tone: "primary", run: async host => {
       const withLights = !!(host.querySelector("#useLights") && host.querySelector("#useLights").checked);
       const withFog = !!(host.querySelector("#useFog") && host.querySelector("#useFog").checked);
-      const ppc = Math.max(24, Math.min(70, Math.floor(4096 / Math.max(design.cols, design.rows))));
-      const c = renderPNG(ppc, true, true);
+      const ppc = Math.max(24, Math.min(72, Math.floor(4096 / Math.max(design.cols, design.rows))));
+      const c = await renderPNG(ppc, true, true);
       c.toBlob(async blob => {
         try {
           const mesa = F.toMesa(design, { lights: withLights });
@@ -1079,7 +1256,7 @@ export function openForja(opts = {}) {
           try { localStorage.removeItem(DRAFT(opts.draftId)); } catch {}
           close();
         } catch (err) { toast(err.message || "No se pudo usar el plano", "bad"); }
-      }, "image/webp", 0.92);
+      }, "image/webp", 0.88);
     } }] });
   }
 
@@ -1108,11 +1285,13 @@ export function openForja(opts = {}) {
     };
     const prev = body.querySelector("canvas");
     let last = null;
-    const show = () => {
+    const show = async () => {
       const o = read();
       if (o.roomMax < o.roomMin) o.roomMax = o.roomMin;
-      last = F.generate(o);
+      const mine = last = F.generate(o);
       last.style = { ...design.style };
+      await loadAssets(mine);
+      if (last !== mine) return;
       const ppc = Math.min(prev.width / last.cols, prev.height / last.rows);
       const x = prev.getContext("2d"); x.fillStyle = "#0d0f14"; x.fillRect(0, 0, prev.width, prev.height);
       x.save(); x.translate((prev.width - last.cols * ppc) / 2, (prev.height - last.rows * ppc) / 2);
@@ -1142,7 +1321,7 @@ export function openForja(opts = {}) {
     modal({ title: "Atajos de la forja", body: `<dl class="fj-help">${rows.map(([k, t]) => `<dt>${K(k)}</dt><dd>${t}</dd>`).join("")}</dl>`, actions: [{ label: "Entendido", tone: "primary" }] });
   }
 
-  setTool(design.layers.some(l => l.items.length) ? "select" : "rect");
+  setTool(design.base || hasContent() ? "select" : "rect");
   setMode("add");
   paintAnimBtn();
   animLoop();

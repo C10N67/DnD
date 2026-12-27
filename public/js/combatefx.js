@@ -59,10 +59,12 @@ const TAIL = { heal: 1200, temp: 1200, sleep: 1500, buff: 1200 };
 
 /* Prepara un efecto: cuándo sale, cuándo llega a cada uno y cuándo acaba.
    «pos» da el centro de cada ficha en casillas. */
-export function startFx(fx, pos, t) {
+export function startFx(rawFx, pos, t) {
+  const fx = rawFx && typeof rawFx === "object" ? rawFx : {};
   const el = fx.k === "heal" ? "cura" : fx.k === "temp" ? "temporal" : fx.k === "sleep" ? "sueno" : fx.k === "buff" ? "animo" : elementOf(fx.t);
   const from = pos(fx.from);
-  const to = (fx.to || []).slice(0, 20).map((x, i) => ({ ...x, i }));
+  const to = (Array.isArray(fx.to) ? fx.to : []).filter(x => x && typeof x === "object")
+    .slice(0, 20).map((x, i) => ({ ...x, i }));
   let fly = 0, cx = 0, cy = 0, n = 0;
   if (fx.k === "area") {
     for (const x of to) { const p = pos(x.id); if (p) { cx += p.x; cy += p.y; n++; } }

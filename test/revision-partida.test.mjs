@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createEngine } from "../public/js/engine.js";
-import { emptyDoc, normalizeChar } from "../public/js/schema.js";
+import { baseFace, emptyDoc, migrate, normalizeBeast, normalizeChar, normalizeMap, normalizeSpell, safeRef, setBaseFaces } from "../public/js/schema.js";
+import { imgURL, registerLocalImage } from "../public/js/util.js";
 
 let n = 0;
 const rid = () => "x" + (n++);
@@ -99,4 +100,316 @@ test("aplicar 0 de daño no deja una línea rara en el registro", async () => {
   assert.equal(char("pc1").hp, 10);
   await eng.run(dm, [{ type: "hp.apply", id: "pc1", temp: 4 }]);
   assert.match(eng.doc.log.at(-1).text, /gana 4 de vida temporal/);
+});
+
+test("ids, retratos y campos numéricos se sanean para que no cuelen HTML ni rutas raras", async () => {
+  const { eng, ana } = table();
+  const c = normalizeChar({ id: 'x" onmouseover="alert(1)', name: "Ana", avatarId: 'x" onerror="alert(1)' });
+  assert.match(c.id, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.equal(c.avatarId, "");
+  assert.equal(normalizeMap({ id: 'm" onclick="x', imageId: 'y" onerror="z"' }).imageId, "");
+  assert.equal(normalizeBeast({ id: 'b"', avatarId: 'x")' }).avatarId, "");
+  assert.match(normalizeSpell({ id: 's" onmouseover="x' }).id, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.equal(migrate({ chars: [], maps: [], session: { handoutId: 'h" onerror="1' } }).session.handoutId, "");
+
+  assert.equal(imgURL('x" onerror="alert(1)'), "");
+  assert.equal(imgURL("javascript:alert(1)"), "");
+  assert.equal(imgURL("img/../../x"), "");
+  assert.equal(imgURL("0123456789abcdef.webp"), "img/0123456789abcdef.webp");
+  assert.equal(imgURL("fotos/Goblin%20rojo.png"), "fotos/Goblin%20rojo.png");
+  registerLocalImage("local1", "blob:http://x/abc");
+  assert.equal(imgURL("local1"), "blob:http://x/abc");
+
+  const out = await eng.run(ana, [{ type: "char.add", char: { kind: "pc", name: "Kira", id: 'x" onmouseover="1', avatarId: 'x" onerror="1' } }]);
+  assert.equal(out.error, null, out.error);
+  const kira = eng.doc.chars.find(x => x.name === "Kira");
+  assert.match(kira.id, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.equal(kira.avatarId, "");
+
+  await eng.run(ana, [{ type: "char.patch", id: kira.id, fields: { avatarId: 'x" onerror="1', hp: "<img src=x onerror=alert(1)>", speed: "<b>30</b>" } }]);
+  assert.equal(kira.avatarId, "");
+  assert.equal(typeof kira.hp, "number");
+  assert.equal(typeof kira.speed, "number");
+  await eng.run(ana, [{ type: "char.patch", id: kira.id, fields: JSON.parse('{"__proto__":{"kind":"monster"}}') }]);
+  assert.equal(Object.getPrototypeOf(kira), Object.prototype);
+  assert.equal(kira.kind, "pc");
+});
+
+test("un jugador no cambia de mapa con op.mapId ni corrompe la casilla al mover", async () => {
+  const { eng, ana, char } = table();
+  const active = eng.doc.maps[0];
+  const hidden = normalizeMap({ name: "Oculto", cols: 20, rows: 20 });
+  eng.doc.maps.push(hidden);
+
+  const out = await eng.run(ana, [{ type: "token.move", id: "pc1", x: 5, y: 5, mapId: hidden.id }]);
+  assert.equal(out.error, null, out.error);
+  assert.equal(char("pc1").mapId, active.id);
+  for (const x of ["abc", null, "", false]) {
+    assert.match((await eng.run(ana, [{ type: "token.move", id: "pc1", x, y: 3 }])).error, /casilla no es válida/i);
+  }
+  assert.equal(char("pc1").mx, 5);
+  assert.equal((await eng.run(ana, [{ type: "token.move", id: "pc1", x: "4", y: "3" }])).error, null);
+  assert.equal(char("pc1").mx, 4);
+  assert.equal(typeof char("pc1").mx, "number");
+});
+
+test("las plantillas del mapa son solo del DM", async () => {
+  const { eng, dm, ana, tv } = table();
+  const map = eng.doc.maps[0];
+  await eng.run(dm, [{ type: "shape.add", mapId: map.id, shape: { id: "sh1", kind: "circle", x: 3, y: 3, size: 20 } }]);
+  assert.equal(map.shapes.length, 1);
+  assert.match((await eng.run(ana, [{ type: "shape.add", mapId: map.id, shape: { kind: "circle", x: 2, y: 2 } }])).error, /Solo el DM/);
+  assert.match((await eng.run(ana, [{ type: "shape.remove", mapId: map.id, id: "sh1" }])).error, /Solo el DM/);
+  assert.match((await eng.run(ana, [{ type: "shape.clear", mapId: map.id }])).error, /Solo el DM/);
+  assert.match((await eng.run(tv, [{ type: "shape.clear", mapId: map.id }])).error, /pantalla/i);
+  assert.equal(map.shapes.length, 1);
+});
+
+test("los retratos propios guardados con ! ' ( ) no se pierden al migrar", () => {
+  /* Como los guardaba main: encodeURIComponent deja ! ' ( ) tal cual */
+  const saved = [
+    ["goblin", "fotos/Goblin%20(1).png", "fotos/Goblin%20%281%29.png"],
+    ["ogro", "fotos/Ogro_d'armas.jpg", "fotos/Ogro_d%27armas.jpg"],
+    ["lobo", "fotos/%C2%A1Lobo!.png", "fotos/%C2%A1Lobo%21.png"]
+  ];
+  const doc = migrate({
+    chars: saved.map(([id, avatarId]) => ({ id, kind: "monster", name: id, avatarId })),
+    maps: [], session: {}
+  });
+  for (const [id, before, after] of saved) {
+    assert.equal(doc.chars.find(c => c.id === id).avatarId, after, id);
+    assert.equal(imgURL(before), after, id);
+    assert.equal(imgURL(after), after, id);
+  }
+});
+
+test("una entrada del registro de un jugador se sanea antes de guardarla", async () => {
+  const { eng, ana } = table();
+  const payload = '"><img src=x onerror=alert(1)>';
+  await eng.run(ana, [{ type: "log.add", entry: {
+    kind: "roll", label: "Ana · Sigilo", formula: "1d20+5", mode: "adv", total: payload,
+    detail: "12 + 5", crit: true, fumble: false, secret: false,
+    dice: [{ f: 20, v: 12 }, { f: 20, v: 99 }],
+    id: "falso", ts: 1, actor: "DM", by: "dm", byClient: "c-dm",
+    private: true, to: ["pc2"], names: ["Bru"], text: payload, fx: { k: "shot" }, extra: payload
+  } }]);
+  const roll = eng.doc.log.at(-1);
+  assert.equal(roll.total, 0);
+  assert.equal(roll.label, "Ana · Sigilo");
+  assert.equal(roll.formula, "1d20+5");
+  assert.equal(roll.mode, "adv");
+  assert.equal(roll.detail, "12 + 5");
+  assert.equal(roll.crit, true);
+  assert.deepEqual(roll.dice, [{ f: 20, v: 12 }]);
+  assert.equal(roll.actor, "Ana");
+  assert.equal(roll.by, "player");
+  assert.equal(roll.byClient, "c-ana");
+  assert.notEqual(roll.id, "falso");
+  assert.notEqual(roll.ts, 1);
+  for (const k of ["private", "to", "names", "text", "fx", "extra"]) assert.ok(!(k in roll), k);
+
+  await eng.run(ana, [{ type: "log.add", entry: { kind: "event", text: "Empieza el combate", secret: false, total: payload, fx: {} } }]);
+  const event = eng.doc.log.at(-1);
+  assert.equal(event.kind, "event");
+  assert.equal(event.text, "Empieza el combate");
+  assert.ok(!("total" in event) && !("fx" in event));
+
+  await eng.run(ana, [{ type: "log.add", entry: { kind: payload, text: "hola", total: payload } }]);
+  const forged = eng.doc.log.at(-1);
+  assert.equal(forged.kind, "event");
+  assert.equal(forged.text, "hola");
+  assert.ok(!("total" in forged));
+});
+
+test("pintar el registro escapa un total guardado de antes", async () => {
+  globalThis.location = { search: "", hostname: "localhost", href: "http://localhost/" };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.addEventListener = () => {};
+  const { renderLog } = await import("../public/js/dice-panel.js");
+  const { store } = await import("../public/js/net.js");
+  store.session = { name: "DM" };
+  store.doc = { log: [{ id: "1", ts: Date.now(), actor: "Ana", kind: "roll", label: "Sigilo",
+    formula: "1d20", total: '"><img src=x onerror=alert(1)>', detail: "12" }] };
+  const host = { dataset: {}, parentElement: null, scrollHeight: 0, scrollTop: 0, clientHeight: 0,
+    closest: () => null, innerHTML: "" };
+  renderLog(host, { toEnd: true });
+  assert.ok(!host.innerHTML.includes("<img src=x onerror"), host.innerHTML);
+  assert.ok(host.innerHTML.includes("&lt;img src=x onerror"), host.innerHTML);
+  store.doc = null;
+  store.session = null;
+});
+
+test("los segmentos de puntos codificados no salen de la carpeta de la aplicación", () => {
+  for (const ref of [
+    "fotos/%2e%2e/%2e%2e/img/abc.webp", "%2e%2e/img/abc.webp", "fotos/.%2e/img/abc.webp",
+    "fotos/%2E./img/abc.webp", "fotos/%2e/img/abc.webp", "./abc.webp", "fotos/./abc.webp",
+    ".", "..", "%2e", "%2E%2e"
+  ]) {
+    assert.equal(safeRef(ref), "", ref);
+    assert.equal(imgURL(ref), "", ref);
+  }
+  /* Un punto codificado dentro de un nombre no es un segmento de puntos */
+  for (const ref of ["fotos/Goblin%20rojo.png", "fotos/a%2eb.png", "fotos/%C2%A1Lobo%21.png", "fotos/...png"]) {
+    assert.equal(safeRef(ref), ref, ref);
+    assert.equal(imgURL(ref), ref, ref);
+  }
+});
+
+test("los retratos locales con acentos, espacios o más se codifican en vez de perderse", () => {
+  const saved = [
+    ["fotos/¡Lobo!.png", "fotos/%C2%A1Lobo%21.png"],
+    ["fotos/Ñandú.png", "fotos/%C3%91and%C3%BA.png"],
+    ["fotos/Goblin (1).png", "fotos/Goblin%20%281%29.png"],
+    ["fotos/x+y.png", "fotos/x%2By.png"]
+  ];
+  const doc = migrate({
+    chars: saved.map(([avatarId], i) => ({ id: "c" + i, kind: "monster", name: "c" + i, avatarId })),
+    maps: [], session: {}
+  });
+  saved.forEach(([before, after], i) => {
+    assert.equal(doc.chars[i].avatarId, after, before);
+    assert.equal(safeRef(before), after, before);
+    assert.equal(imgURL(before), after, before);
+    assert.equal(safeRef(after), after, after);
+    assert.equal(imgURL(after), after, after);
+  });
+  for (const ref of ["-lobo.png", ".lobo.png", "~lobo.png"]) {
+    assert.equal(safeRef(ref), ref, ref);
+    assert.equal(imgURL(ref), "img/" + ref, ref);
+  }
+});
+
+test("un retrato local con el nombre más largo que se acepta no se pierde al codificarlo", () => {
+  const file = "€".repeat(116) + ".png";
+  assert.equal(file.length, 120);
+  setBaseFaces({ "cat-lobo": file });
+  try {
+    const ref = baseFace("cat-lobo");
+    assert.ok(ref.length > 160, ref);
+    assert.equal(imgURL(ref), ref);
+    assert.equal(safeRef(ref), ref);
+    const doc = migrate({ chars: [{ id: "lobo", kind: "monster", name: "Lobo", avatarId: ref }], maps: [], session: {} });
+    assert.equal(doc.chars[0].avatarId, ref);
+    const raw = "fotos/" + "ñ".repeat(116) + ".png";
+    assert.equal(imgURL(safeRef(raw)), safeRef(raw));
+    assert.ok(safeRef(raw).length > 160);
+  } finally {
+    setBaseFaces({});
+  }
+  const huge = "fotos/" + "a".repeat(2000) + ".png";
+  assert.equal(safeRef(huge), "");
+  assert.equal(imgURL(huge), "");
+});
+
+test("un registro antiguo mal formado se sanea al migrar y se puede pintar y repartir", async () => {
+  const doc = migrate({
+    chars: [
+      { id: "pc1", kind: "pc", name: "Ana", hp: 10, maxHp: 10 },
+      { id: "pc2", kind: "pc", name: "Bru", hp: 10, maxHp: 10 }
+    ],
+    maps: [{}], session: {},
+    log: [
+      null, "hola", 42, [],
+      { id: "c1", ts: 1, actor: "Ana", kind: "chat", names: "DM", text: "x", private: true, to: "pc1" },
+      { id: "x1", ts: 2, actor: "Ana", kind: "roll secret hacked", text: "hola",
+        total: '"><img src=x onerror=alert(1)>', dice: "no", fx: { to: "pc1" } },
+      { id: "a1", ts: 3, actor: "Ana", kind: "attack", label: "Ana · Espada", text: "golpe",
+        detail: "12", total: 15, crit: true, secret: false,
+        fx: { k: "melee", from: "pc1", t: "cortante", extra: "fuera",
+          to: [{ id: "g1", hit: true, crit: false }, null, "x", { id: 7 }] } },
+      { id: "r1", ts: 4, actor: "Ana", kind: "roll", label: "Ana · Sigilo", formula: "1d20+5",
+        mode: "adv", total: 17, detail: "12 + 5", crit: false, fumble: false, secret: false,
+        dice: [{ f: 20, v: 12 }, { f: 20, v: 99 }], by: "player", byClient: "c-ana" },
+      { id: "e1", ts: 5, actor: "Mesa", kind: "event", text: "Empieza el combate" },
+      { id: "n1", ts: 6, actor: "Mesa", kind: "note", text: "Ana encuentra algo: una llave" },
+      { id: "c2", ts: 7, actor: "Ana", kind: "chat", text: "susurro", private: true,
+        from: "pc1", byClient: "c-ana", names: [{ x: 1 }, "Bru", 7], to: [null, "pc2", {}] }
+    ]
+  });
+  assert.deepEqual(doc.log.map(e => e.id), ["c1", "x1", "a1", "r1", "e1", "n1", "c2"]);
+  const byId = id => doc.log.find(e => e.id === id);
+  assert.deepEqual(byId("c1").names, ["DM"]);
+  assert.deepEqual(byId("c1").to, ["pc1"]);
+  assert.equal(byId("x1").kind, "event");
+  assert.equal(byId("x1").total, 0);
+  assert.ok(!("dice" in byId("x1")) || Array.isArray(byId("x1").dice));
+  assert.ok(!("fx" in byId("x1")));
+  assert.deepEqual(byId("a1").fx, { k: "melee", from: "pc1", t: "cortante",
+    to: [{ id: "g1", hit: true, crit: false }, { id: "7" }] });
+  assert.equal(byId("a1").total, 15);
+  assert.deepEqual(byId("r1").dice, [{ f: 20, v: 12 }]);
+  assert.equal(byId("r1").label, "Ana · Sigilo");
+  assert.equal(byId("r1").mode, "adv");
+  assert.equal(byId("r1").byClient, "c-ana");
+  assert.deepEqual(byId("c2").names, ["Bru", "7"]);
+  assert.deepEqual(byId("c2").to, ["pc2"]);
+  assert.deepEqual(migrate(doc).log, doc.log);
+
+  const eng = createEngine({ rid });
+  eng.doc = doc;
+  const ana = { id: "c-ana", name: "Ana", role: "player", charId: "pc1" };
+  const bru = { id: "c-bru", name: "Bru", role: "player", charId: "pc2" };
+  const tv = { id: "c-tv", name: "Tele", role: "screen", charId: null };
+  assert.ok(eng.snapshot(ana).log.some(e => e.id === "c1"));
+  assert.ok(!eng.snapshot(bru).log.some(e => e.id === "c1"));
+  assert.ok(eng.snapshot(bru).log.some(e => e.id === "c2"));
+  assert.ok(!eng.snapshot(tv).log.some(e => e.private));
+
+  globalThis.location = { search: "", hostname: "localhost", href: "http://localhost/" };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.addEventListener = () => {};
+  const { renderLog } = await import("../public/js/dice-panel.js");
+  const { store } = await import("../public/js/net.js");
+  const { startFx } = await import("../public/js/combatefx.js");
+  assert.deepEqual(startFx({ k: "melee", from: "pc1", to: "pc2" }, () => null, 0).to, []);
+  store.session = { name: "DM" };
+  const host = () => ({ dataset: {}, parentElement: null, scrollHeight: 0, scrollTop: 0,
+    clientHeight: 0, closest: () => null, innerHTML: "" });
+  store.doc = doc;
+  const painted = host();
+  renderLog(painted, { toEnd: true });
+  assert.ok(painted.innerHTML.includes("golpe"), painted.innerHTML);
+  assert.ok(!painted.innerHTML.includes("hacked"), painted.innerHTML);
+  store.doc = { log: [null, { id: "d1", ts: 1, actor: "Ana", kind: "chat hacked", names: "DM",
+    text: "directo", private: true, fx: { to: "pc1" } }] };
+  const direct = host();
+  renderLog(direct, { toEnd: true });
+  assert.ok(direct.innerHTML.includes("directo"), direct.innerHTML);
+  assert.ok(!direct.innerHTML.includes("hacked"), direct.innerHTML);
+  store.doc = null;
+  store.session = null;
+});
+
+test("un jugador no crea fichas ocultas ni colocadas, ni dibuja o señala en otro mapa", async () => {
+  const eng = createEngine({ rid });
+  const dm = { id: "dm", name: "DM", role: "dm", charId: null };
+  const player = { id: "p1", name: "Ana", role: "player", charId: null };
+  const m1 = eng.doc.maps[0].id;
+  await eng.run(dm, [{ type: "map.add", map: { id: "secreto", name: "Secreto", cols: 12, rows: 12 } }]);
+  await eng.run(dm, [{ type: "session.patch", fields: { activeMapId: m1, allowPlayerDraw: true } }]);
+
+  await eng.run(player, [{
+    type: "char.add",
+    char: { id: "pc-ana", kind: "pc", name: "Ana", hidden: true, mapId: "secreto", mx: 4, my: 5 }
+  }]);
+  const pc = eng.doc.chars.find(c => c.id === "pc-ana");
+  assert.equal(pc.hidden, false);
+  assert.equal(pc.mapId, "");
+  assert.equal(pc.mx, null);
+  assert.equal(pc.my, null);
+
+  await eng.run(player, [{
+    type: "drawing.add",
+    mapId: "secreto",
+    drawing: { id: "d-ana", points: [[1, 1], [3, 3]], color: "#ff0000" }
+  }]);
+  assert.equal((eng.doc.maps.find(m => m.id === "secreto").drawings || []).length, 0);
+  assert.equal((eng.doc.maps.find(m => m.id === m1).drawings || []).length, 1);
+
+  await eng.run(player, [{ type: "ping", x: 2.5, y: 3.5, mapId: "secreto", color: "url(javascript:alert(1))" }]);
+  assert.equal(eng.doc.session.ping.mapId, m1);
+  assert.equal(eng.doc.session.ping.color, "#ffd27f");
+  const prevPing = eng.doc.session.ping;
+  await eng.run(player, [{ type: "ping", x: "nada", y: 2 }]);
+  assert.equal(eng.doc.session.ping, prevPing);
 });

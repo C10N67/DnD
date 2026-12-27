@@ -48,6 +48,7 @@ const lastBars = new Map();
 export function tweenBars(root, scope = "", silent = false) {
   if (!root) return;
   const still = silent || reducedMotion();
+  const moved = [];
   root.querySelectorAll("[data-bar]").forEach(bar => {
     const key = scope + bar.dataset.bar;
     const to = Number(bar.dataset.p);
@@ -56,12 +57,18 @@ export function tweenBars(root, scope = "", silent = false) {
     if (still || from === undefined || from === to) return;
     bar.style.transition = "none";
     bar.style.width = from + "%";
-    void bar.offsetWidth;
-    bar.style.transition = "";
-    bar.style.width = to + "%";
-    const card = bar.closest("[data-flash]");
-    if (card) card.classList.add(to < from ? "hurt" : "healed");
+    moved.push([bar, from, to]);
   });
+  if (moved.length) {
+    /* Un solo reflujo para todas las barras en vez de uno por ficha */
+    void root.offsetWidth;
+    for (const [bar, from, to] of moved) {
+      bar.style.transition = "";
+      bar.style.width = to + "%";
+      const card = bar.closest("[data-flash]");
+      if (card) card.classList.add(to < from ? "hurt" : "healed");
+    }
+  }
   /* Los números de vida cuentan hasta el nuevo valor, y la diferencia salta
      por encima: «−7» en rojo, «+5» en verde. */
   root.querySelectorAll("[data-num]").forEach(node => {
@@ -111,6 +118,32 @@ export function el(html) {
   t.innerHTML = html.trim();
   return t.content.firstElementChild;
 }
+
+/* Pintar solo si cambia: lo pintado se apunta en el propio nodo, no en un
+   atributo (duplicaría el HTML entero en el DOM). La clave dice qué vista es:
+   pintar otra cosa encima invalida lo anterior, así que al volver a una vista
+   con el mismo HTML de antes se repinta en vez de darla por puesta. Quien
+   pinte por su cuenta (un mapa, unos dados) lo olvida con forgetPaintedHTML,
+   y lo que se añade al final pasa por appendHTML para que lo apuntado siga
+   siendo lo que hay en pantalla. */
+export function paintHTML(host, html, key = "", before = null) {
+  if (host._paintedKey === key && host._paintedHTML === html) return false;
+  if (before) before();
+  host.innerHTML = html;
+  host._paintedKey = key;
+  host._paintedHTML = html;
+  return true;
+}
+export function appendHTML(host, html) {
+  host.insertAdjacentHTML("beforeend", html);
+  host._paintedHTML = (host._paintedHTML || "") + html;
+}
+export function forgetPaintedHTML(host) {
+  if (!host) return;
+  host._paintedKey = undefined;
+  host._paintedHTML = undefined;
+}
+export const paintedHTML = host => host._paintedHTML;
 
 /* Delegación de eventos: un solo escuchador por raíz. */
 export function on(root, event, selector, handler) {
@@ -348,7 +381,33 @@ export function shrinkImage(file, maxSide) {
    («bestiario/goblin-head.svg») y se piden tal cual. */
 const localImages = new Map();
 export const registerLocalImage = (id, url) => localImages.set(id, url);
-export const imgURL = id => (id ? localImages.get(id) || (String(id).includes("/") ? altImage(id) : "img/" + id) : "");
+/* La misma regla que safeRef en schema.js: codificar por segmentos sin tocar
+   los %XX que ya vengan, y ningún segmento de puntos, codificado o no. */
+const MAX_REF = 1100;
+const safeImgRef = v => {
+  const s = String(v ?? "");
+  if (!s || s.length > MAX_REF || /["<>`\\:\u0000-\u001f\u007f]/.test(s)) return "";
+  const out = [];
+  for (const seg of s.split("/")) {
+    if (!seg || /^(?:\.|%2e){1,2}$/i.test(seg)) return "";
+    try {
+      out.push(seg.split(/(%[0-9A-Fa-f]{2})/g).map(part =>
+        /^%[0-9A-Fa-f]{2}$/.test(part) ? part
+          : encodeURIComponent(part).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+      ).join(""));
+    } catch { return ""; }
+  }
+  const ref = out.join("/");
+  return ref.length <= MAX_REF ? ref : "";
+};
+export const imgURL = id => {
+  if (!id) return "";
+  const local = localImages.get(id);
+  if (local) return local;
+  const ref = safeImgRef(id);
+  if (!ref) return "";
+  return ref.includes("/") ? altImage(ref) : "img/" + ref;
+};
 
 /* ---------- Fechas ---------- */
 export const hhmm = ts => new Date(ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });

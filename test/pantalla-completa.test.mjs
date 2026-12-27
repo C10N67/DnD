@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fullscreenSupported, fullscreenElement, toggleFullscreen, fullscreenButton }
   from "../public/js/fullscreen.js";
 import { readFileSync } from "node:fs";
-import { overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter } from "../public/js/util.js";
+import { overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter, paintHTML, appendHTML, forgetPaintedHTML } from "../public/js/util.js";
 
 function fakeDoc(extra = {}) {
   const listeners = new Map();
@@ -451,4 +451,44 @@ test("con dos ventanas, el Tab lo manda solo la de encima", () => {
   assert.equal(doc.activeElement, b1);
   releaseBuilder();
   assert.equal(listeners.length, 0);
+});
+
+test("pintar otra cosa encima invalida lo pintado antes en el mismo panel", () => {
+  const host = { innerHTML: "", dataset: {}, insertAdjacentHTML(pos, html) { this.innerHTML += html; } };
+  let rescues = 0;
+  const before = () => rescues++;
+  /* Elegir personaje, coger uno y que el DM lo libere: el selector vuelve
+     aunque su HTML sea el mismo de antes de la ficha */
+  assert.equal(paintHTML(host, "<picker>", "picker", before), true);
+  assert.equal(paintHTML(host, "<picker>", "picker", before), false);
+  assert.equal(paintHTML(host, "<sheet>", "sheet", before), true);
+  assert.equal(paintHTML(host, "<picker>", "picker", before), true);
+  assert.equal(host.innerHTML, "<picker>");
+  assert.equal(rescues, 3, "solo se rescata cuando se va a reemplazar");
+  assert.deepEqual(host.dataset, {}, "el HTML no se duplica en un atributo");
+
+  /* Bestiario: lo añadido al bajar cuenta como pintado, así que al cambiar
+     el filtro la primera tanda se repinta en vez de quedarse las de antes */
+  const cards = (from, n) => Array.from({ length: n }, (_, i) => `<card ${from + i}>`).join("");
+  assert.equal(paintHTML(host, cards(0, 40)), true);
+  appendHTML(host, cards(40, 40));
+  appendHTML(host, cards(80, 40));
+  assert.equal(paintHTML(host, cards(0, 40)), true, "tras añadir, la primera tanda ya no es lo pintado");
+  assert.equal(host.innerHTML, cards(0, 40));
+
+  /* Quien pinta por su cuenta (mapa, dados) lo olvida y lo siguiente repinta */
+  host.innerHTML = "<mapa>";
+  forgetPaintedHTML(host);
+  assert.equal(paintHTML(host, cards(0, 40)), true);
+
+  /* La ficha del bestiario se rellena al abrirla, fuera de lo pintado: al
+     cerrarla y editar solo rasgos o acciones, la tarjeta sale idéntica y
+     sin olvidar lo pintado quedaría la ficha vieja dentro */
+  host.innerHTML = cards(0, 40) + "<ficha vieja>";
+  forgetPaintedHTML(host);
+  assert.equal(paintHTML(host, cards(0, 40)), true, "tras abrir y cerrar una ficha, la misma tarjeta se repinta");
+  assert.equal(host.innerHTML, cards(0, 40));
+
+  /* Una fila ya fuera del bestiario no tiene lista que olvidar: no rompe */
+  assert.doesNotThrow(() => forgetPaintedHTML(null));
 });

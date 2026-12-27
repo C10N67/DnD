@@ -2,6 +2,42 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.38.0",
+      "fecha": "2026-12-24",
+      "titulo": { "es": "La forja, en fotografía", "en": "The forge goes photographic" },
+      "resumen": {
+        "es": "La forja de mapas es nueva: 52 escenarios casi fotográficos que se mueven, más de 240 decorados en 3D y un editor rehecho para usarlos.",
+        "en": "The map forge is new: 52 near-photographic scenarios that move, over 240 3D props and a rebuilt editor to use them."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "52 escenarios: costa, arrecife, jungla, sabana, desierto, pedriza, nieve, volcán, plaza, castillo, prisión, cueva, plano astral… Cada uno trae ya sus muros, puertas y luces.",
+          "en": "52 scenarios: coast, reef, jungle, savanna, desert, boulder field, snow, volcano, town square, castle, prison, cave, astral plane… Each comes with its walls, doors and lights." },
+        { "tipo": "nuevo",
+          "es": "La foto se mueve: el agua ondula, el follaje se mece, la lava late y los fuegos titilan, también en la pantalla de la party.",
+          "en": "The photo moves: water ripples, foliage sways, lava pulses and fires flicker, on the party screen too." },
+        { "tipo": "nuevo",
+          "es": "Más de 240 decorados en 3D ordenados por entorno, con buscador. Se arrastran al mapa y se giran, escalan y recolorean allí mismo.",
+          "en": "Over 240 3D props sorted by environment, with search. Drag them onto the map and rotate, scale and recolour them right there." },
+        { "tipo": "nuevo",
+          "es": "Puedes importar tu propio fondo y subir tus propios decorados.",
+          "en": "You can import your own background and upload your own props." },
+        { "tipo": "nuevo",
+          "es": "El fondo y cada decorado se ajustan de tono, saturación, brillo, contraste y opacidad.",
+          "en": "The background and every prop can be adjusted for hue, saturation, brightness, contrast and opacity." },
+        { "tipo": "nuevo",
+          "es": "Las capas se despliegan para ver, elegir u ocultar cada pieza.",
+          "en": "Layers unfold so you can see, pick or hide each piece." },
+        { "tipo": "mejora",
+          "es": "Lo que dibujas también es realista: materiales fotográficos, muros con grosor y luz que se para en las paredes.",
+          "en": "What you draw is realistic too: photographic materials, thick walls and light that stops at the walls." },
+        { "tipo": "mejora",
+          "es": "El mar, los ríos y la lava dibujados se mueven con oleaje, espuma y grietas que laten.",
+          "en": "Drawn sea, rivers and lava move with swell, foam and pulsing cracks." }
+      ],
+      "datos": {"estado": "igual", "es": "Nada que hacer. Los planos guardados se abren igual, con el aspecto nuevo. Un mapa que ya esté en uso no cambia hasta que vuelvas a pulsar «Usar en este mapa». La descarga pesa más: los escenarios ocupan unos 25 MB.", "en": "Nothing to do. Saved plans open as before, with the new look. A map already in use does not change until you press “Use on this map” again. The download is bigger: the scenarios take about 25 MB."}
+    },
+    {
       "version": "2.37.0",
       "fecha": "2026-12-24",
       "titulo": { "es": "El mapa, en Jugar y Editar", "en": "The map, in Play and Edit" },

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CONDITIONS, normalizeChar } from "../public/js/schema.js";
 import { createEngine } from "../public/js/engine.js";
-import { AURA_IDS } from "../public/js/auras.js";
+import { AURA_IDS, auraFront } from "../public/js/auras.js";
 
 test("en llamas está entre los estados y todos tienen su aura", () => {
   assert.ok(CONDITIONS.some(c => c.id === "en_llamas" && c.name === "En llamas"));
@@ -28,4 +28,35 @@ test("en llamas quita 1d4 de fuego al empezar su turno, según resistencias", as
   await eng.run(dm, [{ type: "combat.step", dir: -1 }]);          // atrás, a b: no vuelve a arder
   assert.equal(hp("b"), before);
   assert.ok(eng.doc.log.some(e => /^a arde: \d de fuego/.test(e.text)));
+});
+
+test("paralizado y concentrado brillan con un sprite ya pintado, sin shadowBlur", () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: () => ({
+      width: 0, height: 0,
+      getContext: () => ({
+        createRadialGradient: () => ({ addColorStop() {} }),
+        fillRect() {}
+      })
+    })
+  };
+  try {
+    let sprites = 0, blurs = 0, strokes = 0;
+    const ctx = {
+      globalAlpha: 1,
+      save() {}, restore() {}, translate() {}, rotate() {},
+      beginPath() {}, moveTo() {}, lineTo() {}, arc() {},
+      stroke() { strokes++; },
+      drawImage() { sprites++; }
+    };
+    Object.defineProperty(ctx, "shadowBlur", { set(v) { if (v > 0) blurs++; } });
+    for (const t of [0, 110, 220, 330]) auraFront(ctx, ["paralizado", "concentrado"], 50, 50, 30, t);
+    assert.ok(strokes > 0, "se pintan los rayos y las runas");
+    assert.ok(sprites > 0, "el brillo sale del sprite, también en pantallas táctiles");
+    assert.equal(blurs, 0, "sin shadowBlur, que es lo caro en una tableta");
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });

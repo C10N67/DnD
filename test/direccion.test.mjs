@@ -6,6 +6,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import http from "node:http";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +40,18 @@ test("se guarda aparte y se puede cambiar la dirección sin volver a pegar la cl
   assert.match(mergeFixed(uno.fixed, { host: "nada" }).error, /no vale/);
   await writeFixed(datos, null);
   assert.equal(readFixed(datos), null);
+});
+
+test("pedir una carpeta como si fuera una imagen no tumba el servidor", async () => {
+  const PORT = 24500 + Math.floor(Math.random() * 1500), base = "http://127.0.0.1:" + PORT;
+  const h = spawn(process.execPath, [path.join(ROOT, "server.js"), "--port", String(PORT), "--data", path.join(tmp, "img"), "--sin-novedades"], { stdio: "ignore", env: { ...process.env, MESA_RELEVO: "", MESA_APP: "", MESA_ID: "" } });
+  try {
+    for (let i = 0; i < 100 && !(await fetch(base + "/api/hello").catch(() => null)); i++) await wait(80);
+    for (const ruta of ["/img/", "/img/."]) assert.equal((await fetch(base + ruta)).status, 404, ruta);
+    assert.equal((await fetch(base + "/api/hello")).status, 200);
+  } finally {
+    h.kill();
+  }
 });
 
 test("cada fallo tiene su explicación", async () => {
@@ -140,4 +153,38 @@ test("la espera del código del DM no se salta inventando cabeceras en la red lo
   }
   assert.equal(clientKey(pide("127.0.0.1", { "x-forwarded-for": "203.0.113.2, 10.0.0.1" })), "203.0.113.2");
   assert.equal(clientKey(pide("127.0.0.1")), "127.0.0.1");
+});
+
+test("un Host imposible o un JSON roto contestan 400 sin tumbar el servidor", async () => {
+  const datos = path.join(tmp, "entrada"), PORT = 28200 + Math.floor(Math.random() * 1500);
+  let salida = "";
+  const h = spawn(process.execPath, [path.join(ROOT, "server.js"), "--port", String(PORT), "--data", datos, "--pin", "123456", "--sin-novedades"],
+    { env: { ...process.env, MESA_RELEVO: "", MESA_APP: "", MESA_ID: "", MESA_SIN_NOVEDADES: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+  h.stdout.on("data", d => { salida += d; }); h.stderr.on("data", d => { salida += d; });
+  const base = `http://127.0.0.1:${PORT}`;
+  try {
+    for (let i = 0; i < 100; i++) {
+      try { if ((await fetch(base + "/api/hello")).ok) break; } catch {}
+      await wait(60);
+    }
+    const hello = await fetch(base + "/api/hello");
+    assert.equal(hello.status, 200, salida);
+    assert.equal(hello.headers.get("x-content-type-options"), "nosniff");
+
+    for (const ruta of ["/api/join", "/api/op", "/api/launcher/dm"]) {
+      const res = await fetch(base + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
+      assert.equal(res.status, 400, ruta);
+      assert.match((await res.json()).error, /no válida/i, ruta);
+    }
+
+    const status = await new Promise((resolve, reject) => {
+      const sock = net.connect(PORT, "127.0.0.1", () => sock.write("GET /api/hello HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n"));
+      let data = "";
+      sock.on("data", d => { data += d; });
+      sock.on("end", () => resolve(Number((data.match(/^HTTP\/1\.1 (\d+)/) || [])[1])));
+      sock.on("error", reject);
+    });
+    assert.equal(status, 400);
+    assert.equal((await fetch(base + "/api/hello")).status, 200, "el servidor sigue en pie");
+  } finally { h.kill("SIGTERM"); await Promise.race([new Promise(r => h.once("exit", r)), wait(4000)]); h.kill("SIGKILL"); }
 });

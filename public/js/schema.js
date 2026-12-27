@@ -6,6 +6,7 @@ import { CATALOG, CATALOG_BY_ID, isStockAvatar } from "./catalog.js";
 import { normalizeFx } from "./mapfx.js";
 import { normalizeAtmos } from "./atmos-core.js";
 import { readEffects, normalizeEffects, normalizeCondInfo } from "./ataques-core.js";
+import { cleanDice } from "./dice.js";
 
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -18,6 +19,36 @@ export function uid() {
   if (c && c.randomUUID) return c.randomUUID().slice(0, 18);
   return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
+
+/* Identificadores y rutas de imagen que acaban en atributos HTML o en url(...)
+   sin escapar: la ruta sale codificada por segmentos, conservando los %XX que
+   ya traiga, para que un retrato local con acentos, espacios o ! ' ( ) * no se
+   pierda. Un segmento de uno o dos puntos, venga como venga codificado, sube
+   de carpeta al normalizar la URL: fuera. El tope deja sitio al nombre local
+   más largo que se acepta (120 caracteres, hasta 9 codificados cada uno si son
+   de tres bytes en UTF-8) tras «fotos/», y sigue acotando el abuso. */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_REF = 1100;
+export const safeId = (v, fallback = uid()) => {
+  const s = String(v ?? "");
+  return SAFE_ID.test(s) ? s : fallback;
+};
+export const safeRef = v => {
+  const s = String(v ?? "");
+  if (!s || s.length > MAX_REF || /["<>`\\:\u0000-\u001f\u007f]/.test(s)) return "";
+  const out = [];
+  for (const seg of s.split("/")) {
+    if (!seg || /^(?:\.|%2e){1,2}$/i.test(seg)) return "";
+    try {
+      out.push(seg.split(/(%[0-9A-Fa-f]{2})/g).map(part =>
+        /^%[0-9A-Fa-f]{2}$/.test(part) ? part
+          : encodeURIComponent(part).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+      ).join(""));
+    } catch { return ""; }
+  }
+  const ref = out.join("/");
+  return ref.length <= MAX_REF ? ref : "";
+};
 
 /* ---------- Estados ---------- */
 export const CONDITIONS = [
@@ -145,8 +176,9 @@ export function acParts(c) {
 
 export function normalizeChar(raw = {}) {
   const c = { ...CHAR_DEFAULTS, ...raw };
-  c.id = raw.id || uid();
+  c.id = safeId(raw.id);
   c.kind = c.kind === "monster" ? "monster" : "pc";
+  c.avatarId = safeRef(c.avatarId);
   ["level", "hp", "maxHp", "tempHp", "ac", "tempAc", "initiative", "speed", "proficiency",
     "str", "dex", "con", "int", "wis", "cha", "deathOk", "deathFail", "xp", "exhaustion", "hitDiceUsed"]
     .forEach(k => { c[k] = num(c[k], CHAR_DEFAULTS[k]); });
@@ -440,7 +472,7 @@ export const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
 export function normalizeSpell(raw = {}) {
   const str = (v, n = 80) => String(v || "").slice(0, n);
   return {
-    id: str(raw.id, 40) || uid(),
+    id: safeId(raw.id),
     name: str(raw.name, 48) || "Conjuro",
     level: clamp(Math.trunc(num(raw.level)), 0, 9),
     school: str(raw.school, 24), time: str(raw.time, 40), range: str(raw.range, 40),
@@ -504,7 +536,8 @@ export const saveBonus = (c, k) => modOf(c[k]) + ((c.saves || []).includes(k) ? 
 export function normalizeBeast(raw = {}) {
   const { en, ...rest } = raw;   // la traducción vive en el catálogo, no en la partida
   const b = { ...BEAST_DEFAULTS, ...rest };
-  b.id = raw.id || uid();
+  b.id = safeId(raw.id);
+  b.avatarId = safeRef(b.avatarId);
   b.size = sizeFromText(raw.size) || sizeFromText(b.sizeType) || "Mediano";
   ["xp", "ac", "hpAvg", "speed", "str", "dex", "con", "int", "wis", "cha"].forEach(k => { b[k] = num(b[k]); });
   b.hpAvg = Math.max(1, b.hpAvg);
@@ -525,13 +558,15 @@ const BASE = CATALOG.map(normalizeBeast);
    navegador la pide al entrar; sin carpeta, todas llevan su icono. Valen para
    todas las partidas y no viajan con ninguna. */
 let FACES = {};
+let bestiaryCache = null;
 export function setBaseFaces(map) {
   FACES = {};
+  bestiaryCache = null;
   for (const [id, file] of Object.entries(map || {})) {
     if (typeof id === "string" && typeof file === "string" && /^[^/\\]{1,120}\.(png|jpe?g|webp|gif)$/i.test(file)) FACES[id] = file;
   }
 }
-export const baseFace = id => FACES[id] ? "fotos/" + encodeURIComponent(FACES[id]) : "";
+export const baseFace = id => FACES[id] ? "fotos/" + encodeURIComponent(FACES[id]).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase()) : "";
 
 /* Foto o icono: el DM elige para todo el bestiario («faceMode») y, si
    quiere, distinto para alguna criatura («faceChoice»). Las fotos no se
@@ -546,13 +581,21 @@ export function normalizeFaceChoice(raw) {
 export const faceWanted = (doc, id) => ((doc && doc.faceChoice) || {})[id] || (doc && doc.faceMode === "icon" ? "icon" : "photo");
 
 export function bestiaryOf(doc) {
-  const own = new Map((doc && doc.bestiary || []).map(b => [b.id, b]));
+  const bestiary = doc && doc.bestiary;
+  const portraits = doc && doc.portraits;
+  const faceMode = doc && doc.faceMode;
+  const faceChoice = doc && doc.faceChoice;
+  if (bestiaryCache && bestiaryCache.bestiary === bestiary && bestiaryCache.portraits === portraits
+    && bestiaryCache.faceMode === faceMode && bestiaryCache.faceChoice === faceChoice) {
+    return bestiaryCache.list;
+  }
+  const own = new Map((bestiary || []).map(b => [b.id, b]));
   const list = [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
   /* Las fotos que pone el DM en la partida mandan; si no, la de la carpeta
      local y luego la de serie (no una imagen que el DM haya puesto al editar
      la ficha). «hasPhoto» dice si hay foto aunque se enseñe el icono. */
-  const photos = (doc && doc.portraits) || {};
-  return list.map(b => {
+  const photos = portraits || {};
+  const out = list.map(b => {
     const base = CATALOG_BY_ID.get(b.id);
     const face = baseFace(b.id);
     const stock = isStockAvatar(b.avatarId);
@@ -564,6 +607,8 @@ export function bestiaryOf(doc) {
     }
     return { ...shown, hasPhoto };
   });
+  bestiaryCache = { bestiary, portraits, faceMode, faceChoice, list: out };
+  return out;
 }
 
 /* Fotos de las criaturas: id de la criatura -> imagen subida. Viven en la
@@ -632,8 +677,9 @@ const MAP_DEFAULTS = {
 };
 export function normalizeMap(raw = {}) {
   const m = { ...MAP_DEFAULTS, ...raw };
-  m.id = raw.id || uid();
+  m.id = safeId(raw.id);
   m.name = String(m.name || "Mazmorra");
+  m.imageId = safeRef(m.imageId);
   m.cols = clamp(Math.trunc(num(m.cols, 28)), 5, MAX_COLS);
   m.rows = clamp(Math.trunc(num(m.rows, 18)), 5, MAX_ROWS);
   m.radius = clamp(Math.trunc(num(m.radius, 5)), 1, 40);
@@ -881,6 +927,68 @@ function dedupeIds(list) {
   return list;
 }
 
+/* El registro guardado de antes (o importado) puede traer entradas que la
+   mesa de hoy ya no produce: sin esto, una sola entrada rara rompe el pintado
+   en cada repintado. Se conserva lo que la interfaz lee y nada más. */
+const LOG_KINDS = ["roll", "chat", "event", "attack", "note"];
+const FX_KINDS = ["melee", "shot", "area", "heal", "temp", "sleep", "buff"];
+function normalizeLogFx(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !FX_KINDS.includes(raw.k)) return null;
+  const str = (v, n) => typeof v === "string" ? v.slice(0, n)
+    : typeof v === "number" && Number.isFinite(v) ? String(v).slice(0, n) : "";
+  const fx = {
+    k: raw.k,
+    from: str(raw.from, 80),
+    to: (Array.isArray(raw.to) ? raw.to : []).slice(0, 20)
+      .filter(x => x && typeof x === "object" && !Array.isArray(x) && str(x.id, 80))
+      .map(x => ({ id: str(x.id, 80),
+        ...("hit" in x ? { hit: !!x.hit } : {}),
+        ...("crit" in x ? { crit: !!x.crit } : {}) }))
+  };
+  if (typeof raw.t === "string" && raw.t) fx.t = raw.t.slice(0, 80);
+  if (Number.isFinite(Number(raw.m)) && typeof raw.m === "number") fx.m = Math.trunc(raw.m);
+  if (["circle", "cone", "line", "square"].includes(raw.s)) fx.s = raw.s;
+  if (typeof raw.z === "number" && Number.isFinite(raw.z)) fx.z = clamp(Math.trunc(raw.z), 0, 60);
+  if ("wave" in raw) fx.wave = !!raw.wave;
+  return fx;
+}
+function normalizeLogEntry(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const str = (v, n) => typeof v === "string" ? v.slice(0, n)
+    : typeof v === "number" && Number.isFinite(v) ? String(v).slice(0, n) : "";
+  const list = (v, n, size) => (Array.isArray(v) ? v : v == null ? [] : [v])
+    .map(x => str(x, size)).filter(Boolean).slice(0, n);
+  const kind = LOG_KINDS.includes(raw.kind) ? raw.kind
+    : str(raw.text, 1) ? "event"
+    : raw.label || raw.formula || "total" in raw ? "roll" : "event";
+  const ts = typeof raw.ts === "number" || typeof raw.ts === "string" ? Number(raw.ts) : NaN;
+  const out = {
+    id: str(raw.id, 80) || uid(),
+    ts: Number.isFinite(ts) ? Math.trunc(ts) : 0,
+    actor: str(raw.actor, 200),
+    kind
+  };
+  for (const [k, n] of [["text", 4000], ["label", 400], ["formula", 200], ["detail", 2000]]) {
+    const v = str(raw[k], n);
+    if (v) out[k] = v;
+  }
+  if (["adv", "dis", "normal"].includes(raw.mode)) out.mode = raw.mode;
+  if ("total" in raw) out.total = Number.isFinite(Number(raw.total)) && typeof raw.total !== "boolean"
+    ? Math.trunc(Number(raw.total)) : 0;
+  for (const k of ["crit", "fumble", "secret", "private"]) if (k in raw) out[k] = !!raw[k];
+  if (["dm", "player", "screen"].includes(raw.by)) out.by = raw.by;
+  for (const k of ["byClient", "from"]) { const v = str(raw[k], 80); if (v) out[k] = v; }
+  if ("to" in raw || kind === "chat" || raw.private) out.to = list(raw.to, 12, 80);
+  if ("names" in raw || kind === "chat" || raw.private) out.names = list(raw.names, 12, 200);
+  const dice = cleanDice(raw.dice);
+  if (dice.length) out.dice = dice;
+  const fx = normalizeLogFx(raw.fx);
+  if (fx) out.fx = fx;
+  return out;
+}
+const normalizeLog = raw => dedupeIds(
+  (Array.isArray(raw) ? raw.slice(-150) : []).map(normalizeLogEntry).filter(Boolean));
+
 /* Acepta lo nuevo y también las copias de la versión anterior:
    { party, bestiary, maps, activeMapId } o directamente un array de fichas. */
 export function migrate(raw) {
@@ -917,6 +1025,7 @@ export function migrate(raw) {
     : [];
   session.requests = Array.isArray(session.requests) ? session.requests : [];
   session.ping = null;
+  session.handoutId = safeRef(session.handoutId);
   session.aims = [];
   session.creatorArt = Object.fromEntries(Object.entries(session.creatorArt && typeof session.creatorArt === "object" ? session.creatorArt : {})
     .filter(([k, v]) => /^(clase|especie|trasfondo)\/[a-z0-9_-]{1,40}$/.test(k) && typeof v === "string" && v.length < 200));
@@ -934,7 +1043,7 @@ export function migrate(raw) {
     faceChoice: normalizeFaceChoice(src.faceChoice),
     maps,
     session,
-    log: Array.isArray(src.log) ? src.log.slice(-150) : [],
+    log: normalizeLog(src.log),
     library: Array.isArray(src.library) ? dedupeIds(src.library.slice(0, MAX_LIBRARY).map(normalizeLibraryItem)) : [],
     spellLib: Array.isArray(src.spellLib) ? dedupeIds(src.spellLib.slice(0, 400).map(normalizeSpell)) : []
   };

@@ -78,16 +78,23 @@ const APP_VERSION = JSON.parse(readFileSync(path.join(HERE, "package.json"), "ut
 const FOTOS = path.resolve(HERE, process.env.MESA_FOTOS || arg("fotos", "fotos"));
 const FACE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
-/* Qué foto lleva cada criatura. Se mira de nuevo cada vez que un navegador
-   entra, así que basta con soltar fotos en la carpeta y recargar. */
-let faces = { fotos: {}, sinCriatura: [] };
+/* Qué foto lleva cada criatura. Se mira de nuevo solo si ha cambiado la
+   carpeta, así que basta con soltar fotos y recargar sin reindexar en cada
+   petición. */
+const catalogIndex = nameIndex(CATALOG);
+let faces = { fotos: {}, sinCriatura: [] }, facesMtime = -1;
 function scanFaces() {
+  let mtime = -2;
+  try { mtime = statSync(FOTOS).mtimeMs; } catch { /* sin carpeta: iconos */ }
+  if (mtime === facesMtime) return faces;
+  facesMtime = mtime;
   const fotos = {}, sinCriatura = [];
   let files = [];
-  try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta: iconos */ }
-  const index = nameIndex(CATALOG);
+  if (mtime >= 0) {
+    try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta */ }
+  }
   for (const f of files.sort()) {
-    const b = matchName(f, index);
+    const b = matchName(f, catalogIndex);
     if (b && !fotos[b.id]) fotos[b.id] = f; else if (!b) sinCriatura.push(f);
   }
   faces = { fotos, sinCriatura };
@@ -110,10 +117,14 @@ const readJSON = async file => {
    mitad, el archivo bueno sigue entero */
 async function writeSafe(file, text) {
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file + ".tmp", text, "utf8");
-  await rename(file + ".tmp", file);
+  /* Un temporal propio por escritura: dos guardados a la vez no se pisan */
+  const tmp = file + "." + rid(4) + ".tmp";
+  await writeFile(tmp, text, "utf8");
+  await rename(tmp, file);
 }
 const exists = f => access(f).then(() => true, () => false);
+/* Leer una carpeta como archivo falla a mitad de respuesta y tumba el proceso */
+const isFile = f => existsSync(f) && statSync(f).isFile();
 const storage = {
   readIndex: () => readJSON(INDEX_FILE),
   writeIndex: index => writeSafe(INDEX_FILE, JSON.stringify(index, null, 1)),
@@ -189,8 +200,11 @@ function send(client, event, payload) {
   } catch { /* se limpia al cerrarse */ }
 }
 function broadcastPresence(game) {
-  const roster = game.engine.presence();
-  for (const c of game.engine.clients.values()) send(c, "presence", roster);
+  const msg = `event: presence\ndata: ${JSON.stringify(game.engine.presence())}\n\n`;
+  for (const c of game.engine.clients.values()) {
+    if (!c.res || c.res.writableEnded) continue;
+    try { c.res.write(msg); } catch { /* se limpia al cerrarse */ }
+  }
 }
 
 /* ---------- El launcher en directo ----------
@@ -270,24 +284,29 @@ const json = (res, code, obj) => {
 function readBody(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    let size = 0, tooBig = false;
+    let size = 0, done = false;
+    const fail = err => {
+      if (done) return;
+      done = true;
+      chunks.length = 0;
+      reject(err);
+    };
     req.on("data", d => {
+      if (done) return;
       size += d.length;
       if (size > limit) {
         /* Sin destruir la conexión: se drena y el cliente recibe un 413 legible. */
-        if (!tooBig) {
-          tooBig = true;
-          chunks.length = 0;
-          const err = new Error("Archivo demasiado grande");
-          err.status = 413;
-          reject(err);
-        }
+        const err = new Error("Archivo demasiado grande");
+        err.status = 413;
+        fail(err);
         return;
       }
       chunks.push(d);
     });
-    req.on("end", () => { if (!tooBig) resolve(Buffer.concat(chunks)); });
-    req.on("error", err => { if (!tooBig) reject(err); });
+    req.on("end", () => { if (!done) { done = true; resolve(Buffer.concat(chunks)); } });
+    req.on("aborted", () => fail(Object.assign(new Error("Petición interrumpida"), { status: 400 })));
+    req.on("close", () => { if (!req.complete) fail(Object.assign(new Error("Petición interrumpida"), { status: 400 })); });
+    req.on("error", fail);
   });
 }
 
@@ -370,10 +389,11 @@ function creatorArt() {
 }
 
 const handler = async (req, res) => {
-  const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
-  const p = url.pathname;
-
   try {
+    /* Un Host o una URL mal formados no pueden tumbar el proceso */
+    const url = new URL(req.url, "http://" + String(req.headers.host || "localhost"));
+    const p = url.pathname;
+    res.setHeader("X-Content-Type-Options", "nosniff");
     /* Con las direcciones de red del DM: «localhost» no le sirve a nadie más */
     if (p === "/api/hello") {
       res.setHeader("X-Mesa", MESA_ID);
@@ -674,8 +694,7 @@ const handler = async (req, res) => {
             return json(res, 400, { error: "Planos enseñados no válidos" });
           saved.lessons = l;
         }
-        await writeFile(WALL_MODEL_FILE + ".tmp", JSON.stringify(saved));
-        await rename(WALL_MODEL_FILE + ".tmp", WALL_MODEL_FILE);
+        await writeSafe(WALL_MODEL_FILE, JSON.stringify(saved));
         return json(res, 200, { ok: true });
       }
     }
@@ -723,7 +742,7 @@ const handler = async (req, res) => {
     if (p.startsWith("/fotos/")) {
       const name = path.basename(decodeURIComponent(p.slice(7)));
       const file = path.join(FOTOS, name);
-      if (!FACE_EXT.test(name) || !existsSync(file)) { res.writeHead(404); return res.end(); }
+      if (!FACE_EXT.test(name) || !isFile(file)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name).toLowerCase()] || "application/octet-stream",
         "Content-Length": statSync(file).size,
@@ -735,7 +754,7 @@ const handler = async (req, res) => {
     if (p.startsWith("/img/")) {
       const name = path.basename(p.slice(5));
       const file = path.join(IMAGES, name);
-      if (!existsSync(file)) { res.writeHead(404); return res.end(); }
+      if (!isFile(file)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name)] || "application/octet-stream",
         "Content-Length": statSync(file).size,
@@ -753,8 +772,10 @@ const handler = async (req, res) => {
     }
     return serveStatic(req, res, file);
   } catch (err) {
-    if (!res.headersSent) json(res, err.status || 500, { error: err.message });
-    else res.end();
+    if (!res.headersSent) {
+      const bad = err instanceof SyntaxError || err instanceof URIError || err.code === "ERR_INVALID_URL";
+      json(res, bad ? 400 : err.status || 500, { error: bad ? "Petición no válida" : err.message });
+    } else res.end();
   }
 };
 

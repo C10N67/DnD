@@ -15,6 +15,10 @@ let secret = false;
 let quiet = false;
 try { quiet = localStorage.getItem("mesa.dice3d.quiet") === "1"; } catch {}
 export const isQuiet = () => quiet;
+/* Un jugador puede encender o apagar los dados en 3D en su propio móvil */
+let myDice3D = true;
+try { myDice3D = localStorage.getItem("mesa.dice3d.player") !== "0"; } catch {}
+export const wantsPlayerDice3D = () => myDice3D;
 let filter = "todo";
 let whisperTo = [];      // identificadores de ficha, y "dm" para el máster
 
@@ -115,7 +119,9 @@ export function dicePanel({ isDM = false } = {}) {
           <span class="switch"><i></i></span></button>
         <button class="secret-toggle" data-quiet aria-pressed="${quiet}" title="Los dados 3D de los jugadores solo salen en la pantalla de la mesa">
           ${icon("tv", 16)}<span class="secret-text"><b>Dados de los jugadores solo en la tele</b><small>No te saltan en tu pantalla</small></span>
-          <span class="switch"><i></i></span></button>` : ""}
+          <span class="switch"><i></i></span></button>` : `<button class="secret-toggle" data-my-dice3d aria-pressed="${myDice3D}" title="Ver rodar tus tiradas en 3D en esta pantalla">
+          ${icon("dice", 16)}<span class="secret-text"><b>Dados en 3D en tu pantalla</b><small>Solo tus tiradas, en un rincón</small></span>
+          <span class="switch"><i></i></span></button>`}
       </div>
       <form class="dice-form">
         <input name="f" placeholder="1d20+5, 2d6, 8d6…" aria-label="Fórmula de dados" autocomplete="off">
@@ -188,6 +194,12 @@ export function dicePanel({ isDM = false } = {}) {
     quiet = !quiet;
     quietBtn.setAttribute("aria-pressed", String(quiet));
     try { localStorage.setItem("mesa.dice3d.quiet", quiet ? "1" : "0"); } catch {}
+  });
+  const myDiceBtn = node.querySelector("[data-my-dice3d]");
+  if (myDiceBtn) myDiceBtn.addEventListener("click", () => {
+    myDice3D = !myDice3D;
+    myDiceBtn.setAttribute("aria-pressed", String(myDice3D));
+    try { localStorage.setItem("mesa.dice3d.player", myDice3D ? "1" : "0"); } catch {}
   });
   const secretBtn = node.querySelector("[data-secret]");
   if (secretBtn) secretBtn.addEventListener("click", () => {
@@ -282,10 +294,13 @@ export const isSecret = () => secret;
 export function renderLog(host, { toEnd = false } = {}) {
   const doc = store.doc;
   if (!host || !doc) return;
+  const kindOf = e => ["roll", "chat", "event", "attack", "note"].includes(e.kind) ? e.kind
+    : e.text ? "event" : "roll";
   const keep = e => filter === "todo" ? true
-    : filter === "chat" ? e.kind === "chat"
-    : e.kind === "roll" || e.kind === "attack";
-  const list = doc.log.filter(keep).slice(-70);
+    : filter === "chat" ? kindOf(e) === "chat"
+    : kindOf(e) === "roll" || kindOf(e) === "attack";
+  const list = (Array.isArray(doc.log) ? doc.log : [])
+    .filter(e => e && typeof e === "object" && keep(e)).slice(-70);
   const last = list[list.length - 1];
   const newest = last ? String(last.id || last.ts) : "";
   const first = host.dataset.newest === undefined;
@@ -308,27 +323,28 @@ export function renderLog(host, { toEnd = false } = {}) {
   if (!grew && !first && !toEnd) return;   // nada nuevo: no se repinta ni se mueve
 
   host.innerHTML = list.map((e, i) => {
-    const cls = [e.kind, e.crit ? "crit" : "", e.fumble ? "fumble" : "", e.secret || e.private ? "secret" : "", i >= from ? "fresh" : ""].join(" ");
-    if (e.kind === "chat") {
+    const kind = kindOf(e);
+    const cls = esc([kind, e.crit ? "crit" : "", e.fumble ? "fumble" : "", e.secret || e.private ? "secret" : "", i >= from ? "fresh" : ""].join(" "));
+    if (kind === "chat") {
       const mine = store.session && e.actor === store.session.name;
-      const who = (e.names || []).join(", ");
+      const who = (Array.isArray(e.names) ? e.names : e.names ? [e.names] : []).join(", ");
       return `<div class="entry chat ${e.private ? "secret" : ""} ${i >= from ? "fresh" : ""}">
         <div class="top"><span class="who">${esc(e.actor || "")}</span>
           ${e.private ? `<span class="detail">${mine ? "solo a " + esc(who) : "en privado"}</span>` : ""}
           <span class="time">${hhmm(e.ts)}</span></div>
         <p class="said">${esc(e.text)}</p></div>`;
     }
-    if (e.kind === "note") {
+    if (kind === "note") {
       return `<div class="entry event ${i >= from ? "fresh" : ""}">
         <div class="top"><span class="who">${esc(e.actor || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
         <p>${esc(e.text)}</p></div>`;
     }
-    if (e.kind === "event") {
+    if (kind === "event") {
       return `<div class="entry ${cls}">
         <div class="top"><span class="who">${esc(e.actor || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
         <p>${esc(e.text)}</p></div>`;
     }
-    if (e.kind === "attack") {
+    if (kind === "attack") {
       return `<div class="entry ${cls}">
         <div class="top"><span class="who">${esc(e.actor || "")}</span>
           <span class="detail">${esc(e.label || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
@@ -342,7 +358,7 @@ export function renderLog(host, { toEnd = false } = {}) {
         <span class="detail">${esc(e.label || e.formula)}${tag}${e.secret ? " · en secreto" : ""}${e.private ? " · solo al DM" : ""}</span>
         <span class="time">${hhmm(e.ts)}</span>
       </div>
-      <div><span class="result tnum">${e.total}</span>
+      <div><span class="result tnum">${esc(e.total)}</span>
         <span class="detail">${esc(e.detail)}</span>
         ${e.crit ? '<span class="detail"> · crítico</span>' : ""}${e.fumble ? '<span class="detail"> · pifia</span>' : ""}
       </div>

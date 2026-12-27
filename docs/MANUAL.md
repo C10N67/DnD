@@ -1326,31 +1326,61 @@ acción y todavía no hay a quién seguir, encuadra a la party.
 ### Forja de mapas
 
 **Mapa → Forja de mapas** (también en los ajustes del mapa) abre un editor de
-planos a pantalla completa, al estilo de **Dungeon Scrawl**, para dibujar tus
-mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
+mapas a pantalla completa. Se elige un escenario fotográfico, se decora encima
+y se usa en la partida con los muros ya puestos.
 
-- **Primero, el escenario.** Al abrir la forja sin plano (y con el botón
-  **Escenario**) se elige dónde pasa la escena: **interior de una casa,
-  taberna, mazmorra, cueva, castillo, barco, mar abierto, costa, pradera con
-  río, bosque, pantano o volcán** (o pergamino en blanco). Sale un plano de partida con
-  su estilo, sus materiales, sus objetos, sus luces y lo que se mueve, con una
-  vista previa animada; **Otra versión** cambia la semilla y se puede empezar
-  vacío, solo con el estilo y el terreno del escenario. Todo se retoca después.
+- **52 escenarios fotográficos.** Al abrir la forja sin plano (y con el botón
+  **Escenarios**) se elige dónde pasa la escena, por categorías: **costa y mar**
+  (costa, acantilado con faro, archipiélago, puerto, alta mar, tormenta,
+  cubierta, arrecife, ruinas abisales), **campo y bosque** (pradera, río,
+  bosque, bosque mediterráneo, jungla, ciénaga, bosque feérico, campamento),
+  **árido** (sabana, desierto, oasis, cañón), **montaña y frío** (pedriza,
+  montaña, bosque nevado, desierto helado, cueva de hielo), **pueblos y
+  fortalezas** (plaza, aldea, calle de noche, castillo, arena, cementerio,
+  ruinas), **interiores** (taberna, casa, salón del trono, templo, biblioteca,
+  torre del mago, bodega del barco), **bajo tierra** (mazmorra, prisión,
+  cripta, alcantarillas, mina, cueva, infraoscuridad) y **fuego y otros planos**
+  (volcán, infierno, guarida del dragón, abismo, plano astral). También hay un
+  **terreno liso** para dibujar desde cero, y cada escenario se puede poner en
+  **espejo** o **boca abajo**.
+- **Cada escenario trae sus muros, puertas, ventanas y luces** en una capa con
+  candado. No se pintan (ya están en la foto), pero en Mesa cuentan como
+  cualquier otro: las puertas se abren y los muros tapan la vista. El botón de
+  muros de la barra los enseña, y quitando el candado se retocan.
+- **La foto se mueve**: el agua ondula, el follaje se mece con el viento, la
+  lava late y los fuegos titilan, en la forja y en el tablero. Hace falta WebGL;
+  sin él, la foto se queda quieta.
+- **La biblioteca de decorados** (pestaña **Decorados**): más de 240 objetos en
+  3D por entorno (árboles y plantas, jungla y ciénaga, sabana y desierto, roca y
+  montaña, hielo, fuego y abismo, arrecife, puerto y barcos, aldea y mercado,
+  muebles, menaje, luces, armas y herramientas, mazmorra y prisión, magia y
+  ritual…), con **buscador**. Se pulsa uno y se coloca, o se **arrastra al
+  mapa**. Con las asas se **gira** y se **cambia de tamaño**, y en **Pieza** se
+  ajustan su tono, saturación, brillo, contraste, opacidad o un color. Sobre un
+  escenario, su sombra cae hacia el mismo lado que las de la foto.
+- **Tus propias imágenes**: **Subir un decorado** añade un PNG tuyo a la
+  biblioteca (con fondo transparente queda como un objeto más) e **Importar un
+  fondo** pone una imagen tuya de fondo. Se suben a la mesa, como las demás.
+- **Fondo**: ahí se cambia de escenario y se ajustan la posición, el tamaño y
+  los colores de la foto (tono, saturación, brillo, contraste y opacidad).
+- **Capas**: cada una se despliega para ver sus piezas, elegirlas u ocultarlas.
+
+Encima del escenario, o en un terreno liso, también se dibuja:
+
 - **Materiales fotográficos**: tablones, cubierta de barco, losas, baldosas,
-  adoquines, roca de cueva, tierra, hierba, sotobosque, arena, roca, nieve,
-  barro, ceniza y roca volcánica son **fotos reales** (texturas CC0 de
-  [Poly Haven](https://polyhaven.com), dominio público; ver
-  `public/tex/LEEME.txt`), con dos trucos para que no se note que se repiten:
-  una segunda copia girada que asoma a manchas y variación de tono a gran
-  escala. La lava y la alfombra se pintan a mano. El estilo dice el **terreno
-  de fondo**, el **suelo de las salas** y el de los **caminos nuevos**; cada
-  sala puede llevar el suyo (una cocina de baldosas en una casa de madera).
-  Las paredes pueden ser de **piedra o de madera** de verdad, el suelo se
-  oscurece junto a ellas (oclusión ambiental) y los objetos echan sombra.
-- **Árboles, arbustos y rocas** que no son dibujos: cada uno se calcula
-  píxel a píxel como un relieve (racimos de hojas, bultos y grietas),
-  iluminado por el sol desde el mismo lado y con su sombra en el suelo. Los
-  muebles de madera y la piedra usan las mismas fotos.
+  adoquines, alfombra, roca de cueva, tierra, hierba, sotobosque, arena, roca,
+  nieve, barro, ceniza, roca volcánica y lava. Salen de fotos CC0 de
+  [Poly Haven](https://polyhaven.com) (ver `public/tex/LEEME.txt`), montadas en
+  azulejos de varias casillas para que no se note que se repiten, y **se eligen
+  viendo la textura**. El estilo dice el **terreno de fondo**, el **suelo de
+  las salas** y el de los **caminos nuevos**; cada sala puede llevar el suyo
+  (una cocina de baldosas en una casa de madera).
+- **Muros con grosor** de **piedra, madera o roca viva**, con su cara, su
+  remate y su sombra. **Acabado** (pestaña **Fondo**) cambia el plano entero
+  entre **realista** y **a tinta**; Pergamino, Tinta y Plano azul van a tinta.
+- **Luz con sombras**: cada antorcha, fuego o lámpara alumbra hasta donde
+  llega; la paran los muros y las puertas cerradas, y pasa por ventanas,
+  arcos y puertas abiertas. Una puerta secreta es pared: la luz no la delata.
 - **Terreno** (`G`): zonas de hierba, arena, tierra, adoquines… **sin
   paredes**, para claros, playas o plazas. Los caminos pueden ser de tierra,
   adoquín, arena o nieve, **puentes y embarcaderos** de tablas (con
@@ -1360,8 +1390,7 @@ mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
   **tiempo** (despejado, nublado, lluvia, tormenta con relámpagos, niebla leve
   o espesa, nieve, ventisca, **incendio** o **volcán** con ceniza y lava), el
   **mar** (en calma, marejada o temporal), la intensidad y el viento. Hay
-  ambientes de un toque («Lluvia de noche», «Mar en temporal»…) y cada
-  escenario trae el suyo. Lo pinta la tarjeta gráfica (WebGL): la luz del día
+  ambientes de un toque («Lluvia de noche», «Mar en temporal»…). Lo pinta la tarjeta gráfica (WebGL): la luz del día
   o de la noche multiplica el plano, las antorchas, braseros y chimeneas
   alumbran su sala (la luz no atraviesa las paredes) y titilan con su llama,
   el agua tiene oleaje según el mar, reflejos del cielo y del sol, espuma en la
@@ -1388,27 +1417,23 @@ mapas dentro de Mesa y usarlos en la partida con los muros ya puestos.
 - **Agua**, **caminos y ríos** (rectos, con curvas o a trazos), **muros
   sueltos** (tabiques, columnas) y **puertas**: normal, abierta, doble,
   secreta, rastrillo, arco o ventana. La puerta corta la pared sola.
-- **54 objetos** vectoriales por grupos (mobiliario, templo y cripta,
-  escaleras y trampillas, luz y fuego, naturaleza, barco y puerto, y marcas:
-  chimenea, barra, cañón, timón, mástil, palmera, árbol seco, juncos, flores,
-  tronco, estalagmita, farol…), con giro, tamaño,
-  color y espejo; **textos** con letra, tamaño, negrita, giro y sombra, y
-  **luces** con radio y color.
+- **Textos** con letra, tamaño, negrita, giro y sombra, y **luces** con radio,
+  color y efecto.
 - **Elegir** para mover, girar (`Q`/`W`), copiar y pegar, duplicar, hacer
   **espejo** o borrar; ajuste a la casilla, a la media casilla o suelto (`Alt`).
   **Deshacer y rehacer** sin límite (`Ctrl + Z` / `Ctrl + Y`).
 - **Capas** con visibilidad, bloqueo, nombre, opacidad y orden.
 - **Estilos** de serie (Pergamino, Mazmorra, Cueva, Tinta, Plano azul, Bosque,
-  Casa y taberna, Castillo, Barco y mar, Costa, Pradera, Pantano) o a mano: colores, grosor de pared, rayado de roca alrededor, sombra,
-  textura del suelo, cuadrícula (en el suelo, en todo o sin ella) y tamaño
+  Casa y taberna, Castillo, Barco y mar, Costa, Pradera, Pantano) o a mano: materiales, muros, colores, grosor de pared, rayado de roca alrededor
+  (a tinta), sombras, cuadrícula (en el suelo, en todo o sin ella) y tamaño
   del plano.
 - **Generar una mazmorra**: salas (cuántas y de qué tamaño), su forma
   (cuadradas, redondeadas, variadas o cueva), ancho de pasillo, trazado
   (equilibrado, con bucles, serpenteante), puertas, escaleras y objetos. La
   **semilla** la repite igual y se ve antes de aceptarla.
 - **Guardar proyecto** y **Abrir** (un `.json` para seguir otro día o llevarlo
-  a otra partida), **Exportar imagen** en PNG a 50, 70 o 140 píxeles por
-  casilla, y un borrador que se guarda solo en el navegador mientras dibujas.
+  a otra partida), **Exportar imagen** en PNG a 50, 70, 100 o 140 píxeles
+  por casilla (con la luz y el ambiente del momento, si quieres), y un borrador que se guarda solo en el navegador mientras dibujas.
 
 **Usar en este mapa** convierte el plano en la imagen de fondo con la
 cuadrícula ya encajada y pone sus paredes, puertas y ventanas como **muros de
@@ -1938,11 +1963,14 @@ public/
     forja-core.js      la forja: geometría del plano, paredes, puertas y generador
     forja-draw.js      la forja: estilos, objetos y cómo se pinta el plano
     forja-mats.js      la forja: materiales con textura (tablones, losas, hierba, arena…)
-    forja-scenes.js    la forja: escenarios de partida (casa, taberna, cueva, barco, costa…)
+    forja-scenes.js    la forja: la biblioteca de escenarios fotográficos (public/escenas/)
+    forja-props.js     la forja: el catálogo de decorados por entorno
+    mapmotion.js       la foto del plano que se mueve (agua, follaje y lava, con WebGL)
     mapfx.js           efectos animados del plano (agua, marea, ríos, fuego, niebla, humo)
     atmos-core.js      el ambiente: horas, tiempos y mar, y sus números (sin navegador)
     atmos.js           el ambiente pintado con WebGL: luz, agua, lluvia, niebla, fuego, nieve
-    forja-nature.js    la forja: árboles, arbustos y rocas con relieve e iluminación
+    forja-real.js      la forja: el acabado realista (muros con grosor, agua, sombras y luz)
+    forja-sprites.js   la forja: los objetos en 3D (public/forja/): carga, tinte y variantes
     spells.js          biblioteca de conjuros (los 391, con su mecánica y categorías)
     spellbook.js       lista de conjuros de cada personaje y ventana de lanzar
     voice.js           voz entre aparatos (WebRTC)

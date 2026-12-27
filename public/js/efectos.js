@@ -277,7 +277,7 @@ export function watchKnockouts({ compact = false } = {}) {
       for (const v of d.chars) {
         if (alive.get(v.id) !== true || v.hp > 0) continue;
         if (attacker && attacker.id !== v.id && attacker.kind !== v.kind) {
-          const blow = (d.log || []).filter(e => e.fx && e.fx.to.some(x => x.id === v.id)).pop(), show = () => knockout({ attacker, victim: v, compact });
+          const blow = (d.log || []).filter(e => e && e.fx && Array.isArray(e.fx.to) && e.fx.to.some(x => x && x.id === v.id)).pop(), show = () => knockout({ attacker, victim: v, compact });
           if (blow && waitsForDice(blow)) whenDown(blow.id, () => setTimeout(show, 700)); else setTimeout(show, blow ? 450 : 0);
         }
       }
@@ -337,6 +337,6 @@ export function embers(parent, count = 18) {
    el navegador sabe hacerlo (View Transitions). «run» tiene que ser
    síncrono: lo que haya que esperar, se espera antes. */
 export function transition(run) {
-  if (quiet() || typeof document.startViewTransition !== "function") { run(); return Promise.resolve(); }
+  if (quiet() || document.hidden || typeof document.startViewTransition !== "function") { run(); return Promise.resolve(); }
   return document.startViewTransition(run).updateCallbackDone.catch(() => {});
 }

@@ -74,7 +74,7 @@ test("un archivo raro se deja en forma", () => {
   const d = F.normalizeDesign({ cols: 9999, layers: [{ items: [{ type: "nada" }, { type: "prop", kind: "barrel", x: "3", y: 2, scale: 99 }] }] });
   assert.equal(d.cols, 150);
   assert.equal(d.layers[0].items.length, 1);
-  assert.equal(d.layers[0].items[0].scale, 8);
+  assert.equal(d.layers[0].items[0].scale, 40);
 });
 
 test("las luces solo dan casillas de luz si se pide", () => {
@@ -97,4 +97,54 @@ test("un plano grande se calcula deprisa", () => {
   const t0 = Date.now();
   F.solve(F.generate({ cols: 100, rows: 80, rooms: 25, seed: 3 }));
   assert.ok(Date.now() - t0 < 2000);
+});
+
+const inPoly = (poly, x, y) => poly.reduce((c, [x1, y1], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; return (y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 ? !c : c; }, false);
+
+test("la luz se para en el muro y pasa por ventanas, arcos y puertas abiertas", () => {
+  const lit = kind => {
+    const d = plan({ type: "floor", shape: "rect", x: 1, y: 1, w: 12, h: 5 }, { type: "wall", points: [[7, 1], [7, 6]] },
+      ...(kind ? [{ type: "door", kind, x1: 7, y1: 3, x2: 7, y2: 4 }] : []));
+    const poly = F.lightPoly(d, 5, 3.5, 5);
+    assert.ok(inPoly(poly, 6.5, 1.5) && inPoly(poly, 6.5, 5.5), "alumbra su lado");
+    assert.ok(!inPoly(poly, 8.5, 1.5), "la esquina de detrás del muro, nunca");
+    return inPoly(poly, 8, 3.5);
+  };
+  assert.deepEqual(["", "door", "secret", "open", "window", "arch"].map(lit), [false, false, false, true, true, true]);
+});
+
+test("los muebles no se pisan, no salen de la sala ni tapan la puerta", () => {
+  const door = { x1: 4, y1: 7, x2: 5, y2: 7 }, room = { x: 1, y: 1, w: 7, h: 6 };
+  for (let seed = 1; seed < 30; seed++) {
+    const put = F.furnisher(F.rng(seed), plan({ type: "floor", shape: "rect", ...room }), [door]), all = [];
+    for (let k = 0; k < 12; k++) all.push(...put(room, "crate", { wall: k % 2 === 0 }));
+    assert.ok(all.length > 5);
+    all.forEach((a, i) => {
+      assert.ok(a.x > 1.4 && a.x < 7.6 && a.y > 1.4 && a.y < 6.6, "dentro");
+      assert.ok(!(a.y > 6 && a.x > 4 && a.x < 5), "la puerta, libre");
+      for (const b of all.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) > 0.7 || Math.abs(a.y - b.y) > 0.7, `se pisan (semilla ${seed})`);
+    });
+  }
+  assert.deepEqual(F.furnisher(F.rng(1), plan())({ x: 1, y: 1, w: 1, h: 1 }, "bed"), []);
+});
+
+test("el brillo y la opacidad de un objeto se quedan en su rango", () => {
+  const of = extra => { const { tone, alpha } = F.normalizeItem({ type: "prop", kind: "barrel", x: 1, y: 1, ...extra }); return [tone, alpha]; };
+  assert.deepEqual([of({}), of({ tone: 9, alpha: -3 }), of({ tone: "x", alpha: "x" })], [[0, 1], [1, 0.1], [0, 1]]);
+});
+
+test("polígonos y cuevas con rugosidad se rasterizan igual recortados que enteros", () => {
+  const d = plan(
+    { type: "floor", shape: "poly", points: [[2, 2], [20, 3], [18, 13], [5, 16]], rough: 0.8, seed: 3, smooth: true },
+    { type: "water", shape: "cave", points: [[2, 16], [14, 12], [25, 16]], radius: 2, rough: 0.7, seed: 4 }
+  );
+  const s = F.solve(d);
+  assert.ok(s.floorLoops.length >= 1 && s.waterLoops.length >= 1);
+  for (const it of d.layers[0].items) {
+    const r = F.rasterize({ cols: d.cols, rows: d.rows, layers: [{ visible: true, items: [{ ...it, type: "floor", op: "add" }] }] });
+    const esperado = F.contours(r.floor, r.W, r.H).map(l => (it.rough || it.shape === "ellipse" || it.shape === "cave" ? F.softLoop(l, 0.14) : F.simplifyLoop(l, 0.03))).filter(l => l.length > 2);
+    assert.deepEqual(F.itemLoops(it, d.cols, d.rows), esperado);
+  }
+  assert.equal(F.floorAt(d, 10, 8), true);
+  assert.equal(F.floorAt(d, 26, 2), false);
 });

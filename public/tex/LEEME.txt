@@ -1,22 +1,108 @@
-Texturas fotográficas de los materiales de la forja de mapas.
+Texturas y objetos de la forja de mapas.
 
-Todas son de Poly Haven (https://polyhaven.com), con licencia CC0 (dominio
-público): se pueden usar, cambiar y repartir sin pedir permiso ni citar.
-Reducidas a 512 px y pasadas a WebP para que pesen poco.
+Salen de fotos y modelos 3D de Poly Haven (https://polyhaven.com), con
+licencia CC0 (dominio público): se pueden usar, cambiar y repartir sin pedir
+permiso ni citar. No se retocan a mano: se hornean con los guiones de
+tools/forja/, que dicen qué se hace con cada una.
 
+TEXTURAS (public/tex/, con tools/forja/texturas.py)
+
+  oleaje.webp     calculada (espectro de olas), sin foto
   planks.webp     weathered_brown_planks
-  deck.webp       weathered_planks (girada 90°)
-  flagstone.webp  monastery_stone_floor
-  tiles.webp      rock_tile_floor
-  cobble.webp     cobblestone_floor_08
-  cave.webp       rock_ground
-  dirt.webp       brown_mud_dry
-  grass.webp      leafy_grass (más verde)
-  forest.webp     forrest_ground_01 (más verde y más oscura)
-  sand.webp       sand_01
-  rock.webp       dark_rock_02
+  deck.webp       weathered_planks
+  flagstone.webp  rock_3
+  tiles.webp      rock_2
+  cobble.webp     cobblestone_large_01
+  carpet.webp     dirty_carpet
+  cave.webp       rock_ground_02
+  dirt.webp       forest_ground_04
+  grass.webp      sparse_grass
+  forest.webp     forest_leaves_02
+  sand.webp       aerial_beach_01
+  rock.webp       rock_face_03
   snow.webp       snow_02
-  mud.webp        mud_forest
+  mud.webp        brown_mud_leaves_01
   ash.webp        burned_ground_01
   basalt.webp     dark_rock
-  wallstone.webp  castle_wall_slates
+  lava.webp       dark_rock
+  wallstone.webp  stone_wall_04
+  wallwood.webp   dark_wooden_planks
+  wallrock.webp   rock_face_03
+  capstone.webp   rock_3
+  capwood.webp    rough_wood
+
+OBJETOS (public/forja/, con tools/forja/objetos.py y decorados.py)
+
+Imágenes de modelos 3D vistos desde arriba. Los que no salen de esta lista
+están modelados en los propios guiones, con texturas de la misma casa.
+
+  anthurium_botany_01, antique_ceramic_vase_01, antique_estoc, ArmChair_01,
+  bar_chair_round_01, bark_brown_02, bark_debris_01, barrel_stove,
+  book_encyclopedia_set_01, boulder_01, brass_candleholders,
+  brass_diya_lantern, brass_goblets, brass_pot_01, brass_vase_01,
+  bronze_ray_statue, bronze_shark_statue, brown_leather, bull_head,
+  burned_ground_01, calathea_orbifolia_01, cannon_01,
+  carved_wooden_elephant, carved_wooden_plate, celandine_01,
+  ceramic_vase_02, cheiridopsis_succulent, chess_set, chinese_armchair,
+  chinese_cabinet, chinese_screen_panels, chinese_tea_table,
+  ClassicNightstand_01, coast_land_rocks_02, coast_land_rocks_03,
+  coast_rocks_05, concrete_cat_statue, crystalline_iceplant,
+  dead_quiver_trunk, dead_tree_trunk, dead_tree_trunk_02, dirty_carpet,
+  dry_branches_medium_01, dry_decay_leaves, dutch_ship_medium, farm_soil,
+  fern_02, fir_sapling, fir_sapling_medium, flower_gazania, food_apple_01,
+  forest_ground_04, gothic_coffee_table, gothic_statue, GothicBed_01,
+  GothicCabinet_01, GothicCommode_01, grass_medium_01, handsaw_wood,
+  horse_head, horse_statue_01, island_tree_01, island_tree_02,
+  island_tree_03, jacaranda_tree, katana_stand_01, kite_shield,
+  lambis_shell, lantern_chandelier_01, large_castle_door, large_iron_gate,
+  leafy_grass, lichen_rock, lion_head, marble_bust_01, moon_rock_03,
+  mossy_rock, namaqualand_boulder_03, namaqualand_boulder_04,
+  namaqualand_boulder_05, namaqualand_boulder_06, namaqualand_cliff_01,
+  namaqualand_stones_01, nettle_plant, ornate_medieval_dagger,
+  ornate_medieval_mace, ornate_mirror_01, ornate_war_hammer,
+  pachira_aquatica_01, painted_wooden_bench, painted_wooden_cabinet,
+  painted_wooden_chair_01, palm_bark, picke_dirty_01, pine_roots,
+  pine_sapling_small, planter_box_01, planter_pot_clay, potted_plant_01,
+  potted_plant_02, potted_plant_04, quiver_tree_01, quiver_tree_02, rock_09,
+  rock_2, rock_boulder_cracked, rock_face_03, rock_moss_set_01,
+  rock_moss_set_02, rock_pitted_mossy, rock_surface, Rockingchair_01,
+  root_cluster_01, rough_linen, rough_wood, round_wooden_table_02,
+  rusted_spade_01, rusty_metal_04, sandstone_blocks_05, seadogs_compass,
+  searsia_burchellii, searsia_lucida, ship_pinnace, shrub_03, shrub_04,
+  shrub_sorrel_01, side_table_01, sledgehammer_01, spinning_wheel_01,
+  standing_chalkboard_01, stone_fire_pit, strawberry_chocolate_cake,
+  street_lamp_01, tea_set_01, thatch_roof_angled, treasure_chest,
+  tree_small_02, tree_stump_01, tree_stump_02, Ukulele_01,
+  vintage_grandfather_clock_01, vintage_oil_lamp, vintage_wooden_drawer_01,
+  watering_can_metal_01, weathered_brown_planks, wicker_basket_01,
+  wicker_basket_02, wild_rooibos_bush, wine_barrel_01, wine_bottles_01,
+  wooden_axe, wooden_bookshelf_worn, wooden_bucket_01, wooden_candlestick,
+  wooden_crate_01, wooden_cutting_board, wooden_handle_saber, wooden_ladder,
+  wooden_ladder_02, wooden_lantern_01, wooden_picnic_table, wooden_stool_01,
+  WoodenChair_01, WoodenTable_01, WoodenTable_02, WoodenTable_03
+
+ESCENARIOS (public/escenas/, con tools/forja/escenas.py)
+
+Fotos cenitales de escenas montadas y pintadas en 3D con esos guiones. Además
+de los modelos de arriba, usan:
+
+  aerial_grass_rock, aerial_sand, brown_mud, brown_mud_02, brown_mud_dry,
+  brown_mud_leaves_01, brown_mud_rocks_01, castle_brick_07,
+  church_bricks_03, clay_roof_tiles, clay_roof_tiles_02, coast_sand_01,
+  coast_sand_rocks_02, cobblestone_floor_04, cobblestone_floor_08,
+  coffee_table_round_01, coral_gravel, coral_ground_02, damp_sand,
+  dining_chair_02, dirty_concrete, dry_ground_rocks, dry_riverbed_rock,
+  floor_tiles_06, flower_heliophila, flower_ursinia, forest_leaves_02,
+  forrest_ground_01, grass_path_2, grassy_cobblestone, gravelly_sand,
+  grey_roof_tiles, large_grey_tiles, marble_01, marble_cliff_04,
+  marble_mosaic_tiles, marble_tiles, moss_wood, mossy_cobblestone,
+  mud_cracked_dry_03, mud_forest, patterned_cobblestone_02,
+  plastered_stone_wall, plastered_wall_02, red_dirt_mud_01,
+  red_plaster_weathered, red_sand, river_small_rocks, rock_boulder_dry,
+  rock_face_04, rock_ground_02, rock_tile_floor, rock_tile_floor_02,
+  rocks_ground_02, rocks_ground_05, rocky_terrain_02, roof_planks,
+  roof_slates_02, roof_slates_03, round_wooden_table_01, sandstone_cracks,
+  shrub_02, snow_02, snow_field_aerial, snow_floor, sparse_grass,
+  stone_floor, stone_pathway, stony_dirt_path, terracotta_floor_tiles,
+  terrain_red_01, vintage_day_bed, white_plaster_rough_01, withered_grass,
+  wood_floor_worn, wooden_bowl_01, wooden_crate_02

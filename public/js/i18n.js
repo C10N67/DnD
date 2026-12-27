@@ -38,6 +38,7 @@ export function setLang(next) {
 export function applyLang(value) {
   lang = LANGS.some(([c]) => c === value) ? value : "es";
   document.documentElement.lang = lang;
+  if (lang !== "es") { ensureCatalogEN(); ensureObserver(); }
   sweep(document.body);
 }
 
@@ -547,6 +548,9 @@ const EN = {
   "¡Crítico!": "Critical!", "Pifia": "Fumble", "Dados de los jugadores solo en la tele": "Players' dice only on the TV",
   "No te saltan en tu pantalla": "They don't pop up on your screen",
   "Los dados 3D de los jugadores solo salen en la pantalla de la mesa": "Players' 3D dice only show on the table screen",
+  "Dados en 3D en tu pantalla": "3D dice on your screen",
+  "Solo tus tiradas, en un rincón": "Only your rolls, in a corner",
+  "Ver rodar tus tiradas en 3D en esta pantalla": "Watch your rolls tumble in 3D on this screen",
   /* Indicadores de ataques y conjuros */
   "Cuerpo a cuerpo": "Melee", "Personal": "Self", "Hay que tocar al objetivo": "You must touch the target",
   "Sale de quien lo lanza": "Originates from the caster", "Impacta": "Hits", "Cura": "Heals", "Sueño": "Sleep",
@@ -1376,6 +1380,97 @@ const EN = {
   "Tirar el ataque de conjuro": "Roll the spell attack", "Tirar la cura": "Roll the healing", "Golpe / CD": "Hit / DC", "Lanzar": "Cast",
   "Solo el DM": "DM only", "Enseñar": "Show",
   /* La forja */
+  "Decorados": "Props", "Subir un decorado": "Upload a prop", "Importar un fondo": "Import a background", "Todos los escenarios": "All scenarios", "Mesa sencilla": "Plain table",
+  "Roble grande": "Large oak", "Abeto": "Fir", "Abeto joven": "Young fir", "Pino joven": "Young pine", "Árbol del viento": "Windswept tree", "Acacia": "Acacia",
+  "Arbusto bajo": "Low shrub", "Arbusto en flor": "Flowering shrub", "Acederas": "Sorrel", "Ortigas": "Nettles", "Tocón": "Stump", "Tocón viejo": "Old stump",
+  "Raíces": "Roots", "Raíces a ras": "Surface roots", "Ramas caídas": "Fallen branches", "Cortezas y astillas": "Bark and splinters", "Palmera de selva": "Jungle palm",
+  "Hojas gigantes": "Giant leaves", "Planta tropical": "Tropical plant", "Anturio": "Anthurium", "Pachira": "Pachira", "Ídolo de piedra": "Stone idol",
+  "Seta gigante": "Giant mushroom", "Setas luminosas": "Glowing mushrooms", "Saguaro": "Saguaro", "Cactus de barril": "Barrel cactus", "Agave": "Agave",
+  "Árbol del carcaj": "Quiver tree", "Árbol del carcaj joven": "Young quiver tree", "Suculenta": "Succulent", "Uña de gato": "Ice plant", "Matojo seco": "Dry bush",
+  "Obelisco": "Obelisk", "Esqueleto gigante": "Giant skeleton", "Calavera gigante": "Giant skull", "Peñasco de costa": "Coastal boulder", "Losa de roca": "Rock slab",
+  "Repisa de roca": "Rock ledge", "Roca con musgo": "Mossy rock", "Roca lisa": "Smooth rock", "Aguja de roca": "Rock spire", "Trozo de acantilado": "Cliff section",
+  "Guijarros": "Pebbles", "Menhir": "Menhir", "Piedra rúnica": "Runestone", "Nido gigante": "Giant nest", "Púas de hielo": "Ice spikes", "Bloque de hielo": "Ice block",
+  "Cristales": "Crystals", "Roca de lava": "Lava rock", "Columnas de basalto": "Basalt columns", "Montón de calaveras": "Pile of skulls", "Veta de mineral": "Ore vein",
+  "Coral": "Coral", "Coral cerebro": "Brain coral", "Coral de mesa": "Table coral", "Anémona": "Anemone", "Esponja de tubo": "Tube sponge", "Kelp": "Kelp",
+  "Estrella de mar": "Starfish", "Almeja gigante": "Giant clam", "Caracola": "Conch", "Madera a la deriva": "Driftwood", "Embarcadero": "Jetty",
+  "Barca hundida": "Sunken boat", "Ancla": "Anchor", "Red de pesca": "Fishing net", "Nasa": "Fish trap", "Pinaza": "Pinnace", "Navío": "Ship of the line",
+  "Puesto de mercado": "Market stall", "Tienda de campaña": "Tent", "Pabellón": "Pavilion", "Carromato": "Covered wagon", "Poste indicador": "Signpost",
+  "Farola": "Street lamp", "Valla": "Fence", "Muro de piedra seca": "Dry stone wall", "Seto": "Hedge", "Cultivo": "Crops", "Espantapájaros": "Scarecrow",
+  "Abrevadero": "Water trough", "Cepo": "Stocks", "Cadalso": "Gallows", "Puente de madera": "Wooden bridge", "Puente de piedra": "Stone bridge",
+  "Mesa larga": "Long table", "Mesa de roble": "Oak table", "Mesa rústica": "Rustic table", "Mesa gótica": "Gothic table", "Mesa de té": "Tea table",
+  "Sillón": "Armchair", "Mecedora": "Rocking chair", "Silla lacada": "Lacquered chair", "Taburete alto": "High stool", "Cómoda gótica": "Gothic dresser",
+  "Mesilla": "Nightstand", "Armario lacado": "Lacquered cabinet", "Tocador": "Vanity", "Ropero": "Wardrobe", "Estantería vieja": "Old bookshelf",
+  "Biombo": "Folding screen", "Reloj de péndulo": "Grandfather clock", "Caballete": "Easel", "Estufa": "Stove", "Bañera": "Bathtub", "Banco de iglesia": "Church pew",
+  "Cofre del tesoro": "Treasure chest", "Maceta": "Flowerpot", "Maceta frondosa": "Leafy pot", "Maceta baja": "Low pot", "Jardinera": "Planter", "Jarrón": "Vase",
+  "Ánfora": "Amphora", "Jarrón de latón": "Brass vase", "Vasija de barro": "Clay pot", "Cesta de mimbre": "Wicker basket", "Regadera": "Watering can",
+  "Juego de té": "Tea set", "Copas": "Goblets", "Botellas de vino": "Wine bottles", "Pastel": "Cake", "Manzanas": "Apples", "Plato de madera": "Wooden plate",
+  "Tabla de cortar": "Chopping board", "Ajedrez": "Chess set", "Tomos antiguos": "Ancient tomes", "Brújula": "Compass", "Estatua de caballo": "Horse statue",
+  "Cabeza de león": "Lion head", "Cabeza de toro": "Bull head", "Cabeza de caballo": "Horse head", "Elefante tallado": "Carved elephant",
+  "Estatua de gato": "Cat statue", "Estatua de raya": "Ray statue", "Estatua de tiburón": "Shark statue", "Velas": "Candles", "Palmatoria": "Candlestick",
+  "Farolillo": "Small lantern", "Lámpara de aceite": "Oil lamp", "Araña de hierro": "Iron chandelier", "Espada": "Sword", "Katanas": "Katanas", "Sable": "Saber",
+  "Martillo de guerra": "Warhammer", "Hacha": "Axe", "Pico": "Pickaxe", "Pala": "Shovel", "Mazo": "Mallet", "Sierra": "Saw", "Fragua": "Smithy forge",
+  "Piedra de afilar": "Grindstone", "Telar": "Loom", "Rastrillo de hierro": "Iron portcullis", "Verja de hierro": "Iron fence", "Portón de castillo": "Castle gate",
+  "Grilletes": "Shackles", "Potro de tortura": "Torture rack", "Doncella de hierro": "Iron maiden", "Trampa de pinchos": "Spike trap", "Palanca": "Lever",
+  "Losa trampa": "Pressure plate", "Columna rota": "Broken column", "Columna caída": "Fallen column", "Montón de oro": "Pile of gold", "Raíles": "Rails",
+  "Raíles en curva": "Curved rails", "Vagoneta": "Mine cart", "Entibado de mina": "Mine supports", "Círculo mágico": "Magic circle", "Bola de cristal": "Crystal ball",
+  "Planetario": "Orrery", "Mesa de alquimia": "Alchemy table", "Atril": "Lectern", "Gong": "Gong", "Imagen propia": "Own image", "Árboles y plantas": "Trees and plants",
+  "Jungla y ciénaga": "Jungle and swamp", "Sabana y desierto": "Savanna and desert", "Roca y montaña": "Rock and mountain", "Hielo y nieve": "Ice and snow",
+  "Fuego y abismo": "Fire and abyss", "Arrecife y mar": "Reef and sea", "Puerto y barcos": "Harbour and ships", "Aldea y mercado": "Village and market",
+  "Muebles nobles": "Fine furniture", "Menaje y adornos": "Tableware and ornaments", "Luces": "Lights", "Armas y herramientas": "Weapons and tools",
+  "Mazmorra y prisión": "Dungeon and prison", "Magia y ritual": "Magic and ritual", "Costa y mar": "Coast and sea",
+  "Playa, prado y rocas donde rompe el mar": "Beach, meadow and rocks where the sea breaks", "Acantilado y faro": "Cliff and lighthouse",
+  "Una torre al borde del mar": "A tower at the edge of the sea", "Archipiélago": "Archipelago", "Islotes con palmeras en agua clara": "Palm islets in clear water",
+  "Puerto": "Harbour", "Muelles, barcas y almacenes": "Piers, boats and warehouses", "Alta mar": "High seas", "Un barco con todo el trapo": "A ship under full sail",
+  "Mar en tormenta": "Stormy sea", "Olas y espuma, de noche": "Waves and foam, at night", "Cubierta del barco": "Ship deck",
+  "Tablas, mástiles y cañones, para el abordaje": "Planks, masts and cannons, ready for boarding", "Arrecife": "Reef",
+  "Corales y un pecio bajo el agua": "Corals and a wreck under water", "Ruinas abisales": "Abyssal ruins", "Un templo hundido": "A sunken temple",
+  "Campo y bosque": "Fields and forest", "Hierba, flores y un camino": "Grass, flowers and a path", "Vado, orillas y arboleda": "Ford, banks and woodland",
+  "Abetos, claros y troncos caídos": "Firs, clearings and fallen trunks", "Bosque mediterráneo": "Mediterranean woodland",
+  "Olivos, matorral y piedra seca": "Olive trees, scrub and dry stone", "Jungla": "Jungle", "Espesura y un ídolo olvidado": "Thicket and a forgotten idol",
+  "Ciénaga": "Swamp", "Agua turbia, raíces y pasarelas": "Murky water, roots and walkways", "Setas gigantes y luces de hada": "Giant mushrooms and fairy lights",
+  "Campamento": "Camp", "Tiendas alrededor del fuego": "Tents around the fire", "Árido": "Arid", "Sabana": "Savanna",
+  "Acacias, hierba alta y charca": "Acacias, tall grass and a waterhole", "Desierto": "Desert", "Dunas y huesos enormes": "Dunes and enormous bones", "Oasis": "Oasis",
+  "Agua y palmeras entre la arena": "Water and palms amid the sand", "Paredes de roca roja y un paso estrecho": "Red rock walls and a narrow pass",
+  "Montaña y frío": "Mountain and cold", "Pedriza": "Boulder field", "Bolos de granito y jara": "Granite boulders and rockrose", "Montaña": "Mountain",
+  "Riscos, sendero y pinos": "Crags, a trail and pines", "Bosque nevado": "Snowy forest", "Abetos cargados de nieve": "Firs laden with snow",
+  "Desierto helado": "Frozen waste", "Grietas, bloques y púas de hielo": "Cracks, blocks and ice spikes", "Cueva de hielo": "Ice cave",
+  "Galerías azules": "Blue galleries", "Pueblos y fortalezas": "Towns and strongholds", "Plaza del pueblo": "Town square",
+  "Fuente, puestos y soportales": "Fountain, stalls and arcades", "Aldea": "Village", "Casas, huertos y corrales": "Houses, gardens and pens",
+  "Calle de noche": "Street at night", "Farolas y callejones": "Street lamps and alleys", "Murallas, torres y patio": "Walls, towers and courtyard",
+  "Arena de combate": "Fighting arena", "Foso y gradas": "Pit and stands", "Cementerio": "Graveyard", "Lápidas, verja y cripta": "Tombstones, fence and crypt",
+  "Ruinas": "Ruins", "Columnas caídas entre la hierba": "Fallen columns in the grass", "Interiores": "Interiors",
+  "Salón, cocina, bodega y cuartos": "Common room, kitchen, cellar and bedrooms", "Casa": "House", "Cocina, alcobas y salón": "Kitchen, bedrooms and living room",
+  "Salón del trono": "Throne room", "Alfombra, columnas y estandartes": "Carpet, columns and banners", "Templo": "Temple",
+  "Nave, bancos y altar": "Nave, pews and altar", "Estanterías, mesas y una sala secreta": "Shelves, tables and a secret room", "Torre del mago": "Wizard's tower",
+  "Laboratorio y círculo de invocación": "Laboratory and summoning circle", "Bodega del barco": "Ship's hold",
+  "Carga, hamacas y crujías": "Cargo, hammocks and gangways", "Salas, pasillos y trampas": "Rooms, corridors and traps", "Prisión": "Prison",
+  "Celdas y sala de tortura": "Cells and a torture chamber", "Sarcófagos y velas": "Sarcophagi and candles",
+  "Canales y pasos de ladrillo": "Brick channels and walkways", "Mina": "Mine", "Raíles, vagonetas y vetas": "Rails, carts and ore veins",
+  "Cristales y un lago subterráneo": "Crystals and an underground lake", "Infraoscuridad": "Underdark",
+  "Río negro, setas y obeliscos": "Black river, mushrooms and obelisks", "Fuego y otros planos": "Fire and other planes",
+  "Coladas de lava y basalto": "Lava flows and basalt", "Infierno": "Hell", "Lava, huesos y un trono": "Lava, bones and a throne", "Guarida del dragón": "Dragon's lair",
+  "Una montaña de oro": "A mountain of gold", "Abismo": "Chasm", "Puentes sobre el vacío": "Bridges over the void", "Plano astral": "Astral plane",
+  "Islas de roca en el vacío": "Rock islands in the void", "Mover la vista": "Move the view", "Tono": "Hue", "Saturación": "Saturation", "Contraste": "Contrast",
+  "Ver los muros, puertas y luces que ya trae la foto": "Show the walls, doors and lights the photo already has", "Ver los muros de la foto": "Show the photo's walls",
+  "Abrir un proyecto": "Open a project", "Guardar el proyecto (Ctrl+S)": "Save the project (Ctrl+S)",
+  "Elige un decorado a la derecha y pulsa donde va, o arrástralo al mapa. Con las asas se gira y cambia de tamaño.": "Pick a prop on the right and click where it goes, or drag it onto the map. The handles rotate and resize it.",
+  "Mis imágenes": "My images", "Buscar decorados": "Search props",
+  "Aquí salen las imágenes que subas: un PNG con fondo transparente queda como un decorado más.": "The images you upload show up here: a PNG with a transparent background works like any other prop.",
+  "No hay ningún decorado con ese nombre.": "No prop has that name.", "Ese archivo no es una imagen": "That file is not an image",
+  "Fondo puesto. Ajusta su tamaño hasta que cuadre con las casillas.": "Background set. Adjust its size until it matches the squares.",
+  "No se pudo subir la imagen": "The image could not be uploaded", "Alto": "Height", "Teñir de un color": "Tint with a colour", "Ver sus piezas": "Show its pieces",
+  "Cambiar de escenario": "Change scenario", "Elegir un escenario": "Choose a scenario", "Categorías": "Categories",
+  "No se pudo cargar el escenario": "The scenario could not be loaded", "Ya hay cosas puestas": "There are already things placed",
+  "Empezar de cero": "Start from scratch", "Conservarlos": "Keep them",
+  "El plano está vacío: elige un escenario o dibuja algo": "The plan is empty: choose a scenario or draw something", "Todas las categorías": "All categories",
+  "Colores de serie": "Original colours", "Sombra": "Shadow",
+  "Invisible: cuenta en Mesa pero no se pinta (ya está en la foto)": "Invisible: counts in Mesa but is not painted (it is already in the photo)",
+  "Lo nuevo va a la capa marcada. Las de abajo se pintan primero. Despliega una para elegir u ocultar sus piezas.": "New things go to the marked layer. The lower ones are painted first. Unfold one to pick or hide its pieces.",
+  "Vacía": "Empty", "Lo que dibujes encima": "What you draw on top",
+  "Sin foto de fondo: se pinta el terreno elegido más abajo.": "No background photo: the terrain chosen below is painted.", "Terreno liso": "Plain terrain",
+  "Para dibujar desde cero": "To draw from scratch", "Boca abajo": "Upside down",
+  "Trae sus muros, puertas y luces ya puestos. Encima puedes añadir decorados, luces y efectos, y cambiar la hora y el tiempo en «Ambiente».": "It comes with its walls, doors and lights. On top you can add props, lights and effects, and change the time and weather in “Ambience”.",
+  "¿Qué hago con los decorados, luces y salas que ya has puesto?": "What should happen to the props, lights and rooms you have already placed?",
   "Abrir": "Open", "Nuevo": "New", "Guardar proyecto": "Save project", "Guardar el proyecto": "Save the project", "Exportar imagen": "Export image",
   "Usar en este mapa": "Use on this map", "Usar el plano": "Use the plan", "Usar esta": "Use this one", "Generar": "Generate",
   "Generar una mazmorra": "Generate a dungeon", "Atajos de la forja": "Forge shortcuts", "Atajos de teclado": "Keyboard shortcuts",
@@ -1396,7 +1491,6 @@ const EN = {
   "Arrastra para un estanque o un río. El agua se dibuja encima del suelo.": "Drag for a pond or a river. Water is drawn over the floor.",
   "Arrastra por las casillas para pintar suelo casilla a casilla.": "Drag across the squares to paint floor square by square.",
   "Arrastra como con un pincel grueso: deja una cueva de bordes irregulares.": "Drag like a thick brush: it leaves a cave with rough edges.",
-  "Elige un objeto a la derecha y pulsa donde va. Q/W lo giran una vez colocado.": "Pick an object on the right and click where it goes. Q/W rotate it once placed.",
   "Pulsa donde va el texto y escríbelo a la derecha.": "Click where the text goes and type it on the right.",
   "Pulsa donde va la luz: una antorcha, un brasero, una ventana.": "Click where the light goes: a torch, a brazier, a window.",
   "Pulsa junto a un borde para una puerta recta, o en el centro de una casilla para una en diagonal. Corta la pared sola.": "Click near an edge for a straight door, or in the middle of a square for a diagonal one. It cuts the wall by itself.",
@@ -1412,7 +1506,7 @@ const EN = {
   "Grosor del pincel (casillas)": "Brush size (squares)", "Letra": "Font", "Negrita": "Bold", "Alineación": "Alignment", "Izquierda": "Left", "Centro": "Centre", "Derecha": "Right",
   "Clásica": "Classic", "Moderna": "Modern", "Máquina": "Typewriter", "A mano": "Handwritten", "Modo": "Mode", "Vertical": "Vertical",
   "Suelo": "Floor", "Paredes": "Walls", "Puertas": "Doors", "Objetos": "Objects", "Textos": "Texts", "Fondo": "Background", "Rayado": "Hatching",
-  "Ancho del rayado": "Hatching width", "Rayado de roca alrededor": "Rock hatching around", "Sombra bajo el suelo": "Shadow under the floor",
+  "Ancho del rayado": "Hatching width", "Rayado de roca alrededor": "Rock hatching around",
   "Grosor de las paredes": "Wall thickness", "Textura del suelo": "Floor texture", "Cuadrícula": "Grid", "Fuerza de la cuadrícula": "Grid strength",
   "Con cuadrícula": "With grid", "Sin cuadrícula": "No grid", "Solo en el suelo": "Only on the floor", "En todo el plano": "Over the whole plan",
   "Tamaño del plano": "Plan size", "Volver al estilo de serie": "Back to the default style", "Pergamino": "Parchment", "Mazmorra": "Dungeon",
@@ -1430,8 +1524,7 @@ const EN = {
   "Salas": "Rooms", "Forma de las salas": "Room shape", "Cuadradas": "Square", "Redondeadas": "Rounded", "Variadas": "Mixed", "Irregulares (cueva)": "Irregular (cave)",
   "Otra forma irregular": "Another irregular shape", "Paredes irregulares": "Irregular walls", "Con bucles": "With loops", "Serpenteante": "Winding", "Equilibrado": "Balanced",
   "Con escaleras y algunos objetos": "With stairs and some objects", "Sala más pequeña": "Smallest room", "Sala del trono": "Throne room",
-  "El plano está vacío: dibuja algo o genera una mazmorra": "The plan is empty: draw something or generate a dungeon",
-  "Dibuja algo de suelo primero": "Draw some floor first", "No se pudo usar el plano": "The plan could not be used",
+  "No se pudo usar el plano": "The plan could not be used",
   "Ese archivo no es un plano de la forja": "That file is not a forge plan", "Proyecto abierto": "Project opened", "Proyecto guardado en tus descargas": "Project saved to your downloads",
   "Se descarga como PNG.": "Downloads as PNG.", "Resolución": "Resolution", "50 píxeles por casilla": "50 pixels per square",
   "70 (la de Roll20 y Foundry)": "70 (the Roll20 and Foundry one)", "140 (para imprimir)": "140 (for printing)",
@@ -1448,7 +1541,7 @@ const EN = {
   "Día": "Day", "Amanecer": "Dawn", "Atardecer": "Dusk", "Noche": "Night", "Bajo tierra (sin cielo)": "Underground (no sky)", "Despejado": "Clear",
   "Nublado": "Cloudy", "Niebla leve": "Light fog", "Niebla espesa": "Thick fog", "Incendio": "Wildfire", "Volcán (ceniza y lava)": "Volcano (ash and lava)",
   "Según el tiempo": "Follows the weather", "En calma": "Calm", "Marejada": "Choppy", "Ceniza y tierra quemada": "Ash and burnt ground",
-  "Roca volcánica": "Volcanic rock", "Lava": "Lava", "Volcán": "Volcano", "Ríos de lava, ceniza que cae y roca negra": "Lava rivers, falling ash and black rock",
+  "Roca volcánica": "Volcanic rock", "Lava": "Lava", "Volcán": "Volcano", 
   "Hora": "Time of day", "El mar": "The sea", "Intensidad": "Intensity", "Viento (hacia dónde sopla)": "Wind (where it blows)", "Hora y tiempo": "Time and weather",
   "La hora y el tiempo de la escena: la luz, la lluvia, la niebla, el fuego y el mar. Solo se ve; no cambia las reglas. En Mesa se puede cambiar en directo.": "The scene's time of day and weather: light, rain, fog, fire and the sea. Visual only; the rules don't change. In Mesa it can be changed live.",
   "Este aparato no tiene WebGL: se verá una versión sencilla.": "This device has no WebGL: a simple version will be shown.",
@@ -1456,31 +1549,27 @@ const EN = {
   "Mar en calma": "Calm sea", "Mar en temporal": "Stormy sea", "Mar: según el tiempo": "Sea: follows the weather", "Mar: en calma": "Sea: calm",
   "Mar: marejada": "Sea: choppy", "Mar: temporal": "Sea: storm",
   /* Forja: escenarios, materiales y efectos animados */
-  "Interior de una casa": "House interior", "Estancias de madera, ventanas, chimenea y jardín": "Wooden rooms, windows, fireplace and garden",
-  "Taberna": "Tavern", "Sala común con mesas, barra y fuego encendido": "Common room with tables, a bar and a lit fire",
-  "Salas de piedra, braseros, una charca y bruma": "Stone rooms, braziers, a pool and mist", "Cámaras unidas por túneles, hoguera y un lago": "Chambers joined by tunnels, a campfire and a lake",
-  "Castillo": "Castle", "Torres, salón del trono, rastrillo y antorchas": "Towers, throne room, portcullis and torches",
-  "Barco": "Ship", "Cubierta con mástiles y cañones en mar abierto": "Deck with masts and cannons on the open sea",
-  "Mar abierto": "Open sea", "Islas con playa y palmeras; la marea en la orilla": "Islands with beaches and palms; the tide on the shore",
-  "Costa": "Coast", "Playa, embarcadero, cabaña y olas que rompen": "Beach, pier, hut and breaking waves",
-  "Pradera con río": "Meadow with a river", "Un río que corre, un puente y un camino": "A flowing river, a bridge and a road",
-  "Senda entre árboles, claro con hoguera y arroyo": "Trail among trees, a clearing with a campfire and a stream",
-  "Charcas, pasarelas de tablas, juncos y niebla": "Pools, boardwalks, reeds and fog",
+  "Taberna": "Tavern", 
+  "Castillo": "Castle", 
+  "Barco": "Ship", 
+  "Costa": "Coast", 
+  
+  
   "Tablones": "Planks", "Cubierta de barco": "Ship deck", "Losas de piedra": "Flagstones", "Baldosas": "Tiles", "Adoquines": "Cobblestones",
   "Roca de cueva": "Cave rock", "Tierra": "Dirt", "Hierba": "Grass", "Sotobosque": "Forest floor", "Arena": "Sand", "Nieve": "Snow", "Barro": "Mud",
   "Agua (mar)": "Water (sea)", "Río (agua que corre)": "River (flowing water)", "Bruma": "Mist", "Humo": "Smoke",
   "Fija": "Steady", "Fuego (titila)": "Fire (flickers)", "Magia (late)": "Magic (pulses)",
   "Casa y taberna": "House and tavern", "Barco y mar": "Ship and sea", "Pradera": "Meadow", "Niebla y humo": "Fog and smoke",
   "Escenario": "Scenario", "Escenarios": "Scenarios", "Elegir escenario": "Choose a scenario", "¿Dónde pasa la escena?": "Where does the scene take place?",
-  "En blanco": "Blank", "Pergamino vacío, para dibujar desde cero": "Empty parchment, to draw from scratch",
+  "En blanco": "Blank", "Plano vacío, para dibujar desde cero": "Empty plan, to draw from scratch",
   "Con salas, objetos y efectos de ejemplo": "With sample rooms, objects and effects", "Otra versión": "Another version",
-  "Empezar con este": "Start with this one", "Pergamino en blanco": "Blank parchment",
+  "Empezar con este": "Start with this one", 
   "Todo se puede cambiar después: materiales, objetos, luces y efectos. En Mesa el agua, el fuego y la niebla se mueven (solo se ve; no cambia las reglas).": "Everything can be changed later: materials, objects, lights and effects. In Mesa the water, fire and fog move (visual only; the rules don't change).",
-  "El escenario nuevo sustituye al plano de ahora. Se puede volver atrás con Deshacer.": "The new scenario replaces the current plan. You can go back with Undo.",
   "Material del suelo": "Floor material", "Material": "Material", "Borde irregular": "Irregular edge", "Color liso": "Plain colour", "Color (si es liso)": "Colour (if plain)",
   "Densidad": "Density", "Terreno de fondo": "Background terrain", "Suelo de las salas": "Room floor", "Caminos nuevos": "New paths", "El agua": "Water",
-  "Quieta (lago, estanque)": "Still (lake, pond)", "Mar, con marea": "Sea, with tide", "Liso (color de fondo)": "Plain (background colour)",
-  "Liso (color del suelo)": "Plain (floor colour)", "Paredes, segundo tono": "Walls, second tone", "Pone terreno": "Adds terrain", "Lo quita": "Removes it",
+  "Quieta (lago, estanque)": "Still (lake, pond)", "Mar, con marea": "Sea, with tide",
+  "Liso": "Plain", "Como el estilo": "Same as the style", "Acabado": "Finish", "Realista": "Realistic", "A tinta": "Ink", "Muros": "Walls", "Piedra": "Stone", "Madera": "Wood", "Roca viva": "Bare rock", "Roca": "Rock",
+  "Brillo": "Brightness", "Opacidad": "Opacity", "Sombras": "Shadows", "Con la luz y el ambiente (hora, agua, fuego y niebla)": "With light and ambience (time, water, fire and fog)", "Pone terreno": "Adds terrain", "Lo quita": "Removes it",
   "Río": "River", "Generar una mazmorra al azar": "Generate a random dungeon", "Animación": "Animation",
   "Ver el agua, el fuego y la niebla en movimiento": "See the water, fire and fog moving", "Parar el agua, el fuego y la niebla": "Stop the water, fire and fog",
   "Que la niebla y el humo además estorben la vista (casillas de niebla)": "Make the fog and smoke also block sight (fog cells)",
@@ -1493,26 +1582,34 @@ const EN = {
   "Animar el plano: agua, marea, fuego, niebla y humo. Solo se ve; no cambia las reglas": "Animate the plan: water, tide, fire, fog and smoke. Visual only; the rules don't change",
   "Animar el plano (el agua, el fuego y la niebla los pone la forja de mapas). Solo se ve; no cambia las reglas": "Animate the plan (the map forge adds the water, fire and fog). Visual only; the rules don't change",
   "Juncos": "Reeds", "Flores": "Flowers", "Tronco caído": "Fallen log", "Estalagmita": "Stalagmite", "Farol": "Lantern", "Barco y puerto": "Ship and harbour",
+  "Enseres y almacén": "Goods and storage", "Taburete": "Stool", "Banco": "Bench", "Armario": "Cabinet", "Rueca": "Spinning wheel", "Cesta": "Basket", "Balde": "Bucket", "Olla": "Pot", "Libros": "Books",
+  "Sacos": "Sacks", "Bala de heno": "Hay bale", "Carro": "Cart", "Busto": "Bust", "Candelabro": "Candelabra", "Helecho": "Fern", "Mata de hierba": "Grass tuft", "Setas": "Mushrooms", "Cabo enrollado": "Coiled rope",
 };
 
 /* Las criaturas de serie traen su inglés en el catálogo: nombre, tipo, sentidos
    y cada línea de rasgos y acciones, con el nombre del ataque suelto para los
-   botones de «Atacar». Lo que ya esté a mano arriba manda. */
-for (const b of CATALOG) {
-  const pair = (es, en) => { if (es && en && !(es in EN)) EN[es] = en; };
-  pair(b.name, b.en.name);
-  for (const k of ["origin", "sizeType", "alignment", "senses", "languages", "resistances", "vulnerabilities", "immunities", "skills", "gear", "speedText"]) pair(b[k], b.en[k]);
-  /* «Feérico pequeño (goblinoide), caótico neutral» va en una sola línea */
-  if (b.sizeType && b.alignment && b.en.sizeType && b.en.alignment) pair(`${b.sizeType}, ${b.alignment}`, `${b.en.sizeType}, ${b.en.alignment}`);
-  for (const k of ["traits", "actions", "bonus", "reactions", "legendary"]) {
-    const es = String(b[k] || "").split("\n"), en = String(b.en[k] || "").split("\n");
-    es.forEach((line, i) => {
-      pair(line, en[i]);
-      pair(line.split(" — ")[0], (en[i] || "").split(" — ")[0]);
-      /* el resto del rasgo, que la ficha en pergamino pinta con mayúscula */
-      const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-      pair(cap(line.split(" — ").slice(1).join(" — ")), cap((en[i] || "").split(" — ").slice(1).join(" — ")));
-    });
+   botones de «Atacar». Lo que ya esté a mano arriba manda. Se rellena solo
+   cuando se usa el inglés para no cargar el arranque en español. */
+let catalogReady = false;
+function ensureCatalogEN() {
+  if (catalogReady) return;
+  catalogReady = true;
+  for (const b of CATALOG) {
+    const pair = (es, en) => { if (es && en && !(es in EN)) EN[es] = en; };
+    pair(b.name, b.en.name);
+    for (const k of ["origin", "sizeType", "alignment", "senses", "languages", "resistances", "vulnerabilities", "immunities", "skills", "gear", "speedText"]) pair(b[k], b.en[k]);
+    /* «Feérico pequeño (goblinoide), caótico neutral» va en una sola línea */
+    if (b.sizeType && b.alignment && b.en.sizeType && b.en.alignment) pair(`${b.sizeType}, ${b.alignment}`, `${b.en.sizeType}, ${b.en.alignment}`);
+    for (const k of ["traits", "actions", "bonus", "reactions", "legendary"]) {
+      const es = String(b[k] || "").split("\n"), en = String(b.en[k] || "").split("\n");
+      es.forEach((line, i) => {
+        pair(line, en[i]);
+        pair(line.split(" — ")[0], (en[i] || "").split(" — ")[0]);
+        /* el resto del rasgo, que la ficha en pergamino pinta con mayúscula */
+        const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+        pair(cap(line.split(" — ").slice(1).join(" — ")), cap((en[i] || "").split(" — ").slice(1).join(" — ")));
+      });
+    }
   }
 }
 
@@ -1570,6 +1667,12 @@ const nm = w => {
 for (const [k, v] of Object.entries(LAUNCHER_EN)) if (!(k in EN)) EN[k] = v;
 for (const [k, v] of Object.entries(COMBAT_EN)) if (!(k in EN)) EN[k] = v;
 const PATTERNS = [
+  /* Patrones calientes (bestiario y tarjetas): van primero para evitar probar
+     cientos de expresiones en cada criatura o personaje */
+  [/^VD (.+) · (\d+) PX$/, "CR $1 · $2 XP"],
+  [/^(.+) · CA (\d+) · (\d+) PV(?: \((.+)\))?$/,
+    (m, tipo, ac, hp, dados) => `${word(tipo)} · AC ${ac} · ${hp} HP${dados ? " (" + dados + ")" : ""}`],
+  [/^CA (\d+)$/, "AC $1"],
   ...LAUNCHER_PATTERNS,
   ...combatPatterns({ word, nm, one: s => translateOne(s) }),
   /* El rasgo del trasfondo en la ficha: «Creciste… Herramienta: Útiles de calígrafo.» */
@@ -1886,14 +1989,25 @@ function translate(text) {
 /* Los párrafos de las plantillas llegan partidos en varias líneas con su
    sangría: se comparan como una sola línea para no tener que repetir cada
    frase con sus espacios exactos. */
+const lineCache = new Map();
+const NO_LETTERS = /^[\d\s+\-−/.,:%°×·•—–()!?]+$/;
 function translateOne(raw) {
   if (EN[raw]) return EN[raw];
+  if (NO_LETTERS.test(raw)) return null;
+  if (lineCache.has(raw)) return lineCache.get(raw);
+  let res = null;
   const flat = raw.replace(/\s+/g, " ");
-  if (EN[flat]) return EN[flat];
-  for (const [re, out] of PATTERNS) {
-    if (re.test(raw)) return raw.replace(re, out);
+  if (EN[flat]) res = EN[flat];
+  else {
+    for (let i = 0; i < PATTERNS.length; i++) {
+      const [re, out] = PATTERNS[i];
+      if (re.test(raw)) { res = raw.replace(re, out); break; }
+    }
+    if (res === null) res = creature(raw);
   }
-  return creature(raw);
+  if (lineCache.size >= 4000) lineCache.clear();
+  lineCache.set(raw, res);
+  return res;
 }
 
 /* Un pequeño selector de idioma, igual en todas las vistas. */
@@ -1907,29 +2021,64 @@ export function langPicker() {
   return null;
 }
 
+const ATTR_SEL = "[placeholder],[title],[aria-label]";
+const SKIP_TAGS = new Set(["SVG", "svg", "STYLE", "SCRIPT", "TEXTAREA"]);
+const KEEP_SEL = "[data-keep], textarea, .said";
+
+function sweepAttrs(el) {
+  for (let i = 0; i < ATTRS.length; i++) {
+    const a = ATTRS[i];
+    const v = el.getAttribute && el.getAttribute(a);
+    if (!v) continue;
+    const out = translate(v);
+    if (out !== null && out !== v) el.setAttribute(a, out);
+  }
+}
+
+function sweepNode(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    const p = root.parentElement;
+    if (p && p.closest && p.closest(KEEP_SEL)) return;
+    const out = translate(root.nodeValue);
+    if (out !== null && out !== root.nodeValue) root.nodeValue = out;
+    return;
+  }
+  if (root.nodeType !== 1 && root.nodeType !== 11 && root.nodeType !== 9) return;
+  const skipText = root.nodeType === 1 && (SKIP_TAGS.has(root.tagName) || root.hasAttribute("data-keep")
+    || (root.classList && root.classList.contains("said")) || (root.closest && root.closest(KEEP_SEL)));
+  if (!skipText) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (n.nodeType === 1) {
+          if (SKIP_TAGS.has(n.tagName) || n.hasAttribute("data-keep") || (n.classList && n.classList.contains("said")))
+            return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_SKIP;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const out = translate(n.nodeValue);
+      if (out !== null && out !== n.nodeValue) n.nodeValue = out;
+    }
+  }
+  if (root.nodeType === 1) sweepAttrs(root);
+  if (root.querySelectorAll) {
+    const els = root.querySelectorAll(ATTR_SEL);
+    for (let i = 0; i < els.length; i++) sweepAttrs(els[i]);
+  }
+}
+
 function sweep(root) {
   if (lang === "es" || !root) return;
   working = true;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const jobs = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.parentElement && n.parentElement.closest("[data-keep], textarea, .said")) continue;
-    const out = translate(n.nodeValue);
-    if (out !== null) jobs.push([n, out]);
+  try {
+    sweepNode(root);
+    if (observer) observer.takeRecords();
+  } finally {
+    working = false;
   }
-  jobs.forEach(([n, out]) => { n.nodeValue = out; });
-
-  const nodes = root.nodeType === 1 ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
-  for (const el of nodes) {
-    for (const a of ATTRS) {
-      const v = el.getAttribute && el.getAttribute(a);
-      if (!v) continue;
-      const out = translate(v);
-      if (out !== null) el.setAttribute(a, out);
-    }
-  }
-  if (observer) observer.takeRecords();
-  working = false;
 }
 
 /* Se vigila el documento entero: las ventanas y los avisos se cuelgan del
@@ -1940,35 +2089,69 @@ export function loadSpellTexts() {
   if (lang !== "en") return Promise.resolve();
   return spellsEn || (spellsEn = Promise.all([import("./libros/conjuros-en.js"), import("./libros/jugador-en.js")]).then(([c, j]) => {
     for (const list of [c.CONJUROS_EN, j.JUGADOR_EN]) for (const [k, v] of Object.entries(list)) if (!EN[k]) EN[k] = v;
+    lineCache.clear();
     sweep(document.body);
   }).catch(() => {}));
 }
-export function startI18n() {
-  document.documentElement.lang = lang;
-  loadSpellTexts();
+function ensureObserver() {
+  if (observer || typeof MutationObserver === "undefined" || !document.body) return;
   observer = new MutationObserver(records => {
     if (working || lang === "es") return;
-    for (const r of records) {
-      /* Un título o un texto de ayuda que se cambia después de pintar */
-      if (r.type === "attributes") {
-        const v = r.target.getAttribute(r.attributeName);
-        const out = v && translate(v);
-        if (out !== null && out !== undefined && out !== v) { working = true; r.target.setAttribute(r.attributeName, out); working = false; }
-        continue;
+    working = true;
+    try {
+      const addedEls = [];
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        /* Un título o un texto de ayuda que se cambia después de pintar */
+        if (r.type === "attributes") {
+          const v = r.target.getAttribute(r.attributeName);
+          const out = v && translate(v);
+          if (out !== null && out !== undefined && out !== v) r.target.setAttribute(r.attributeName, out);
+          continue;
+        }
+        if (r.type === "characterData") {
+          const p = r.target.parentElement;
+          if (!p || !p.closest || !p.closest(KEEP_SEL)) {
+            const out = translate(r.target.nodeValue);
+            if (out !== null && out !== r.target.nodeValue) r.target.nodeValue = out;
+          }
+          continue;
+        }
+        for (const node of r.addedNodes) {
+          if (node.nodeType === 3) sweepNode(node);
+          else if (node.nodeType === 1) addedEls.push(node);
+        }
       }
-      if (r.type === "characterData") { const out = translate(r.target.nodeValue); if (out !== null && out !== r.target.nodeValue) { working = true; r.target.nodeValue = out; working = false; } }
-      for (const node of r.addedNodes) {
-        if (node.nodeType === 3) { const out = translate(node.nodeValue); if (out !== null && out !== node.nodeValue) { working = true; node.nodeValue = out; working = false; } }
-        else if (node.nodeType === 1) sweep(node);
+      if (addedEls.length === 1) {
+        sweepNode(addedEls[0]);
+      } else if (addedEls.length > 1) {
+        const set = new Set(addedEls);
+        for (const el of set) {
+          let dup = false;
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (set.has(p)) { dup = true; break; }
+          }
+          if (!dup) sweepNode(el);
+        }
       }
+      if (observer) observer.takeRecords();
+    } finally {
+      working = false;
     }
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
+export function startI18n() {
+  document.documentElement.lang = lang;
+  if (lang === "es") return;
+  ensureCatalogEN();
+  loadSpellTexts();
+  ensureObserver();
   sweep(document.body);
 }
 
 /* Para los textos que se arman en JavaScript y no llegan al DOM (avisos, el
    lienzo del mapa). */
-export const t = s => (lang === "en" && EN[s]) || s;
+export const t = s => { if (lang !== "en") return s; ensureCatalogEN(); return EN[s] || s; };
 /* Una línea entera como la traduce el documento (diccionario y patrones): para las pruebas */
-export const translateLine = s => lang === "en" ? (translateOne(String(s)) ?? s) : s;
+export const translateLine = s => { if (lang !== "en") return s; ensureCatalogEN(); return translateOne(String(s)) ?? s; };

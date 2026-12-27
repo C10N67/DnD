@@ -11,7 +11,7 @@ Sin cuentas, sin suscripciones y sin internet: basta el ordenador del DM y el mi
 
 **[Probarla ahora en el navegador](https://aleexnager.github.io/DnD/)**, sin instalar nada y con una partida de ejemplo.
 
-![El mapa del DM en pleno combate, sobre una costa hecha con la forja de mapas](docs/img/mapa-dm.webp)
+![El mapa del DM en pleno combate, sobre un acantilado con faro de la forja de mapas](docs/img/mapa-dm.webp)
 
 ---
 
@@ -155,8 +155,9 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 - Muros a mano alzada, salas que la cámara de la tele encuadra, sonido ambiente y accesos entre mapas.
 
 **Forja de mapas**
-- Doce escenarios de partida: casa, taberna, mazmorra, cueva, castillo, barco, mar, costa, pradera con río, bosque, pantano y volcán.
-- Materiales con texturas fotográficas reales, árboles y rocas con relieve, muros de piedra o madera.
+- 52 escenarios fotográficos con sus muros, puertas y luces: del arrecife al desierto helado, de la plaza del pueblo a la guarida del dragón. El agua, el follaje y el fuego se mueven.
+- Más de 240 decorados en 3D por entorno, y los tuyos: sube tus fondos y tus objetos.
+- Para dibujar encima o desde cero: texturas fotográficas, muros de piedra, madera o roca, y luz que se para en las paredes.
 - **Ambiente en directo**: día, atardecer, noche o bajo tierra; lluvia, tormenta, niebla, nieve, incendio o volcán; mar en calma o en temporal. El agua, el fuego, la lluvia y la niebla se mueven.
 
 ![Elegir escenario en la forja de mapas](docs/img/escenarios.webp)
@@ -186,13 +187,15 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 │   ├── js/                la interfaz, las reglas y el motor del mapa
 │   ├── css/               estilos
 │   ├── tex/               texturas fotográficas de la forja (CC0)
+│   ├── forja/             decorados de la forja, en 3D y vistos desde arriba (CC0)
+│   ├── escenas/           escenarios de la forja: foto, máscara de movimiento y muros (CC0)
 │   ├── bestiario/ caras/  retratos y fotos de las criaturas
 │   ├── sonidos/           sonido ambiente y música
 │   └── vendor/            librerías de terceros (pdf.js y three.js)
 ├── Crear icono de Mesa (…) icono en el escritorio y ventana propia, en Windows
 ├── escritorio/            el programa de Windows y su instalador (Electron)
 ├── test/                  pruebas automáticas
-├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos)
+├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos, texturas y objetos de la forja)
 ├── docs/                  manual completo e imágenes del README
 ├── Abrir Mesa (…)         arrancar en casa (Windows / Mac y Linux)
 ├── Jugar por internet (…) arrancar para jugar a distancia
@@ -237,11 +240,11 @@ El [manual](docs/MANUAL.md) lo explica todo con detalle. Atajos a lo más consul
 Código bajo licencia [MIT](LICENSE). Las imágenes y la música conservan la suya:
 
 - Reglas, conjuros y criaturas: *System Reference Document* 5.1 y 5.2 de Wizards of the Coast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). No incluye texto de los manuales oficiales.
-- **Fotos de criaturas (`public/caras/`), clases, especies y trasfondos (`public/art/creador/fotos/`)**: son de terceros y no tienen licencia libre. La MIT no las cubre: no las reutilices.
+- **Fotos de criaturas (`public/caras/`), clases, especies y trasfondos (`public/art/creador/fotos/`)**: son de terceros y la MIT no las cubre: no las reutilices.
 - Arte nuevo: retratos de [Battle for Wesnoth](https://www.wesnoth.org) (GPL v2+, CC BY-SA 4.0 y CC0) e imágenes generadas con IA ([detalle](public/art/conjuntos/oleo/LICENCIA.txt)).
 - Escenas pintadas del launcher: generadas con IA ([detalle](public/art/LICENCIA.txt)). Su música: grabaciones de [Musopen](https://musopen.org), en dominio público ([obras](public/sonidos/LICENCIA-CLASICA.txt)).
 - Iconos del bestiario y del creador: [game-icons.net](https://game-icons.net), CC BY 3.0.
-- Texturas de la forja: [Poly Haven](https://polyhaven.com), CC0 (ver [`public/tex/LEEME.txt`](public/tex/LEEME.txt)).
+- Texturas y modelos de la forja: [Poly Haven](https://polyhaven.com), CC0 (ver [`public/tex/LEEME.txt`](public/tex/LEEME.txt)).
 - Lector de PDF: [pdf.js](https://mozilla.github.io/pdf.js/) de Mozilla, Apache 2.0. Dados 3D: [three.js](https://threejs.org), MIT.
 
 Más detalle en los [créditos del bestiario](docs/MANUAL.md#créditos-del-bestiario) y los [créditos de los libros](docs/MANUAL.md#créditos-de-los-libros).

@@ -19,12 +19,28 @@ const phase = (t, period, i, salt = 0) => ((t / period) + h(i + salt * 31)) % 1;
 /* Sube y baja la opacidad al nacer y al morir */
 const life = q => Math.min(1, q * 5) * Math.min(1, (1 - q) * 3);
 
-function glow(ctx, cx, cy, r0, r1, rgb, a) {
-  const g = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
-  g.addColorStop(0, `rgba(${rgb},${a})`);
+const glows = new Map();
+function glowSprite(rgb, ratio) {
+  const key = rgb + "|" + ratio;
+  let cv = glows.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const c = cv.getContext("2d"), g = c.createRadialGradient(32, 32, ratio * 3.2, 32, 32, 32);
+  g.addColorStop(0, `rgba(${rgb},1)`);
   g.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(cx, cy, r1, 0, TAU); ctx.fill();
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  if (glows.size > 48) glows.delete(glows.keys().next().value);
+  glows.set(key, cv);
+  return cv;
+}
+function glow(ctx, cx, cy, r0, r1, rgb, a) {
+  if (r1 <= 0 || a <= 0.005) return;
+  const ratio = Math.max(0, Math.min(9, Math.round((r0 / r1) * 10)));
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * Math.min(1, a);
+  ctx.drawImage(glowSprite(rgb, ratio), cx - r1, cy - r1, r1 * 2, r1 * 2);
+  ctx.globalAlpha = prev;
 }
 
 /* Una lengua de fuego ya pintada, por color: crear un degradado por cada una
@@ -191,18 +207,27 @@ const AURAS = {
       for (let i = 0; i < 3; i++) {
         if (h(tick * 7 + i) < 0.25) continue;
         const a0 = h(tick * 3 + i) * TAU, len = 0.6 + h(tick + i * 5) * 0.6;
-        ctx.strokeStyle = i % 2 ? "rgba(255,245,160,.95)" : "rgba(170,230,255,.95)";
-        ctx.lineWidth = Math.max(1.2, r * 0.05);
-        ctx.shadowColor = "rgba(160,220,255,.9)"; ctx.shadowBlur = r * 0.3;
-        ctx.beginPath();
+        const pts = [];
         for (let k = 0; k <= 6; k++) {
           const a = a0 + (len * k) / 6;
           const d = r * (1.02 + (k % 2 ? 0.12 : -0.04) * (0.6 + h(tick + k + i)));
-          ctx.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+          pts.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d]);
         }
-        ctx.stroke();
+        /* El brillo, con el sprite ya pintado y dos pasadas finas y suaves:
+           el shadowBlur de antes salía caro en una tableta */
+        const mid = pts[3];
+        glow(ctx, mid[0], mid[1], 0, r * 0.55, "160,220,255", 0.35);
+        const path = () => { ctx.beginPath(); for (const [x, y] of pts) ctx.lineTo(x, y); };
+        ctx.strokeStyle = "rgba(160,220,255,.08)";
+        ctx.lineWidth = Math.max(3.5, r * 0.2);
+        path(); ctx.stroke();
+        ctx.strokeStyle = "rgba(160,220,255,.16)";
+        ctx.lineWidth = Math.max(2, r * 0.11);
+        path(); ctx.stroke();
+        ctx.strokeStyle = i % 2 ? "rgba(255,245,160,.95)" : "rgba(170,230,255,.95)";
+        ctx.lineWidth = Math.max(1.2, r * 0.05);
+        path(); ctx.stroke();
       }
-      ctx.shadowBlur = 0;
     }
   },
 
@@ -387,14 +412,14 @@ const AURAS = {
   concentrado: {
     back: (ctx, cx, cy, r, t) => glow(ctx, cx, cy, r * 0.9, r * 1.4, "110,140,255", 0.22 + 0.06 * Math.sin(t / 600)),
     front: (ctx, cx, cy, r, t) => {
-      /* Runas que giran despacio */
+      /* Runas que giran despacio, con su brillo de sprite ya pintado */
       for (let i = 0; i < 6; i++) {
         const a = t / 2200 + i * TAU / 6;
         const x = cx + Math.cos(a) * r * 1.2, y = cy + Math.sin(a) * r * 1.2;
+        glow(ctx, x, y, 0, r * 0.3, "120,150,255", 0.45);
         ctx.save();
         ctx.translate(x, y); ctx.rotate(a);
         ctx.strokeStyle = "rgba(160,180,255,.9)"; ctx.lineWidth = Math.max(1, r * 0.035);
-        ctx.shadowColor = "rgba(120,150,255,.9)"; ctx.shadowBlur = r * 0.2;
         const s = r * 0.09;
         ctx.beginPath();
         if (i % 3 === 0) { ctx.moveTo(-s, s); ctx.lineTo(0, -s); ctx.lineTo(s, s); }

@@ -14,7 +14,7 @@
    Todas las rutas son relativas al sitio donde vive Mesa: en GitHub Pages es
    una subcarpeta (/DnD/), no la raíz. */
 
-const VERSION = "mesa-2.37.0";
+const VERSION = "mesa-2.38.0";
 const SHELL_CACHE = VERSION + "-app";
 const IMG_CACHE = "mesa-img";
 const IMG_LIMIT = 80;
@@ -37,9 +37,11 @@ const SHELL = [
   "js/dice-panel.js", "js/attacks.js", "js/attacks-core.js", "js/char-editor.js", "js/hoja.js", "js/chips.js", "js/dice3d.js", "js/dice3d-core.js",
   "js/dm.js", "js/retratos.js", "js/player.js", "js/screen.js", "js/qr.js", "js/efectos.js", "js/combatefx.js",
   "js/engine.js", "js/sync.js", "js/local.js", "js/local-host.js", "js/local-worker.js",
-  "js/spells.js", "js/spellbook.js", "js/statblock.js", "js/sheet.js", "js/list-editor.js", "js/despliegue.js", "js/rollable.js", "js/sound-core.js", "js/ambient.js", "js/sound-library.js", "js/creador.js", "js/creador-datos.js", "js/creador-arte.js", "js/voice.js", "js/portals.js", "js/forja.js", "js/forja-core.js", "js/forja-draw.js", "js/forja-mats.js", "js/forja-scenes.js", "js/forja-nature.js", "js/mapfx.js", "js/atmos.js", "js/atmos-core.js", "js/chars-io.js",
+  "js/spells.js", "js/spellbook.js", "js/statblock.js", "js/sheet.js", "js/list-editor.js", "js/despliegue.js", "js/rollable.js", "js/sound-core.js", "js/ambient.js", "js/sound-library.js", "js/creador.js", "js/creador-datos.js", "js/creador-arte.js", "js/voice.js", "js/portals.js", "js/forja.js", "js/forja-core.js", "js/forja-draw.js", "js/forja-mats.js", "js/forja-scenes.js", "js/forja-props.js", "js/mapmotion.js", "js/forja-real.js", "js/forja-sprites.js", "js/mapfx.js", "js/atmos.js", "js/atmos-core.js", "js/chars-io.js",
   "js/library.js", "js/library-core.js", "js/tour.js", "js/tour-content.js", "js/tour-example.js", "js/estilos.js", "js/estilos-galeria.js", "js/libros/reglas.js", "js/libros/jugador.js", "js/libros/conjuros.js", "js/libros/conjuros-lista.js", "js/libros/conjuros-mec.js", "js/libros/conjuros-en.js", "js/libros/jugador-en.js", "js/libros/bestiario.js", "js/libros/objetos.js", "js/libros/objetos-datos.js",
-  ...["planks", "deck", "flagstone", "tiles", "cobble", "cave", "dirt", "grass", "forest", "sand", "rock", "snow", "mud", "ash", "basalt", "wallstone"].map(n => `tex/${n}.webp`),
+  /* Lo que usa el agua y la lava en cualquier aparato; el resto de texturas,
+     objetos y escenarios de la forja se guarda al usarse: solo los necesita quien dibuja */
+  "tex/oleaje.webp", "tex/lava.webp",
   "js/gridfind.js", "js/gridfit.js", "js/wallfind.js", "js/wallmodel.js", "js/freewalls.js",
   /* Siluetas del creador de personajes */
   ...["barbaro", "bardo", "clerigo", "druida", "guerrero", "monje", "paladin", "explorador", "picaro", "hechicero", "brujo", "mago",
