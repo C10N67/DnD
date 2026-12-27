@@ -96,6 +96,26 @@ test("un plano enorme no pierde fuegos ni niebla, y la costa larga no se corta",
   assert.ok(Math.hypot(w[0][0] - w[w.length - 1][0], w[0][1] - w[w.length - 1][1]) < 1);
 });
 
+test("las pasadas del ambiente se copian de donde se pintan y sin tocarse", async () => {
+  const { Atmos } = await import("../public/js/atmos.js");
+  for (const vh of [300, 5000]) {
+    const painted = [], copied = [], noop = () => {};
+    const gl = new Proxy({ viewport: (x, y, w, h) => painted.push([y, y + h]) }, { get: (o, k) => o[k] || noop });
+    const a = Object.assign(Object.create(Atmos.prototype), {
+      ok: true, gl, u: {}, tex: [], canvas: { width: 0, height: 0 }, maxPixels: 1.4e6, nl: 4, nz: 4, _sceneRev: 0,
+      _L: new Float32Array(16), _LC: new Float32Array(16), _Z: new Float32Array(16), _ZP: new Float32Array(16),
+      cur: atmosParams({ time: "night", weather: "rain" }),
+      scene: { lights: [{ x: 1, y: 1, r: 3, kind: 1, c: [1, 1, 1], s: 1 }], zones: [], hasFlames: true, water: [0, 0, 0] }
+    });
+    const ctx = { save: noop, restore: noop, drawImage: (cv, x, y, w, h) => copied.push([cv.height - y - h, cv.height - y]) };
+    a.render(ctx, { x: 0, y: 0, cell: vh / 10, cols: 10, rows: 10, vw: vh, vh }, 1);
+    assert.equal(copied.length, 3);
+    assert.deepEqual(copied, painted.slice(1));
+    assert.ok(copied[2][1] <= a.canvas.height && a.canvas.height <= 4096);
+    for (let i = 1; i < 3; i++) assert.ok(copied[i][0] - copied[i - 1][1] >= 2);
+  }
+});
+
 test("el motor cabe en los móviles con pocos uniformes", async () => {
   const { capacity } = await import("../public/js/atmos.js");
   const fits = v => { const c = capacity(v); return c.lights * 2 + c.zones * 2 + 30 <= v; };

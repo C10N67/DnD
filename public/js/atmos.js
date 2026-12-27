@@ -628,8 +628,11 @@ export class Atmos {
     const w = vx1 - vx0, h = vy1 - vy0;
     if (w < 2 || h < 2) return false;
     /* Con el mapa en movimiento (rush) se afloja un poco más: no se distingue */
-    const s = Math.min(dpr, Math.sqrt(this.maxPixels * (this.rush ? 0.5 : 1) / (w * h)), 4096 / 3 / h);
+    const s = Math.min(dpr, Math.sqrt(this.maxPixels * (this.rush ? 0.5 : 1) / (w * h)), 4092 / 3 / h);
     const rw = Math.max(2, Math.round(w * s)), rh = Math.max(2, Math.round(h * s));
+    /* Dos filas vacías entre pasada y pasada: pegadas, el suavizado de la copia
+       mezclaba la de al lado y dejaba una raya clara en el borde del plano */
+    const step = rh + 2, tall = rh * 3 + 4;
     const cv = this.canvas, gl = this.gl;
     /* Las tres pasadas van en el mismo lienzo, una encima de otra: la tarjeta
        trabaja una sola vez y al tablero se copia solo lo que aporta algo. Y si
@@ -652,8 +655,8 @@ export class Atmos {
     for (let i = 0; i < extra.length; i++) extraSig += `${extra[i].x},${extra[i].y},${extra[i].r};`;
     const paint = (mask = passes) => {
       if (mask & 1) { ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, cv.height - rh, rw, rh, vx0, vy0, w, h); ctx.restore(); }
-      if (mask & 2) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, cv.height - 2 * rh, rw, rh, vx0, vy0, w, h); ctx.restore(); }
-      if (mask & 4) { ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, cv.height - 3 * rh, rw, rh, vx0, vy0, w, h); ctx.restore(); }
+      if (mask & 2) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, cv.height - step - rh, rw, rh, vx0, vy0, w, h); ctx.restore(); }
+      if (mask & 4) { ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, cv.height - 2 * step - rh, rw, rh, vx0, vy0, w, h); ctx.restore(); }
     };
     const sameFrame = this._view === view && this._ctx === ctx && this._extraSig === extraSig;
     const frozen = sameFrame && !this.from && this._lastT === t && this._lastKey === this.key;
@@ -661,7 +664,7 @@ export class Atmos {
     this._view = view; this._ctx = ctx; this._at = now; this._extraSig = extraSig; this._lastT = t; this._lastKey = this.key;
     /* El lienzo solo crece (o se rehace si sobra mucho): cambiarlo de tamaño a
        cada paso del zoom obligaba a pedir memoria nueva cada vez */
-    if (cv.width < rw || cv.height < rh * 3 || cv.width * cv.height > rw * rh * 3 * 4) { cv.width = Math.ceil(rw / 64) * 64; cv.height = Math.min(4096, Math.max(rh * 3, Math.ceil(rh * 3 / 64) * 64)); }
+    if (cv.width < rw || cv.height < tall || cv.width * cv.height > rw * rh * 3 * 4) { cv.width = Math.ceil(rw / 64) * 64; cv.height = Math.min(4096, Math.max(tall, Math.ceil(tall / 64) * 64)); }
     gl.useProgram(this.prog);
     const u = this.u;
     gl.uniform2f(u.uRes, rw, rh);
@@ -702,8 +705,8 @@ export class Atmos {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     for (let n = 0; n < 3; n++) {
       if (!(passes & (1 << n))) continue;
-      gl.viewport(0, n * rh, rw, rh);
-      gl.uniform1f(u.uBase, n * rh);
+      gl.viewport(0, n * step, rw, rh);
+      gl.uniform1f(u.uBase, n * step);
       gl.uniform1i(u.uPass, n);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
