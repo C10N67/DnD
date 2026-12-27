@@ -38,6 +38,7 @@ export function setLang(next) {
 export function applyLang(value) {
   lang = LANGS.some(([c]) => c === value) ? value : "es";
   document.documentElement.lang = lang;
+  if (lang !== "es") { ensureCatalogEN(); ensureObserver(); }
   sweep(document.body);
 }
 
@@ -1587,22 +1588,28 @@ const EN = {
 
 /* Las criaturas de serie traen su inglés en el catálogo: nombre, tipo, sentidos
    y cada línea de rasgos y acciones, con el nombre del ataque suelto para los
-   botones de «Atacar». Lo que ya esté a mano arriba manda. */
-for (const b of CATALOG) {
-  const pair = (es, en) => { if (es && en && !(es in EN)) EN[es] = en; };
-  pair(b.name, b.en.name);
-  for (const k of ["origin", "sizeType", "alignment", "senses", "languages", "resistances", "vulnerabilities", "immunities", "skills", "gear", "speedText"]) pair(b[k], b.en[k]);
-  /* «Feérico pequeño (goblinoide), caótico neutral» va en una sola línea */
-  if (b.sizeType && b.alignment && b.en.sizeType && b.en.alignment) pair(`${b.sizeType}, ${b.alignment}`, `${b.en.sizeType}, ${b.en.alignment}`);
-  for (const k of ["traits", "actions", "bonus", "reactions", "legendary"]) {
-    const es = String(b[k] || "").split("\n"), en = String(b.en[k] || "").split("\n");
-    es.forEach((line, i) => {
-      pair(line, en[i]);
-      pair(line.split(" — ")[0], (en[i] || "").split(" — ")[0]);
-      /* el resto del rasgo, que la ficha en pergamino pinta con mayúscula */
-      const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-      pair(cap(line.split(" — ").slice(1).join(" — ")), cap((en[i] || "").split(" — ").slice(1).join(" — ")));
-    });
+   botones de «Atacar». Lo que ya esté a mano arriba manda. Se rellena solo
+   cuando se usa el inglés para no cargar el arranque en español. */
+let catalogReady = false;
+function ensureCatalogEN() {
+  if (catalogReady) return;
+  catalogReady = true;
+  for (const b of CATALOG) {
+    const pair = (es, en) => { if (es && en && !(es in EN)) EN[es] = en; };
+    pair(b.name, b.en.name);
+    for (const k of ["origin", "sizeType", "alignment", "senses", "languages", "resistances", "vulnerabilities", "immunities", "skills", "gear", "speedText"]) pair(b[k], b.en[k]);
+    /* «Feérico pequeño (goblinoide), caótico neutral» va en una sola línea */
+    if (b.sizeType && b.alignment && b.en.sizeType && b.en.alignment) pair(`${b.sizeType}, ${b.alignment}`, `${b.en.sizeType}, ${b.en.alignment}`);
+    for (const k of ["traits", "actions", "bonus", "reactions", "legendary"]) {
+      const es = String(b[k] || "").split("\n"), en = String(b.en[k] || "").split("\n");
+      es.forEach((line, i) => {
+        pair(line, en[i]);
+        pair(line.split(" — ")[0], (en[i] || "").split(" — ")[0]);
+        /* el resto del rasgo, que la ficha en pergamino pinta con mayúscula */
+        const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+        pair(cap(line.split(" — ").slice(1).join(" — ")), cap((en[i] || "").split(" — ").slice(1).join(" — ")));
+      });
+    }
   }
 }
 
@@ -1660,6 +1667,12 @@ const nm = w => {
 for (const [k, v] of Object.entries(LAUNCHER_EN)) if (!(k in EN)) EN[k] = v;
 for (const [k, v] of Object.entries(COMBAT_EN)) if (!(k in EN)) EN[k] = v;
 const PATTERNS = [
+  /* Patrones calientes (bestiario y tarjetas): van primero para evitar probar
+     cientos de expresiones en cada criatura o personaje */
+  [/^VD (.+) · (\d+) PX$/, "CR $1 · $2 XP"],
+  [/^(.+) · CA (\d+) · (\d+) PV(?: \((.+)\))?$/,
+    (m, tipo, ac, hp, dados) => `${word(tipo)} · AC ${ac} · ${hp} HP${dados ? " (" + dados + ")" : ""}`],
+  [/^CA (\d+)$/, "AC $1"],
   ...LAUNCHER_PATTERNS,
   ...combatPatterns({ word, nm, one: s => translateOne(s) }),
   /* El rasgo del trasfondo en la ficha: «Creciste… Herramienta: Útiles de calígrafo.» */
@@ -1976,14 +1989,25 @@ function translate(text) {
 /* Los párrafos de las plantillas llegan partidos en varias líneas con su
    sangría: se comparan como una sola línea para no tener que repetir cada
    frase con sus espacios exactos. */
+const lineCache = new Map();
+const NO_LETTERS = /^[\d\s+\-−/.,:%°×·•—–()!?]+$/;
 function translateOne(raw) {
   if (EN[raw]) return EN[raw];
+  if (NO_LETTERS.test(raw)) return null;
+  if (lineCache.has(raw)) return lineCache.get(raw);
+  let res = null;
   const flat = raw.replace(/\s+/g, " ");
-  if (EN[flat]) return EN[flat];
-  for (const [re, out] of PATTERNS) {
-    if (re.test(raw)) return raw.replace(re, out);
+  if (EN[flat]) res = EN[flat];
+  else {
+    for (let i = 0; i < PATTERNS.length; i++) {
+      const [re, out] = PATTERNS[i];
+      if (re.test(raw)) { res = raw.replace(re, out); break; }
+    }
+    if (res === null) res = creature(raw);
   }
-  return creature(raw);
+  if (lineCache.size >= 4000) lineCache.clear();
+  lineCache.set(raw, res);
+  return res;
 }
 
 /* Un pequeño selector de idioma, igual en todas las vistas. */
@@ -1997,29 +2021,64 @@ export function langPicker() {
   return null;
 }
 
+const ATTR_SEL = "[placeholder],[title],[aria-label]";
+const SKIP_TAGS = new Set(["SVG", "svg", "STYLE", "SCRIPT", "TEXTAREA"]);
+const KEEP_SEL = "[data-keep], textarea, .said";
+
+function sweepAttrs(el) {
+  for (let i = 0; i < ATTRS.length; i++) {
+    const a = ATTRS[i];
+    const v = el.getAttribute && el.getAttribute(a);
+    if (!v) continue;
+    const out = translate(v);
+    if (out !== null && out !== v) el.setAttribute(a, out);
+  }
+}
+
+function sweepNode(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    const p = root.parentElement;
+    if (p && p.closest && p.closest(KEEP_SEL)) return;
+    const out = translate(root.nodeValue);
+    if (out !== null && out !== root.nodeValue) root.nodeValue = out;
+    return;
+  }
+  if (root.nodeType !== 1 && root.nodeType !== 11 && root.nodeType !== 9) return;
+  const skipText = root.nodeType === 1 && (SKIP_TAGS.has(root.tagName) || root.hasAttribute("data-keep")
+    || (root.classList && root.classList.contains("said")) || (root.closest && root.closest(KEEP_SEL)));
+  if (!skipText) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (n.nodeType === 1) {
+          if (SKIP_TAGS.has(n.tagName) || n.hasAttribute("data-keep") || (n.classList && n.classList.contains("said")))
+            return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_SKIP;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const out = translate(n.nodeValue);
+      if (out !== null && out !== n.nodeValue) n.nodeValue = out;
+    }
+  }
+  if (root.nodeType === 1) sweepAttrs(root);
+  if (root.querySelectorAll) {
+    const els = root.querySelectorAll(ATTR_SEL);
+    for (let i = 0; i < els.length; i++) sweepAttrs(els[i]);
+  }
+}
+
 function sweep(root) {
   if (lang === "es" || !root) return;
   working = true;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const jobs = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.parentElement && n.parentElement.closest("[data-keep], textarea, .said")) continue;
-    const out = translate(n.nodeValue);
-    if (out !== null) jobs.push([n, out]);
+  try {
+    sweepNode(root);
+    if (observer) observer.takeRecords();
+  } finally {
+    working = false;
   }
-  jobs.forEach(([n, out]) => { n.nodeValue = out; });
-
-  const nodes = root.nodeType === 1 ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
-  for (const el of nodes) {
-    for (const a of ATTRS) {
-      const v = el.getAttribute && el.getAttribute(a);
-      if (!v) continue;
-      const out = translate(v);
-      if (out !== null) el.setAttribute(a, out);
-    }
-  }
-  if (observer) observer.takeRecords();
-  working = false;
 }
 
 /* Se vigila el documento entero: las ventanas y los avisos se cuelgan del
@@ -2030,35 +2089,69 @@ export function loadSpellTexts() {
   if (lang !== "en") return Promise.resolve();
   return spellsEn || (spellsEn = Promise.all([import("./libros/conjuros-en.js"), import("./libros/jugador-en.js")]).then(([c, j]) => {
     for (const list of [c.CONJUROS_EN, j.JUGADOR_EN]) for (const [k, v] of Object.entries(list)) if (!EN[k]) EN[k] = v;
+    lineCache.clear();
     sweep(document.body);
   }).catch(() => {}));
 }
-export function startI18n() {
-  document.documentElement.lang = lang;
-  loadSpellTexts();
+function ensureObserver() {
+  if (observer || typeof MutationObserver === "undefined" || !document.body) return;
   observer = new MutationObserver(records => {
     if (working || lang === "es") return;
-    for (const r of records) {
-      /* Un título o un texto de ayuda que se cambia después de pintar */
-      if (r.type === "attributes") {
-        const v = r.target.getAttribute(r.attributeName);
-        const out = v && translate(v);
-        if (out !== null && out !== undefined && out !== v) { working = true; r.target.setAttribute(r.attributeName, out); working = false; }
-        continue;
+    working = true;
+    try {
+      const addedEls = [];
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        /* Un título o un texto de ayuda que se cambia después de pintar */
+        if (r.type === "attributes") {
+          const v = r.target.getAttribute(r.attributeName);
+          const out = v && translate(v);
+          if (out !== null && out !== undefined && out !== v) r.target.setAttribute(r.attributeName, out);
+          continue;
+        }
+        if (r.type === "characterData") {
+          const p = r.target.parentElement;
+          if (!p || !p.closest || !p.closest(KEEP_SEL)) {
+            const out = translate(r.target.nodeValue);
+            if (out !== null && out !== r.target.nodeValue) r.target.nodeValue = out;
+          }
+          continue;
+        }
+        for (const node of r.addedNodes) {
+          if (node.nodeType === 3) sweepNode(node);
+          else if (node.nodeType === 1) addedEls.push(node);
+        }
       }
-      if (r.type === "characterData") { const out = translate(r.target.nodeValue); if (out !== null && out !== r.target.nodeValue) { working = true; r.target.nodeValue = out; working = false; } }
-      for (const node of r.addedNodes) {
-        if (node.nodeType === 3) { const out = translate(node.nodeValue); if (out !== null && out !== node.nodeValue) { working = true; node.nodeValue = out; working = false; } }
-        else if (node.nodeType === 1) sweep(node);
+      if (addedEls.length === 1) {
+        sweepNode(addedEls[0]);
+      } else if (addedEls.length > 1) {
+        const set = new Set(addedEls);
+        for (const el of set) {
+          let dup = false;
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (set.has(p)) { dup = true; break; }
+          }
+          if (!dup) sweepNode(el);
+        }
       }
+      if (observer) observer.takeRecords();
+    } finally {
+      working = false;
     }
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
+export function startI18n() {
+  document.documentElement.lang = lang;
+  if (lang === "es") return;
+  ensureCatalogEN();
+  loadSpellTexts();
+  ensureObserver();
   sweep(document.body);
 }
 
 /* Para los textos que se arman en JavaScript y no llegan al DOM (avisos, el
    lienzo del mapa). */
-export const t = s => (lang === "en" && EN[s]) || s;
+export const t = s => { if (lang !== "en") return s; ensureCatalogEN(); return EN[s] || s; };
 /* Una línea entera como la traduce el documento (diccionario y patrones): para las pruebas */
-export const translateLine = s => lang === "en" ? (translateOne(String(s)) ?? s) : s;
+export const translateLine = s => { if (lang !== "en") return s; ensureCatalogEN(); return translateOne(String(s)) ?? s; };

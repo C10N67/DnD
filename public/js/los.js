@@ -22,11 +22,13 @@ export const isDiagonal = key => /,(d|a)$/.test(key);
    suelo. Los tramos se reparten en cubos de 4×4 casillas para no comprobar
    cada rayo contra todos los muros de un plano grande. */
 const BUCKET = 4;
-const sightCache = new WeakMap(), moveCache = new WeakMap();
+const sightCache = new WeakMap(), moveCache = new WeakMap(), roomWallCache = new WeakMap();
+const ALL_WALLS = { wall: true, door: true, doorOpen: true, window: true };
+const bucketKey = (bx, by) => (by + 32768) * 65536 + (bx + 32768);
 function diagonals(map, table = BLOCKS) {
   const edges = map.edges || {};
   const free = map.walls || [];
-  const diagCache = table === SOLID ? moveCache : sightCache;
+  const diagCache = table === SOLID ? moveCache : table === ALL_WALLS ? roomWallCache : sightCache;
   let hit = diagCache.get(edges);
   if (hit && hit.free === free) return hit;
   const segs = [], cells = new Set();
@@ -34,13 +36,16 @@ function diagonals(map, table = BLOCKS) {
     x1, y1, x2, y2,
     minx: Math.min(x1, x2), maxx: Math.max(x1, x2), miny: Math.min(y1, y2), maxy: Math.max(y1, y2)
   });
-  for (const [key, type] of Object.entries(edges)) {
-    if (!table[type]) continue;
-    const [sx, sy, dir] = key.split(",");
-    if (dir !== "d" && dir !== "a") continue;
-    const x = Number(sx), y = Number(sy);
-    if (dir === "d") add(x, y, x + 1, y + 1); else add(x + 1, y, x, y + 1);
-    cells.add(cellKey(x, y));
+  if (table !== ALL_WALLS) {
+    for (const [key, type] of Object.entries(edges)) {
+      if (!table[type]) continue;
+      const c1 = key.indexOf(","), c2 = key.indexOf(",", c1 + 1);
+      const dir = key.slice(c2 + 1);
+      if (dir !== "d" && dir !== "a") continue;
+      const x = +key.slice(0, c1), y = +key.slice(c1 + 1, c2);
+      if (dir === "d") add(x, y, x + 1, y + 1); else add(x + 1, y, x, y + 1);
+      cells.add(cellKey(x, y));
+    }
   }
   for (const w of free) {
     if (!table[w.type || "wall"]) continue;
@@ -50,12 +55,66 @@ function diagonals(map, table = BLOCKS) {
   segs.forEach((w, i) => {
     for (let by = Math.floor(w.miny / BUCKET); by <= Math.floor(w.maxy / BUCKET); by++)
       for (let bx = Math.floor(w.minx / BUCKET); bx <= Math.floor(w.maxx / BUCKET); bx++) {
-        const k = bx + "," + by;
-        (buckets.get(k) || buckets.set(k, []).get(k)).push(i);
+        const k = bucketKey(bx, by);
+        let list = buckets.get(k);
+        if (!list) buckets.set(k, list = []);
+        list.push(i);
       }
   });
   hit = { segs, cells, buckets, free, stamp: new Uint32Array(segs.length), tick: 0 };
   diagCache.set(edges, hit);
+  return hit;
+}
+
+const sightEdgeCache = new WeakMap(), moveEdgeCache = new WeakMap(), cellGridCache = new WeakMap();
+const EMPTY_OBJ = {};
+function edgeGrid(map, table = BLOCKS) {
+  const edges = map.edges || EMPTY_OBJ;
+  const cols = map.cols || 0, rows = map.rows || 0;
+  const cache = table === SOLID ? moveEdgeCache : sightEdgeCache;
+  let hit = cache.get(edges);
+  if (hit && hit.cols === cols && hit.rows === rows) return hit;
+  const vStride = cols + 1;
+  const v = new Uint8Array(vStride * rows);
+  const h = new Uint8Array(cols * (rows + 1));
+  let count = 0;
+  for (const [key, type] of Object.entries(edges)) {
+    if (!table[type]) continue;
+    const c1 = key.indexOf(","), c2 = key.indexOf(",", c1 + 1);
+    const dir = key.slice(c2 + 1);
+    if (dir !== "v" && dir !== "h") continue;
+    const x = +key.slice(0, c1), y = +key.slice(c1 + 1, c2);
+    if (dir === "v") {
+      if (x >= 0 && x <= cols && y >= 0 && y < rows) { v[y * vStride + x] = 1; count++; }
+    } else {
+      if (x >= 0 && x < cols && y >= 0 && y <= rows) { h[y * cols + x] = 1; count++; }
+    }
+  }
+  hit = { cols, rows, vStride, v, h, has: count > 0 };
+  cache.set(edges, hit);
+  return hit;
+}
+
+function cellGrid(map) {
+  const cells = map.cells || EMPTY_OBJ;
+  const cols = map.cols || 0, rows = map.rows || 0;
+  let hit = cellGridCache.get(cells);
+  if (hit && hit.cols === cols && hit.rows === rows) return hit;
+  const g = new Uint8Array(cols * rows);
+  const lit = [];
+  let hasObscure = false;
+  for (const [key, kind] of Object.entries(cells)) {
+    if (kind === "lit") {
+      lit.push(key);
+      const c = key.indexOf(","), x = +key.slice(0, c), y = +key.slice(c + 1);
+      if (x >= 0 && y >= 0 && x < cols && y < rows) g[y * cols + x] = 3;
+    } else if (kind === "fog" || kind === "dark") {
+      const c = key.indexOf(","), x = +key.slice(0, c), y = +key.slice(c + 1);
+      if (x >= 0 && y >= 0 && x < cols && y < rows) { g[y * cols + x] = kind === "dark" ? 2 : 1; hasObscure = true; }
+    }
+  }
+  hit = { cols, rows, g, lit, hasObscure };
+  cellGridCache.set(cells, hit);
   return hit;
 }
 
@@ -69,14 +128,18 @@ export function crossesDiagonal(map, x0, y0, x1, y1, table = BLOCKS) {
   const D = diagonals(map, table);
   if (!D.segs.length) return false;
   const ax = x0 + 0.5, ay = y0 + 0.5, bx = x1 + 0.5, by = y1 + 0.5;
-  const lx = Math.min(ax, bx), hx = Math.max(ax, bx), ly = Math.min(ay, by), hy = Math.max(ay, by);
+  const lx = ax < bx ? ax : bx, hx = ax > bx ? ax : bx;
+  const ly = ay < by ? ay : by, hy = ay > by ? ay : by;
   const rx = bx - ax, ry = by - ay;
   const tick = ++D.tick;
-  for (let qy = Math.floor(ly / BUCKET); qy <= Math.floor(hy / BUCKET); qy++)
-    for (let qx = Math.floor(lx / BUCKET); qx <= Math.floor(hx / BUCKET); qx++) {
-      const list = D.buckets.get(qx + "," + qy);
+  const qy0 = Math.floor(ly / BUCKET), qy1 = Math.floor(hy / BUCKET);
+  const qx0 = Math.floor(lx / BUCKET), qx1 = Math.floor(hx / BUCKET);
+  for (let qy = qy0; qy <= qy1; qy++)
+    for (let qx = qx0; qx <= qx1; qx++) {
+      const list = D.buckets.get(bucketKey(qx, qy));
       if (!list) continue;
-      for (const i of list) {
+      for (let li = 0; li < list.length; li++) {
+        const i = list[li];
         if (D.stamp[i] === tick) continue;
         D.stamp[i] = tick;
         const w = D.segs[i];
@@ -104,27 +167,45 @@ export function blocksBetween(map, x1, y1, x2, y2, table = BLOCKS) {
   return key ? !!table[map.edges[key]] : false;
 }
 
+function blocksGrid(eg, x1, y1, x2, y2) {
+  if (!eg.has) return false;
+  if (y1 === y2) {
+    const x = x2 > x1 ? x2 : x1;
+    return x >= 0 && x <= eg.cols && y1 >= 0 && y1 < eg.rows ? eg.v[y1 * eg.vStride + x] === 1 : false;
+  }
+  const y = y2 > y1 ? y2 : y1;
+  return x1 >= 0 && x1 < eg.cols && y >= 0 && y <= eg.rows ? eg.h[y * eg.cols + x1] === 1 : false;
+}
+
 /* Se recorre el segmento entre dos casillas y se comprueba cada borde que
    cruza. En diagonal basta con que uno de los dos rodeos esté libre, para que
    una esquina no corte la vista de forma antinatural. */
-export function hasSight(map, x0, y0, x1, y1) {
+function hasSightGrid(map, eg, hasDiag, x0, y0, x1, y1) {
   if (x0 === x1 && y0 === y1) return true;
-  if (crossesDiagonal(map, x0, y0, x1, y1)) return false;
-  const steps = (Math.abs(x1 - x0) + Math.abs(y1 - y0)) * 4 + 4;
+  if (hasDiag && crossesDiagonal(map, x0, y0, x1, y1)) return false;
+  if (!eg.has) return true;
+  const dx = x1 - x0, dy = y1 - y0;
+  const steps = (Math.abs(dx) + Math.abs(dy)) * 4 + 4;
+  const ox = x0 + 0.5, oy = y0 + 0.5;
   let cx = x0, cy = y0;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    const nx = Math.floor(x0 + 0.5 + (x1 - x0) * t);
-    const ny = Math.floor(y0 + 0.5 + (y1 - y0) * t);
+    const nx = Math.floor(ox + dx * t);
+    const ny = Math.floor(oy + dy * t);
     if (nx === cx && ny === cy) continue;
     if (nx !== cx && ny !== cy) {
-      const viaX = !blocksBetween(map, cx, cy, nx, cy) && !blocksBetween(map, nx, cy, nx, ny);
-      const viaY = !blocksBetween(map, cx, cy, cx, ny) && !blocksBetween(map, cx, ny, nx, ny);
+      const viaX = !blocksGrid(eg, cx, cy, nx, cy) && !blocksGrid(eg, nx, cy, nx, ny);
+      const viaY = !blocksGrid(eg, cx, cy, cx, ny) && !blocksGrid(eg, cx, ny, nx, ny);
       if (!viaX && !viaY) return false;
-    } else if (blocksBetween(map, cx, cy, nx, ny)) return false;
+    } else if (blocksGrid(eg, cx, cy, nx, ny)) return false;
     cx = nx; cy = ny;
   }
   return true;
+}
+
+export function hasSight(map, x0, y0, x1, y1) {
+  if (x0 === x1 && y0 === y1) return true;
+  return hasSightGrid(map, edgeGrid(map, BLOCKS), diagonals(map, BLOCKS).segs.length > 0, x0, y0, x1, y1);
 }
 
 export const onMap = (c, map) =>
@@ -352,55 +433,82 @@ const cellKind = (map, x, y) => (map.cells || {})[cellKey(x, y)];
    la visión verdadera pasa por encima de ellas y la vista normal no. */
 function trace(map, x0, y0, x1, y1) {
   if (x0 === x1 && y0 === y1) return { steps: 0, fog: 0, darkThrough: 0, dark: false };
-  if (crossesDiagonal(map, x0, y0, x1, y1)) return null;
-  const steps = (Math.abs(x1 - x0) + Math.abs(y1 - y0)) * 4 + 4;
+  const hasDiag = diagonals(map, BLOCKS).segs.length > 0;
+  if (hasDiag && crossesDiagonal(map, x0, y0, x1, y1)) return null;
+  const eg = edgeGrid(map, BLOCKS), cg = cellGrid(map);
+  const cols = cg.cols, rows = cg.rows, g = cg.g;
+  const dx = x1 - x0, dy = y1 - y0;
+  const steps = (Math.abs(dx) + Math.abs(dy)) * 4 + 4;
+  const ox = x0 + 0.5, oy = y0 + 0.5;
   let cx = x0, cy = y0, hops = 0, fog = 0, darkThrough = 0;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    const nx = Math.floor(x0 + 0.5 + (x1 - x0) * t);
-    const ny = Math.floor(y0 + 0.5 + (y1 - y0) * t);
+    const nx = Math.floor(ox + dx * t);
+    const ny = Math.floor(oy + dy * t);
     if (nx === cx && ny === cy) continue;
-    if (nx !== cx && ny !== cy) {
-      const viaX = !blocksBetween(map, cx, cy, nx, cy) && !blocksBetween(map, nx, cy, nx, ny);
-      const viaY = !blocksBetween(map, cx, cy, cx, ny) && !blocksBetween(map, cx, ny, nx, ny);
-      if (!viaX && !viaY) return null;
-    } else if (blocksBetween(map, cx, cy, nx, ny)) return null;
+    if (eg.has) {
+      if (nx !== cx && ny !== cy) {
+        const viaX = !blocksGrid(eg, cx, cy, nx, cy) && !blocksGrid(eg, nx, cy, nx, ny);
+        const viaY = !blocksGrid(eg, cx, cy, cx, ny) && !blocksGrid(eg, cx, ny, nx, ny);
+        if (!viaX && !viaY) return null;
+      } else if (blocksGrid(eg, cx, cy, nx, ny)) return null;
+    }
     cx = nx; cy = ny;
     hops++;
-    const kind = cellKind(map, cx, cy);
+    const code = (cx >= 0 && cy >= 0 && cx < cols && cy < rows) ? g[cy * cols + cx] : 0;
     if (cx === x1 && cy === y1) {
-      return { steps: hops, fog, darkThrough, dark: kind === "dark", fogHere: kind === "fog" };
+      return { steps: hops, fog, darkThrough, dark: code === 2, fogHere: code === 1 };
     }
-    if (kind === "dark") darkThrough++;
-    else if (kind === "fog") fog++;
+    if (code === 2) darkThrough++;
+    else if (code === 1) fog++;
   }
   return { steps: hops, fog, darkThrough, dark: false };
 }
 
-/* ¿Se ve esta casilla desde ahí? */
-function visible(map, ox, oy, x, y, { trueSight = 0, range = 0 } = {}) {
-  const path = trace(map, ox, oy, x, y);
-  if (!path) return false;                            // un muro por medio, y no hay más que hablar
-
-  /* Visión verdadera: la visión en la oscuridad y la antorcha atraviesan tanto
-     la niebla como la oscuridad, hasta donde alcanzan. */
-  if (path.steps <= trueSight) return true;
-
-  /* Las ocho de alrededor se ven siempre. La cuenta de pasos de un trazo en
-     diagonal pasa por una casilla intermedia, y si esa casilla era oscura las
-     esquinas se quedaban a ciegas: dentro de una nube se veían los lados pero
-     no las diagonales. */
-  const cheb = Math.max(Math.abs(x - ox), Math.abs(y - oy));
+/* ¿Se ve esta casilla desde ahí? Sin asignar objetos intermedios. */
+function visibleFast(map, eg, cg, hasDiag, ox, oy, x, y, trueSight, range) {
+  if (ox === x && oy === y) return true;
+  if (hasDiag && crossesDiagonal(map, ox, oy, x, y)) return false;
+  const dx = x - ox, dy = y - oy;
+  const steps = (Math.abs(dx) + Math.abs(dy)) * 4 + 4;
+  const fx0 = ox + 0.5, fy0 = oy + 0.5;
+  const cols = cg.cols, g = cg.g, hasObs = cg.hasObscure, hasEdges = eg.has;
+  let cx = ox, cy = oy, hops = 0, fog = 0, darkThrough = 0, codeEnd = 0;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const nx = Math.floor(fx0 + dx * t);
+    const ny = Math.floor(fy0 + dy * t);
+    if (nx === cx && ny === cy) continue;
+    if (hasEdges) {
+      if (nx !== cx && ny !== cy) {
+        const viaX = !blocksGrid(eg, cx, cy, nx, cy) && !blocksGrid(eg, nx, cy, nx, ny);
+        const viaY = !blocksGrid(eg, cx, cy, cx, ny) && !blocksGrid(eg, cx, ny, nx, ny);
+        if (!viaX && !viaY) return false;
+      } else if (blocksGrid(eg, cx, cy, nx, ny)) return false;
+    }
+    cx = nx; cy = ny;
+    hops++;
+    if (cx === x && cy === y) {
+      codeEnd = hasObs ? g[cy * cols + cx] : 0;
+      break;
+    }
+    if (hasObs) {
+      const code = g[cy * cols + cx];
+      if (code === 2) darkThrough++;
+      else if (code === 1) fog++;
+    }
+  }
+  if (hops <= trueSight) return true;
+  const cheb = Math.max(Math.abs(dx), Math.abs(dy));
   if (cheb <= DARK_SIGHT) return true;
-
-  if (path.darkThrough) return false;                 // la vista normal no atraviesa la oscuridad
-  if (path.steps > range) return false;
-  if (path.dark) return false;                        // y dentro de ella solo alcanza lo pegado
-  if (path.fog || path.fogHere) {
-    if (path.steps <= FOG_CLEAR) return true;
-    if (path.steps >= FOG_LIMIT) return false;
-    const p = 1 - (path.steps - FOG_CLEAR) / (FOG_LIMIT - FOG_CLEAR);
-    return jitter(ox, oy, x, y) < p;                  // el degradado
+  if (darkThrough) return false;
+  if (hops > range) return false;
+  if (codeEnd === 2) return false;
+  if (fog || codeEnd === 1) {
+    if (hops <= FOG_CLEAR) return true;
+    if (hops >= FOG_LIMIT) return false;
+    const p = 1 - (hops - FOG_CLEAR) / (FOG_LIMIT - FOG_CLEAR);
+    return jitter(ox, oy, x, y) < p;
   }
   return true;
 }
@@ -413,9 +521,7 @@ export const sightPath = (map, x0, y0, x1, y1) => {
 
 /* Las casillas de luz fija: se ven siempre, sin más condición. */
 export function litCells(doc, map) {
-  const set = new Set();
-  for (const [k, kind] of Object.entries(map.cells || {})) if (kind === "lit") set.add(k);
-  return set;
+  return new Set(cellGrid(map).lit);
 }
 
 /* ---------- Salas ----------
@@ -498,15 +604,28 @@ export function roomsOf(map) {
 }
 /* ¿Algún muro libre, abierto o cerrado, entre los centros de dos casillas? */
 function freeBetween(map, x0, y0, x1, y1) {
+  const D = diagonals(map, ALL_WALLS);
+  if (!D.segs.length) return false;
   const ax = x0 + 0.5, ay = y0 + 0.5, bx = x1 + 0.5, by = y1 + 0.5;
-  for (const w of map.walls || []) {
-    for (let i = 1; i < w.points.length; i++) {
-      const [px, py] = w.points[i - 1], [qx, qy] = w.points[i];
-      const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax), d2 = (bx - ax) * (qy - ay) - (by - ay) * (qx - ax);
-      const d3 = (qx - px) * (ay - py) - (qy - py) * (ax - px), d4 = (qx - px) * (by - py) - (qy - py) * (bx - px);
-      if (d1 * d2 <= 0 && d3 * d4 < 0) return true;
+  const lx = ax < bx ? ax : bx, hx = ax > bx ? ax : bx;
+  const ly = ay < by ? ay : by, hy = ay > by ? ay : by;
+  const tick = ++D.tick;
+  for (let qy = Math.floor(ly / BUCKET); qy <= Math.floor(hy / BUCKET); qy++)
+    for (let qx = Math.floor(lx / BUCKET); qx <= Math.floor(hx / BUCKET); qx++) {
+      const list = D.buckets.get(bucketKey(qx, qy));
+      if (!list) continue;
+      for (let li = 0; li < list.length; li++) {
+        const i = list[li];
+        if (D.stamp[i] === tick) continue;
+        D.stamp[i] = tick;
+        const w = D.segs[i];
+        if (w.maxx < lx || w.minx > hx || w.maxy < ly || w.miny > hy) continue;
+        const px = w.x1, py = w.y1, qxw = w.x2, qyw = w.y2;
+        const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax), d2 = (bx - ax) * (qyw - ay) - (by - ay) * (qxw - ax);
+        const d3 = (qxw - px) * (ay - py) - (qyw - py) * (ax - px), d4 = (qxw - px) * (by - py) - (qyw - py) * (bx - px);
+        if (d1 * d2 <= 0 && d3 * d4 < 0) return true;
+      }
     }
-  }
   return false;
 }
 
@@ -582,38 +701,61 @@ function sightCells(doc, map) {
   const set = new Set();
   if (!map) return set;
 
-  /* La luz fija se ve siempre: es una antorcha de pared, y está encendida. */
-  for (const k of litCells(doc, map)) set.add(k);
+  const cols = map.cols, rows = map.rows;
+  const eg = edgeGrid(map, BLOCKS), cg = cellGrid(map);
+  const hasDiag = diagonals(map, BLOCKS).segs.length > 0;
+  const seenBits = new Uint8Array(cols * rows);
 
-  const heroes = doc.chars.filter(c => c.kind === "pc" && c.hp > 0 && onMap(c, map));
-  for (const c of heroes) {
+  /* La luz fija se ve siempre: es una antorcha de pared, y está encendida. */
+  for (const k of cg.lit) {
+    set.add(k);
+    const c = k.indexOf(","), x = +k.slice(0, c), y = +k.slice(c + 1);
+    if (x >= 0 && y >= 0 && x < cols && y < rows) seenBits[y * cols + x] = 1;
+  }
+
+  for (const c of doc.chars) {
+    if (c.kind !== "pc" || c.hp <= 0 || !onMap(c, map)) continue;
     const trueSight = Math.min(40, Math.max(c.vision || 0, c.light || 0));
     const range = Math.min(60, map.dark ? trueSight : Math.max(map.radius, trueSight));
     const reach = Math.max(trueSight, range);
     if (!reach) continue;
     const lim = reach * reach + reach * 0.6;
-    for (let dy = -reach; dy <= reach; dy++) {
-      for (let dx = -reach; dx <= reach; dx++) {
-        if (dx * dx + dy * dy > lim) continue;
-        const x = c.mx + dx, y = c.my + dy;
-        if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
-        const k = cellKey(x, y);
-        if (set.has(k)) continue;
-        if (visible(map, c.mx, c.my, x, y, { trueSight, range })) set.add(k);
+    const y0 = Math.max(0, c.my - reach), y1 = Math.min(rows - 1, c.my + reach);
+    const x0 = Math.max(0, c.mx - reach), x1 = Math.min(cols - 1, c.mx + reach);
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - c.my, dy2 = dy * dy, rowOff = y * cols;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - c.mx;
+        if (dx * dx + dy2 > lim) continue;
+        const idx = rowOff + x;
+        if (seenBits[idx]) continue;
+        if (visibleFast(map, eg, cg, hasDiag, c.mx, c.my, x, y, trueSight, range)) {
+          seenBits[idx] = 1;
+          set.add(x + "," + y);
+        }
       }
     }
   }
   return set;
 }
 
+function cellUnion(seen, explored) {
+  if (!explored) return seen instanceof Set ? seen : new Set(seen || []);
+  const cells = new Set(seen || []);
+  for (const k of explored) cells.add(k);
+  return cells;
+}
+
 /* Los muros libres que pasan por lo que ya se ha visto (se mira cada media
    casilla a lo largo del trazo, y a los dos lados si cae justo en una línea) */
-export function wallsNear(map, seen, explored = []) {
-  const cells = new Set([...(seen || []), ...explored]);
+export function wallsNear(map, seen, explored = [], combined = null) {
+  const walls = map.walls;
+  if (!walls || !walls.length) return [];
+  const cells = combined || cellUnion(seen, explored);
   if (!cells.size) return [];
   const near = (x, y) => cells.has(cellKey(Math.floor(x - 0.05), Math.floor(y - 0.05)))
     || cells.has(cellKey(Math.floor(x + 0.05), Math.floor(y + 0.05)));
-  return (map.walls || []).filter(w => w.points.some((p, i) => {
+  return walls.filter(w => w.points.some((p, i) => {
     if (near(p[0], p[1])) return true;
     if (!i) return false;
     const q = w.points[i - 1], n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) * 2);
@@ -629,25 +771,49 @@ export function wallsNear(map, seen, explored = []) {
 export function fringeCells(doc, map, seen) {
   const out = new Set();
   if (!map || !seen || !seen.size) return out;
-  const vis = map.vis || {}, cells = map.cells || {};
-  const heroes = doc.chars.filter(c => c.kind === "pc" && c.hp > 0 && onMap(c, map));
-  for (const c of heroes) {
+  const cols = map.cols, rows = map.rows;
+  const seenBits = new Uint8Array(cols * rows);
+  for (const k of seen) {
+    const cut = k.indexOf(","), x = +k.slice(0, cut), y = +k.slice(cut + 1);
+    if (x >= 0 && y >= 0 && x < cols && y < rows) seenBits[y * cols + x] = 1;
+  }
+  const skipBits = new Uint8Array(cols * rows);
+  const vis = map.vis || EMPTY_OBJ;
+  for (const [k, v] of Object.entries(vis)) {
+    if (v !== "hide") continue;
+    const cut = k.indexOf(","), x = +k.slice(0, cut), y = +k.slice(cut + 1);
+    if (x >= 0 && y >= 0 && x < cols && y < rows) skipBits[y * cols + x] = 1;
+  }
+  const eg = edgeGrid(map, BLOCKS), cg = cellGrid(map);
+  const g = cg.g, hasDiag = diagonals(map, BLOCKS).segs.length > 0;
+  for (const c of doc.chars) {
+    if (c.kind !== "pc" || c.hp <= 0 || !onMap(c, map)) continue;
     const trueSight = Math.min(40, Math.max(c.vision || 0, c.light || 0));
     const reach = Math.max(trueSight, Math.min(60, map.dark ? trueSight : Math.max(map.radius, trueSight)));
     if (!reach) continue;
-    const outer = reach + 1.5, n = Math.ceil(outer);
-    for (let dy = -n; dy <= n; dy++) {
-      for (let dx = -n; dx <= n; dx++) {
-        if (dx * dx + dy * dy > outer * outer) continue;
-        const x = c.mx + dx, y = c.my + dy;
-        if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
-        const k = cellKey(x, y);
-        if (seen.has(k) || out.has(k) || vis[k] === "hide" || cells[k] === "dark") continue;
+    const outer = reach + 1.5, outer2 = outer * outer, n = Math.ceil(outer);
+    const y0 = Math.max(0, c.my - n), y1 = Math.min(rows - 1, c.my + n);
+    const x0 = Math.max(0, c.mx - n), x1 = Math.min(cols - 1, c.mx + n);
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - c.my, dy2 = dy * dy, rowOff = y * cols;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - c.mx;
+        if (dx * dx + dy2 > outer2) continue;
+        const idx = rowOff + x;
+        if (seenBits[idx] || skipBits[idx] || g[idx] === 2) continue;
         let touches = false;
-        for (let oy = -1; oy <= 1 && !touches; oy++) for (let ox = -1; ox <= 1; ox++) {
-          if ((ox || oy) && seen.has(cellKey(x + ox, y + oy))) { touches = true; break; }
+        const ny0 = y > 0 ? y - 1 : 0, ny1 = y + 1 < rows ? y + 1 : rows - 1;
+        const nx0 = x > 0 ? x - 1 : 0, nx1 = x + 1 < cols ? x + 1 : cols - 1;
+        for (let ny = ny0; ny <= ny1 && !touches; ny++) {
+          const rOff = ny * cols;
+          for (let nx = nx0; nx <= nx1; nx++) {
+            if ((nx !== x || ny !== y) && seenBits[rOff + nx]) { touches = true; break; }
+          }
         }
-        if (touches && hasSight(map, c.mx, c.my, x, y)) out.add(k);
+        if (touches && hasSightGrid(map, eg, hasDiag, c.mx, c.my, x, y)) {
+          skipBits[idx] = 1;
+          out.add(x + "," + y);
+        }
       }
     }
   }
@@ -656,13 +822,31 @@ export function fringeCells(doc, map, seen) {
 
 /* Solo se mandan los muros que tocan lo que ya se ha visto: el plano completo
    no sale del servidor mientras la party no lo haya explorado. */
-export function edgesNear(map, seen, explored = []) {
-  const cells = new Set([...(seen || []), ...explored]);
+export function edgesNear(map, seen, explored = [], combined = null) {
+  const edges = map.edges;
+  if (!edges) return {};
+  const edgeEntries = Object.entries(edges);
+  if (!edgeEntries.length) return {};
+  const cells = combined || cellUnion(seen, explored);
+  if (!cells.size) return {};
   const out = {};
+  if (edgeEntries.length * 2 <= cells.size * 6) {
+    for (let i = 0; i < edgeEntries.length; i++) {
+      const key = edgeEntries[i][0];
+      const c1 = key.indexOf(","), c2 = key.indexOf(",", c1 + 1);
+      const x = +key.slice(0, c1), y = +key.slice(c1 + 1, c2), dir = key.slice(c2 + 1);
+      if (cells.has(x + "," + y)
+        || (dir === "v" && cells.has((x - 1) + "," + y))
+        || (dir === "h" && cells.has(x + "," + (y - 1)))) {
+        out[key] = edgeEntries[i][1];
+      }
+    }
+    return out;
+  }
   for (const key of cells) {
-    const [x, y] = key.split(",").map(Number);
+    const cut = key.indexOf(","), x = +key.slice(0, cut), y = +key.slice(cut + 1);
     for (const k of [edgeKey(x, y, "v"), edgeKey(x + 1, y, "v"), edgeKey(x, y, "h"), edgeKey(x, y + 1, "h"), edgeKey(x, y, "d"), edgeKey(x, y, "a")]) {
-      if (map.edges[k]) out[k] = map.edges[k];
+      if (edges[k]) out[k] = edges[k];
     }
   }
   return out;

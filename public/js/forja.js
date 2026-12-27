@@ -19,7 +19,7 @@ import { icon } from "./icons.js";
 import * as F from "./forja-core.js";
 import { renderDesign, drawProp, drawDoor, itemOutline, loadAssets, motionMask, motionData, PROPS, PROP_GROUPS } from "./forja-draw.js";
 import { SCENES, sceneName, sceneThumb, loadScene, sceneDesign } from "./forja-scenes.js";
-import { getMotion } from "./mapmotion.js";
+import { getMotion, nextMotionKey } from "./mapmotion.js";
 import { drawFx } from "./mapfx.js";
 import { getAtmos } from "./atmos.js";
 import { TIMES, WEATHERS, SEAS, normalizeAtmos, isPlain } from "./atmos-core.js";
@@ -212,7 +212,7 @@ export function openForja(opts = {}) {
     c.width = design.cols * ppc; c.height = design.rows * ppc;
     renderDesign(c.getContext("2d"), design, { ppc, live: moving });
     if (ppc > 24) planCost = performance.now() - t0;
-    cache = { design, ppc, live: moving, canvas: c, key: (cache.key || 0) + 1 };
+    cache = { design, ppc, live: moving, canvas: c, key: nextMotionKey() };
     return cache;
   };
   /* Lo que se mueve: se saca del plano una vez por cambio */
@@ -224,7 +224,7 @@ export function openForja(opts = {}) {
   /* Lo que se mueve en la propia imagen. Mientras se arrastra vale la de antes. */
   let maskMemo = { design: null, canvas: null, key: 0 };
   const motion = () => {
-    if (maskMemo.design !== design && !(drag && drag.base) && !live && !liveBase) maskMemo = { design, canvas: motionMask(design), key: maskMemo.key + 1 };
+    if (maskMemo.design !== design && !(drag && drag.base) && !live && !liveBase) maskMemo = { design, canvas: motionMask(design), key: nextMotionKey() };
     return maskMemo;
   };
   /* El ambiente (hora, tiempo, mar) con la tarjeta gráfica, si la hay */

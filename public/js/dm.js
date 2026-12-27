@@ -3,7 +3,7 @@
 import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays } from "./util.js";
+import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
@@ -271,8 +271,9 @@ function renderPresence(list = store.presence) {
   const others = list.filter(p => p.role !== "dm");
   const locked = doc() && session().locked;
   host.classList.toggle("locked", !!locked);
-  host.innerHTML = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">Invitar</span>${others.length ? `<span class="count">${others.length}</span>` : ""}`;
-  host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Invitar y ver quién está conectado";
+  const html = `<span class="dot ${store.online ? "" : "off"}"></span>${icon(locked ? "lock" : "wifi", 16)}<span class="lbl">Invitar</span>${others.length ? `<span class="count">${others.length}</span>` : ""}`;
+  if (paintHTML(host, html))
+    host.title = locked ? "Mesa cerrada: no entra nadie nuevo" : "Invitar y ver quién está conectado";
 }
 
 /* El tamaño de la letra, en %. 0: esto no es la aplicación */
@@ -433,9 +434,13 @@ function render() {
     campaign.textContent = campaign.title = name;
   }
 
-  $("#combatBtn").innerHTML = withIcon("swords", session().combat.on ? "Terminar combate" : "Iniciar combate");
-  $("#combatBtn").title = session().combat.on ? "Terminar combate" : "Iniciar combate";
-  $("#combatBtn").classList.toggle("on", session().combat.on);
+  const cBtn = $("#combatBtn"), fightOn = !!session().combat.on;
+  if (cBtn.dataset.on !== String(fightOn)) {
+    cBtn.dataset.on = String(fightOn);
+    cBtn.innerHTML = withIcon("swords", fightOn ? "Terminar combate" : "Iniciar combate");
+    cBtn.title = fightOn ? "Terminar combate" : "Iniciar combate";
+    cBtn.classList.toggle("on", fightOn);
+  }
   if (tab !== "mapa") closeTokenMenu();
   $("#tableView").classList.toggle("hidden", tab !== "mesa");
   $("#mapPane").classList.toggle("hidden", tab !== "mapa");
@@ -444,21 +449,25 @@ function render() {
   noticeStep();
 
   const showing = $("#showing");
-  showing.classList.toggle("hidden", !session().handoutId && !session().joinQR);
-  if (session().handoutId) {
-    showing.innerHTML = `<img src="${imgURL(session().handoutId)}" alt="">
-      <span>Estás enseñando <b>${esc(session().handoutText || "una imagen")}</b> a toda la mesa</span>
-      <button class="btn sm" id="hideHandout">Guardarla</button>`;
-    showing.querySelector("#hideHandout").addEventListener("click", () => patchSession({ handoutId: "", handoutText: "" }));
-  } else if (session().joinQR) {
-    showing.innerHTML = `${icon("qr", 26)}<span>El QR para entrar está en la pantalla de la party</span>
-      <button class="btn sm" id="hideQR">Quitar el QR</button>`;
-    showing.querySelector("#hideQR").addEventListener("click", () => patchSession({ joinQR: "" }));
+  const showSig = session().handoutId ? `h:${session().handoutId}:${session().handoutText || ""}` : session().joinQR ? `q:${session().joinQR}` : "";
+  showing.classList.toggle("hidden", !showSig);
+  if (showing.dataset.sig !== showSig) {
+    showing.dataset.sig = showSig;
+    if (session().handoutId) {
+      showing.innerHTML = `<img src="${imgURL(session().handoutId)}" alt="">
+        <span>Estás enseñando <b>${esc(session().handoutText || "una imagen")}</b> a toda la mesa</span>
+        <button class="btn sm" id="hideHandout">Guardarla</button>`;
+      showing.querySelector("#hideHandout").addEventListener("click", () => patchSession({ handoutId: "", handoutText: "" }));
+    } else if (session().joinQR) {
+      showing.innerHTML = `${icon("qr", 26)}<span>El QR para entrar está en la pantalla de la party</span>
+        <button class="btn sm" id="hideQR">Quitar el QR</button>`;
+      showing.querySelector("#hideQR").addEventListener("click", () => patchSession({ joinQR: "" }));
+    }
   }
 
   renderRail();
   const switched = tab !== shownTab;
-  if (tab === "mesa") { renderTable(); tweenBars($("#tableView"), "dm:", switched); } else if (tab === "mapa") renderMap();
+  if (tab === "mesa") { if (renderTable() || switched) tweenBars($("#tableView"), "dm:", switched); } else if (tab === "mapa") renderMap();
   if (switched) {
     shownTab = tab;
     const pane = $({ mesa: "#tableView", mapa: "#mapPane", biblioteca: "#libraryPane" }[tab]);
@@ -482,8 +491,7 @@ function renderRail() {
   const used = (now && now.used) || {};
   const left = now ? Math.max(0, (now.speed || 30) - (used.move || 0)) : 0;
 
-  const slid = (rail.querySelector(".rail-sub") || {}).scrollLeft || 0;   // en el móvil se desliza
-  rail.innerHTML = `${sample ? `<span class="ex-ribbon">${icon("help", 12)}<span>Combate de ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
+  const html = `${sample ? `<span class="ex-ribbon">${icon("help", 12)}<span>Combate de ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
     <div class="rail-main">
       <div class="round"><b class="tnum">${c.round}</b><span>ronda</span></div>
       <div class="strip">
@@ -518,6 +526,11 @@ function renderRail() {
       <button class="chip" data-act="rollInit">${icon("dice", 14)}<span>Tirar iniciativa</span></button>
       <button class="chip" data-act="addToOrder">${icon("plus", 14)}<span>Añadir al combate</span></button>
     </div>`;
+  let slid = 0;
+  const painted = paintHTML(rail, html, "", () => {
+    slid = (rail.querySelector(".rail-sub") || {}).scrollLeft || 0;   // en el móvil se desliza
+  });
+  if (!painted) return;
 
   const strip = rail.querySelector(".rail-sub");
   strip.scrollLeft = slid;
@@ -552,7 +565,7 @@ function renderTable() {
   const seats = foePref("mesa", "0") === "1";
   view.classList.toggle("seats", seats);
 
-  view.innerHTML = `
+  const html = `
     <div class="band"><div class="band-stats">
       <div class="stat"><b class="tnum">${pcs().length}</b><span>personajes</span></div>
       <div class="stat"><b class="tnum">${upright.reduce((s, c) => s + c.hp, 0)}</b><span>puntos de vida en pie</span></div>
@@ -576,6 +589,7 @@ function renderTable() {
       <div class="section-title"><h2>Enemigos</h2><span class="line"></span>
         ${monsters.length ? '<button class="btn sm" data-act="clearFoes">Retirar monstruos</button>' : ""}</div>
       ${foesHTML(monsters)}` : ""}`}`;
+  return paintHTML(view, html);
 }
 
 /* La mesa vista desde la silla del DM: los jugadores enfrente, sentados, y los
@@ -1340,6 +1354,10 @@ function toggleDrawer(force) {
       const beast = bestiaryOf(doc()).find(x => x.id === row.dataset.id);
       if (beast) slot.innerHTML = statBlockHTML(beast);
     }
+    /* Abrir y cerrar cambia el DOM fuera de lo pintado: si luego se edita
+       solo la ficha, la tarjeta sale idéntica y tiene que repintarse igual,
+       o quedaría dentro la ficha vieja */
+    forgetPaintedHTML(row.closest("#beastList"));
   }, true);
   /* Fotos o iconos para todo el bestiario (y los monstruos ya en la mesa) */
   on(node, "click", "[data-face]", (e, b) => {
@@ -1359,6 +1377,11 @@ function toggleDrawer(force) {
     if (action === "photo") return openPortrait(beast);
     if (action === "drop") return dropBeast(beast);
   });
+  const blist = node.querySelector("#beastList");
+  blist.addEventListener("scroll", () => {
+    if (blist._bList && blist._bShown < blist._bList.length
+      && blist.scrollTop + blist.clientHeight >= blist.scrollHeight - 400) moreBeasts(blist);
+  }, { passive: true });
   renderBestiary();
 }
 
@@ -1367,32 +1390,14 @@ const BEAST_SHOW = [["", "Todas"], ["photo", "Con foto"], ["nophoto", "Sin foto"
 const CR_BANDS = [["", "Cualquier VD"], ["0-0.5", "VD 0 a 1/2"], ["1-2", "VD 1 a 2"], ["3-4", "VD 3 a 4"],
   ["5-8", "VD 5 a 8"], ["9-16", "VD 9 a 16"], ["17-30", "VD 17 o más"]];
 
-function renderBestiary() {
-  const host = $("#beastList");
-  if (!host) return;
-  const mode = doc().faceMode || "photo";
-  document.querySelectorAll("#drawer [data-face]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.face === mode)));
-  /* Sin tildes: «dragon» encuentra «dragón» */
-  const q = beastQuery.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const [lo, hi] = beastBand ? beastBand.split("-").map(Number) : [0, Infinity];
-  /* Se busca también por el nombre en inglés: «owlbear» encuentra al oso lechuza */
-  const words = b => {
-    const en = CATALOG_BY_ID.get(b.id);
-    return (b.name + " " + b.sizeType + (b.aka ? " " + b.aka : "") + (en && !b.custom ? " " + en.en.name + " " + en.en.sizeType : ""))
-      .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  };
-  const list = bestiaryOf(doc())
-    .filter(b => !q || words(b).includes(q))
-    .filter(b => !beastType || typeOf(b.sizeType) === beastType)
-    .filter(b => !beastShow || (beastShow === "photo" ? b.photo : beastShow === "nophoto" ? !b.photo
-      : beastShow === "homebrew" ? b.edition === "homebrew" : b.custom))
-    .filter(b => { const v = crValue(b.cr); return v >= lo && v <= hi; })
-    .sort((a, b) => crValue(a.cr) - crValue(b.cr) || a.name.localeCompare(b.name, "es"));
-  const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
-  const html = (list.length ? count : "") + list.map(b => {
-    const draft = beastDraft.get(b.id) || { qty: 1, rollHp: true };
-    const base = isBaseBeast(b.id);
-    return `
+const BEAST_PAGE = 40;
+const beastWordsCache = new WeakMap();
+const beastSortedCache = new WeakMap();
+
+function beastCardHTML(b) {
+  const draft = beastDraft.get(b.id) || { qty: 1, rollHp: true };
+  const base = isBaseBeast(b.id);
+  return `
     <div class="beast" data-id="${esc(b.id)}" style="--tone:${esc(b.color)}">
       <div class="top">
         <button type="button" class="beast-face ${b.photo ? "photo" : ""}" data-beast="photo" data-id="${esc(b.id)}" style="--tone:${esc(b.color)}"
@@ -1419,11 +1424,67 @@ function renderBestiary() {
         <button class="btn sm primary" data-beast="spawn" data-id="${esc(b.id)}">Al combate</button>
       </div>
     </div>`;
-  }).join("") || '<p class="prose">No hay ninguna criatura así.</p>';
-  /* Se queda abierto mientras se juega: sin cambios no se repinta, que son
-     cientos de criaturas y se perdería lo que se esté escribiendo */
-  if (host.drawn === html) return;
-  host.innerHTML = host.drawn = html;
+}
+
+function moreBeasts(host) {
+  const list = host._bList;
+  if (!list || host._bShown >= list.length) return;
+  const end = Math.min(list.length, host._bShown + BEAST_PAGE);
+  let html = "";
+  for (let i = host._bShown; i < end; i++) html += beastCardHTML(list[i]);
+  host._bShown = end;
+  appendHTML(host, html);
+}
+
+function renderBestiary() {
+  const host = $("#beastList");
+  if (!host) return;
+  const d = doc();
+  const mode = d.faceMode || "photo";
+  const prev = host._bState;
+  const filterChanged = !prev || prev.q !== beastQuery || prev.type !== beastType
+    || prev.band !== beastBand || prev.show !== beastShow;
+  if (!filterChanged && prev.bestiary === d.bestiary && prev.faceMode === mode
+    && prev.faceChoice === d.faceChoice && prev.portraits === d.portraits) return;
+  host._bState = { bestiary: d.bestiary, faceMode: mode, faceChoice: d.faceChoice, portraits: d.portraits,
+    q: beastQuery, type: beastType, band: beastBand, show: beastShow };
+  document.querySelectorAll("#drawer [data-face]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.face === mode)));
+  /* Sin tildes: «dragon» encuentra «dragón» */
+  const q = beastQuery.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const [lo, hi] = beastBand ? beastBand.split("-").map(Number) : [0, Infinity];
+  /* Se busca también por el nombre en inglés: «owlbear» encuentra al oso lechuza */
+  const words = b => {
+    let w = beastWordsCache.get(b);
+    if (w !== undefined) return w;
+    const en = CATALOG_BY_ID.get(b.id);
+    w = (b.name + " " + b.sizeType + (b.aka ? " " + b.aka : "") + (en && !b.custom ? " " + en.en.name + " " + en.en.sizeType : ""))
+      .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    beastWordsCache.set(b, w);
+    return w;
+  };
+  const all = bestiaryOf(d);
+  let sorted = beastSortedCache.get(all);
+  if (!sorted) {
+    sorted = all.slice().sort((a, b) => crValue(a.cr) - crValue(b.cr) || a.name.localeCompare(b.name, "es"));
+    beastSortedCache.set(all, sorted);
+  }
+  const list = sorted.filter(b => (!q || words(b).includes(q))
+    && (!beastType || typeOf(b.sizeType) === beastType)
+    && (!beastShow || (beastShow === "photo" ? b.photo : beastShow === "nophoto" ? !b.photo
+      : beastShow === "homebrew" ? b.edition === "homebrew" : b.custom))
+    && (!beastBand || (crValue(b.cr) >= lo && crValue(b.cr) <= hi)));
+  /* Pintamos por tandas: montar las 400 criaturas de golpe crea más de 10 000
+     nodos DOM y traba móviles, tabletas y cambios de pestaña */
+  const take = filterChanged ? BEAST_PAGE : Math.max(BEAST_PAGE, host._bShown || BEAST_PAGE);
+  const shown = Math.min(list.length, take);
+  const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
+  let body = "";
+  for (let i = 0; i < shown; i++) body += beastCardHTML(list[i]);
+  const html = list.length ? count + body : '<p class="prose">No hay ninguna criatura así.</p>';
+  host._bList = list;
+  host._bShown = shown;
+  paintHTML(host, html);
+  if (filterChanged) host.scrollTop = 0;
 }
 
 function spawn(beast, row) {
@@ -1908,14 +1969,20 @@ function renderMap() {
     $("#atmosBox", pane).addEventListener("change", e => { const k = e.target.dataset.atmos; if (k) setAtmos({ [k]: e.target.type === "range" ? +e.target.value : e.target.value }); });
     $("#mapPick", pane).addEventListener("change", e => patchSession({ activeMapId: e.target.value }));
     $("#ambientSlot", pane).replaceWith(ambientToggle("dm", true));
+    const coordsEl = $("#coords", pane);
+    let lastCoord = "";
     $("#canvas", pane).addEventListener("pointermove", e => {
       const p = mapView.toCell(e.clientX, e.clientY);
-      if (p) $("#coords", pane).textContent = `${p.x}, ${p.y}`;
+      if (!p) return;
+      const txt = `${p.x}, ${p.y}`;
+      if (txt !== lastCoord) { lastCoord = txt; coordsEl.textContent = txt; }
     });
   }
 
   const pick = $("#mapPick", pane);
-  pick.innerHTML = doc().maps.map(m => `<option value="${m.id}" ${m.id === map.id ? "selected" : ""}>${esc(m.name)}</option>`).join("");
+  const pickHtml = doc().maps.map(m => `<option value="${m.id}" ${m.id === map.id ? "selected" : ""}>${esc(m.name)}</option>`).join("");
+  paintHTML(pick, pickHtml);
+  if (pick.value !== map.id) pick.value = map.id;
   if (tokenPop) requestAnimationFrame(placeTokenMenu);
   const roomCam = $("#roomCamBtn", pane);
   roomCam.setAttribute("aria-pressed", String(map.roomCamera));

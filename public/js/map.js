@@ -98,6 +98,25 @@ export function cellRuns(keys) {
   }
   return out;
 }
+/* Manchas suaves reutilizadas (antorchas y destellos de golpe/cura): evita
+   crear degradados radiales por ficha en cada fotograma. */
+const glowSprites = new Map();
+function glowSprite(rgb, inner = 0) {
+  const key = rgb + "|" + inner;
+  let cv = glowSprites.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const c = cv.getContext("2d"), g = c.createRadialGradient(32, 32, inner * 32, 32, 32, 32);
+  g.addColorStop(0, `rgba(${rgb},1)`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  glowSprites.set(key, cv);
+  return cv;
+}
+const gridSig = ig => ig ? `${ig.x},${ig.y},${ig.w},${ig.h}` : "";
+const sameJsonList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b)
+  && a.length === b.length && (!a.length || JSON.stringify(a) === JSON.stringify(b)));
 const sameList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 const memoOne = fn => { let args = null, out; return (...now) => { if (!args || now.length !== args.length || now.some((v, i) => v !== args[i])) { out = fn(...now); args = now; } return out; }; };
 
@@ -233,6 +252,10 @@ export class MapView {
     this._dprCap = 2;                         // nitidez máxima; baja sola si el aparato no llega
     this._lag = 1;
     this._runsOf = new Map();                 // tiras de casillas ya calculadas, por lista
+    this._textW = new Map();                  // anchos de nombres ya medidos
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => this._textW.clear());
+    }
     this._known = memoOne(list => new Set(list || []));
 
     const redraw = () => this.draw();
@@ -290,7 +313,7 @@ export class MapView {
        de antes y con ella todo lo que ya estaba pintado */
     if (map && before && map !== before && map.id === before.id) {
       for (const k of ["visible", "fringe"]) if (sameList(map[k], before[k])) map[k] = before[k];
-      for (const k of ["hints", "shapes", "drawings", "portals", "pins", "sounds"]) if (map[k] !== before[k] && JSON.stringify(map[k]) === JSON.stringify(before[k])) map[k] = before[k];
+      for (const k of ["hints", "shapes", "drawings", "portals", "pins", "sounds"]) if (sameJsonList(map[k], before[k])) map[k] = before[k];
     }
     if (map && before && map.id !== before.id) {
       this.center = null;
@@ -353,7 +376,8 @@ export class MapView {
      Lo que ya estaba al entrar, o lo que llega con la pestaña escondida, no. */
   noticeCombat(t) {
     const log = this.data.log;
-    if (!log) return;
+    if (!log || log === this._lastLog) return;
+    this._lastLog = log;
     const fresh = this._told ? log.filter(e => e && e.fx && !this._told.has(e.id)) : [];
     this._told = new Set(log.filter(e => e && e.fx).map(e => e.id));
     const map = this.data.map;
@@ -1326,8 +1350,7 @@ export class MapView {
     const ctx = this.ctx;
     const { map, chars, session } = this.data;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!g || !map) return;
+    if (!g || !map) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); return; }
     const X = c => g.originX + c * g.cell;
     const Y = c => g.originY + c * g.cell;
     const dm = this.mode === "dm";
@@ -1508,11 +1531,18 @@ export class MapView {
         const half = (footprint(o) - footprint(c)) / 2, dx = o.mx + half - pos.x, dy = o.my + half - pos.y, d = Math.hypot(dx, dy) || 1, far = Math.min(.55, d * .45) * l.k;
         pos = { x: pos.x + dx / d * far, y: pos.y + dy / d * far };
       }
+      const span = g.cell * footprint(c);
+      const px0 = X(pos.x), py0 = Y(pos.y), pad = Math.max(span * 1.6, c.light && map.dark ? c.light * g.cell : 0);
+      const inView = px0 + span + pad >= 0 && py0 + span + pad >= 0 && px0 - pad <= g.W && py0 - pad <= g.H;
+      if (!c.memory) {
+        drawn.set(c.id, { cx: px0 + span / 2, cy: py0 + span / 2, r: span * 0.4, color: c.color });
+      }
+      if (!inView) continue;
       const born = this._born.get(c.id);
       const grow = born === undefined ? 1 : Math.min(1, (t - born) / 380);
       if (grow < 1) {
         /* Crece desde el centro de su casilla con un pequeño rebote */
-        const span = g.cell * footprint(c), ox = X(pos.x) + span / 2, oy = Y(pos.y) + span / 2;
+        const ox = px0 + span / 2, oy = py0 + span / 2;
         const k = grow - 1, s = 1 + 2.2 * k * k * k + 1.2 * k * k;
         ctx.save();
         ctx.globalAlpha = Math.min(1, grow * 1.6);
@@ -1524,10 +1554,6 @@ export class MapView {
         mark: this._marks.get(c.id), pulse: this._pulse && this._pulse.id === c.id ? this._pulse : null, t
       });
       if (grow < 1) ctx.restore();
-      if (!c.memory) {
-        const span = g.cell * footprint(c);
-        drawn.set(c.id, { cx: X(pos.x) + span / 2, cy: Y(pos.y) + span / 2, r: span * 0.4, color: c.color });
-      }
     }
     this.aims(ctx, g, drawn, t);
     this.combatFx(ctx, g, drawn, t, X, Y);
@@ -1631,20 +1657,24 @@ export class MapView {
     }
 
     /* Terreno pintado: niebla, oscuridad y luces fijas */
-    const shown = (x, y) => !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)));
+    const onScreen = (x, y, pad = 1) => X(x + pad) >= 0 && Y(y + pad) >= 0 && X(x - pad + 1) <= g.W && Y(y - pad + 1) <= g.H;
+    const shown = (x, y) => onScreen(x, y) && !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)));
     const land = this.cellsOf(map.cells || {});
     ctx.fillStyle = fxOn ? "rgba(168,178,196,.2)" : "rgba(168,178,196,.30)";
     for (const [x, y] of land.fog) if (shown(x, y)) ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
     ctx.fillStyle = dm ? "rgba(4,5,9,.62)" : "rgba(4,5,9,.9)";
     for (const [x, y] of land.dark) if (shown(x, y)) ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
-    for (const [x, y] of land.lit) {
-      if (!shown(x, y)) continue;
-      const px = X(x), py = Y(y), cx = px + g.cell / 2, cy = py + g.cell / 2;
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, g.cell * 1.1);
-      grad.addColorStop(0, "rgba(255,206,130,.35)");
-      grad.addColorStop(1, "rgba(255,206,130,0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(px - g.cell, py - g.cell, g.cell * 3, g.cell * 3);
+    if (land.lit.length) {
+      const litImg = glowSprite("255,206,130", 0);
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      const rad = g.cell * 1.1;
+      for (const [x, y] of land.lit) {
+        if (!onScreen(x, y, 2) || (asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)))) continue;
+        const cx = X(x) + g.cell / 2, cy = Y(y) + g.cell / 2;
+        ctx.drawImage(litImg, cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+      ctx.restore();
     }
 
     /* Terreno difícil: rayado en diagonal, que se lee sin tapar el plano */
@@ -1756,6 +1786,7 @@ export class MapView {
        emoji translúcido que casi no se veía sobre un plano oscuro. */
     for (const pin of map.pins || []) {
       if (asParty && !pin.party) continue;
+      if (!onScreen(pin.x, pin.y)) continue;
       this.pinBadge(ctx, g, pin, X, Y);
     }
     if (dm && !preview) for (const s of map.sounds || []) this.soundBadge(ctx, g, s, X, Y, this.tool === "sound");
@@ -1809,7 +1840,7 @@ export class MapView {
      encuadre se mueve */
   smallPlan(map, img) {
     const ig = map.imgGrid;
-    const key = [map.imageId, map.cols, map.rows, JSON.stringify(ig || null)].join("|");
+    const key = `${map.imageId}|${map.cols}|${map.rows}|${gridSig(ig)}`;
     if (this._plan && this._plan.key === key) return this._plan;
     const k = Math.min(2048 / Math.max(map.cols, map.rows), Math.sqrt(3e6 / (map.cols * map.rows)), Math.max(8, (ig ? ig.w : img.naturalWidth / map.cols)));
     const cv = (this._plan && this._plan.cv) || document.createElement("canvas");
@@ -1855,8 +1886,7 @@ export class MapView {
     const img = image(map.imageId);
     const ready = !!(img && img.complete && img.naturalWidth);
     if (ready) this.smallPlan(map, img);      // preparado de antemano: el primer arrastre ya va suave
-    const key = [this.canvas.width, this.canvas.height, g.dpr, g.cell, g.originX, g.originY,
-      map.imageId, ready, map.grid, map.cols, map.rows, JSON.stringify(map.imgGrid || null)].join("|");
+    const key = `${this.canvas.width}|${this.canvas.height}|${g.dpr}|${g.cell}|${g.originX}|${g.originY}|${map.imageId}|${ready}|${map.grid}|${map.cols}|${map.rows}|${gridSig(map.imgGrid)}`;
     if (this._base && this._base.key === key) return this._base.canvas;
     const off = (this._base && this._base.canvas) || document.createElement("canvas");
     if (off.width !== this.canvas.width || off.height !== this.canvas.height) { off.width = this.canvas.width; off.height = this.canvas.height; }
@@ -1907,8 +1937,9 @@ export class MapView {
     ctx.lineWidth = Math.max(1, g.cell * 0.04);
     for (const k of keys) {
       if (seen && !seen.has(k) && !known.has(k)) continue;
-      const [x, y] = k.split(",").map(Number);
+      const cut = k.indexOf(","), x = +k.slice(0, cut), y = +k.slice(cut + 1);
       const px = X(x), py = Y(y), c = g.cell;
+      if (px + c < 0 || py + c < 0 || px > g.W || py > g.H) continue;
       ctx.save();
       ctx.beginPath(); ctx.rect(px, py, c, c); ctx.clip();
       ctx.beginPath();
@@ -2412,11 +2443,10 @@ export class MapView {
         if (hurt && k < 0.45) cx += Math.sin(k * 70) * (1 - k / 0.45) * Math.max(2, g.cell * 0.07);
         ctx.save();
         const tone = hurt ? "184,56,59" : "79,157,93";
-        const grad = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * (1.5 + k * 0.6));
-        grad.addColorStop(0, `rgba(${tone},${0.55 * (1 - k)})`);
-        grad.addColorStop(1, `rgba(${tone},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(cx, cy, r * (1.5 + k * 0.6), 0, Math.PI * 2); ctx.fill();
+        const mr = r * (1.5 + k * 0.6);
+        ctx.globalAlpha = 0.55 * (1 - k);
+        ctx.drawImage(glowSprite(tone, 0.35), cx - mr, cy - mr, mr * 2, mr * 2);
+        ctx.globalAlpha = 1;
         if (mark.kind === "heal") {
           for (let i = 0; i < 8; i++) {
             const q = (k * 1.3 - i * 0.07);
@@ -2466,11 +2496,10 @@ export class MapView {
     /* Luz que lleva encima */
     if (c.light && this.data.map.dark) {
       const rad = c.light * g.cell;
-      const grad = ctx.createRadialGradient(cx, cy, r, cx, cy, rad);
-      grad.addColorStop(0, "rgba(255,206,130,.16)");
-      grad.addColorStop(1, "rgba(255,206,130,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.drawImage(glowSprite("255,206,130", 0.2), cx - rad, cy - rad, rad * 2, rad * 2);
+      ctx.restore();
     }
 
     if (now) {
@@ -2621,10 +2650,18 @@ export class MapView {
          los nombres de los personajes no se tocan */
       const name = c.kind === "monster" ? translateLine(c.name) : c.name;
       const label = name.length > 14 ? name.slice(0, 13) + "…" : name;
-      ctx.font = `600 ${Math.max(9, Math.round(g.cell * 0.2))}px Roboto, system-ui, sans-serif`;
+      const px = Math.max(9, Math.round(g.cell * 0.2));
+      ctx.font = `600 ${px}px Roboto, system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      const w = ctx.measureText(label).width + 8;
+      const tk = px + "|" + label;
+      let tw = this._textW.get(tk);
+      if (tw === undefined) {
+        tw = ctx.measureText(label).width;
+        if (this._textW.size > 240) this._textW.clear();
+        this._textW.set(tk, tw);
+      }
+      const w = tw + 8;
       ctx.fillStyle = "rgba(7,8,12,.72)";
       ctx.fillRect(cx - w / 2, cy + r + 2, w, g.cell * 0.24);
       ctx.fillStyle = "#f2f3f4";

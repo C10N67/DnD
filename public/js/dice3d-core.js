@@ -119,60 +119,108 @@ export function simulate(dice, bounds, R = Math.random) {
   });
   const frames = [];
   const maxSteps = 4 * 120;
+  const planes = [
+    [0, 1, 0, 0],
+    [1, 0, 0, -bounds.x],
+    [-1, 0, 0, -bounds.x],
+    [0, 0, 1, -bounds.z],
+    [0, 0, -1, -bounds.z * (bounds.low ?? 1)]
+  ];
   for (let step = 0; step < maxSteps; step++) {
-    for (const b of bodies) {
+    for (let bi = 0; bi < n; bi++) {
+      const b = bodies[bi];
       if (b.still > 24) continue;
-      b.v[1] += G * DT;
-      b.p = b.p.map((x, k) => x + b.v[k] * DT);
-      const wq = [b.w[0] * DT / 2, b.w[1] * DT / 2, b.w[2] * DT / 2, 0];
-      b.q = qNorm(b.q.map((x, k) => x + qMul(wq, b.q)[k]));
-      /* Contactos por vértice contra el suelo y las paredes */
-      /* La pared de abajo de la pantalla (z positivo) sube un poco: deja sitio a la placa del resultado */
-      const planes = [[[0, 1, 0], 0], [[1, 0, 0], -bounds.x], [[-1, 0, 0], -bounds.x], [[0, 0, 1], -bounds.z], [[0, 0, -1], -bounds.z * (bounds.low ?? 1)]];
+      const p = b.p, v = b.v, q = b.q, w = b.w;
+      const invI = 1 / b.inertia;
+      v[1] += G * DT;
+      p[0] += v[0] * DT; p[1] += v[1] * DT; p[2] += v[2] * DT;
+      const wx = w[0] * (DT * 0.5), wy = w[1] * (DT * 0.5), wz = w[2] * (DT * 0.5);
+      const qx0 = q[0], qy0 = q[1], qz0 = q[2], qw0 = q[3];
+      let nqx = qx0 + (wx * qw0 + wy * qz0 - wz * qy0);
+      let nqy = qy0 + (-wx * qz0 + wy * qw0 + wz * qx0);
+      let nqz = qz0 + (wx * qy0 - wy * qx0 + wz * qw0);
+      let nqw = qw0 + (-wx * qx0 - wy * qy0 - wz * qz0);
+      const ql = Math.hypot(nqx, nqy, nqz, nqw) || 1;
+      const qx = q[0] = nqx / ql, qy = q[1] = nqy / ql, qz = q[2] = nqz / ql, qw = q[3] = nqw / ql;
+      const verts = b.sh.V, vLen = verts.length;
       let grounded = false;
-      for (const [nrm, off] of planes) {
+      for (let pi = 0; pi < 5; pi++) {
+        const pl = planes[pi];
+        const nx = pl[0], ny = pl[1], nz = pl[2], off = pl[3];
         let deepest = 0;
-        for (const lv of b.sh.V) {
-          const r = qRot(b.q, lv), wp = [b.p[0] + r[0], b.p[1] + r[1], b.p[2] + r[2]];
-          const depth = off - dot(wp, nrm);
+        for (let vi = 0; vi < vLen; vi++) {
+          const lv = verts[vi];
+          const lx = lv[0], ly = lv[1], lz = lv[2];
+          const ix = qw * lx + qy * lz - qz * ly;
+          const iy = qw * ly + qz * lx - qx * lz;
+          const iz = qw * lz + qx * ly - qy * lx;
+          const iw = -qx * lx - qy * ly - qz * lz;
+          const rx = ix * qw - iw * qx - iy * qz + iz * qy;
+          const ry = iy * qw - iw * qy - iz * qx + ix * qz;
+          const rz = iz * qw - iw * qz - ix * qy + iy * qx;
+          const depth = off - ((p[0] + rx) * nx + (p[1] + ry) * ny + (p[2] + rz) * nz);
           if (depth <= 0) continue;
-          deepest = Math.max(deepest, depth);
-          const vp = [b.v[0] + b.w[1] * r[2] - b.w[2] * r[1], b.v[1] + b.w[2] * r[0] - b.w[0] * r[2], b.v[2] + b.w[0] * r[1] - b.w[1] * r[0]];
-          const vn = dot(vp, nrm);
+          if (depth > deepest) deepest = depth;
+          const vpx = v[0] + w[1] * rz - w[2] * ry;
+          const vpy = v[1] + w[2] * rx - w[0] * rz;
+          const vpz = v[2] + w[0] * ry - w[1] * rx;
+          const vn = vpx * nx + vpy * ny + vpz * nz;
           if (vn >= 0) continue;
-          const rn = cross(r, nrm);
-          const jn = -(1 + REST) * vn / (1 + dot(rn, rn) / b.inertia);
-          /* Rozamiento: frena lo que resbala sobre el plano */
-          const vt = sub(vp, nrm.map(x => x * vn)), vtl = Math.hypot(...vt);
-          const t = vtl > 1e-6 ? vt.map(x => -x / vtl) : [0, 0, 0];
-          const rt = cross(r, t);
-          const jt = Math.min(FRICTION * jn, vtl / (1 + dot(rt, rt) / b.inertia));
-          const J = nrm.map((x, k) => x * jn + t[k] * jt);
-          b.v = b.v.map((x, k) => x + J[k]);
-          const dw = cross(r, J);
-          b.w = b.w.map((x, k) => x + dw[k] / b.inertia);
+          const rnx = ry * nz - rz * ny, rny = rz * nx - rx * nz, rnz = rx * ny - ry * nx;
+          const jn = -(1 + REST) * vn / (1 + (rnx * rnx + rny * rny + rnz * rnz) * invI);
+          const vtx = vpx - nx * vn, vty = vpy - ny * vn, vtz = vpz - nz * vn;
+          const vtl = Math.hypot(vtx, vty, vtz);
+          let tx = 0, ty = 0, tz = 0;
+          if (vtl > 1e-6) { const inv = -1 / vtl; tx = vtx * inv; ty = vty * inv; tz = vtz * inv; }
+          const rtx = ry * tz - rz * ty, rty = rz * tx - rx * tz, rtz = rx * ty - ry * tx;
+          const jt = Math.min(FRICTION * jn, vtl / (1 + (rtx * rtx + rty * rty + rtz * rtz) * invI));
+          const jx = nx * jn + tx * jt, jy = ny * jn + ty * jt, jz = nz * jn + tz * jt;
+          v[0] += jx; v[1] += jy; v[2] += jz;
+          w[0] += (ry * jz - rz * jy) * invI;
+          w[1] += (rz * jx - rx * jz) * invI;
+          w[2] += (rx * jy - ry * jx) * invI;
         }
-        if (deepest > 0) { b.p = b.p.map((x, k) => x + nrm[k] * deepest * 0.9); if (nrm[1] === 1) grounded = true; }
+        if (deepest > 0) {
+          const push = deepest * 0.9;
+          p[0] += nx * push; p[1] += ny * push; p[2] += nz * push;
+          if (ny === 1) grounded = true;
+        }
       }
       /* Rodando por el suelo pierde fuerza (resistencia a la rodadura) */
       const wd = grounded ? 0.982 : 0.997, vd = grounded ? 0.988 : 0.999;
-      b.w = b.w.map(x => x * wd);
-      b.v = b.v.map((x, k) => k === 1 ? x : x * vd);
-      const calm = Math.hypot(...b.v) < 0.35 && Math.hypot(...b.w) < 0.9 && b.p[1] < b.r * 1.1;
+      w[0] *= wd; w[1] *= wd; w[2] *= wd;
+      v[0] *= vd; v[2] *= vd;
+      const calm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) < 0.1225
+        && (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) < 0.81
+        && p[1] < b.r * 1.1;
       b.still = calm ? b.still + 1 : 0;
     }
     /* Entre dados: se apartan como si fueran esferas */
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const a = bodies[i], c = bodies[j];
-      const d = sub(c.p, a.p), dist = Math.hypot(...d), min = (a.r + c.r) * 0.82;
-      if (dist >= min || dist < 1e-6) continue;
-      const nn = d.map(x => x / dist), push = (min - dist) / 2;
-      a.p = a.p.map((x, k) => x - nn[k] * push); c.p = c.p.map((x, k) => x + nn[k] * push);
-      const rel = dot(sub(c.v, a.v), nn);
-      if (rel < 0) { const jj = -(1 + REST) * rel / 2; a.v = a.v.map((x, k) => x - nn[k] * jj); c.v = c.v.map((x, k) => x + nn[k] * jj); a.still = c.still = 0; }
+    for (let i = 0; i < n; i++) {
+      const a = bodies[i], ap = a.p, av = a.v;
+      for (let j = i + 1; j < n; j++) {
+        const c = bodies[j], cp = c.p, cv = c.v;
+        const dx = cp[0] - ap[0], dy = cp[1] - ap[1], dz = cp[2] - ap[2];
+        const min = (a.r + c.r) * 0.82;
+        const dist2 = dx * dx + dy * dy + dz * dz;
+        if (dist2 >= min * min || dist2 < 1e-12) continue;
+        const dist = Math.sqrt(dist2), inv = 1 / dist;
+        const nnx = dx * inv, nny = dy * inv, nnz = dz * inv, push = (min - dist) * 0.5;
+        ap[0] -= nnx * push; ap[1] -= nny * push; ap[2] -= nnz * push;
+        cp[0] += nnx * push; cp[1] += nny * push; cp[2] += nnz * push;
+        const rel = (cv[0] - av[0]) * nnx + (cv[1] - av[1]) * nny + (cv[2] - av[2]) * nnz;
+        if (rel < 0) {
+          const jj = -(1 + REST) * rel * 0.5;
+          av[0] -= nnx * jj; av[1] -= nny * jj; av[2] -= nnz * jj;
+          cv[0] += nnx * jj; cv[1] += nny * jj; cv[2] += nnz * jj;
+          a.still = c.still = 0;
+        }
+      }
     }
-    if (step % 2 === 0) frames.push(bodies.map(b => ({ p: b.p.slice(), q: b.q.slice() })));
-    if (bodies.every(b => b.still > 24)) break;
+    if (step % 2 === 0) frames.push(bodies.map(b => ({ p: [b.p[0], b.p[1], b.p[2]], q: [b.q[0], b.q[1], b.q[2], b.q[3]] })));
+    let allStill = true;
+    for (let bi = 0; bi < n; bi++) if (bodies[bi].still <= 24) { allStill = false; break; }
+    if (allStill) break;
   }
   /* Al final, cada dado bien apoyado sobre la cara que tiene arriba: los
      últimos fotogramas lo asientan, sin que se note */
@@ -234,6 +282,51 @@ export function expand(list) {
     } else out.push({ shape: d.f, v: d.v, face: String(d.v), x: d.x });
   }
   return out.slice(0, 24);
+}
+
+/* Calidad de dibujo: se sale a la de siempre (también en una tableta potente)
+   y solo se afloja un paso si los fotogramas van retrasados un rato, como
+   hace el mapa con su nitidez. El antialiasing no entra: nace con el lienzo
+   y no se puede cambiar sin rehacerlo. */
+export const DICE_QUALITY = [
+  { ratio: 2, shadow: 1024 },
+  { ratio: 1.5, shadow: 1024 },
+  { ratio: 1.5, shadow: 512 },
+  { ratio: 1.25, shadow: 512 },
+  { ratio: 1, shadow: 512 }
+];
+export function dicePacer() {
+  let lag = 1, cutAt = -Infinity, seen = 0;
+  const bins = new Array(101).fill(0);
+  const recent = [];
+  return (now, dt) => {
+    if (!(dt > 0) || dt > 600) return false;
+    seen++;
+    const bin = Math.min(100, Math.round(dt));
+    bins[bin]++;
+    recent.push(bin);
+    if (recent.length > 30) bins[recent.shift()]--;
+    /* Los primeros fotogramas solo miden la pantalla: su intervalo es el
+       percentil bajo de los últimos 30 fotogramas, no el más corto suelto
+       ni el de toda la sesión, para que cambiar a una pantalla de 30 Hz
+       deje de parecer perder fotogramas en cuanto salen de la ventana los
+       de la anterior. La referencia se acota entre 17 y 21 ms: más rápido
+       que 60 Hz no se persigue (la simulación va a 60) y una pantalla de
+       30 Hz, con sus 33 ms siempre, no va retrasada, pero 40 ms seguidos
+       sí afloja aunque nunca se haya visto un fotograma rápido. */
+    if (seen < 30) return false;
+    let acc = 0, base = 100;
+    for (let ms = 0; ms < bins.length; ms++) {
+      acc += bins[ms];
+      if (acc >= recent.length * 0.05) { base = ms; break; }
+    }
+    const ref = Math.min(21, Math.max(17, base));
+    lag = lag * 0.9 + Math.min(4, dt / ref) * 0.1;
+    if (lag < 1.7 || now - cutAt < 900) return false;
+    cutAt = now;
+    lag = 1.2;
+    return true;
+  };
 }
 
 /* Qué aparato anima cada tirada: la tele todas las que recibe, el DM las suyas

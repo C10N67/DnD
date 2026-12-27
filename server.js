@@ -78,16 +78,23 @@ const APP_VERSION = JSON.parse(readFileSync(path.join(HERE, "package.json"), "ut
 const FOTOS = path.resolve(HERE, process.env.MESA_FOTOS || arg("fotos", "fotos"));
 const FACE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
-/* Qué foto lleva cada criatura. Se mira de nuevo cada vez que un navegador
-   entra, así que basta con soltar fotos en la carpeta y recargar. */
-let faces = { fotos: {}, sinCriatura: [] };
+/* Qué foto lleva cada criatura. Se mira de nuevo solo si ha cambiado la
+   carpeta, así que basta con soltar fotos y recargar sin reindexar en cada
+   petición. */
+const catalogIndex = nameIndex(CATALOG);
+let faces = { fotos: {}, sinCriatura: [] }, facesMtime = -1;
 function scanFaces() {
+  let mtime = -2;
+  try { mtime = statSync(FOTOS).mtimeMs; } catch { /* sin carpeta: iconos */ }
+  if (mtime === facesMtime) return faces;
+  facesMtime = mtime;
   const fotos = {}, sinCriatura = [];
   let files = [];
-  try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta: iconos */ }
-  const index = nameIndex(CATALOG);
+  if (mtime >= 0) {
+    try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta */ }
+  }
   for (const f of files.sort()) {
-    const b = matchName(f, index);
+    const b = matchName(f, catalogIndex);
     if (b && !fotos[b.id]) fotos[b.id] = f; else if (!b) sinCriatura.push(f);
   }
   faces = { fotos, sinCriatura };
@@ -193,8 +200,11 @@ function send(client, event, payload) {
   } catch { /* se limpia al cerrarse */ }
 }
 function broadcastPresence(game) {
-  const roster = game.engine.presence();
-  for (const c of game.engine.clients.values()) send(c, "presence", roster);
+  const msg = `event: presence\ndata: ${JSON.stringify(game.engine.presence())}\n\n`;
+  for (const c of game.engine.clients.values()) {
+    if (!c.res || c.res.writableEnded) continue;
+    try { c.res.write(msg); } catch { /* se limpia al cerrarse */ }
+  }
 }
 
 /* ---------- El launcher en directo ----------

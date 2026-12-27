@@ -337,6 +337,6 @@ export function embers(parent, count = 18) {
    el navegador sabe hacerlo (View Transitions). «run» tiene que ser
    síncrono: lo que haya que esperar, se espera antes. */
 export function transition(run) {
-  if (quiet() || typeof document.startViewTransition !== "function") { run(); return Promise.resolve(); }
+  if (quiet() || document.hidden || typeof document.startViewTransition !== "function") { run(); return Promise.resolve(); }
   return document.startViewTransition(run).updateCallbackDone.catch(() => {});
 }

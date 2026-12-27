@@ -558,8 +558,10 @@ const BASE = CATALOG.map(normalizeBeast);
    navegador la pide al entrar; sin carpeta, todas llevan su icono. Valen para
    todas las partidas y no viajan con ninguna. */
 let FACES = {};
+let bestiaryCache = null;
 export function setBaseFaces(map) {
   FACES = {};
+  bestiaryCache = null;
   for (const [id, file] of Object.entries(map || {})) {
     if (typeof id === "string" && typeof file === "string" && /^[^/\\]{1,120}\.(png|jpe?g|webp|gif)$/i.test(file)) FACES[id] = file;
   }
@@ -579,13 +581,21 @@ export function normalizeFaceChoice(raw) {
 export const faceWanted = (doc, id) => ((doc && doc.faceChoice) || {})[id] || (doc && doc.faceMode === "icon" ? "icon" : "photo");
 
 export function bestiaryOf(doc) {
-  const own = new Map((doc && doc.bestiary || []).map(b => [b.id, b]));
+  const bestiary = doc && doc.bestiary;
+  const portraits = doc && doc.portraits;
+  const faceMode = doc && doc.faceMode;
+  const faceChoice = doc && doc.faceChoice;
+  if (bestiaryCache && bestiaryCache.bestiary === bestiary && bestiaryCache.portraits === portraits
+    && bestiaryCache.faceMode === faceMode && bestiaryCache.faceChoice === faceChoice) {
+    return bestiaryCache.list;
+  }
+  const own = new Map((bestiary || []).map(b => [b.id, b]));
   const list = [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
   /* Las fotos que pone el DM en la partida mandan; si no, la de la carpeta
      local y luego la de serie (no una imagen que el DM haya puesto al editar
      la ficha). «hasPhoto» dice si hay foto aunque se enseñe el icono. */
-  const photos = (doc && doc.portraits) || {};
-  return list.map(b => {
+  const photos = portraits || {};
+  const out = list.map(b => {
     const base = CATALOG_BY_ID.get(b.id);
     const face = baseFace(b.id);
     const stock = isStockAvatar(b.avatarId);
@@ -597,6 +607,8 @@ export function bestiaryOf(doc) {
     }
     return { ...shown, hasPhoto };
   });
+  bestiaryCache = { bestiary, portraits, faceMode, faceChoice, list: out };
+  return out;
 }
 
 /* Fotos de las criaturas: id de la criatura -> imagen subida. Viven en la

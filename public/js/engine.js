@@ -62,20 +62,19 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   /* Del terreno pintado solo viaja lo que la party ya ha visto: el trazado de un
      banco de niebla al otro lado del mapa dibujaría el plano sin querer. */
   /* Una capa por casillas, recortada a lo que la party ha visto */
-  function pickLayer(layer, seen, explored) {
+  function pickLayer(layer, seen, known) {
     const out = {};
     if (!layer) return out;
     if (doc.session.revealAll) return { ...layer };
-    const known = new Set(explored);
     for (const k of Object.keys(layer)) if ((seen && seen.has(k)) || known.has(k)) out[k] = layer[k];
     return out;
   }
 
-  function pickCells(map, seen, explored) {
+  function pickCells(map, seen, known) {
     const all = map.cells || {};
     if (doc.session.revealAll) return { ...all };
     const out = {};
-    for (const k of Object.keys(all)) if ((seen && seen.has(k)) || explored.includes(k)) out[k] = all[k];
+    for (const k of Object.keys(all)) if ((seen && seen.has(k)) || known.has(k)) out[k] = all[k];
     return out;
   }
 
@@ -248,7 +247,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     const chars = [];
     /* Penumbra: lo que está justo más allá de la vista. De lo que haya ahí
        solo viaja que hay algo y dónde: ni qué es, ni cómo se llama. */
-    const fringe = showMap && !doc.session.revealAll ? fringeCells(doc, map, seen) : new Set();
+    const fringe = showMap && !doc.session.revealAll ? fringeFor(map, seen) : new Set();
     const hints = [];
     for (const c of doc.chars) {
       if (c.kind === "pc") {
@@ -298,6 +297,9 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       /* Lo que el DM oculta a mano se olvida también de lo explorado */
       const hidden = k => (map.vis || {})[k] === "hide";
       const explored = map.remember ? map.explored.filter(k => !hidden(k)) : [];
+      const known = new Set(explored);
+      const seenOrKnown = doc.session.revealAll ? null : new Set(seen);
+      if (seenOrKnown) for (const k of explored) seenOrKnown.add(k);
       const visibleList = doc.session.revealAll ? null : [...seen];
       maps.push({
         id: map.id, name: map.name, imageId: map.imageId, imageW: map.imageW, imageH: map.imageH,
@@ -314,24 +316,24 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         hints,
         /* Los muros siguen cortando la vista y el paso aunque no se enseñen:
            solo deja de viajar el dibujo */
-        edges: doc.session.showWallsToParty === false ? {} : doc.session.revealAll ? map.edges : edgesNear(map, seen, explored),
-        walls: doc.session.showWallsToParty === false ? [] : doc.session.revealAll ? map.walls || [] : wallsNear(map, seen, explored),
+        edges: doc.session.showWallsToParty === false ? {} : doc.session.revealAll ? map.edges : edgesNear(map, seen, explored, seenOrKnown),
+        walls: doc.session.showWallsToParty === false ? [] : doc.session.revealAll ? map.walls || [] : wallsNear(map, seen, explored, seenOrKnown),
         dark: map.dark, feet: map.feet, diagonals: map.diagonals, playerZoom: map.playerZoom,
         /* Lo que se mueve en el plano: está en la imagen, que ya viaja entera;
            la niebla de guerra lo tapa al dibujarlo */
         fx: map.fx || [], animate: map.animate !== false, atmos: map.atmos,
-        cells: pickCells(map, seen, explored),
+        cells: pickCells(map, seen, known),
         shapes: (map.shapes || []).filter(sh => sh.party),
-        rough: pickLayer(map.rough, seen, explored),
+        rough: pickLayer(map.rough, seen, known),
         drawings: (map.drawings || []).filter(d => d.party),
         pins: (map.pins || []).filter(pin => {
           if (!pin.party || !pin.discovered) return false;
           const k = cellKey(pin.x, pin.y);
           if (doc.session.revealAll) return true;
           if (seen && seen.has(k)) return true;
-          return map.remember && (map.explored || []).includes(k);
+          return map.remember && known.has(k);
         }),
-        portals: (map.portals || []).filter(p => isVisible(p.x, p.y) || explored.includes(cellKey(p.x, p.y)))
+        portals: (map.portals || []).filter(p => isVisible(p.x, p.y) || known.has(cellKey(p.x, p.y)))
       });
     }
 
@@ -355,18 +357,50 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
      se va destapando: las casillas vistas se apuntan en «explorado», y una nota
      o una criatura solo pasan a existir para la party cuando alguien las ha
      tenido delante. Después no se les olvida que estaban ahí. */
-  let seenCache = { mapId: null, seen: null, rev: -1 };
+  let seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false };
+  let fringeCache = { mapId: null, seen: null, key: "", parts: null, fringe: null };
+
+  function sightInputs(map) {
+    let key = `${map.id}|${map.cols}|${map.rows}|${map.dark ? 1 : 0}|${map.radius}`;
+    for (const c of doc.chars) {
+      if (c.kind !== "pc" || c.mapId !== map.id || c.mx === null) continue;
+      key += `|${c.id},${c.mx},${c.my},${c.hp > 0 ? 1 : 0},${c.vision || 0},${c.light || 0}`;
+    }
+    return { key, parts: [map.edges, map.walls, map.cells, map.vis] };
+  }
+
+  function fringeFor(map, seen) {
+    const { key, parts } = sightInputs(map);
+    if (fringeCache.mapId === map.id && fringeCache.seen === seen && fringeCache.key === key
+      && fringeCache.parts && parts.every((v, i) => v === fringeCache.parts[i])) {
+      return fringeCache.fringe;
+    }
+    const fringe = fringeCells(doc, map, seen);
+    fringeCache = { mapId: map.id, seen, key, parts, fringe };
+    return fringe;
+  }
 
   function observe() {
     const map = doc.maps.find(m => m.id === doc.session.activeMapId);
-    if (!map) { seenCache = { mapId: null, seen: null }; return { seenChanged: true, exploredGrew: false, pinDiscovered: false }; }
-    const seen = visibleCells(doc, map);
-    const prev = seenCache.mapId === map.id ? seenCache.seen : null;
-    const seenChanged = !prev || prev.size !== seen.size || [...seen].some(k => !prev.has(k));
-    seenCache = { mapId: map.id, seen };
+    if (!map) { seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false }; return { seenChanged: true, exploredGrew: false, pinDiscovered: false }; }
+    const { key, parts } = sightInputs(map);
+    const sameInputs = seenCache.mapId === map.id && seenCache.seen && seenCache.key === key
+      && seenCache.parts && parts.every((v, i) => v === seenCache.parts[i]);
+    const wasRemember = seenCache.remember;
+    let seen, seenChanged;
+    if (sameInputs) {
+      seen = seenCache.seen;
+      seenChanged = false;
+      seenCache.remember = !!map.remember;
+    } else {
+      seen = visibleCells(doc, map);
+      const prev = seenCache.mapId === map.id ? seenCache.seen : null;
+      seenChanged = !prev || prev.size !== seen.size || [...seen].some(k => !prev.has(k));
+      seenCache = { mapId: map.id, seen, key, parts, remember: !!map.remember };
+    }
 
     let exploredGrew = false;
-    if (map.remember) {
+    if (map.remember && (seenChanged || !wasRemember || !(map.explored && map.explored.length))) {
       const memo = new Set(map.explored || []);
       for (const k of seen) if (!memo.has(k)) { memo.add(k); exploredGrew = true; }
       if (exploredGrew) map.explored = [...memo].slice(-20000);
@@ -1230,6 +1264,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if ("animate" in fields) fields.animate = fields.animate !== false;
         if ("atmos" in fields) fields.atmos = normalizeAtmos(fields.atmos);
         Object.assign(m, fields);
+        if ("explored" in fields) seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false };
         break;
       }
       case "map.add": {
@@ -1655,6 +1690,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         doc = JSON.parse(prev);
         doc.library = library;
         doc.session.artSet = artSet;   // se elige en los ajustes de la campaña, no se deshace
+        seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false };
         logEpoch++;
         return "SKIP_HISTORY";
       }
@@ -1695,6 +1731,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         const artSet = doc.session.artSet;   // es de la campaña, no de la copia que se carga
         doc = await absorbImages(migrate(op.doc));
         doc.session.artSet = artSet;
+        seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false };
         logEpoch++;
         break;
       }
@@ -1896,7 +1933,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
 
   return {
     get doc() { return doc; },
-    set doc(d) { doc = d; logEpoch++; partyCache = null; pendingDirty.add("*"); markDirty(["*"]); syncGen++; },
+    set doc(d) { doc = d; logEpoch++; partyCache = null; seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false }; fringeCache = { mapId: null, seen: null, key: "", parts: null, fringe: null }; pendingDirty.add("*"); markDirty(["*"]); syncGen++; },
     get pin() { return pin; },
     set pin(v) { pin = String(v || ""); },
     get rev() { return rev; },

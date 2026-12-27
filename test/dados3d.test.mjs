@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shapeOf, simulate, labelsFor, expand, shouldShowRoll, dot, qRot } from "../public/js/dice3d-core.js";
+import { shapeOf, simulate, labelsFor, expand, shouldShowRoll, dot, qRot, DICE_QUALITY, dicePacer } from "../public/js/dice3d-core.js";
 import { roll, diceOf, cleanDice } from "../public/js/dice.js";
 import { createEngine } from "../public/js/engine.js";
 import "../public/js/spells.js";
@@ -112,4 +112,68 @@ test("cada jugador solo anima sus propias tiradas cuando tiene los dados 3D ence
   const sim = simulate(expand([{ f: 20, v: 17 }, { f: 8, v: 6 }]), { x: 4.9, z: 2.9, low: 0.85 }, seeded(7));
   const last = sim.frames[sim.frames.length - 1];
   for (const s of last) assert.ok(Math.abs(s.p[0]) <= 5.5 && s.p[2] >= -3.5 && s.p[2] <= 2.9 * 0.85 + 0.6);
+});
+
+test("los dados 3D salen a plena calidad y solo aflojan si el aparato no llega", () => {
+  assert.deepEqual(DICE_QUALITY[0], { ratio: 2, shadow: 1024 }, "la calidad de siempre, también en pantallas táctiles");
+  const pace = dicePacer();
+  let now = 0;
+  for (let i = 0; i < 120; i++) assert.equal(pace(now += 17, 17), false, "a 60 fps no se afloja");
+  let easedAt = null;
+  for (let i = 0; i < 60 && easedAt === null; i++) if (pace(now += 40, 40)) easedAt = now;
+  assert.ok(easedAt !== null, "con fotogramas lentos seguidos sí se afloja");
+  for (let i = 0; i < 10; i++) assert.equal(pace(now += 40, 40), false, "no se afloja dos veces seguidas");
+  let again = false;
+  for (let i = 0; i < 60 && !again; i++) again = pace(now += 40, 40);
+  assert.ok(again, "si sigue sin llegar, se afloja otro paso");
+  assert.ok(DICE_QUALITY.at(-1).ratio < DICE_QUALITY[0].ratio);
+  assert.ok(DICE_QUALITY.at(-1).shadow < DICE_QUALITY[0].shadow);
+});
+
+test("el ritmo se juzga contra la pantalla, no contra 60 Hz", () => {
+  const cuts = frames => {
+    const pace = dicePacer();
+    let now = 0, n = 0;
+    for (const dt of frames) if (pace(now += dt, dt)) n++;
+    return n;
+  };
+  const steady = (dt, n = 300) => Array(n).fill(dt);
+  assert.equal(cuts(steady(16.7)), 0, "60 Hz sanos");
+  assert.equal(cuts(steady(33.3)), 0, "una pantalla de 30 Hz no va retrasada: aflojar no le da más fotogramas");
+  assert.equal(cuts(steady(25)), 0, "40 Hz sanos");
+  assert.ok(cuts(steady(40)) > 0, "40 ms seguidos sí afloja, aunque nunca se haya visto un fotograma rápido");
+  assert.ok(cuts([...steady(16.7, 120), ...steady(40, 120)]) > 0, "tras medir 60 Hz, ir a 40 ms es perder fotogramas");
+  assert.ok(cuts([...steady(33.3, 120), ...steady(66.6, 120)]) > 0, "en 30 Hz, perder la mitad también afloja");
+  assert.equal(cuts(Array.from({ length: 300 }, (_, i) => i % 2 ? 36.6 : 30)), 0, "30 Hz con temblor");
+  assert.equal(cuts(Array.from({ length: 300 }, (_, i) => i % 10 === 9 ? 33.3 : 16.7)), 0, "60 Hz con un fotograma perdido de vez en cuando");
+  assert.equal(cuts([...steady(16.7, 120), 200, ...steady(16.7, 120)]), 0, "un tirón suelto no afloja");
+  assert.equal(cuts([5, ...steady(33.3)]), 0, "un fotograma cortísimo suelto no convierte la pantalla en de 60 Hz");
+  assert.equal(cuts([...steady(40, 20), ...steady(16.7)]), 0, "empezar lento en el calentamiento y luego ir bien no afloja");
+  assert.equal(cuts([...steady(8.3, 120), ...steady(16.7)]), 0, "de 120 a 60 Hz sigue siendo el ritmo de la simulación");
+  assert.ok(cuts([...steady(16.7, 120),
+    ...Array.from({ length: 120 }, (_, i) => i % 2 ? 50 : 16.7)]) > 0, "perder fotogramas a ratos, seguido, sí afloja");
+});
+
+test("cambiar a una pantalla de 30 Hz deja de aflojar al poco, no baja hasta el mínimo", () => {
+  const run = segments => {
+    const pace = dicePacer();
+    let now = 0;
+    return segments.map(([dt, n]) => {
+      let cuts = 0;
+      for (let i = 0; i < n; i++) if (pace(now += dt, dt)) cuts++;
+      return cuts;
+    });
+  };
+  /* Al principio ir a 33 ms es indistinguible de perder un fotograma de
+     cada dos, así que puede aflojar un paso; lo que no puede es seguir
+     aflojando toda la sesión como si la pantalla siguiera siendo de 60 Hz */
+  const [before, after, settled, halved] = run([[16.7, 2000], [33.3, 300], [33.3, 300], [66.6, 120]]);
+  assert.equal(before, 0, "a 60 Hz no se afloja");
+  assert.ok(after <= 1, "tras el cambio afloja como mucho un paso mientras se hace a la pantalla nueva");
+  assert.equal(settled, 0, "ya hecho a 30 Hz, seguir a 33 ms no afloja más");
+  assert.ok(halved > 0, "y perder la mitad respecto a la pantalla nueva sí afloja");
+  const [slow, fast, slowAgain] = run([[33.3, 120], [16.7, 300], [33.3, 300]]);
+  assert.equal(slow, 0, "a 30 Hz desde el principio no se afloja");
+  assert.equal(fast, 0, "pasar a una pantalla más rápida no afloja");
+  assert.ok(slowAgain <= 1, "volver a 30 Hz tampoco baja hasta el mínimo");
 });

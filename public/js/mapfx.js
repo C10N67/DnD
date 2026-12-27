@@ -254,9 +254,12 @@ function shared(list) {
   return s;
 }
 
+const waterPatterns = new WeakMap();
 function drawWaterFx(ctx, fx, t) {
   const { path, box } = prep(fx);
   const tile = glintTile(), TILE = 4;                 // el azulejo mide 4 casillas
+  let pat = waterPatterns.get(ctx);
+  if (!pat) waterPatterns.set(ctx, pat = ctx.createPattern(tile, "repeat"));
   ctx.save();
   ctx.clip(path, "evenodd");
   const speed = fx.mode === "sea" ? 0.35 : fx.mode === "swamp" ? 0.06 : 0.14;
@@ -268,7 +271,7 @@ function drawWaterFx(ctx, fx, t) {
     const ox = ((t * speed * dir) % TILE + TILE) % TILE, oy = ((t * speed * drift) % TILE + TILE) % TILE;
     ctx.translate(box.x - TILE + ox, box.y - TILE + oy);
     ctx.scale(TILE / tile.width, TILE / tile.height);
-    ctx.fillStyle = ctx.createPattern(tile, "repeat");
+    ctx.fillStyle = pat;
     ctx.fillRect(0, 0, (box.w + TILE * 2) * tile.width / TILE, (box.h + TILE * 2) * tile.height / TILE);
     ctx.restore();
   }
