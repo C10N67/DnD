@@ -7,7 +7,7 @@ enseña el tablero y los turnos.
 
 Sin cuentas, sin suscripciones y sin internet: basta el ordenador del DM y el mismo wifi.
 
-**[Descargar Mesa para Windows](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe)** (solo la necesita el DM)
+**[Instalar Mesa en Windows](#en-windows-con-un-comando)** (solo la necesita el DM)
 
 **[Probarla ahora en el navegador](https://aleexnager.github.io/DnD/)**, sin instalar nada y con una partida de ejemplo.
 
@@ -51,6 +51,26 @@ Y lo que enseña la tele, con la niebla de guerra tapando lo que nadie ha visto:
 
 ## Empezar en dos minutos
 
+### En Windows, con un comando
+
+Es la forma recomendada: solo ejecuta programas ya firmados por sus autores
+(los de Windows, Node, Edge y cloudflared), así que vale también con el
+**Control inteligente de aplicaciones** (Smart App Control) activado.
+
+1. Abre el menú Inicio, escribe `cmd` y pulsa Intro.
+2. Pega esto y pulsa Intro:
+
+   ```bat
+   cmd /c "cd /d %USERPROFILE% && mkdir MesaDnD && cd MesaDnD && %SystemRoot%\System32\curl.exe -fL -o mesa.zip https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip && %SystemRoot%\System32\tar.exe -xf mesa.zip && del mesa.zip && cd Mesa && node\node.exe servidor\acceso.js"
+   ```
+
+3. Mesa se abre sola y deja su icono en el escritorio y en el menú Inicio. Desde entonces, ábrela con él.
+
+El comando se usa una sola vez: las versiones nuevas llegan desde el launcher.
+Si la carpeta `MesaDnD` ya existe en tu carpeta de usuario, se detiene sin tocar
+nada. Las partidas quedan en `MesaDnD\Mesa\data`. Si Windows pregunta por la red,
+permítela en redes privadas: es por donde entran tus jugadores.
+
 ### En Windows, con el programa
 
 1. Descarga **[Mesa-Instalador.exe](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe)** y ábrelo. No hace falta instalar nada más.
@@ -59,12 +79,13 @@ Y lo que enseña la tele, con la niebla de guerra tapando lo que nadie ha visto:
 
 La primera vez Windows avisa de que no reconoce el programa, porque no lleva
 una firma de pago: **Más información** y **Ejecutar de todas formas**. Si pregunta
-por la red, permítela en redes privadas: es por donde entran tus jugadores.
+por la red, permítela en redes privadas: es por donde entran tus jugadores. Con el
+Control inteligente de aplicaciones activado no se abre: usa el comando de arriba.
 
 ### En Windows, sin instalador
 
-Para los ordenadores donde sale **Smart App Control** (Control inteligente de
-aplicaciones), que no dejan abrir programas sin firma. Lleva todo dentro.
+Lo mismo que instala el comando, sin usar la terminal. También vale con el Control
+inteligente de aplicaciones activado.
 
 1. Descarga **[Mesa-sin-instalador.zip](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip)**.
 2. **Antes de extraerlo**, clic derecho, **Propiedades**, marca **Desbloquear** y acepta.
