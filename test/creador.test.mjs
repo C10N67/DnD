@@ -53,7 +53,7 @@ test("la ficha sale completa: competencias, equipo, rasgos, recursos y conjuros"
   assert.deepEqual(ch.features.map(f => f.source).filter((v, i, a) => a.indexOf(v) === i), ["Clase", "Especie", "Trasfondo", "Dote"]);
   assert.equal(ch.resources[0].name, "Inspiración bárdica");
   assert.equal(ch.resources[0].max, 1);                  // CAR 8, pero al menos 1
-  assert.deepEqual(ch.spellbook.map(s => s.name), ["Burla dañina", "Dormir", "Taumaturgia", "Rayo de fuego"]);
+  assert.deepEqual(ch.spellbook.map(s => s.name), ["Burla dañina", "Dormir", "Taumaturgia", "Descarga de fuego"]);
   assert.equal(ch.castAbility, "cha");
   assert.equal(ch.slots[0], 2);
   assert.equal(ch.vision, 12);
@@ -145,6 +145,18 @@ test("lo que llega al subir de nivel llega a la ficha", () => {
   assert.ok(!at("mago", "draconido", 4).features.some(f => f.name === "Vuelo dracónico"));
   assert.ok(at("mago", "draconido", 5).features.some(f => f.name === "Vuelo dracónico"));
   assert.equal(at("picaro", "humano", 6, { skills: ["sigilo", "acrobacias", "enganio", "percepcion"] }).expertise.length, 4);
+});
+
+test("Iniciado en la magia da sus dos trucos y su conjuro, también a quien no lanza", () => {
+  const feat = "Iniciado en la magia (mago)";
+  const of = magic => buildCharacter({ name: "X", classId: "guerrero", speciesId: "orco", bgId: "sabio", level: 1, base: { int: 14 }, skills: [], magic });
+  const names = c => c.spellbook.map(s => s.name);
+  assert.equal(names(of()).length, 3);
+  const c = of({ [feat]: ["luz", "luz", "curar-heridas"] });       // repetido y de otra lista: se cambian
+  assert.equal(new Set(names(c)).size, 3);
+  assert.ok(names(c).includes("Luz") && !names(c).includes("Curar heridas"));
+  assert.equal(c.castAbility, "int");
+  assert.ok(c.resources.some(r => r.name === feat && r.max === 1));
 });
 
 test("los conjuros siempre preparados van aparte del cupo, y cada cupo se respeta", () => {

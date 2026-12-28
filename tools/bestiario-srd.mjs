@@ -73,10 +73,10 @@ ES.nombres ||= {}; ES.frases ||= {}; ES.criaturas ||= {}; ES.equipo ||= {}; ES.n
 
 /* Conjuros: inglés -> castellano, de la biblioteca de Mesa */
 const { EN: SPELL_EN } = await import(path.join(ROOT, "public/js/libros/conjuros-mec.js"));
-const { ROWS } = await import(path.join(ROOT, "public/js/libros/conjuros-lista.js"));
+const { ROWS, spellId } = await import(path.join(ROOT, "public/js/libros/conjuros-lista.js"));
 const slug = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const SPELL_ES = {};
-for (const r of ROWS) { const en = SPELL_EN[slug(r[0])]; if (en) SPELL_ES[en.toLowerCase()] = r[0]; }
+for (const r of ROWS) { const en = SPELL_EN[spellId(r[0])]; if (en) SPELL_ES[en.toLowerCase()] = r[0]; }
 
 /* ---------- Diccionarios ---------- */
 const TYPES = {
@@ -237,7 +237,7 @@ function damageText(s) {
   return { es, en: m[0], rest: s.slice(m[0].length) };
 }
 function rangeES(s) {
-  return s.replace(/reach (\d+) ft\.?/g, "alcance $1 pies").replace(/range (\d+(?:\/\d+)?) ft\.?/g, "distancia $1 pies").replace(/ or /g, " o ").replace(/\.$/, "");
+  return s.replace(/reach (\d+) f(?:ee)?t\.?/g, "alcance $1 pies").replace(/range (\d+(?:\/\d+)?) f(?:ee)?t\.?/g, "distancia $1 pies").replace(/ or /g, " o ").replace(/\.$/, "");
 }
 function spellName(en) {
   const m = en.match(/^(.+?)(?: \(level (\d+) version\))?$/);

@@ -248,8 +248,10 @@
    "icono": "sea-dragon"
   },
   "Pteranodon": {
-   "nombre": "Pteranodonte",
-   "ref": "el pteranodonte",
+   "nombre": "Pteranodon",
+   "aka": "Pteranodonte",
+   "id": "cat-pteranodonte",
+   "ref": "el pteranodon",
    "icono": "spiky-wing"
   },
   "Triceratops": {
@@ -258,8 +260,10 @@
    "icono": "triceratops-head"
   },
   "Archelon": {
-   "nombre": "Arquelón",
-   "ref": "el arquelón",
+   "nombre": "Archelon",
+   "aka": "Arquelón",
+   "id": "cat-arquelon",
+   "ref": "el archelon",
    "icono": "sea-turtle"
   },
   "Animated Flying Sword": {
@@ -308,8 +312,10 @@
    "icono": "evil-tree"
   },
   "Axe Beak": {
-   "nombre": "Picohacha",
-   "ref": "el picohacha",
+   "nombre": "Pico de hacha",
+   "aka": "Picohacha",
+   "id": "cat-picohacha",
+   "ref": "el pico de hacha",
    "icono": "cassowary-head"
   },
   "Azer Sentinel": {
@@ -649,8 +655,10 @@
    "icono": "oak-leaf"
   },
   "Dryad": {
-   "nombre": "Dríada",
-   "ref": "la dríada",
+   "nombre": "Dríade",
+   "aka": "Dríada",
+   "id": "cat-driada",
+   "ref": "la dríade",
    "icono": "willow-tree"
   },
   "Dust Mephit": {
@@ -834,7 +842,9 @@
    "icono": "long-legged-spider"
   },
   "Giant Wolf Spider": {
-   "nombre": "Araña lobo gigante",
+   "nombre": "Tarántula gigante",
+   "aka": "Araña lobo gigante",
+   "id": "cat-arana-lobo-gigante",
    "ref": "la araña",
    "icono": "hanging-spider"
   },
@@ -854,7 +864,9 @@
    "icono": "crown"
   },
   "Goblin Minion": {
-   "nombre": "Esbirro goblin",
+   "nombre": "Secuaz goblin",
+   "aka": "Esbirro goblin",
+   "id": "cat-esbirro-goblin",
    "ref": "el goblin",
    "icono": "bully-minion"
   },
@@ -904,8 +916,10 @@
    "icono": "buffalo-head"
   },
   "Hobgoblin Captain": {
-   "nombre": "Capitán trasgo",
-   "ref": "el trasgo",
+   "nombre": "Capitán hobgoblin",
+   "aka": "Capitán trasgo",
+   "id": "cat-capitan-trasgo",
+   "ref": "el hobgoblin",
    "icono": "goblin"
   },
   "Invisible Stalker": {
@@ -940,12 +954,16 @@
    "icono": "bull-horns"
   },
   "Night Hag": {
-   "nombre": "Saga nocturna",
+   "nombre": "Saga de la noche",
+   "aka": "Saga nocturna",
+   "id": "cat-saga-nocturna",
    "ref": "la saga",
    "icono": "witch-flight"
   },
   "Sea Hag": {
-   "nombre": "Saga marina",
+   "nombre": "Saga de los mares",
+   "aka": "Saga marina",
+   "id": "cat-saga-marina",
    "ref": "la saga",
    "icono": "angler-fish"
   },
@@ -1095,8 +1113,10 @@
    "icono": "grasping-claws"
   },
   "Vampire Familiar": {
-   "nombre": "Familiar vampírico",
-   "ref": "el familiar",
+   "nombre": "Siervo de vampiro",
+   "aka": "Familiar vampírico",
+   "id": "cat-familiar-vampirico",
+   "ref": "el siervo",
    "icono": "bat-mask"
   },
   "Vampire Spawn": {
@@ -1846,7 +1866,7 @@
   "Wisdom (Insight) checks made to ascertain its intentions or sincerity are made with Disadvantage.": "Las pruebas de Sabiduría (Perspicacia) para averiguar sus intenciones o su sinceridad se hacen con desventaja.",
   "If the rope is damaged or destroyed, {C} can fully restore it when finishing a Short or Long Rest.": "Si la cuerda sufre daños o queda destruida, puede repararla por completo al terminar un descanso corto o largo.",
   "{C} casts Fog Cloud, requiring no spell components and using Charisma as the spellcasting ability.": "Lanza Nube brumosa sin componentes y con Carisma como característica.",
-  "While on the Ethereal Plane, {C} casts Dream, using the same spellcasting ability as Spellcasting.": "Estando en el plano etéreo, lanza Sueño con la misma característica que en Lanzamiento de conjuros.",
+  "While on the Ethereal Plane, {C} casts Dream, using the same spellcasting ability as Spellcasting.": "Estando en el plano etéreo, lanza Ensueño con la misma característica que en Lanzamiento de conjuros.",
   "It can replace one attack with a use of (A) Sleep Breath or (B) Spellcasting to cast Scorching Ray.": "Puede cambiar un ataque por un uso de Aliento de sueño o de Lanzamiento de conjuros para lanzar Rayo abrasador.",
   "one Large or smaller creature Grappled by {C} ({C} can have only one creature swallowed at a time).": "una criatura grande o más pequeña agarrada por {C} (solo puede tener tragada a una criatura a la vez).",
   "{C} casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC {0})": "Lanza uno de estos conjuros con Sabiduría como característica (CD de salvación {0})",
@@ -1904,14 +1924,14 @@
   ", and the target is cursed for {0} hour. Until the curse ends, the target has the Charmed and Poisoned conditions.": ", y el objetivo queda maldito durante {0} hora. Mientras dure la maldición, el objetivo queda encantado y envenenado.",
   "{C} targets one nonmagical metal object—armor or a weapon—worn or carried by a creature within {0} feet of itself.": "Elige un objeto de metal no mágico (una armadura o un arma) que lleve puesto o cargue una criatura a {0} pies o menos de sí.",
   "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC {0}) from one of two claws.": "Si el objetivo es una criatura mediana o más pequeña, queda agarrado (escapar CD {0}) por una de sus dos pinzas.",
-  "{C} casts Fear, requiring no Material components and using Charisma as the spellcasting ability (spell save DC {0}).": "Lanza Miedo sin componentes materiales y con Carisma como característica (CD de salvación {0}).",
+  "{C} casts Fear, requiring no Material components and using Charisma as the spellcasting ability (spell save DC {0}).": "Lanza Terror sin componentes materiales y con Carisma como característica (CD de salvación {0}).",
   "If the target is a Large or smaller creature, it has the Grappled condition (escape DC {0}) from one of two pincers.": "Si el objetivo es una criatura grande o más pequeña, queda agarrado (escapar CD {0}) por una de sus dos pinzas.",
   "At the end of each of {C}'s turns, each creature in a {0}-foot Emanation originating from {C} takes {1} Fire damage.": "Al final de cada uno de sus turnos, cada criatura en una emanación de {0} pies con origen en {C} recibe {1} fuego.",
   "Dexterity Saving Throw: DC {0}, each creature in a {1}-foot Emanation originating from {C} at its destination space.": "Salvación de Destreza: CD {0}, cada criatura en una emanación de {1} pies con origen en {C} en su espacio de destino.",
   "While {C} is attached, the target has the Blinded condition, and {C} can't make Attach attacks against other targets.": "Mientras está adherido, el objetivo queda cegado y {C} no puede hacer ataques de Adherirse contra otros objetivos.",
   "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC {0}) from one of two pincers.": "Si el objetivo es una criatura mediana o más pequeña, queda agarrado (escapar CD {0}) por una de sus dos pinzas.",
   "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC {0}) from all four tentacles.": "Si el objetivo es una criatura mediana o más pequeña, queda agarrado (escapar CD {0}) por sus cuatro tentáculos.",
-  "It can replace one attack with a use of (A) Slowing Breath or (B) Spellcasting to cast Mind Spike (level {0} version).": "Puede cambiar un ataque por un uso de Aliento ralentizador o de Lanzamiento de conjuros para lanzar Púa mental (versión de nivel {0}).",
+  "It can replace one attack with a use of (A) Slowing Breath or (B) Spellcasting to cast Mind Spike (level {0} version).": "Puede cambiar un ataque por un uso de Aliento ralentizador o de Lanzamiento de conjuros para lanzar Clavo mental (versión de nivel {0}).",
   "Whenever it roars, the roar has a different effect, as detailed below (the sequence resets when it takes a Long Rest):": "Cada vez que ruge, el rugido tiene un efecto distinto, según se detalla abajo (la secuencia se reinicia al terminar un descanso largo):",
   "It can replace one attack with a use of (A) Sleep Breath or (B) Spellcasting to cast Scorching Ray (level {0} version).": "Puede cambiar un ataque por un uso de Aliento de sueño o de Lanzamiento de conjuros para lanzar Rayo abrasador (versión de nivel {0}).",
   "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC {0}) from one of two tentacles.": "Si el objetivo es una criatura mediana o más pequeña, queda agarrado (escapar CD {0}) por uno de sus dos tentáculos.",
@@ -1937,7 +1957,7 @@
   "While Poisoned, the creature can take either an action or a Bonus Action on its turn, not both, and it can't take Reactions.": "Mientras esté envenenada, la criatura puede realizar una acción o una acción adicional en su turno, no las dos, y no puede realizar reacciones.",
   "{C} casts the Sleep spell, requiring no spell components and using Charisma as the spellcasting ability (spell save DC {0}).": "Lanza el conjuro Dormir sin componentes y con Carisma como característica (CD de salvación {0}).",
   "{C} pulls one creature within {0} feet of itself that is Restrained by its Web Strand up to {1} feet straight toward itself.": "Atrae hasta {1} pies en línea recta hacia sí a una criatura a {0} pies o menos que esté apresada por su Hebra de telaraña.",
-  "If the target takes damage from the Dream spell, the target's Hit Point maximum decreases by an amount equal to that damage.": "Si el objetivo recibe daño del conjuro Sueño, su máximo de puntos de golpe baja tanto como ese daño.",
+  "If the target takes damage from the Dream spell, the target's Hit Point maximum decreases by an amount equal to that damage.": "Si el objetivo recibe daño del conjuro Ensueño, su máximo de puntos de golpe baja tanto como ese daño.",
   "{C} can occupy another creature's space and vice versa, and {C} can move through any opening large enough for a Tiny insect.": "Puede ocupar el espacio de otra criatura y al revés, y puede pasar por cualquier abertura por la que quepa un insecto diminuto.",
   "{C}'s thoughts can't be read by any means, and other creatures can communicate with it telepathically only if it allows them.": "Sus pensamientos no se pueden leer de ningún modo, y otras criaturas solo pueden comunicarse telepáticamente con él si lo permite.",
   "{C} can occupy another creature's space and vice versa, and {C} can move through any opening large enough for a Tiny piranha.": "Puede ocupar el espacio de otra criatura y al revés, y puede pasar por cualquier abertura por la que quepa una piraña diminuta.",
@@ -1966,7 +1986,7 @@
   "Whenever the whirlwind enters a creature's space or a creature enters the whirlwind, that creature is subjected to the following effect.": "Siempre que el torbellino entre en el espacio de una criatura o una criatura entre en el torbellino, esa criatura sufre el siguiente efecto.",
   "The target makes a melee attack against a randomly determined creature within its reach or does nothing if it can't make such an attack.": "El objetivo hace un ataque cuerpo a cuerpo contra una criatura al azar a su alcance, o no hace nada si no puede hacer ese ataque.",
   "{C} casts one of the following spells, requiring no Material components and using Wisdom as the spellcasting ability (spell save DC {0})": "Lanza uno de estos conjuros sin componentes materiales y con Sabiduría como característica (CD de salvación {0})",
-  "{C} casts Bless, Lesser Restoration, or Sanctuary, requiring no spell components and using the same spellcasting ability as Spellcasting.": "Lanza Bendecir, Restablecimiento menor o Santuario sin componentes y con la misma característica que en Lanzamiento de conjuros.",
+  "{C} casts Bless, Lesser Restoration, or Sanctuary, requiring no spell components and using the same spellcasting ability as Spellcasting.": "Lanza Bendición, Restablecimiento menor o Santuario sin componentes y con la misma característica que en Lanzamiento de conjuros.",
   ", and the target is cursed for {0} hours or until {C} dies. Until the curse ends, the target gains no benefit from finishing Short Rests.": ", y el objetivo queda maldito durante {0} horas o hasta que {C} muera. Mientras dure la maldición, no obtiene ningún beneficio de terminar descansos cortos.",
   "{C} casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC {0})": "Lanza uno de estos conjuros sin componentes materiales y con Carisma como característica (CD de salvación {0})",
   "The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success.": "El objetivo queda paralizado y repite la salvación al final de cada uno de sus turnos; si la supera, el efecto termina para él.",
@@ -2023,7 +2043,7 @@
   "If the target is a Large or smaller creature and {C} moved {0}+ feet straight toward it immediately before the hit, the target takes an extra {1} Piercing damage and has the Prone condition.": "Si el objetivo es una criatura grande o más pequeña y {C} se ha movido {0} pies o más en línea recta hacia ella justo antes de impactar, recibe {1} perforante adicional y queda derribado.",
   "If the target is a Medium or smaller creature and {C} moved {0}+ feet straight toward it immediately before the hit, the target takes an extra {1} Piercing damage and has the Prone condition.": "Si el objetivo es una criatura mediana o más pequeña y {C} se ha movido {0} pies o más en línea recta hacia ella justo antes de impactar, recibe {1} perforante adicional y queda derribado.",
   "If the target is a Huge or smaller creature and {C} moved {0}+ feet straight toward it immediately before the hit, the target takes an extra {1} Bludgeoning damage and has the Prone condition.": "Si el objetivo es una criatura enorme o más pequeña y {C} se ha movido {0} pies o más en línea recta hacia ella justo antes de impactar, recibe {1} contundente adicional y queda derribado.",
-  "If {C} dies in the Nine Hells, it revives with all its Hit Points in {0} days unless it is killed by a creature under the effects of a Bless spell or its remains are sprinkled with Holy Water.": "Si muere en los Nueve Infiernos, revive con todos sus puntos de golpe en {0} días, salvo que lo mate una criatura bajo los efectos del conjuro Bendecir o que rocíen sus restos con agua bendita.",
+  "If {C} dies in the Nine Hells, it revives with all its Hit Points in {0} days unless it is killed by a creature under the effects of a Bless spell or its remains are sprinkled with Holy Water.": "Si muere en los Nueve Infiernos, revive con todos sus puntos de golpe en {0} días, salvo que lo mate una criatura bajo los efectos del conjuro Bendición o que rocíen sus restos con agua bendita.",
   "If the target is a Large or smaller creature and {C} moved {0}+ feet straight toward it immediately before the hit, the target takes an extra {1} Bludgeoning damage and has the Prone condition.": "Si el objetivo es una criatura grande o más pequeña y {C} se ha movido {0} pies o más en línea recta hacia ella justo antes de impactar, recibe {1} contundente adicional y queda derribado.",
   "While Poisoned, the target's Hit Point maximum doesn't return to normal when finishing a Long Rest, and it repeats the save every {0} hours that elapse, ending the effect on itself on a success.": "Mientras esté envenenado, su máximo de puntos de golpe no se recupera al terminar un descanso largo, y repite la salvación cada {0} horas; si la supera, el efecto termina para él.",
   "If the target is a Large or smaller creature and {C} moved {0}+ feet straight toward it immediately before the hit, the target has the Prone condition, and {C} can make one Bite attack against it.": "Si el objetivo es una criatura grande o más pequeña y {C} se ha movido {0} pies o más en línea recta hacia ella justo antes de impactar, queda derribado y {C} puede hacerle un ataque de Mordisco.",

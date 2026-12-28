@@ -5,9 +5,8 @@
    Habilidades: los ids de SKILLS en schema.js. Conjuros: ids de SPELL_LIBRARY. */
 
 import { modOf, normalizeSpell, uid, profForLevel } from "./schema.js";
-import { SPELL_LIBRARY } from "./spells.js";
+import { SPELL_LIBRARY, SPELL_CLASSES } from "./spells.js";
 import { CLASS_PROGRESSION } from "./libros/jugador.js";
-import { CONJUROS } from "./libros/conjuros.js";
 
 /* Armadura: base, si suma DES y hasta cuánto (null = toda) */
 const ARMOR = {
@@ -413,11 +412,33 @@ export const speciesTraits = (sp, level = 1, opts = {}) =>
 
 /* Conjuros que se tienen siempre preparados, además de los que se eligen: de
    la clase, la subclase, lo elegido en ella y la especie */
-export function fixedSpells(cls, sp, level, { subclass = "", opts = {} } = {}) {
+export function fixedSpells(cls, sp, level, { subclass = "", opts = {}, feats = [], magic = {} } = {}) {
   const prog = progOf(cls), sub = hasSub(cls, level, subclass);
   const from = [prog.spells, sub && prog.sub.spells, sp && sp.spells,
     ...[...classOptions(cls, level, { subclass, opts }), ...pickedOptions(sp, level, opts)].flatMap(o => o.picks.map(p => p[4]))];
-  return [...new Set(from.flatMap(rows => rows || []).filter(([lv]) => level >= lv).flatMap(([, ids]) => ids))];
+  return [...new Set([...from.flatMap(rows => rows || []).filter(([lv]) => level >= lv).flatMap(([, ids]) => ids), ...feats.flatMap(f => featSpells(f, magic))])];
+}
+
+/* Iniciado en la magia: dos trucos y un conjuro de nivel 1 de la lista de su
+   clase. «magic» guarda lo elegido por dote; lo que falte o no valga, lo
+   recomendado. Cualquier otra dote de origen no da conjuros */
+const INITIATE = {
+  "Iniciado en la magia (clérigo)": ["clerigo", ["orientacion", "llama-sagrada", "curar-heridas"]],
+  "Iniciado en la magia (druida)": ["druida", ["druidismo", "garrote", "bayas-buenas"]],
+  "Iniciado en la magia (mago)": ["mago", ["mano-de-mago", "rayo-de-fuego", "armadura-de-mago"]]
+};
+export const featSpellOptions = (feat, slot) => {
+  const row = INITIATE[feat];
+  return row ? SPELL_LIBRARY.filter(s => s.level === (slot < 2 ? 0 : 1) && ofClass(s, [row[0]])).sort((a, b) => a.name.localeCompare(b.name, "es")) : [];
+};
+export function featSpells(feat, magic = {}) {
+  if (!INITIATE[feat]) return [];
+  const out = [];
+  INITIATE[feat][1].forEach((id, slot) => {
+    const ok = x => x && !out.includes(x) && featSpellOptions(feat, slot).some(s => s.id === x);
+    out.push([(magic[feat] || [])[slot], id, ...INITIATE[feat][1]].find(ok));
+  });
+  return out;
 }
 
 /* Trucos de más por una elección: cuántos y de la lista de quién */
@@ -451,14 +472,14 @@ export function spellFits(cls, level, chosen, spell, opts = {}) {
 /* Los conjuros que puede elegir: los de su clase en la biblioteca (según el
    compendio), hasta el nivel de espacio que alcanza */
 const CLASS_NAME = { bardo: "Bardo", brujo: "Brujo", clerigo: "Clérigo", druida: "Druida", explorador: "Explorador", hechicero: "Hechicero", mago: "Mago", paladin: "Paladín" };
-const fold = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const namesOf = who => new Set(CONJUROS.filter(c => c.classes.includes(who)).map(c => fold(c.name)));
+const ofClass = (s, ids) => (SPELL_CLASSES.get(s.id) || []).some(c => ids.some(id => CLASS_NAME[id] === c));
 export function spellOptions(cls, level, opts = {}) {
   if (!cls.caster) return [];
   const top = Math.max(maxSpellLevel(cls, level), cls.id === PACT_CASTER ? 5 + spellCaps(cls, level, opts).arcana : 0);
-  const mine = namesOf(CLASS_NAME[cls.id]);
-  const lent = CLASS_NAME[moreCantrips(cls, level, opts)[1]], guest = lent ? namesOf(lent) : new Set();
-  return SPELL_LIBRARY.filter(sp => sp.level ? sp.level <= top && mine.has(fold(sp.name)) : CANTRIPS[cls.id] && mine.has(fold(sp.name)) || guest.has(fold(sp.name)))
+  /* Secretos mágicos: el bardo de nivel 10 prepara también de otras tres listas */
+  const lists = cls.id === "bardo" && level >= 10 ? ["bardo", "clerigo", "druida", "mago"] : [cls.id];
+  const lent = moreCantrips(cls, level, opts)[1];
+  return SPELL_LIBRARY.filter(s => s.level ? s.level <= top && ofClass(s, lists) : CANTRIPS[cls.id] && ofClass(s, [cls.id]) || ofClass(s, [lent]))
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "es"));
 }
 /* Completa la lista hasta llenar los cupos: primero lo ya elegido, luego los
@@ -489,11 +510,13 @@ export function expertiseOf(cls, level, skills, own) {
 /* La dote de origen de más del humano, y las habilidades que elige la especie
    (con las tres de Habilidoso, si es la suya) */
 export const speciesFeat = (sp, feat) => sp.extraFeat ? feat || sp.extraFeat : "";
+/* Las dotes de origen que lleva: la del trasfondo y la de más de la especie */
+export const originFeatsOf = (sp, bg, feat) => [...new Set([bg && bg.feat, sp && speciesFeat(sp, feat)].filter(Boolean))];
 export const speciesSkillPicks = (sp, feat) => (sp.extraSkills || 0) + (speciesFeat(sp, feat) === "Habilidoso" ? 3 : 0);
 
 /* Recursos que crecen con el nivel */
 const RAGE = [[1, 2], [3, 3], [6, 4], [12, 5], [17, 6]];
-function resourcesFor(cls, sp, level, mod) {
+function resourcesFor(cls, sp, level, mod, feats) {
   const prof = profForLevel(level), once = n => level >= n ? 1 : 0;
   const rows = {
     barbaro: [["Furia", atLevel(RAGE, level)]],
@@ -509,14 +532,14 @@ function resourcesFor(cls, sp, level, mod) {
     paladin: [["Imponer las manos", 5 * level], ["Castigo divino gratis", once(2)], ["Canalizar divinidad", atLevel([[3, 2], [11, 3]], level)]],
     picaro: [["Golpe de suerte", once(20)]]
   }[cls.id];
-  return [...rows, ...(sp.uses || []).map(([name, n, lv = 1]) => [name, level < lv ? 0 : n === "prof" ? prof : n])]
+  return [...rows, ...(sp.uses || []).map(([name, n, lv = 1]) => [name, level < lv ? 0 : n === "prof" ? prof : n]), ...feats.filter(f => INITIATE[f]).map(f => [f, 1])]
     .filter(([, max]) => max > 0).map(([name, max]) => ({ name, uses: 0, max }));
 }
 
 /* ---------- De las elecciones a la ficha ----------
    choice: { name, classId, speciesId, bgId, level, base: { str…cha }, boost: [abil…]
              (lo que sube el trasfondo; repetida, +2), skills: [ids elegidos], expertise: [ids],
-             opts: { opción: [ids] }, spells: [ids], asi, subclass, kit, feat, alignment, color, avatarId, player } */
+             opts: { opción: [ids] }, spells: [ids], magic: { dote: [truco, truco, conjuro] }, asi, subclass, kit, feat, alignment, color, avatarId, player } */
 
 export const ABIL_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
 const ABIL_NAME = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
@@ -599,7 +622,7 @@ export function buildCharacter(choice) {
 
   /* Las dotes: la del trasfondo, la de más de la especie y las que se eligen
      en lugar de una mejora de característica */
-  const originFeats = [...new Set([bg.feat, speciesFeat(sp, choice.feat)].filter(Boolean))];
+  const originFeats = originFeatsOf(sp, bg, choice.feat);
 
   /* Nivel 1: el dado entero; cada nivel más, la media redondeada hacia arriba.
      El hechicero dracónico suma 1 por nivel (también los de antes de tenerlo) */
@@ -644,9 +667,9 @@ export function buildCharacter(choice) {
     })
   ].map(({ name, text, source }) => ({ name, text, source }));
 
-  /* Los de la especie los puede llevar quien no lanza conjuros: con la mejor
+  /* Los de la especie o la dote los puede llevar quien no lanza conjuros: con la mejor
      de Inteligencia, Sabiduría y Carisma */
-  const spellIds = [...new Set([...(choice.spells || []), ...fixedSpells(cls, sp, level, { subclass: choice.subclass, opts })])];
+  const spellIds = [...new Set([...(choice.spells || []), ...fixedSpells(cls, sp, level, { subclass: choice.subclass, opts, feats: originFeats, magic: choice.magic })])];
   const spellbook = spellIds.map(id => byId(SPELL_LIBRARY, id)).filter(Boolean).map(s => normalizeSpell({ ...s, id: uid() }));
   const [moreAt, moreSaves] = MORE_SAVES[cls.id] || [99, []];
 
@@ -668,7 +691,7 @@ export function buildCharacter(choice) {
     languages: ["Común", cls.languages].filter(Boolean).join(", "),
     resistances: [...new Set([sp.resist, lineage.resist, ...affinity].filter(Boolean))].join(", "),
     shieldOn: items.some(i => i.equipped && i.name === "Escudo"),
-    attacks, items, features, resources: resourcesFor(cls, sp, level, mod), spellbook, coins: { gp: kit.gold },
+    attacks, items, features, resources: resourcesFor(cls, sp, level, mod, originFeats), spellbook, coins: { gp: kit.gold },
     castAbility: cls.caster || (spellbook.length ? ["int", "wis", "cha"].reduce((a, k) => scores[k] > scores[a] ? k : a, "int") : ""),
     slots: slotsFor(cls, level)
   };
@@ -746,7 +769,7 @@ export function randomChoice(R = Math.random, fixed = {}) {
   const bgSkills = sample(R, ALL_SKILLS.filter(k => !owned.includes(k) && !bg.skills.includes(k)), (bg.free || 0) + repeats);
   /* Los linajes, a suertes; las elecciones de clase, las recomendadas */
   const opts = Object.fromEntries((sp.options || []).map(o => [o.id, [pickOne(R, o.list)[0]]]));
-  const spells = fillSpells(cls, level, { opts, fixed: fixedSpells(cls, sp, level, { opts }), rest: l => sample(R, l, l.length) });
+  const spells = fillSpells(cls, level, { opts, fixed: fixedSpells(cls, sp, level, { opts, feats: originFeatsOf(sp, bg) }), rest: l => sample(R, l, l.length) });
   const name = randomName(sp.id, R);
   const alignment = pickOne(R, ALIGNMENTS);
   const same = { classId: cls.id, speciesId: sp.id, bgId: bg.id, level, opts, spells, name, alignment, color: cls.tone };

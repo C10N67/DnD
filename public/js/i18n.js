@@ -677,15 +677,15 @@ const EN = {
   "Abjuración": "Abjuration", "Ilusión": "Illusion",
 
   /* Los conjuros de la biblioteca */
-  "Rayo de fuego": "Fire Bolt", "Rayo de escarcha": "Ray of Frost", "Llama sagrada": "Sacred Flame", "Burla dañina": "Vicious Mockery",
+  "Descarga de fuego": "Fire Bolt", "Rayo de escarcha": "Ray of Frost", "Llama sagrada": "Sacred Flame", "Burla dañina": "Vicious Mockery",
   "Toque helado": "Chill Touch", "Descarga sobrenatural": "Eldritch Blast", "Rociada venenosa": "Poison Spray", "Salpicadura ácida": "Acid Splash",
   "Proyectil mágico": "Magic Missile", "Manos ardientes": "Burning Hands", "Ola atronadora": "Thunderwave", "Curar heridas": "Cure Wounds",
-  "Palabra curativa": "Healing Word", "Saeta guía": "Guiding Bolt", "Infligir heridas": "Inflict Wounds", "Dormir": "Sleep",
-  "Hechizar persona": "Charm Person", "Orden imperiosa": "Command", "Enmarañar": "Entangle", "Bendecir": "Bless",
+  "Palabra de curación": "Healing Word", "Saeta guía": "Guiding Bolt", "Infligir heridas": "Inflict Wounds", "Dormir": "Sleep",
+  "Hechizar persona": "Charm Person", "Orden imperiosa": "Command", "Enmarañar": "Entangle", "Bendición": "Bless",
   "Escudo de fe": "Shield of Faith", "Inmovilizar persona": "Hold Person", "Rayo abrasador": "Scorching Ray", "Telaraña": "Web",
-  "Ceguera/sordera": "Blindness/Deafness", "Romper": "Shatter", "Arma espiritual": "Spiritual Weapon", "Bola de fuego": "Fireball",
-  "Relámpago": "Lightning Bolt", "Miedo": "Fear", "Espíritus guardianes": "Spirit Guardians", "Palabra curativa en masa": "Mass Healing Word",
-  "Revivificar": "Revivify", "Tormenta de hielo": "Ice Storm", "Destierro": "Banishment", "Cono de frío": "Cone of Cold",
+  "Sordera/ceguera": "Blindness/Deafness", "Hacer añicos": "Shatter", "Arma espiritual": "Spiritual Weapon", "Bola de fuego": "Fireball",
+  "Relámpago": "Lightning Bolt", "Terror": "Fear", "Espíritus guardianes": "Spirit Guardians", "Palabra de curación en masa": "Mass Healing Word",
+  "Revivir": "Revivify", "Tormenta de hielo": "Ice Storm", "Destierro": "Banishment", "Cono de frío": "Cone of Cold",
   "Golpe flamígero": "Flame Strike", "Curar heridas en masa": "Mass Cure Wounds", "Inmovilizar monstruo": "Hold Monster",
   "Ataque de conjuro a distancia. Un objeto inflamable que impacte arde.": "Ranged spell attack. A flammable object it hits ignites.",
   "Ataque de conjuro a distancia. Si impacta, su velocidad baja 10 pies hasta tu próximo turno.": "Ranged spell attack. On a hit, its speed drops by 10 feet until your next turn.",
@@ -938,7 +938,7 @@ const EN = {
   "Clásica": "Classical", "Caravana en la estepa (Borodín)": "Caravan on the steppe (Borodin)", "Sinfonía Escocesa (Mendelssohn)": "Scottish Symphony (Mendelssohn)", "El Moldava (Smetana)": "The Moldau (Smetana)", "Sinfonía Italiana (Mendelssohn)": "Italian Symphony (Mendelssohn)", "Nocturno (Borodín)": "Nocturne (Borodin)", "La alondra (Haydn)": "The Lark (Haydn)", "La mañana, Peer Gynt (Grieg)": "Morning, Peer Gynt (Grieg)", "Popurrí hawaiano (1916)": "Hawaiian medley (1916)", "Cuarteto Americano (Dvořák)": "American Quartet (Dvořák)", "Las Hébridas (Mendelssohn)": "The Hebrides (Mendelssohn)",
   "Energía arcana": "Arcane energy", "Giga de taberna": "Tavern jig", "Viaje y exploración": "Travel and exploration",
   "Descanso junto al fuego": "Rest by the fire", "Bosque feérico": "Fey forest", "Misterio": "Mystery", "Lamento": "Lament",
-  "Combate": "Combat", "Batalla épica": "Epic battle", "Terror": "Horror",
+  "Combate": "Combat", "Batalla épica": "Epic battle", 
   /* Creador de personajes */
   "Una furia primordial que convierte cada golpe en una avalancha.": "A primal fury that turns every blow into an avalanche.",
   "Magia tejida con palabras y música para inspirar o confundir.": "Magic woven from words and music to inspire or confound.",
@@ -1229,18 +1229,16 @@ const EN = {
   "Acción astuta": "Cunning Action", "Correr, Destrabarse o Esconderse como acción adicional.": "Dash, Disengage or Hide as a bonus action.",
   "Visión en la oscuridad": "Darkvision", "Ves en la penumbra a 60 pies como si hubiera luz.": "You see in dim light within 60 feet as if it were bright.",
   "Ascendencia feérica": "Fey Ancestry", "Ventaja contra quedar encantado; la magia no te duerme.": "Advantage against being charmed; magic can't put you to sleep.",
-  "Tomar aliento": "Second Wind", "Como acción adicional recuperas 1d10 + tu nivel de vida, una vez por descanso.":
-    "As a bonus action, regain 1d10 + your level in hit points, once per rest.",
-  "Oleada de acción": "Action Surge", "Una acción más en tu turno, una vez por descanso.": "One more action on your turn, once per rest.",
+  "Tomar aliento": "Second Wind", "Como acción adicional recuperas 1d10 + tu nivel de vida, dos veces; recuperas un uso con un descanso corto.":
+    "As a bonus action, regain 1d10 + your level in hit points, twice; a short rest restores one use.",
+  "Acción súbita": "Action Surge", "Una acción más en tu turno, una vez por descanso.": "One more action on your turn, once per rest.",
   "Estilo de combate: Defensa": "Fighting Style: Defense", "+1 a la CA mientras lleves armadura.": "+1 to AC while wearing armour.",
   "Resistencia enana": "Dwarven Resilience", "Ventaja en salvaciones contra veneno y resistencia a su daño.":
     "Advantage on saves against poison and resistance to poison damage.",
   "Recuperación arcana": "Arcane Recovery", "En un descanso corto recuperas espacios de conjuro que sumen hasta 2 niveles.":
     "On a short rest, recover spell slots totalling up to 2 levels.",
-  "Tradición arcana: Evocación": "Arcane Tradition: Evocation", "Tus conjuros de área pueden no afectar a tus aliados.":
-    "Your area spells can spare your allies.",
-  "Canalizar divinidad": "Channel Divinity", "Expulsar muertos vivientes, una vez por descanso.": "Turn Undead, once per rest.",
-  "Afortunada": "Lucky", "Si sacas un 1 en el d20, vuelves a tirar y te quedas con el nuevo.": "When you roll a 1 on the d20, reroll and use the new roll.",
+  "Canalizar divinidad": "Channel Divinity", "Chispa divina o Expulsar muertos vivientes, dos veces; recuperas un uso con un descanso corto.": "Divine Spark or Turn Undead, twice; a short rest restores one use.",
+  "Fortuna": "Luck", "Si sacas un 1 en el d20, vuelves a tirar y te quedas con el nuevo.": "When you roll a 1 on the d20, reroll and use the new roll.",
   "Valiente": "Brave", "Ventaja en salvaciones contra quedar asustada.": "Advantage on saves against being frightened.", "daño": "damage",
   "Volver a la ficha de serie": "Back to the stock stat block",
   "Humanoide": "Humanoid", "Bestia": "Beast", "Muerto viviente": "Undead", "Monstruosidad": "Monstrosity",
@@ -1380,6 +1378,7 @@ const EN = {
   "Necesita concentración": "Needs concentration", "Suma la característica de lanzamiento a la cura": "Adds the spellcasting ability to the healing",
   "Truco que sube de daño con el nivel (5, 11 y 17)": "Cantrip that scales damage with level (5, 11 and 17)",
   "Truco que suma rayos con el nivel (como Descarga sobrenatural)": "Cantrip that adds beams with level (like Eldritch Blast)",
+  "Truco de la dote": "Feat cantrip", "Conjuro de la dote": "Feat spell",
   "Escuela": "School", "Tiempo": "Casting time", "Duración": "Duration", "Descripción": "Description", "Efecto": "Effect", "Truco": "Cantrip",
   "1 acción": "1 action", "Concentración, 1 minuto": "Concentration, 1 minute", "Esfera": "Sphere", "Ataque cuerpo a cuerpo": "Melee attack",
   "Tirar el ataque de conjuro": "Roll the spell attack", "Tirar la cura": "Roll the healing", "Golpe / CD": "Hit / DC", "Lanzar": "Cast",
@@ -2092,8 +2091,10 @@ function sweep(root) {
 let spellsEn = null;
 export function loadSpellTexts() {
   if (lang !== "en") return Promise.resolve();
-  return spellsEn || (spellsEn = Promise.all([import("./libros/conjuros-en.js"), import("./libros/jugador-en.js")]).then(([c, j]) => {
+  return spellsEn || (spellsEn = Promise.all([import("./libros/conjuros-en.js"), import("./libros/jugador-en.js"), import("./libros/conjuros-lista.js")]).then(([c, j, l]) => {
     for (const list of [c.CONJUROS_EN, j.JUGADOR_EN]) for (const [k, v] of Object.entries(list)) if (!EN[k]) EN[k] = v;
+    /* Las fichas de antes guardan el conjuro con su nombre anterior */
+    for (const [now, was] of Object.entries(l.OLD_NAMES)) if (!EN[was]) EN[was] = EN[now];
     lineCache.clear();
     sweep(document.body);
   }).catch(() => {}));

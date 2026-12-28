@@ -116,7 +116,7 @@ const CHAR_DEFAULTS = {
   condInfo: {},         // estado -> quién lo puso, cuándo se cuenta y qué lo corta
   used: { action: false, bonus: false, reaction: false, move: 0 },
   reach: 1,             // alcance cuerpo a cuerpo, en casillas
-  buffs: [],            // efectos que se suman a las tiradas: Bendecir, Furia…
+  buffs: [],            // efectos que se suman a las tiradas: Bendición, Furia…
   /* Conjuros */
   spellbook: [],        // conjuros que conoce, ya listos para lanzar
   castAbility: "",      // característica de lanzamiento (int, wis, cha)
@@ -236,7 +236,7 @@ export function normalizeChar(raw = {}) {
 }
 
 /* ---------- Efectos activos ----------
-   Lo que se suma solo a las tiradas mientras dura, como en Beyond20: Bendecir
+   Lo que se suma solo a las tiradas mientras dura, como en Beyond20: Bendición
    pone 1d4 al ataque y a las salvaciones, Furia +2 al daño. Cada efecto tiene
    una fórmula por tipo de tirada; vacía, no la toca. Se encienden y apagan
    desde la ficha sin borrarlos. */
@@ -253,7 +253,7 @@ export function normalizeBuff(raw = {}) {
 }
 /* Los habituales del SRD, para no tener que escribirlos */
 export const BUFF_PRESETS = [
-  { name: "Bendecir", attack: "1d4", save: "1d4" },
+  { name: "Bendición", attack: "1d4", save: "1d4" },
   { name: "Perdición", attack: "-1d4", save: "-1d4" },
   { name: "Guía", check: "1d4" },
   { name: "Resistencia", save: "1d4" },
@@ -338,7 +338,8 @@ function itemFromLine(line) {
 /* La biblioteca de conjuros vive en spells.js, que a su vez usa este módulo:
    se apunta aquí cuando carga, en vez de importarla y crear un ciclo. */
 const SPELL_LIB = [];
-export function registerSpellLibrary(list) { SPELL_LIB.push(...list); }
+let SPELL_WAS = {};
+export function registerSpellLibrary(list, oldNames = {}) { SPELL_LIB.push(...list); SPELL_WAS = oldNames; }
 /* spells.js apunta aquí cómo pasar una copia de 2014 a la de 2024 */
 let upgradeSpell = sp => sp;
 export function registerSpellUpgrade(fn) { upgradeSpell = fn; }
@@ -363,7 +364,7 @@ function fromText(c) {
     for (const line of textLines(c.spells)) {
       const [name, rest] = splitName(line);
       if (have.has(fold(name))) continue;
-      const lib = SPELL_LIB.find(sp => fold(sp.name) === fold(name));
+      const lib = SPELL_LIB.find(sp => [sp.name, SPELL_WAS[sp.name]].some(n => n && fold(n) === fold(name)));
       c.spellbook.push(lib ? normalizeSpell({ ...lib, id: uid() }) : normalizeSpell({ name, desc: rest }));
       have.add(fold(name));
     }

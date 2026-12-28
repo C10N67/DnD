@@ -13,7 +13,7 @@ import { SPELL_LIBRARY } from "../spells.js";
 import { esc } from "../util.js";
 import { rollable } from "../rollable.js";
 import { t, currentLang } from "../i18n.js";
-import { ROWS as S, CLS } from "./conjuros-lista.js";
+import { ROWS as S, CLS, OLD_NAMES, spellId, spellSlug as slug } from "./conjuros-lista.js";
 
 /* ---------- El libro ---------- */
 const LEVELS = ["Trucos", "Nivel 1", "Nivel 2", "Nivel 3", "Nivel 4", "Nivel 5", "Nivel 6", "Nivel 7", "Nivel 8", "Nivel 9"];
@@ -23,16 +23,15 @@ const INTRO = [
 ];
 export const CONJUROS = S.map(([name, level, school, time, range, comps, duration, classes, desc, higher]) =>
   ({ name, level, school, time, range, comps, duration, classes: classes.split(/\s+/).map(c => CLS[c]).filter(Boolean), desc, higher: higher || "" }));
-const slug = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-");
 /* Todos se pueden añadir a una ficha; el sello marca los que Mesa resuelve
    sola (tirada de ataque, salvación, daño directo, cura o vida temporal) */
-const castable = new Set(SPELL_LIBRARY.filter(s => s.mode !== "none").map(s => slug(s.name)));
+const castable = new Set(SPELL_LIBRARY.filter(s => s.mode !== "none").map(s => s.id));
 
 /* En inglés el libro se arma ya traducido (i18n.js trae los textos de los
    conjuros): traducir después en el documento no sirve, porque las fórmulas
    tirables parten cada párrafo en trozos */
 const card = (sp, en) => ({
-  id: "sp-" + slug(sp.name),
+  id: "sp-" + spellId(sp.name), aka: OLD_NAMES[sp.name],
   title: en ? t(sp.name) : sp.name,
   meta: en ? (sp.level ? `Level ${sp.level} ${t(sp.school).toLowerCase()}` : `${t(sp.school)} cantrip`)
     : `${sp.level ? `${esc(sp.school)} de nivel ${sp.level}` : `Truco de ${esc(sp.school.toLowerCase())}`}`,
@@ -41,7 +40,7 @@ const card = (sp, en) => ({
       <div><dt>${en ? "Components" : "Componentes"}</dt><dd>${esc(en ? t(sp.comps) : sp.comps)}</dd></div><div><dt>${en ? "Duration" : "Duración"}</dt><dd>${esc(en ? t(sp.duration) : sp.duration)}</dd></div></dl>
     <p>${rollable(sp.desc)}</p>
     ${sp.higher ? `<p><b>${en ? "At higher levels." : "A niveles superiores."}</b> ${rollable(sp.higher)}</p>` : ""}
-    <p class="spell-classes">${sp.classes.map(c => `<span>${esc(en ? t(c) : c)}</span>`).join("")}${castable.has(slug(sp.name)) ? `<span class="castable">${en ? "Mesa resolves it on its own" : "Se resuelve solo en Mesa"}</span>` : ""}</p>`
+    <p class="spell-classes">${sp.classes.map(c => `<span>${esc(en ? t(c) : c)}</span>`).join("")}${castable.has(spellId(sp.name)) ? `<span class="castable">${en ? "Mesa resolves it on its own" : "Se resuelve solo en Mesa"}</span>` : ""}</p>`
 });
 
 export function spellsBook() {

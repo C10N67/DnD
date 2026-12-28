@@ -188,8 +188,8 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 - Combate con iniciativa, ataques que se leen solos y respetan su alcance, estados animados en el mapa (en llamas, envenenado, encantado…) que se quitan solos cuando toca, y concentración.
 - Los jugadores apuntan a su objetivo en su turno tocándolo en el mapa.
 - Los golpes y conjuros se ven en el tablero: cada tipo de daño tiene su efecto, y los críticos y los fallos, el suyo.
-- Bestiario con 396 criaturas, todas con retrato. Puedes poner tus fotos y crear las tuyas.
-- Conjuros (391), plantillas de área, dados 3D, charla y susurros.
+- Bestiario con 397 criaturas, con su retrato. Puedes poner tus fotos y crear las tuyas.
+- Conjuros (391) con sus nombres oficiales, plantillas de área, dados 3D, charla y susurros.
 
 **Para la mesa**
 - **Arte nuevo**: un interruptor por campaña que cambia las imágenes de 84 criaturas, 9 clases y 8 trasfondos.

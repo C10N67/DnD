@@ -3423,12 +3423,12 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .hj-dia:disabled { cursor: default; opacity: .9; }
 [data-dia="deathFail"].on { background: var(--blood); border-color: var(--blood); }
 [data-dia="deathOk"].on { background: var(--moss); border-color: var(--moss); }
-.hj-prof {
+.hoja .hj-prof {
   -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin: 0; flex: none;
   border: 1.5px solid var(--hj-line); border-radius: 50%; background: transparent; cursor: pointer;
   transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease;
 }
-.hj-prof:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--hj-bg); border-color: var(--accent); }
+.hoja .hj-prof:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--hj-bg); border-color: var(--accent); }
 
 .hj-banner { display: flex; align-items: center; gap: 14px; color: var(--accent-soft); }
 .hj-banner::before, .hj-banner::after { content: ""; flex: 1; height: 7px; border-top: 1px solid var(--hj-line); border-bottom: 1px solid var(--hj-faint); }
@@ -3459,7 +3459,7 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .hj-abil li label { display: grid; grid-template-columns: 12px 28px 1fr; align-items: center; gap: 6px; padding: 4px 2px; cursor: pointer; font-size: 12px; }
 .hj-abil li b { text-align: right; font-size: 12px; border-bottom: 1px solid var(--hj-faint); }
 .hj-abil li.hj-skill { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; }
-.hj-exp { position: relative; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); opacity: .45; }
+.hoja .hj-exp { position: relative; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); opacity: .45; }
 .hj-exp::after { content: ""; position: absolute; inset: -9px; }
 .hj-exp:checked, .hj-exp:hover, .hj-exp:focus-visible { opacity: 1; }
 .hj-abil li.hj-save span { font-weight: 700; }

@@ -2,6 +2,41 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.40.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Las reglas, repasadas", "en": "Rules, double-checked" },
+      "resumen": {
+        "es": "Clases, especies, conjuros, estados y bestiario contrastados con el SRD 5.2.1: el creador añade todo lo que toca a cada nivel y los conjuros llevan su nombre oficial.",
+        "en": "Classes, species, spells, conditions and bestiary checked against SRD 5.2.1: the builder adds everything each level grants, and the official Spanish spell names are in."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "El creador pide lo que faltaba: linaje de la especie, estilo de combate, órdenes, invocaciones, metamagia, pericia, equipo, las mejoras del trasfondo y los conjuros de Iniciado en la magia.",
+          "en": "The builder asks for what was missing: species lineage, fighting style, orders, invocations, metamagic, expertise, equipment, background boosts and the Magic Initiate spells." },
+        { "tipo": "arreglo",
+          "es": "Los rasgos de las doce clases y las once especies son los de 2024, cada uno en su nivel, con sus usos y los conjuros que se tienen siempre preparados.",
+          "en": "The traits of all twelve classes and eleven species are the 2024 ones, each at its level, with their uses and always-prepared spells." },
+        { "tipo": "nuevo",
+          "es": "Pericia en la hoja: el rombo de cada habilidad suma la competencia dos veces. Y las casillas sin marcar vuelven a verse.",
+          "en": "Expertise on the sheet: the diamond next to each skill doubles its proficiency. And unticked boxes can be seen again." },
+        { "tipo": "mejora",
+          "es": "85 conjuros y 15 criaturas toman su nombre oficial en castellano. Los de antes siguen sirviendo para buscar.",
+          "en": "85 spells and 15 creatures take their official Spanish name. The old ones still work when searching." },
+        { "tipo": "arreglo",
+          "es": "Efectos corregidos: Hoja de fuego suma tu modificador, Muro de hielo sube 2d6 por nivel, y Mano arcana, Conjurar elemental, Guardián de la fe y otros se resuelven solos.",
+          "en": "Effects fixed: Flame Blade adds your modifier, Wall of Ice scales by 2d6 per level, and Arcane Hand, Conjure Elemental, Guardian of Faith and others now resolve on their own." },
+        { "tipo": "arreglo",
+          "es": "Bestiario: se suma la mosca gigante y se corrigen los PX del archimago, el mordisco del chacal y algunos textos a medio traducir.",
+          "en": "Bestiary: the giant fly joins in, and the archmage's XP, the jackal's bite and a few half-translated texts are fixed." },
+        { "tipo": "arreglo",
+          "es": "Reglas: críticos, maestrías con armas, petrificado y ritmo de viaje dicen lo que marca 2024.",
+          "en": "Rules book (in Spanish): criticals, weapon masteries, petrified and travel pace now say what 2024 says." }
+      ],
+      "datos": { "estado": "convierte",
+        "es": "Los conjuros que no habías retocado se ponen al día solos; los retocados y los personajes ya creados se quedan como están.",
+        "en": "Spells you never edited update themselves; edited ones and characters already created stay as they are." }
+    },
+    {
       "version": "2.39.1",
       "fecha": "2026-12-28",
       "titulo": { "es": "El creador, bien encuadrado", "en": "The builder, properly framed" },

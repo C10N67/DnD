@@ -16,7 +16,7 @@ import { translateLine } from "./i18n.js";
 import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS,
   ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName, bestBoost, kitOf,
   MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, speciesTraits, classOptions, pickedOptions, skillPicks, expertiseOf,
-  speciesFeat, speciesSkillPicks, fixedSpells, fillSpells, spellFits, spellPicks, spellOptions, featsAtLevel, featOf } from "./creador-datos.js";
+  speciesFeat, originFeatsOf, featSpells, featSpellOptions, speciesSkillPicks, fixedSpells, fillSpells, spellFits, spellPicks, spellOptions, featsAtLevel, featOf } from "./creador-datos.js";
 
 const ABIL = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
 const ABBR = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -85,7 +85,7 @@ export function quickRandom({ place = false } = {}) {
 export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const st = {
     step: "inicio", seen: new Set(["inicio", "clase"]), pick: null, suggest: [],
-    classId: "", classSkills: [], speciesId: "", extraSkills: [], feat: "",
+    classId: "", classSkills: [], speciesId: "", extraSkills: [], feat: "", magic: {},
     /* Lo elegido a mano; vacío, lo recomendado: opts (orden divina, linaje,
        invocaciones…), boost (mejoras del trasfondo), expertise y kit */
     opts: {}, boost: null, expertise: null, kit: "",
@@ -95,7 +95,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     name: "", alignment: "", color: "", avatarId: "", player: ""
   };
   /* Al hacerlo al azar, lo que no decide el azar vuelve a lo recomendado */
-  const UNSET = { asi: [], subclass: "", boost: null, expertise: null, kit: "", feat: "" };
+  const UNSET = { asi: [], subclass: "", boost: null, expertise: null, kit: "", feat: "", magic: {} };
   const cls = () => CLASSES.find(c => c.id === st.classId);
   const sp = () => SPECIES.find(s => s.id === st.speciesId);
   const bg = () => BACKGROUNDS.find(b => b.id === st.bgId);
@@ -124,19 +124,20 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const choice = () => ({ name: st.name, classId: st.classId, speciesId: st.speciesId, bgId: st.bgId, base: base(), boost: st.boost || undefined,
     skills: [...st.classSkills, ...st.bgSkills, ...st.extraSkills], spells: st.spells, alignment: st.alignment,
     color: st.color, avatarId: st.avatarId, player: st.player, level: st.level, asi: asiPairs(), subclass: st.subclass,
-    opts: st.opts, expertise: st.expertise || undefined, kit: st.kit, feat: st.feat });
+    opts: st.opts, expertise: st.expertise || undefined, kit: st.kit, feat: st.feat, magic: st.magic });
   /* Una mejora por cada nivel que la da: por defecto, a lo que más pide la clase */
   const asiPairs = () => { const c = cls(); return c ? asiLevels(c, st.level).map((_, i) => st.asi[i] || [c.primary[0], c.primary[0]]) : []; };
   const picks = () => { const c = cls(); return c ? spellPicks(c, st.level, st.opts) : 0; };
   const options = () => { const c = cls(); return c ? spellOptions(c, st.level, st.opts) : []; };
-  const fixed = () => { const c = cls(); return c ? fixedSpells(c, sp(), st.level, st) : []; };
+  const fixed = () => { const c = cls(); return c ? fixedSpells(c, sp(), st.level, { ...st, feats: originFeatsOf(sp(), bg(), st.feat) }) : []; };
   /* Al cambiar de clase, de nivel o de elecciones, los conjuros que ya no caben
-     se quitan; con «fresh», se empieza de cero con los recomendados */
+     se quitan, y el que pasa a tenerse siempre deja su hueco a otro; con
+     «fresh», se empieza de cero con los recomendados */
   const fitSpells = (fresh = false) => {
     const c = cls();
     if (!c || !c.caster) { st.spells = []; return; }
-    const full = fillSpells(c, st.level, { opts: st.opts, fixed: fixed(), keep: fresh ? [] : st.spells });
-    st.spells = fresh ? full : full.filter(id => st.spells.includes(id));
+    const given = fixed(), full = fillSpells(c, st.level, { opts: st.opts, fixed: given, keep: fresh ? [] : st.spells });
+    st.spells = fresh || st.spells.some(id => given.includes(id)) ? full : full.filter(id => st.spells.includes(id));
   };
   /* Tras tocar algo de lo que dependen otras elecciones */
   const refit = () => {
@@ -308,7 +309,13 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       if (st.spellsFor !== id) { fitSpells(true); st.spellsFor = id; }
     }
     if (kind === "species" && id !== st.speciesId) { Object.assign(st, { speciesId: id, extraSkills: [], bgSkills: [], feat: "" }); fitSpells(); }
-    if (kind === "bg" && id !== st.bgId) Object.assign(st, { bgId: id, bgSkills: [], boost: null });
+    if (kind === "bg" && id !== st.bgId) { Object.assign(st, { bgId: id, bgSkills: [], boost: null }); fitSpells(); }
+  };
+  /* Los dos trucos y el conjuro de Iniciado en la magia */
+  const magicSelects = feat => {
+    const now = featSpells(feat, st.magic);
+    return now.length ? `<div class="bd-asi-row bd-boost">${now.map((id, i) => `<select data-magic="${i}" data-from="${esc(feat)}" aria-label="${i < 2 ? "Truco" : "Conjuro"} de la dote">${
+      featSpellOptions(feat, i).filter(s => s.id === id || !now.includes(s.id)).map(s => `<option value="${s.id}" ${s.id === id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`).join("")}</div>` : "";
   };
   /* +2 y +1, o +1 a tres: el primer selector dice cómo se reparte */
   const boostSelects = b => {
@@ -364,7 +371,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
           ${optionBlocks(pickedOptions(s, st.level, st.opts))}
           ${s.extraFeat ? `<label class="field bd-subclass"><span>Dote de origen</span><select data-feat>${Object.keys(ORIGIN_FEATS).map(k =>
             `<option value="${esc(k)}" ${k === speciesFeat(s, st.feat) ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
-            <small>${esc(ORIGIN_FEATS[speciesFeat(s, st.feat)])}</small></label>` : ""}
+            <small>${esc(ORIGIN_FEATS[speciesFeat(s, st.feat)])}</small></label>${magicSelects(speciesFeat(s, st.feat))}` : ""}
           ${n ? `<h4 class="bd-sub">Habilidades de tu especie <span class="bd-count">${st.extraSkills.length}/${n}</span></h4>
             ${skillChips(s.skillFrom || SKILLS.map(x => x[0]), st.extraSkills, n, "xskill", st.classSkills)}` : ""}
           <h4 class="bd-sub">Rasgos</h4>${traitList(speciesTraits(s, st.level, st.opts).map(f => [f.name, f.text]))}`
@@ -436,7 +443,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
         ${cards(BACKGROUNDS, st.bgId, "bg")}
         ${b && b.feat ? `<div class="bd-bg-gift" style="--tone:${toneOf("bg", b)}">
           <p><span class="bd-kicker">Dote de origen</span><b>${esc(b.feat)}</b><span>${esc(ORIGIN_FEATS[b.feat] || "")}</span></p>
-          ${b.tool ? `<p><span class="bd-kicker">Herramienta</span><b>${esc(b.tool)}</b></p>` : ""}</div>` : ""}
+          ${b.tool ? `<p><span class="bd-kicker">Herramienta</span><b>${esc(b.tool)}</b></p>` : ""}</div>${magicSelects(b.feat)}` : ""}
         ${b ? `<h4 class="bd-sub">Mejora de características</h4>
           <p class="bd-note"><span>+2 a una y +1 a otra, o +1 a tres distintas, de las que da tu trasfondo. Ninguna pasa de 20.</span></p>
           <div class="bd-asi-row bd-boost">${boostSelects(b)}</div>` : ""}
@@ -692,6 +699,13 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       return paint(true);
     }
     if ("feat" in d) { st.feat = t.value; refit(); return paint(true); }
+    if (d.magic !== undefined) {
+      const now = featSpells(d.from, st.magic);
+      now[+d.magic] = t.value;
+      st.magic = { ...st.magic, [d.from]: now };
+      fitSpells();
+      return paint(true);
+    }
     if ("boostMode" in d || d.boost !== undefined) {
       const all = [...new Set([...boost(), ...bg().abil])];
       if ("boostMode" in d) st.boost = t.value === "2" ? [all[0], all[0], all[1]] : all.slice(0, 3);
