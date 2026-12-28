@@ -2,7 +2,7 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
-      "version": "2.39.0",
+      "version": "2.40.0",
       "fecha": "2026-12-28",
       "titulo": { "es": "La conexión vuelve sola", "en": "The connection comes back by itself" },
       "resumen": { "es": "Si se corta la red, Mesa se entera, lo dice claro y se vuelve a conectar sin cerrar nada.", "en": "If the network drops, Mesa notices, says so clearly and reconnects without closing anything." },
@@ -13,6 +13,30 @@
         { "tipo": "mejora", "es": "El aviso de sin conexión sale por encima de cualquier ventana y explica qué pasa y qué hacer, en lugar de «Failed to fetch».", "en": "The offline notice shows above any window and explains what's wrong and what to do, instead of \"Failed to fetch\"." },
         { "tipo": "mejora", "es": "Con la partida en directo, el ordenador del DM no se duerme mientras Mesa está a la vista, y si la abriste con su icono y el servidor se cae, vuelve a arrancar solo.", "en": "With a live game, the DM's computer stays awake while Mesa is on screen, and if you opened it from its icon and the server crashes, it restarts by itself." },
         { "tipo": "mejora", "es": "Si un corte largo cambia la dirección de internet, el DM ve la nueva al momento para pasársela al grupo.", "en": "If a long drop changes the internet address, the DM sees the new one straight away to share with the group." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.39.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Muros con buen pulso", "en": "Steady-handed walls" },
+      "resumen": {
+        "es": "Trazar muros, puertas y ventanas ya no deja paredes sueltas a los lados, y el muro libre se convierte en la forma que dibujas.",
+        "en": "Drawing walls, doors and windows no longer leaves stray walls on the sides, and freehand walls become the shape you draw."
+      },
+      "cambios": [
+        { "tipo": "arreglo",
+          "es": "Al arrastrar un muro, una ventana o una puerta, la línea sale recta aunque te tiemble el pulso. Se ve antes de soltar, Esc la deja y Deshacer la quita entera.",
+          "en": "When you drag a wall, window or door, the line stays straight even if your hand shakes. You see it before releasing, Esc drops it and Undo removes it whole." },
+        { "tipo": "mejora",
+          "es": "Dobla con decisión y el muro hace esquina: una sala entera sale de un solo trazo. En diagonal, a 45°, empieces donde empieces.",
+          "en": "Turn decisively and the wall makes a corner: a whole room in a single stroke. Diagonally, at 45°, wherever you start." },
+        { "tipo": "nuevo",
+          "es": "Muro libre: deja quieto el puntero sin soltar y el trazo se convierte en recta, arco, círculo, óvalo, triángulo, rectángulo o polígono. Muévelo después para ajustar el tamaño.",
+          "en": "Freehand wall: hold the pointer still without releasing and the stroke becomes a line, arc, circle, oval, triangle, rectangle or polygon. Move it afterwards to adjust the size." },
+        { "tipo": "nuevo",
+          "es": "La forja tiene también Muro libre (tecla M), y sus muros sueltos y puertas se pueden trazar arrastrando.",
+          "en": "The forge has a freehand wall too (M key), and its loose walls and doors can be drawn by dragging." }
       ],
       "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
     },

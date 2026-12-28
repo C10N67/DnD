@@ -15,6 +15,7 @@ import { isPlain, atmosParams } from "./atmos-core.js";
 import { drawGlyph } from "./icons.js";
 import { translateLine } from "./i18n.js";
 import { auraBack, auraFront } from "./auras.js";
+import { gridPath, pathEdges, segDist, simplify, FreeStroke } from "./trazos.js";
 import { startFx, impactOf, lungeOf, drawCombat, waitsForDice, whenDown } from "./combatefx.js";
 
 const COLORS = {
@@ -126,26 +127,10 @@ const sameJsonList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b)
 const sameList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 const memoOne = fn => { let args = null, out; return (...now) => { if (!args || now.length !== args.length || now.some((v, i) => v !== args[i])) { out = fn(...now); args = now; } return out; }; };
 
-/* Distancia de un punto a un segmento */
-function segDist(px, py, a, b) {
-  const vx = b[0] - a[0], vy = b[1] - a[1];
-  const len = vx * vx + vy * vy;
-  const t = len ? Math.max(0, Math.min(1, ((px - a[0]) * vx + (py - a[1]) * vy) / len)) : 0;
-  return Math.hypot(px - (a[0] + vx * t), py - (a[1] + vy * t));
-}
-
-/* Ramer-Douglas-Peucker: un trazo de 300 puntos se queda en 30 sin cambiar
-   de forma, que es lo que viaja por la red y se guarda */
-function simplify(points, eps) {
-  if (points.length < 3) return points;
-  let idx = 0, max = 0;
-  const a = points[0], b = points[points.length - 1];
-  for (let i = 1; i < points.length - 1; i++) {
-    const d = segDist(points[i][0], points[i][1], a, b);
-    if (d > max) { max = d; idx = i; }
-  }
-  if (max <= eps) return [a, b];
-  return [...simplify(points.slice(0, idx + 1), eps).slice(0, -1), ...simplify(points.slice(idx), eps)];
+/* Los dos extremos de un borde o diagonal de casilla, por su clave */
+function edgeEnds(key) {
+  const [a, b, dir] = key.split(","), x = +a, y = +b;
+  return dir === "v" ? [[x, y], [x, y + 1]] : dir === "h" ? [[x, y], [x + 1, y]] : dir === "d" ? [[x, y], [x + 1, y + 1]] : [[x + 1, y], [x, y + 1]];
 }
 
 export function zoomCrop(cols, rows, cropW, aspect) {
@@ -672,8 +657,10 @@ export class MapView {
   /* ---------- Interacción ---------- */
   bind() {
     const cv = this.canvas;
-    /* El polígono de una plantilla se cierra con Intro y se deja con Esc */
+    /* El polígono de una plantilla se cierra con Intro y se deja con Esc, que
+       también suelta un muro a medio trazar */
     this._listen(document, "keydown", e => {
+      if (cv.isConnected && e.key === "Escape" && (this.edgeStroke || this.wallStroke)) { this.cancelGesture(); return this.draw(); }
       if (!cv.isConnected || !this.pending || this.pending.kind !== "poly") return;
       if (e.key === "Enter") { e.preventDefault(); this.finishPoly(); }
       if (e.key === "Escape") { this.pending = null; this.draw(); }
@@ -758,20 +745,11 @@ export class MapView {
         cv.setPointerCapture(e.pointerId);
         return;
       }
-      /* Muro: cerca de un borde, recto; desde el centro de una casilla, en
-         diagonal. La herramienta «diag» de antes sigue valiendo. */
-      if (this.mode === "dm" && (this.tool === "diag" || (this.tool === "wall" && this.nearCenter(p.fx, p.fy)))) {
-        /* La dirección se elige en la primera casilla y se mantiene durante
-           el trazo: así una pared larga sale recta */
-        this.painting = "diag";
-        this.diag = { sx: p.x, sy: p.y, dir: null, done: new Set(), fx: p.fx, fy: p.fy };
-        cv.setPointerCapture(e.pointerId);
-        return;
-      }
-      /* Muro libre: se traza como un dibujo. Con Mayúsculas, en línea recta
+      /* Muro libre: se traza como un dibujo y, si se deja quieto el puntero,
+         toma la forma que se estaba dibujando. Con Mayúsculas, en línea recta
          desde donde se empezó. */
       if (this.mode === "dm" && this.tool === "freewall") {
-        this.wallStroke = { points: [[p.fx, p.fy]], straight: e.shiftKey };
+        this.wallStroke = new FreeStroke([p.fx, p.fy], [e.clientX, e.clientY], { straight: e.shiftKey, onShape: () => this.draw() });
         cv.setPointerCapture(e.pointerId);
         return this.draw();
       }
@@ -784,12 +762,20 @@ export class MapView {
         cv.setPointerCapture(e.pointerId);
         return;
       }
-      if (this.mode === "dm" && (this.tool === "wall" || opening || this.tool === "erase")) {
+      if (this.mode === "dm" && this.tool === "erase") {
         this.painting = this.tool;
-        /* Puerta y ventana valen también en diagonal; la goma quita lo que haya */
-        this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, opening ? "any" : this.tool === "erase" ? "existing" : false), this.tool);
+        this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, "existing")], this.tool);
         cv.setPointerCapture(e.pointerId);
         return;
+      }
+      /* Jugando, la puerta solo se abre o se cierra: no se traza nada */
+      if (this.mode === "dm" && this.tool === "door" && this.playing) return this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, "any")], this.tool);
+      /* Muro, puerta y ventana se deciden con el trazo entero y se ponen al
+         soltar; mientras, se ve por dónde van */
+      if (this.mode === "dm" && (this.tool === "wall" || opening)) {
+        this.edgeStroke = { tool: this.tool, points: [[p.fx, p.fy]] };
+        cv.setPointerCapture(e.pointerId);
+        return this.draw();
       }
       /* Dibujo a mano alzada: lo pueden usar el DM y los jugadores */
       if (this.tool === "draw") {
@@ -879,19 +865,17 @@ export class MapView {
         this.measure.to = { x: p.x, y: p.y };
         return this.redraw();
       }
-      if (this.painting === "diag") { this.diagonalTo(p); return; }
       if (this.painting === "eraseFree" || (this.painting === "erase" && this.freeWallAt(p.fx, p.fy))) {
         if (this.freeWallAt(p.fx, p.fy) && this.opts.onWallCut) this.opts.onWallCut(p.fx, p.fy);
-        if (this.painting === "eraseFree") this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, true), "erase");
+        if (this.painting === "eraseFree") this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, true)], "erase");
         return;
       }
       if (this.wallStroke) {
-        const ws = this.wallStroke;
-        if (ws.straight || e.shiftKey) { ws.straight = true; ws.points = [ws.points[0], [p.fx, p.fy]]; }
-        else {
-          const last = ws.points[ws.points.length - 1];
-          if (Math.hypot(p.fx - last[0], p.fy - last[1]) > 0.05) ws.points.push([p.fx, p.fy]);
-        }
+        this.wallStroke.move([p.fx, p.fy], [e.clientX, e.clientY], e.shiftKey);
+        return this.redraw();
+      }
+      if (this.edgeStroke) {
+        this.edgeStroke.points.push([p.fx, p.fy]);
         return this.redraw();
       }
       if (this.painting === "cell" || this.painting === "layer") {
@@ -899,7 +883,7 @@ export class MapView {
         return;
       }
       if (this.painting) {
-        if (this.painting !== "door") this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, this.painting === "erase" ? "existing" : false), this.painting);
+        this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, "existing")], this.painting);
         return;
       }
       if (this.stroke) {
@@ -979,19 +963,17 @@ export class MapView {
         setTimeout(() => { if (this.measure && this.measure.done) { this.measure = null; this.draw(); } }, 1600);
         return;
       }
-      if (this.painting === "diag" && this.diag && !this.diag.dir) {
-        /* un clic sin arrastrar: la diagonal que pase más cerca del puntero */
-        const d = this.diag;
-        this.opts.onEdge && this.opts.onEdge(edgeKey(d.sx, d.sy, this.diagonalAt(d.fx, d.fy)), "wall");
+      if (this.painting) { this.painting = null; this.lastPaint = null; return; }
+      if (this.edgeStroke) {
+        const { tool } = this.edgeStroke, keys = this.strokeEdges();
+        this.edgeStroke = null;
+        if (keys.length && this.opts.onEdge) this.opts.onEdge(keys, tool);
+        return this.draw();
       }
-      if (this.painting) { this.painting = null; this.lastPaint = null; this.diag = null; return; }
       if (this.wallStroke) {
-        /* Se simplifica casi como un dibujo: sigue la forma que se traza, sin
-           cientos de puntos que no aportan nada */
-        const pts = simplify(this.wallStroke.points, 0.05).slice(0, 400);
+        const pts = this.wallStroke.end();
         this.wallStroke = null;
-        if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) + pts.length > 2.3
-          && this.opts.onWall) this.opts.onWall(pts);
+        if (pts && this.opts.onWall) this.opts.onWall(pts);
         return this.draw();
       }
       if (this.stroke) {
@@ -1087,33 +1069,18 @@ export class MapView {
     this.lastPaint = key;
     if (this.painting === "cell") this.opts.onPaintCell && this.opts.onPaintCell(p.x, p.y, this.brush);
     else if (this.painting === "layer") this.opts.onPaintLayer && this.opts.onPaintLayer(p.x, p.y, this.layer, this.layer === "rooms" && this.layerValue ? this.roomId : this.layerValue);
-    else if (this.painting === "diag") this.opts.onEdge && this.opts.onEdge(edgeKey(p.x, p.y, this.diagDir), "wall");
   }
 
-  /* Muro diagonal arrastrando: la dirección la marca el propio arrastre (hacia
-     arriba a la derecha es «/», hacia abajo a la derecha «\») y el trazo se
-     ajusta a una línea de 45° desde la primera casilla, rellenando las de en
-     medio aunque el ratón vaya deprisa. */
-  diagonalTo(p) {
-    const d = this.diag;
-    if (!d) return;
-    const dx = p.x - d.sx, dy = p.y - d.sy;
-    if (!d.dir) {
-      if (!dx || !dy) return;                 // todavía no se sabe hacia dónde
-      d.dir = dx * dy < 0 ? "a" : "d";
-      d.sgn = Math.sign(dx);
-    }
-    const k = Math.max(0, Math.round((Math.abs(dx) + Math.abs(dy)) / 2) * Math.sign(dx * d.sgn || 1));
-    const map = this.data.map;
-    for (let i = 0; i <= Math.abs(k); i++) {
-      const step = i * d.sgn * Math.sign(k || 1);
-      const x = d.sx + step, y = d.dir === "d" ? d.sy + step : d.sy - step;
-      if (!map || x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
-      const key = edgeKey(x, y, d.dir);
-      if (d.done.has(key)) continue;
-      d.done.add(key);
-      this.opts.onEdge && this.opts.onEdge(key, "wall");
-    }
+  /* Los bordes que va a poner el trazo en curso. Sin arrastrar, el que se ha
+     pulsado; en el centro de una casilla, su diagonal. Con el mapa lejos se
+     pide más recorrido: ahí un temblor ya son varias casillas. */
+  strokeEdges() {
+    const { tool, points } = this.edgeStroke, map = this.data.map, [fx, fy] = points[0];
+    const cell = (this._geom && this._geom.cell) || 40;
+    const path = gridPath(points, { click: Math.max(0.4, 9 / cell), turn: Math.max(1, 26 / cell) });
+    if (path) return pathEdges(path, map.cols, map.rows);
+    if (tool === "wall" && this.nearCenter(fx, fy)) return [edgeKey(Math.floor(fx), Math.floor(fy), this.diagonalAt(fx, fy))];
+    return [this.edgeAt(fx, fy, tool === "wall" ? false : "any")];
   }
 
   /* El muro libre más cercano al puntero, a menos de un tercio de casilla */
@@ -1229,10 +1196,10 @@ export class MapView {
   cancelGesture() {
     if (this.band && this.band.prev) this.selection = new Set(this.band.prev);
     this.pan = this.painting = this.drag = this.band = this.measure = null;
-    this.tap = this.stroke = this.wallStroke = null;
+    if (this.wallStroke) this.wallStroke.cancel();
+    this.tap = this.stroke = this.wallStroke = this.edgeStroke = null;
     this.placing = false;
     this.lastPaint = null;
-    this.diag = null;
   }
 
   resetPointers() {
@@ -1481,14 +1448,15 @@ export class MapView {
     }
     for (const s of this.localShapes) this.shape(ctx, g, s, X, Y);
     if (this.pending) this.shape(ctx, g, this.pending, X, Y, true);
-    if (this.wallStroke) {
+    if (this.wallStroke || this.edgeStroke) {
+      const lines = this.wallStroke ? [this.wallStroke.path] : this.strokeEdges().map(edgeEnds);
       ctx.save();
       ctx.lineCap = ctx.lineJoin = "round";
       ctx.lineWidth = Math.max(2, g.cell * 0.12);
-      ctx.strokeStyle = COLORS.wall;
-      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = this.wallStroke ? (this.wallStroke.shape ? COLORS.measure : COLORS.wall) : COLORS[this.edgeStroke.tool];
+      ctx.globalAlpha = this.wallStroke && this.wallStroke.shape ? 1 : 0.75;
       ctx.beginPath();
-      this.wallStroke.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
+      for (const pts of lines) pts.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
       ctx.stroke();
       ctx.restore();
     }
