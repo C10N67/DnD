@@ -1720,8 +1720,8 @@ function renderMap() {
             group("Selección", `
               <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas, y abrir lo que ya está puesto">${icon("move", 20)}Mover</button>`),
             group("Muros y puertas", `
-              <button data-tool="wall" aria-pressed="false" title="Muro: por los bordes, recto; desde el centro de una casilla, en diagonal">${icon("wall", 20)}Muro</button>
-              <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)">${icon("scribble", 20)}Muro libre</button>
+              <button data-tool="wall" aria-pressed="false" title="Muro: arrastra en recto, en esquina o en diagonal">${icon("wall", 20)}Muro</button>
+              <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada; si dejas quieto el puntero, se convierte en la forma que dibujas">${icon("scribble", 20)}Muro libre</button>
               <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 20)}Puerta</button>
               <button data-tool="window" aria-pressed="false" title="Ventana: deja ver a través, pero no se cruza. Recta, en diagonal o en un muro libre">${icon("window", 20)}Ventana</button>
               <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres, puertas y ventanas">${icon("eraser", 20)}Borrar</button>`),
@@ -1782,7 +1782,7 @@ function renderMap() {
         }
         tokenMenu(id);
       },
-      onEdge: (key, tool) => paintEdge(key, tool),
+      onEdge: (keys, tool) => paintEdges(keys, tool),
       onWall: points => op("wall.add", { mapId: activeMap().id, wall: { points } }),
       onWallCut: (x, y) => op("wall.cut", { mapId: activeMap().id, x, y, r: 0.3 }),
       onWallDoor: (x, y) => {
@@ -1827,6 +1827,7 @@ function renderMap() {
     const pressOnly = b => pane.querySelectorAll("[data-tool],[data-shape],[data-brush],[data-layer],[data-draw]").forEach(x => x.setAttribute("aria-pressed", String(same(x, b))));
     const wrap = $(".map-wrap", pane);
     const paintMode = () => {
+      mapView.playing = mapMode === "jugar";
       const folded = ribbonFolded(), now = ribbonTab[mapMode];
       wrap.classList.toggle("rb-folded", folded);
       wrap.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === mapMode)));
@@ -1870,11 +1871,11 @@ function renderMap() {
       const hint = {
         token: "Arrastra para mover · recuadro para elegir varias · Alt+clic para señalar",
         measure: "Arrastra de una casilla a otra para medir",
-        wall: "Arrastra por los bordes para un muro recto, o empieza en el centro de una casilla para uno en diagonal",
+        wall: "Arrastra para una línea recta; dobla con decisión para hacer esquina y ve en diagonal para un muro a 45°. Se pone al soltar; Esc lo deja",
         draw: "Dibuja con el ratón o el dedo; elige color y si lo ve la party",
-        freewall: "Traza la pared como un dibujo (con Mayúsculas, recta). Puerta y Borrar valen igual",
-        door: mapMode === "jugar" ? "Pulsa una puerta para abrirla o cerrarla" : "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar",
-        window: "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Se ve a través; para quitarla, Borrar",
+        freewall: "Traza la pared como un dibujo. Deja quieto el puntero sin soltar y se convierte en recta, círculo, rectángulo… (Mayúsculas: recta)",
+        door: mapMode === "jugar" ? "Pulsa una puerta para abrirla o cerrarla" : "Pulsa un borde, el centro de una casilla (diagonal) o un muro libre; arrastra para poner varias en línea. Otra pulsación la abre o la cierra; para quitarla, Borrar",
+        window: "Pulsa un borde, el centro de una casilla (diagonal) o un muro libre; arrastra para poner varias en línea. Se ve a través; para quitarla, Borrar",
         erase: "Arrastra para quitar muros, puertas y ventanas, también trozos de muro libre",
         pin: "Pulsa donde quieras clavar la nota",
         sound: "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre",
@@ -2415,13 +2416,13 @@ const roomHint = id => `Sala ${id}: pinta a trazos, todo es la misma sala. Empie
 /* En Jugar, las puertas solo se abren y se cierran: ponerlas es de Editar */
 const isDoor = t => t === "door" || t === "doorOpen";
 const noDoor = () => { const h = $("#mapHint"); if (h) h.textContent = "Ahí no hay ninguna puerta. Para poner una, pasa a Editar"; };
-function paintEdge(key, tool) {
+function paintEdges(keys, tool) {
   const map = activeMap();
-  const now = map.edges[key];
-  if (tool === "door" && mapMode === "jugar" && !isDoor(now)) return noDoor();
-  const value = tool === "erase" ? null : tool === "wall" || tool === "window" ? tool
-    : tool === "door" ? (now === "door" ? "doorOpen" : "door") : null;   // una puerta solo se abre y se cierra; se quita con Borrar
-  op("map.edges", { mapId: map.id, patch: { [key]: value } });
+  if (tool === "door" && mapMode === "jugar" && !isDoor(map.edges[keys[0]])) return noDoor();
+  /* Una puerta solo se abre y se cierra; se quita con Borrar. Varias de un
+     trazo se ponen cerradas */
+  const value = key => (tool === "erase" ? null : tool === "door" && keys.length === 1 && map.edges[key] === "door" ? "doorOpen" : tool);
+  op("map.edges", { mapId: map.id, patch: Object.fromEntries(keys.map(k => [k, value(k)])) });
 }
 
 /* La cinta del mapa se pliega para dejar la vista limpia; cada aparato recuerda

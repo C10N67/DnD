@@ -25,6 +25,7 @@ import { getAtmos } from "./atmos.js";
 import { TIMES, WEATHERS, SEAS, normalizeAtmos, isPlain } from "./atmos-core.js";
 import { hasMat, matColor } from "./forja-mats.js";
 import { translateLine } from "./i18n.js";
+import { gridPath, unitSteps, FreeStroke } from "./trazos.js";
 import { SPRITES, spriteURL, loadSprites } from "./forja-sprites.js";
 
 const TOOLS = [
@@ -34,7 +35,7 @@ const TOOLS = [
   ["cells", "brush", "Pincel de casillas", "B"], ["cave", "cave", "Cueva", "C"], ["water", "drop", "Agua", "A"],
   ["area", "leaf", "Terreno", "G"],
   null,
-  ["wall", "wall", "Muro suelto", "L"], ["door", "door", "Puerta", "D"], ["path", "route", "Camino o río", "K"],
+  ["wall", "wall", "Muro suelto", "L"], ["freewall", "scribble", "Muro libre", "M"], ["door", "door", "Puerta", "D"], ["path", "route", "Camino o río", "K"],
   null,
   ["prop", "stairs", "Objeto", "O"], ["text", "type", "Texto", "T"], ["light", "bulb", "Luz", "I"], ["fx", "cloud", "Niebla y humo", "F"]
 ];
@@ -273,7 +274,7 @@ export function openForja(opts = {}) {
     ctx.save();
     ctx.translate(g.ox, g.oy);
     if (lifted()) for (const id of sel) drawProp(ctx, findItem(id), g.cell, F.styleOf(design));
-    if (guides || tool === "wall" || tool === "door" || tool === "light") paintGuides(g);
+    if (guides || tool === "wall" || tool === "freewall" || tool === "door" || tool === "light") paintGuides(g);
     /* Lo que se está dibujando */
     if (preview) paintPreview(g);
     /* Lo elegido */
@@ -329,7 +330,11 @@ export function openForja(opts = {}) {
       ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
       for (const [x, y] of p.points) { ctx.beginPath(); ctx.arc(x * c, y * c, 4, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill(); }
     }
-    if (p.kind === "door") drawDoor(ctx, F.normalizeItem(p.item), c, F.styleOf(design));
+    if (p.kind === "door") for (const it of p.items) drawDoor(ctx, F.normalizeItem(it), c, F.styleOf(design));
+    if (p.kind === "free") {
+      ctx.beginPath(); p.stroke.path.forEach(([x, y], i) => (i ? ctx.lineTo(x * c, y * c) : ctx.moveTo(x * c, y * c)));
+      ctx.lineWidth = p.stroke.shape ? 3 : 2; ctx.lineJoin = ctx.lineCap = "round"; if (!p.stroke.shape) ctx.setLineDash([6, 4]); ctx.stroke();
+    }
     if (p.kind === "ghost") {
       const it = F.normalizeItem(p.item);
       ctx.globalAlpha = 0.7;
@@ -395,12 +400,15 @@ export function openForja(opts = {}) {
           if (!last || last[0] !== s.x || last[1] !== s.y) preview.points.push([s.x, s.y]);
         }
         if (e.detail >= 2) return finishLine();
+        /* Con un solo punto puesto, arrastrar traza el muro de una vez */
+        if (tool === "wall" && preview.points.length === 1) preview.pulled = [[p.x, p.y]];
         break;
-      case "door": {
-        const d = doorAt(p, e);
-        addItems([{ type: "door", kind: shapeOpts.doorKind, ...d }]);
+      case "freewall":
+        preview = { kind: "free", stroke: new FreeStroke([p.x, p.y], [e.clientX, e.clientY], { straight: e.shiftKey, onShape: () => root.isConnected && draw() }) };
         break;
-      }
+      case "door":
+        preview = { kind: "door", pulled: [[p.x, p.y]], items: [doorItem(doorAt(p, e))] };
+        break;
       case "prop": {
         const c = center(p, e);
         const [it] = addItems([newProp(c)]);
@@ -434,7 +442,7 @@ export function openForja(opts = {}) {
     if (drag && drag.select) return selectMove(e, p);
     if (band) { band.x1 = p.x; band.y1 = p.y; return draw(); }
     if (!preview) {
-      if (tool === "door") { preview = { kind: "door", hover: true, item: { type: "door", kind: shapeOpts.doorKind, ...doorAt(p, e) } }; draw(); preview = null; }
+      if (tool === "door") { preview = { kind: "door", items: [doorItem(doorAt(p, e))] }; draw(); preview = null; }
       if (tool === "prop" || tool === "light" || tool === "text") {
         const c = center(p, e);
         preview = { kind: "ghost", hover: true, item: tool === "prop" ? newProp(c)
@@ -455,6 +463,13 @@ export function openForja(opts = {}) {
     } else if (preview.kind === "shape" && preview.item.shape === "cave" && e.buttons) {
       const last = preview.item.points[preview.item.points.length - 1];
       if (Math.hypot(p.x - last[0], p.y - last[1]) > 0.35) preview.item.points.push([Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100]);
+    } else if (preview.kind === "free") preview.stroke.move([p.x, p.y], [e.clientX, e.clientY], e.shiftKey);
+    else if (preview.pulled && e.buttons) {
+      preview.pulled.push([p.x, p.y]);
+      const path = pulledPath(preview, e);
+      if (preview.kind === "door") { const row = path ? doorsAlong(path) : []; if (row.length) preview.items = row; }
+      else if (path) Object.assign(preview, { points: path, hover: null, drawn: true });
+      else preview.hover = s;
     } else if (preview.kind === "line") preview.hover = s;
     draw();
   });
@@ -471,7 +486,16 @@ export function openForja(opts = {}) {
       sel = e.shiftKey ? [...new Set([...sel, ...hits])] : hits;
       band = null; paintPanel(); return draw();
     }
-    if (!preview || preview.kind !== "shape") return;
+    if (!preview) return;
+    if (preview.kind === "free") {
+      const points = preview.stroke.end();
+      preview = null;
+      if (points) addItems([{ type: "wall", kind: shapeOpts.wallKind, points }]);
+      return draw();
+    }
+    if (preview.kind === "door") { const { items } = preview; preview = null; addItems(items); return draw(); }
+    if (preview.kind === "line") { if (preview.drawn) finishLine(); else delete preview.pulled; return; }
+    if (preview.kind !== "shape") return;
     const it = preview.item;
     preview = null;
     if ((it.shape === "rect" || it.shape === "ellipse") && (it.w < 0.4 || it.h < 0.4)) {
@@ -482,6 +506,7 @@ export function openForja(opts = {}) {
     if (it.shape === "cave" && it.points.length === 1) it.points.push([it.points[0][0] + 0.01, it.points[0][1]]);
     addItems([it]);
   });
+  canvas.addEventListener("pointercancel", () => { drag = band = preview = null; draw(); });
   canvas.addEventListener("dblclick", () => { if (preview && preview.kind === "line") finishLine(); });
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
@@ -498,9 +523,29 @@ export function openForja(opts = {}) {
     preview = null;
     if (!p || p.kind !== "line") return draw();
     if (p.tool === "poly" && p.points.length >= 3) addItems([{ type: "floor", shape: "poly", op: p.op, points: p.points, smooth: shapeOpts.smooth, rough: shapeOpts.rough, seed: Math.floor(Math.random() * 1e6), mat: shapeOpts.floorMat }]);
-    else if (p.tool === "wall" && p.points.length >= 2) addItems([{ type: "wall", kind: shapeOpts.wallKind, points: p.points, smooth: shapeOpts.smooth }]);
+    else if (p.tool === "wall" && p.points.length >= 2) addItems([{ type: "wall", kind: shapeOpts.wallKind, points: p.points, smooth: shapeOpts.smooth && !p.drawn }]);
     else if (p.tool === "path" && p.points.length >= 2) addItems([{ type: "path", points: p.points, width: shapeOpts.pathWidth, color: shapeOpts.pathColor, smooth: true, mat: curPathMat() }]);
     draw();
+  }
+
+  /* El arrastre, ajustado a lo que diga la cuadrícula; suelto, una recta */
+  function pulledPath(pv, e) {
+    const m = e.altKey ? "free" : snap, cell = geom().cell, k = pv.kind === "line" && m === "half" ? 2 : 1, pts = pv.pulled;
+    const a = pts[0], b = pts[pts.length - 1], click = Math.max(0.4, 9 / cell);
+    if (pv.kind === "line" && m === "free") return pts.some(q => Math.hypot(q[0] - a[0], q[1] - a[1]) > click) ? [a, b] : null;
+    const path = gridPath(pts.map(q => [q[0] * k, q[1] * k]), { click, turn: Math.max(1, 26 / cell * k) });
+    return path && path.map(q => [q[0] / k, q[1] / k]);
+  }
+
+  const doorItem = at => ({ type: "door", kind: shapeOpts.doorKind, ...at });
+  /* Puertas del ancho elegido, una detrás de otra; las que no caben enteras no se ponen */
+  function doorsAlong(path) {
+    const len = shapeOpts.doorLen || 1, out = [];
+    for (let i = 1; i < path.length; i++) {
+      const steps = unitSteps([path[i - 1], path[i]]);
+      for (let k = 0; k + len <= steps.length; k += len) out.push(doorItem({ x1: steps[k][0][0], y1: steps[k][0][1], x2: steps[k + len - 1][1][0], y2: steps[k + len - 1][1][1] }));
+    }
+    return out;
   }
 
   /* La puerta va al borde de casilla más cercano, o a la diagonal si se pulsa en el centro */
@@ -637,8 +682,9 @@ export function openForja(opts = {}) {
     cells: "Arrastra por las casillas para pintar suelo casilla a casilla.",
     cave: "Arrastra como con un pincel grueso: deja una cueva de bordes irregulares.",
     water: "Arrastra para un estanque o un río. El agua se dibuja encima del suelo.",
-    wall: "Pulsa los puntos de un muro suelto (un tabique, una columna). Doble clic o Intro para acabar.",
-    door: "Pulsa junto a un borde para una puerta recta, o en el centro de una casilla para una en diagonal. Corta la pared sola.",
+    wall: "Arrastra para un muro recto o en esquina, o pulsa sus puntos uno a uno y acaba con doble clic o Intro.",
+    freewall: "Traza el muro como un dibujo. Deja quieto el puntero sin soltar y se convierte en recta, círculo, rectángulo… Mayús: recta.",
+    door: "Pulsa junto a un borde para una puerta recta, o en el centro de una casilla para una en diagonal. Arrastra para poner varias en línea. Corta la pared sola.",
     path: "Pulsa los puntos de un camino o un río; doble clic o Intro para acabar.",
     prop: "Elige un decorado a la derecha y pulsa donde va, o arrástralo al mapa. Con las asas se gira y cambia de tamaño.",
     text: "Pulsa donde va el texto y escríbelo a la derecha.",
@@ -686,7 +732,7 @@ export function openForja(opts = {}) {
     if (t === "water") parts.push(field("Forma", `<select data-o="waterShape"><option value="ellipse">Óvalo</option><option value="rect" ${shapeOpts.waterShape === "rect" ? "selected" : ""}>Rectángulo</option></select>`));
     if (t === "poly" || t === "wall") parts.push(`<label class="check"><input type="checkbox" data-o="smooth" ${shapeOpts.smooth ? "checked" : ""}> Curvas suaves entre los puntos</label>`);
     if (t === "cave") parts.push(field("Grosor del pincel (casillas)", range("radius", 0.4, 5, 0.1, shapeOpts.radius)), field("Rugosidad", range("rough", 0.2, 1, 0.05, Math.max(0.35, shapeOpts.rough))));
-    if (t === "wall") parts.push(field("Tipo", `<select data-o="wallKind"><option value="wall">Muro</option><option value="window" ${shapeOpts.wallKind === "window" ? "selected" : ""}>Ventana</option></select>`));
+    if (t === "wall" || t === "freewall") parts.push(field("Tipo", `<select data-o="wallKind"><option value="wall">Muro</option><option value="window" ${shapeOpts.wallKind === "window" ? "selected" : ""}>Ventana</option></select>`));
     if (t === "door") parts.push(field("Tipo", `<select data-o="doorKind">${Object.entries(DOOR_NAMES).map(([k, n]) => `<option value="${k}" ${k === shapeOpts.doorKind ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       field("Ancho (casillas)", `<select data-o="doorLen">${[1, 2, 3].map(n => `<option ${n === shapeOpts.doorLen ? "selected" : ""}>${n}</option>`).join("")}</select>`));
     if (["rect", "ellipse", "poly", "cells", "cave"].includes(t)) parts.push(matPicker("Material del suelo", "data-o=\"floorMat\"", "floor", shapeOpts.floorMat, "Como el estilo", F.styleOf(design).floorMat));
@@ -1313,7 +1359,7 @@ export function openForja(opts = {}) {
   function showHelp() {
     const K = k => k.split("+").map(x => `<kbd>${x}</kbd>`).join("+");
     const rows = [["V", "Elegir y mover"], ["H", "Mover la vista (o mantener Espacio)"], ["R", "Sala"], ["E", "Círculo u óvalo"], ["P", "Polígono"],
-      ["B", "Pincel de casillas"], ["C", "Cueva"], ["A", "Agua"], ["G", "Terreno (hierba, arena, adoquines…)"], ["L", "Muro suelto"], ["D", "Puerta"], ["K", "Camino o río"], ["O", "Objeto"],
+      ["B", "Pincel de casillas"], ["C", "Cueva"], ["A", "Agua"], ["G", "Terreno (hierba, arena, adoquines…)"], ["L", "Muro suelto"], ["M", "Muro libre"], ["D", "Puerta"], ["K", "Camino o río"], ["O", "Objeto"],
       ["T", "Texto"], ["I", "Luz"], ["F", "Niebla, bruma o humo"], ["X", "Sumar o recortar suelo"], ["Ctrl+Z", "Deshacer"], ["Ctrl+Y", "Rehacer"], ["Ctrl+C", "Copiar"], ["Ctrl+V", "Pegar"],
       ["Ctrl+D", "Duplicar"], ["Supr", "Borrar lo elegido"], ["Ctrl+S", "Guardar el proyecto"], ["Flechas", "Mover lo elegido"],
       ["Q", "Girar a la izquierda (con Mayús, de 15 en 15)"], ["W", "Girar a la derecha (con Mayús, de 15 en 15)"],

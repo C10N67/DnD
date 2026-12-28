@@ -1150,17 +1150,21 @@ así que no hay que volver a enseñarlos nunca:
   que llevas pegada al cursor. Un clic la deja fija; si arrastras antes de
   soltar, la giras. Dice a quién coge y se quitan todas con **Quitar**.
 - **Niebla**, **Oscuridad** y **Luz** son pinceles de casilla. Ver más abajo.
-- **Muro**, recto o en diagonal con la misma herramienta. **Junto a un
-  borde** de casilla pinta una pared recta y se puede arrastrar para trazar un
-  tramo. **Empezando en el centro** de una casilla pone un muro a 45 grados,
-  de esquina a esquina, para salas en diagonal, torres redondas o cuevas: la
-  dirección del arrastre decide si es `\` o `/`, y el trazo se ajusta solo a
-  la diagonal aunque el pulso no sea perfecto. Cortan la visión y el paso
-  igual que un muro normal, y **la casilla que atraviesa un muro diagonal no
-  se puede pisar** (es medio muro: así nadie se cuela por la rendija).
+- **Muro**, recto, en esquina o en diagonal con la misma herramienta.
+  Arrastra y la pared sigue la línea en la que empezaste **aunque el pulso no
+  sea perfecto**: desviarse un poco no pone muros a los lados. Para hacer
+  **esquina**, dobla con decisión (algo más de una casilla); así una sala
+  entera sale de un trazo. En **diagonal** sale a 45 grados, de esquina a
+  esquina, para torres redondas o cuevas. Mientras arrastras se ve por dónde
+  va; se pone al soltar, `Esc` lo deja y **Deshacer** quita el trazo entero.
+  Un clic pone un solo trozo: el borde más cercano o, en el centro de una
+  casilla, su diagonal. Cortan la visión y el paso igual que un muro normal,
+  y **la casilla que atraviesa un muro diagonal no se puede pisar** (es medio
+  muro: así nadie se cuela por la rendija).
 - **Puerta**, también recta o en diagonal: pulsa **junto a un borde** para una
   puerta recta o **en el centro de una casilla** para una en diagonal (no hace
-  falta muro debajo; si lo hay, se convierte en puerta). Cada pulsación la
+  falta muro debajo; si lo hay, se convierte en puerta). Arrastrando se ponen
+  varias en línea, con la misma ayuda que el muro. Cada pulsación la
   **abre o la cierra**; para quitarla se usa **Borrar**. Cerrada corta la
   visión y es pared; abierta deja ver y pasar, también por su casilla si es
   diagonal. En el plano se ven como un bloque: macizo si está cerrada y hueco
@@ -1170,7 +1174,11 @@ así que no hay que volver a enseñarlos nunca:
   azul y se quita con **Borrar**.
 - **Muro libre**, a mano alzada como **Dibujar**, para paredes redondas,
   cuevas o edificios girados que no siguen la cuadrícula (con `Mayús`, en
-  línea recta). Es un muro como los demás: corta la visión y el paso, separa
+  línea recta). Si acabas el trazo y dejas el puntero **quieto un momento sin
+  soltar**, se convierte en la forma que dibujabas: recta, arco, línea con
+  esquinas, círculo, óvalo, triángulo, cuadrado, rectángulo (también girado) o
+  polígono. Sin soltar, muévelo para ajustar el tamaño. Una pared irregular
+  se queda como la dibujas. Es un muro como los demás: corta la visión y el paso, separa
   salas, **Puerta** convierte en puerta el trozo de una casilla que pulses (y
   luego la abre y la cierra) y **Borrar** quita solo el trozo por el que
   pasas. A los jugadores solo les llega lo que ya han visto.
@@ -1416,8 +1424,10 @@ Encima del escenario, o en un terreno liso, también se dibuja:
   sola planta y la pared sale sola alrededor; **Recortar** (`X`) quita suelo
   con la misma forma. Las paredes salen rectas y con las esquinas exactas.
 - **Agua**, **caminos y ríos** (rectos, con curvas o a trazos), **muros
-  sueltos** (tabiques, columnas) y **puertas**: normal, abierta, doble,
-  secreta, rastrillo, arco o ventana. La puerta corta la pared sola.
+  sueltos** (tabiques, columnas; arrastrando o punto a punto), **muro libre**
+  a mano, con las mismas formas que en el mapa, y **puertas**: normal,
+  abierta, doble, secreta, rastrillo, arco o ventana, de una en una o varias
+  arrastrando. La puerta corta la pared sola.
 - **Textos** con letra, tamaño, negrita, giro y sombra, y **luces** con radio,
   color y efecto.
 - **Elegir** para mover, girar (`Q`/`W`), copiar y pegar, duplicar, hacer
