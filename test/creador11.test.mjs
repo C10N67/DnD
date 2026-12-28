@@ -6,8 +6,11 @@ import assert from "node:assert/strict";
 /* El idioma se lee al cargar i18n.js: se fija antes de importar nada */
 globalThis.localStorage = { getItem: () => "en", setItem() {} };
 globalThis.document = { documentElement: {}, body: null };
+globalThis.location = { href: "http://localhost/", hostname: "localhost", search: "" };
+globalThis.addEventListener = () => {};
 const { CLASSES, SPECIES, BACKGROUNDS, randomChoice, buildCharacter } = await import("../public/js/creador-datos.js");
 const { migrate } = await import("../public/js/schema.js");
+const { frameOf } = await import("../public/js/creador-arte.js");
 const { translateLine: tr } = await import("../public/js/i18n.js");
 
 /* Un azar fijo para que la prueba repita siempre lo mismo */
@@ -51,4 +54,20 @@ test("En inglés, la ficha de detalle dice «Choose Wizard» y la fuente sale tr
   assert.equal(tr("Manual del Jugador"), "Player's Handbook");
   assert.equal(tr("Personalizar paso a paso"), "Customize step by step");
   assert.equal(tr("Buscar clase"), "Search classes");
+});
+
+/* Una carta de 100 × 50: dos líneas de marco y, a la izquierda, un hacha que
+   se sale entre las filas 20 y 34 */
+const card = (left, right) => {
+  const w = 100, h = 50, a = new Uint8Array(w * h);
+  for (let y = 5; y < h; y++) for (const x of [left, right]) a[y * w + x] = 255;
+  for (let y = 20; y < 34; y++) for (let x = 2; x < 60; x++) a[y * w + x] = 255;
+  return frameOf(a, w, h);
+};
+
+test("El marco de la carta se encuentra aunque la figura se salga, y sin marco no se inventa", () => {
+  assert.deepEqual(card(15, 94), [0.15, 0.8]);
+  const w = 100, h = 50, figure = new Uint8Array(w * h);   /* recortada sin marco: solo el cuerpo es macizo */
+  for (let y = 0; y < h; y++) for (let x = 40; x < 60; x++) figure[y * w + x] = 255;
+  assert.equal(frameOf(figure, w, h), null);
 });

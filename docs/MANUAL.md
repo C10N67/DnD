@@ -680,12 +680,15 @@ con lo ya elegido.
 imágenes que aportó el dueño del repositorio (en `public/art/creador/fotos/`);
 son arte de terceros con derechos de autor, aceptable en este repositorio
 privado y de uso personal, pero hay que quitarlas antes de publicarlo o
-repartir la aplicación. El semielfo, el semiorco y «A tu medida» llevan la
-ilustración de Mesa.
+repartir la aplicación. El semielfo y el semiorco son la excepción: van con
+retratos de Battle for Wesnoth, de licencia libre (GPL v2+; la autoría, en el
+`LEEME.txt` de esa carpeta). «A tu medida» lleva la ilustración de Mesa.
 
-- **Clases:** cartas verticales con la figura saliéndose del marco.
-- **Especies:** viñetas de grupo; se les quitó el fondo blanco, así que van
-  recortadas sobre su aura, en tarjetas apaisadas.
+- **Clases:** cartas verticales con la figura saliéndose del marco. Mesa
+  encuentra el marco dorado y lo hace coincidir con el borde de la tarjeta: lo
+  que en el dibujo se sale (un hacha, un arco) se sale también de la tarjeta.
+- **Especies:** viñetas de grupo sobre un paisaje desenfocado, que llenan su
+  tarjeta apaisada.
 - **Trasfondos:** paisajes panorámicos en tarjetas anchas; al pasar el ratón
   el paisaje se recorre de lado, y en su ficha hacen de cabecera con el nombre
   encima.
@@ -700,8 +703,8 @@ Entre las especies se suman el **goliat** y el **orco**.
 
 Las imágenes **recortadas** (PNG o WebP con el fondo transparente, como esas
 cartas con la figura saliéndose del marco) se enseñan como **cartas de
-héroe**: enteras, sobre un aura del color de la clase y con su sombra; al
-pasar el ratón brilla un reflejo holográfico que sigue la silueta, y en la
+héroe**: en la ficha de detalle, enteras, sobre un aura del color de la clase
+y con su sombra; al pasar el ratón brilla un reflejo holográfico que sigue la silueta, y en la
 ficha de detalle la carta se inclina hacia el puntero. Una foto normal
 (rectangular) llena la tarjeta como siempre. Mesa lo distingue sola.
 
@@ -2055,7 +2058,8 @@ data/                  la partida y las imágenes (se crea al arrancar)
 - Un PDF escaneado (páginas que son fotos) no tiene texto que buscar: se lee
   con «Ver original», pero el buscador no lo encuentra.
 - Las imágenes del creador (clases, especies y trasfondos) son arte de
-  terceros aportado por el dueño del repositorio: valen mientras sea privado
+  terceros aportado por el dueño del repositorio (salvo el semielfo y el
+  semiorco, de licencia libre): valen mientras sea privado
   y de uso personal; antes de publicarlo, hay que quitar
   `public/art/creador/fotos/clase/`, `.../especie/` y `.../trasfondo/`.
 - Las especies siguen el reparto de características de 2014 (la mejora va

@@ -10,7 +10,7 @@ import { op, uploadImage, store } from "./net.js";
 import { reachableCells, fits } from "./los.js";
 import { icon, withIcon } from "./icons.js";
 import { spellChips, chipsHTML } from "./chips.js";
-import { loadCreatorArt, artSrc, uploadedArt, isCutout, probeCutout } from "./creador-arte.js";
+import { loadCreatorArt, artSrc, uploadedArt, isCutout, cardFrame, probeCutout } from "./creador-arte.js";
 import { translateLine } from "./i18n.js";
 import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
   ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName,
@@ -39,6 +39,8 @@ const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"
 const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
+/* El marco de la carta, para que coincida con el borde de la tarjeta (mesa.css) */
+const frameVars = ([left, width]) => `--fl:${left.toFixed(4)};--fw:${width.toFixed(4)}`;
 /* La imagen de una tarjeta: la foto si la hay; debajo, siempre, la
    ilustración de serie (sale si no hay foto o si no carga) */
 const photo = (kind, x, extra = "") => {
@@ -48,7 +50,8 @@ const photo = (kind, x, extra = "") => {
   /* El brillo va recortado con la propia imagen: en una figura sin fondo,
      solo reluce la figura. La ruta, absoluta (va dentro de una variable CSS) */
   const abs = new URL(src, location.href).href.replace(/['"()\\\s]/g, encodeURIComponent);
-  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${src.includes("/conjuntos/") ? "alt" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
+  const frame = cardFrame(src);
+  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${frame ? "framed" : ""} ${src.includes("/conjuntos/") ? "alt" : ""} ${extra}" style="--tone:${toneOf(kind, x)}${frame ? ";" + frameVars(frame) : ""}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
 };
 const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -239,7 +242,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const detail = (kind, x) => {
     const isDM = store.session && store.session.role === "dm";
     const list = kind === "class" ? x.features : kind === "species" ? x.traits : x.feat ? [[x.feat, ORIGIN_FEATS[x.feat] || ""]] : [];
-    return `<div class="bd-detail-page${kind === "class" ? "" : " wide"}" style="--tone:${toneOf(kind, x)}">
+    return `<div class="bd-detail-page${kind === "class" ? "" : " wide"}" data-kind="${kind}" style="--tone:${toneOf(kind, x)}">
       <div class="bd-detail-art">${photo(kind, x, "big")}
         ${isDM ? `<div class="bd-art-tools"><button type="button" class="btn sm" data-art>${withIcon("image", "Cambiar la imagen", 14)}</button>
           ${uploadedArt(KIND[kind], x.id) ? `<button type="button" class="btn sm ghost" data-art-clear>Quitar</button>` : ""}
@@ -666,7 +669,10 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   /* Al cargar una foto, mirar si es una figura recortada (fondo transparente) */
   back.addEventListener("load", e => {
     const img = e.target, box = img && img.parentElement;
-    if (img.tagName === "IMG" && box && box.classList.contains("bd-photo") && probeCutout(img)) box.classList.add("cut");
+    if (img.tagName !== "IMG" || !box || !box.classList.contains("bd-photo") || !probeCutout(img)) return;
+    box.classList.add("cut");
+    const frame = cardFrame(img.getAttribute("src"));
+    if (frame) { box.classList.add("framed"); box.style.cssText += ";" + frameVars(frame); }
   }, true);
   /* En la ficha de detalle, la carta recortada se inclina hacia el puntero */
   const calm = matchMedia("(prefers-reduced-motion: reduce)");

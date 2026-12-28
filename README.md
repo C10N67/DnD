@@ -261,7 +261,7 @@ El [manual](docs/MANUAL.md) lo explica todo con detalle. Atajos a lo más consul
 Código bajo licencia [MIT](LICENSE). Las imágenes y la música conservan la suya:
 
 - Reglas, conjuros y criaturas: *System Reference Document* 5.1 y 5.2 de Wizards of the Coast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). No incluye texto de los manuales oficiales.
-- **Fotos de criaturas (`public/caras/`), clases, especies y trasfondos (`public/art/creador/fotos/`)**: son de terceros y la MIT no las cubre: no las reutilices.
+- **Fotos de criaturas (`public/caras/`), clases, especies y trasfondos (`public/art/creador/fotos/`)**: son de terceros y la MIT no las cubre: no las reutilices. Semielfo y semiorco son la excepción: retratos de Battle for Wesnoth, GPL v2+ ([autoría](public/art/creador/fotos/LEEME.txt)).
 - Arte nuevo: retratos de [Battle for Wesnoth](https://www.wesnoth.org) (GPL v2+, CC BY-SA 4.0 y CC0) e imágenes generadas con IA ([detalle](public/art/conjuntos/oleo/LICENCIA.txt)).
 - Escenas pintadas del launcher: generadas con IA ([detalle](public/art/LICENCIA.txt)). Su música: grabaciones de [Musopen](https://musopen.org), en dominio público ([obras](public/sonidos/LICENCIA-CLASICA.txt)).
 - Iconos del bestiario y del creador: [game-icons.net](https://game-icons.net), CC BY 3.0.

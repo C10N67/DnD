@@ -2154,7 +2154,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .bd-step.now { color: var(--vellum); background: var(--stone-2); }
 .bd-step.now i { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .bd-step:disabled { opacity: .45; cursor: default; }
-.bd-body { overflow-y: auto; padding: 18px; min-height: 0; }
+.bd-body { overflow: hidden auto; padding: 18px; min-height: 0; }   /* a los lados, nada: las cartas de clase se salen un poco de su columna */
 .bd-foot {
   display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--edge); background: #0b0d0f;
 }
@@ -3714,7 +3714,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-slot-text { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .bd-slot-text b { font-size: 17px; }
 .bd-slot-text small { color: var(--dim); font-size: 13px; line-height: 1.4; }
-.bd-slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, var(--edge)); background: var(--stone); grid-template-rows: 1fr; }
+.bd-slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, var(--edge)); background: var(--stone); grid-template-rows: 1fr; padding: 0; }
 .bd-slot.filled .bd-art { position: absolute; inset: 0; height: auto; }
 .bd-slot.filled .bd-glyph { width: 40%; height: 40%; margin-top: -18%; }
 .bd-slot.filled .bd-art-icon { margin-top: -18%; }
@@ -3861,12 +3861,22 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-detail-art .bd-photo.cut.tilt .bd-foil { opacity: 1; }
 .bd-detail-art .bd-photo.cut .bd-foil { opacity: .35; }
 
-/* En la portada: la carta elegida, entera, encima del nombre */
-.bd-slot.filled .bd-photo.cut img, .bd-slot.filled .bd-photo.cut .bd-foil { top: 5%; left: 8%; width: 84%; height: calc(95% - 86px); }
+/* En la portada, la carta llena el hueco a lo ancho, con su marco en el borde.
+   Una figura recortada sin marco va entera, encima del nombre. */
+.bd-slot.filled .bd-photo.cut:not(.framed) img, .bd-slot.filled .bd-photo.cut:not(.framed) .bd-foil { top: 5%; left: 8%; width: 84%; height: calc(95% - 86px); }
+.bd-slot.filled .bd-photo.framed img { filter: none; }
+@media (min-width: 761px) {   /* y la figura se sale, como en la rejilla */
+  .bd-slot.filled:has(.framed) { overflow: visible; z-index: 1; background: #0a0d0f; }
+  .bd-slot.filled .bd-photo.framed {
+    --air: .2; inset: -1px -20%; background: none; pointer-events: none;
+    -webkit-mask: linear-gradient(#000 48%, transparent 84%); mask: linear-gradient(#000 48%, transparent 84%);
+  }
+  .bd-slot.filled:has(.framed) .bd-slot-text { background: none; }
+}
 
 @media (max-width: 760px) {
   .bd-detail-art .bd-photo.cut { aspect-ratio: auto; height: min(56vh, 440px); }
-  .bd-slot.filled .bd-photo.cut img, .bd-slot.filled .bd-photo.cut .bd-foil { top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+  .bd-slot.filled .bd-photo.cut:not(.framed) img, .bd-slot.filled .bd-photo.cut:not(.framed) .bd-foil { top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
   .bd-pick-card .bd-card-text b { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3875,22 +3885,37 @@ body.screen .dice3d-result small { font-size: 16px; }
 }
 
 /* ---------- Creador: las clases, a sangre ----------
-   Como la carta grande del launcher: la ilustración llena la tarjeta (el
-   marco de la carta queda fuera) y se funde en negro bajo el texto. */
-.builder .bd-cards[data-kind=class] .bd-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1 / 2; padding: 0; overflow: hidden; background: #0a0d0f; }
-.builder .bd-cards[data-kind=class] .bd-art { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; border: 0; border-radius: 0; }
-.builder .bd-cards[data-kind=class] .bd-photo.has-img img { top: -4%; left: -11%; width: 122%; max-width: none; height: auto; aspect-ratio: 366 / 538; object-fit: cover; object-position: 50% 12%; filter: none; }
+   Como la carta grande del launcher: la ilustración llena la tarjeta y se funde
+   en negro bajo el texto. El marco dorado de la carta cae justo en el borde de
+   la tarjeta (--fl y --fw, de creador-arte.js), así que lo que en el dibujo se
+   sale del marco (un hacha, un arco, una mano) se sale también de la tarjeta.
+   Para eso la caja de la imagen es más ancha que la tarjeta, --air por lado. */
+.builder .bd-cards[data-kind=class] { column-gap: 26px; padding-inline: 14px; }
+.builder .bd-cards[data-kind=class] .bd-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1 / 2; padding: 0; overflow: visible; background: #0a0d0f; }
+.builder .bd-cards[data-kind=class] .bd-card:is(:hover, :focus-visible) { z-index: 1; }
+.builder .bd-cards[data-kind=class] .bd-art { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; border: 0; border-radius: inherit; }
+:is(.bd-card, .bd-slot) .bd-photo.framed { --air: 0; }
+:is(.bd-card, .bd-slot) .bd-photo.framed img {
+  top: -3%; left: calc((var(--air) - var(--fl) / var(--fw)) / (1 + 2 * var(--air)) * 100%); width: calc(100% / var(--fw) / (1 + 2 * var(--air)));
+  height: auto; max-width: none; pointer-events: none;
+}
+.builder .bd-cards[data-kind=class] .bd-photo.framed {
+  --air: .2; inset: -1px -20%; border-radius: 0; background: none; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 44%, transparent 74%); mask: linear-gradient(#000 44%, transparent 74%);
+}
+.builder .bd-cards[data-kind=class] .bd-photo.framed img { filter: none; }
 .builder .bd-cards[data-kind=class] .bd-photo.has-img::before { display: none; }
-.builder .bd-cards[data-kind=class] .bd-photo.has-img::after {
+.builder .bd-cards[data-kind=class] .bd-photo.has-img:not(.framed)::after {
   content: ""; display: block; position: absolute; inset: 38% 0 0; z-index: 2; opacity: 1; animation: none; transform: none; pointer-events: none;
   background: linear-gradient(0deg, #0a0d0f 36%, rgba(10, 13, 15, .86) 58%, transparent);
 }
 .builder .bd-cards[data-kind=class] .bd-foil { inset: 0; width: auto; height: auto; -webkit-mask: none; mask: none; }
+.builder .bd-cards[data-kind=class] .bd-photo.framed .bd-foil { inset: 0 calc(100% / 7); }
 .builder .bd-cards[data-kind=class] .bd-card-text { position: relative; z-index: 3; justify-items: start; text-align: left; gap: 3px; padding: 14px; }
 .builder .bd-cards[data-kind=class] .bd-card-text b { font: 700 25px/1 var(--display); }
 .builder .bd-cards[data-kind=class] .bd-card-text b::after { display: none; }
 .builder .bd-cards[data-kind=class] .bd-card-text small { color: #c9cfd4; }
-.builder .bd-cards[data-kind=class] .bd-card:is(:hover, :focus-visible) .bd-photo img { filter: brightness(1.12); }
+.builder .bd-cards[data-kind=class] .bd-card:is(:hover, :focus-visible) .bd-photo.has-img img { filter: brightness(1.12); }
 
 /* «Elige una clase»: las doce a la vez, en dos filas que se reparten el alto
    del recuadro. En ventanas muy pequeñas se vuelve al scroll. */
@@ -3957,6 +3982,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-detail-page.wide .bd-detail-art .bd-photo.has-img:not(.cut)::before { inset: 25% 0 0; background: linear-gradient(180deg, transparent, rgba(12, 14, 17, .94)); }
 .bd-detail-page.wide:has(.bd-photo.has-img:not(.cut)) .bd-detail-text { margin-top: -92px; position: relative; z-index: 3; padding: 0 22px; }
 .bd-detail-page.wide .bd-detail-art .bd-photo.cut { max-height: 360px; }
+.bd-detail-page.wide[data-kind=species] .bd-detail-art .bd-photo.has-img:not(.cut) img { animation: none; object-position: 50% 20%; }   /* un grupo: el barrido dejaría fuera las caras */
 @keyframes bd-pan { from { object-position: 50% 22%; } to { object-position: 50% 78%; } }
 @media (prefers-reduced-motion: reduce) { .bd-detail-page.wide .bd-detail-art .bd-photo img { animation: none; } }
 
@@ -4693,7 +4719,8 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .builder .bd-split > .bd-cards[data-kind=class] .bd-source { display: none; }
   .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text { padding: 8px 10px; }
   .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text b { font-size: 21px; }
-  .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text small { -webkit-line-clamp: 2; }
+  .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .builder .bd-split > .bd-cards[data-kind=class] .bd-photo.framed { -webkit-mask: linear-gradient(#000 34%, transparent 70%); mask: linear-gradient(#000 34%, transparent 70%); }
   .builder .bd-split > .bd-cards[data-kind=bg] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; grid-template-rows: repeat(4, minmax(100px, 1fr)); }
   .builder .bd-split > .bd-cards:is([data-kind=species], [data-kind=bg]) .bd-card-text { padding: 7px 9px 8px; }
   .builder .bd-split > .bd-cards[data-kind=bg] .bd-card-text small { display: none; }   /* lo cuenta la ficha de al lado */
@@ -4731,6 +4758,9 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .bd-detail-page.wide .bd-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bd-detail-page.wide .bd-traits { grid-template-columns: 1fr 1fr; gap: 8px 22px; }
   .bd-detail-page.wide .bd-detail-go { margin-top: 0; }
+}
+@media (min-width: 1000px) and (min-height: 600px) and (max-height: 800px) {
+  .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text small { -webkit-line-clamp: 2; }
 }
 .bd-card { padding: 0; }   /* la imagen llega a los bordes de la tarjeta */
 
@@ -4908,7 +4938,6 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 
 /* Las cartas del conjunto alternativo llevan aire a los lados para lo que se
    sale del marco: manda el alto, y ese aire puede pasar de la columna */
-.bd-cards .bd-photo.cut.alt img, .bd-cards .bd-photo.cut.alt .bd-foil { left: -12%; width: 124%; max-width: none; pointer-events: none; }
 .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: -30%; width: 160%; max-width: none; pointer-events: none; }
 @media (max-width: 760px) { .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: 0; width: 100%; } }
 

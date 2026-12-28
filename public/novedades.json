@@ -17,6 +17,30 @@
       "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
     },
     {
+      "version": "2.39.1",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "El creador, bien encuadrado", "en": "The builder, properly framed" },
+      "resumen": {
+        "es": "Repaso a todas las imágenes del creador de personajes: las figuras salen de su carta, las especies llenan su tarjeta y ya no falta ninguna.",
+        "en": "A pass over every image in the character builder: figures step out of their card, species fill theirs, and none is missing."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "Semielfo y semiorco ya tienen imagen, con retratos de licencia libre de Battle for Wesnoth.",
+          "en": "Half-elf and half-orc now have an image, with freely licensed portraits from Battle for Wesnoth." },
+        { "tipo": "arreglo",
+          "es": "Clases: el marco dorado coincide con el borde de la tarjeta y las armas y brazos que se salen del dibujo ya no se cortan.",
+          "en": "Classes: the golden frame matches the edge of the card, and weapons and arms that reach outside the picture are no longer cut off." },
+        { "tipo": "arreglo",
+          "es": "Especies: sin manchas blancas ni bordes rotos, sobre un paisaje y a tarjeta completa.",
+          "en": "Species: no white patches or ragged edges, set on a landscape and filling the whole card." },
+        { "tipo": "mejora",
+          "es": "En la portada del creador, la clase y la especie elegidas llenan su hueco igual que el trasfondo.",
+          "en": "On the builder's front page, the chosen class and species fill their slot just like the background." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.39.0",
       "fecha": "2026-12-28",
       "titulo": { "es": "Muros con buen pulso", "en": "Steady-handed walls" },

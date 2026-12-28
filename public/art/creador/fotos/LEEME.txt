@@ -19,9 +19,29 @@ detalle de cada una, «Cambiar la imagen». Lo que se sube desde la app manda
 sobre lo que hay en esta carpeta.
 
 Si la imagen tiene el fondo transparente (PNG o WebP recortado), el creador
-la enseña entera como una carta, sobre un aura del color de la clase.
+la enseña como una carta: si trae marco, el marco cae en el borde de la tarjeta
+y lo que se salga de él se sale también; si no, entera, sobre un aura del color
+de la clase.
 
 Las de clase/, especie/ y trasfondo/ las aportó el dueño del repositorio y son arte de terceros:
 valen para uso personal en un repositorio privado. Quítalas antes de publicar
 el repositorio o repartir la aplicación. Usa solo imágenes que tengas derecho
 a usar.
+
+Excepción, estas dos sí son de licencia libre (GNU GPL v2 o posterior, texto en
+public/art/conjuntos/oleo/caras/GPL-2.txt). Son retratos del juego Battle for
+Wesnoth (https://www.wesnoth.org) agrupados para Mesa: escala, espejo, tono,
+sombra y un paisaje de public/art/escenas desenfocado detrás. Mantienen la
+licencia de sus originales, que están en data/ del repositorio
+https://github.com/wesnoth/wesnoth (tomados el 2026-12-28):
+
+  especie/semielfo.webp   Kathrin Polikeit(Kitty)
+      core/images/portraits/elves/marksman.webp y lady.webp
+      campaigns/Legend_of_Wesmere/images/portraits/galtrid.webp y landar.webp
+      campaigns/Heir_To_The_Throne/images/portraits/konrad-elvish.webp
+  especie/semiorco.webp   Phil Barber(thespaceinvader), Christian Sirviö(girgistian)
+      campaigns/Son_Of_The_Black_Eye/images/portraits/kapoue.webp, shan_taum.webp,
+      albrock.webp, orcish_shaman.webp y young_orcish_shaman.webp
+
+Las otras nueve especies llevan detrás un paisaje desenfocado de
+public/art/escenas en lugar del blanco original.
