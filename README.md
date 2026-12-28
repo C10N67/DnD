@@ -54,7 +54,7 @@ Y lo que enseña la tele, con la niebla de guerra tapando lo que nadie ha visto:
 ### En Windows, con un comando
 
 Es la forma recomendada: solo ejecuta programas ya firmados por sus autores
-(los de Windows, Node, Edge y cloudflared), así que vale también con el
+(los de Windows, Node, tu navegador y cloudflared), así que vale también con el
 **Control inteligente de aplicaciones** (Smart App Control) activado.
 
 1. Abre el menú Inicio, escribe `cmd` y pulsa Intro.

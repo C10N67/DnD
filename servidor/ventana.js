@@ -2,7 +2,8 @@
 
    El servidor arranca sin ventana negra y la página se enseña en Edge (o
    Chrome) en modo aplicación, con un perfil aparte para no mezclarse con el
-   navegador de cada uno. Quien la abre es el DM y entra sin código.
+   navegador de cada uno. Sin ninguno de los dos, en una pestaña del navegador
+   predeterminado. Quien la abre es el DM y entra sin código.
 
    Al cerrar la ventana se guarda todo y se para el servidor. Si aún hay
    jugadores dentro, la partida sigue hasta que salgan: al abrir otra vez el
@@ -62,7 +63,11 @@ function openWindow(port, pass) {
     mkdirSync(profile, { recursive: true });
     const more = process.env.MESA_NAVEGADOR_MAS ? process.env.MESA_NAVEGADOR_MAS.split(" ") : [];
     child = spawn(bin, [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--hide-crash-restore-bubble", "--window-size=1360,860", ...more], { detached: true, stdio: "ignore" });
-  } else child = spawn(process.platform === "win32" ? "explorer.exe" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+  } else {
+    /* explorer.exe no vale: con el pase en la dirección (#ventana=...) abre Documentos */
+    const [cmd, args] = process.platform === "win32" ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]] : ["xdg-open", [url]];
+    child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+  }
   const w = { open: !!bin, close: () => { if (w.open) child.kill(); } };
   child.on("error", () => { w.open = false; });
   child.on("exit", () => { w.open = false; });

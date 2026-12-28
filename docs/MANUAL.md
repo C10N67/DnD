@@ -61,7 +61,7 @@ Algunos Windows 11 llevan activado el **Control inteligente de aplicaciones**
 (*Smart App Control*), que bloquea los programas sin firma y no admite
 excepciones. No hace falta desactivarlo: usa
 **[Mesa-sin-instalador.zip](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip)**.
-Solo ejecuta programas firmados por sus autores: Node, Edge y cloudflared.
+Solo ejecuta programas firmados por sus autores: Node, tu navegador y cloudflared.
 
 1. Descárgalo. **Antes de extraerlo**, clic derecho, **Propiedades**, marca
    **Desbloquear** y acepta.
@@ -80,7 +80,8 @@ Lo que conviene saber:
   ella. **Cerrar Mesa**, en el botón de la rueda, la para en el momento.
 - **Las partidas** están en la carpeta `data`, junto a lo demás. Si mueves la
   carpeta de Mesa, vuelve a crear el icono.
-- Se abre en Edge o, si no está, en Chrome, con un perfil aparte.
+- Se abre en Edge o, si no está, en Chrome, con un perfil aparte. Sin ninguno de
+  los dos, en una pestaña de tu navegador predeterminado (Opera, Firefox...).
 
 ## Arrancarla sin instalar
 

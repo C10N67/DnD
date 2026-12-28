@@ -4,7 +4,8 @@
 
    Extrae el ZIP, crea el icono con el .bat, abre Mesa desde ese icono, mira que
    entre como DM en una ventana de Edge y sin ventanas negras, se actualiza a
-   una versión de mentira, cierra y vuelve a abrir. */
+   una versión de mentira, cierra y vuelve a abrir. Al final, lo mismo sin Edge
+   ni Chrome a la vista: tiene que salir en el navegador predeterminado. */
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -137,6 +138,20 @@ try {
   await w.js(`mesaEscritorio.hacer("cerrar"); 1`);
   await until("«Cerrar Mesa» lo cierra todo", () => procesos() === 0, 30000);
   bien("al volver a abrirla sigue la campaña, y «Cerrar Mesa» la cierra");
+
+  /* Se ocultan desde dentro: Windows repone ProgramFiles en cada proceso nuevo */
+  const ocultar = "data:text/javascript," + encodeURIComponent(`for (const v of ["ProgramFiles", "ProgramFiles(x86)"]) process.env[v] = "";`);
+  spawn(path.join(M, "node", "node.exe"), ["--import", ocultar, path.join(M, "servidor", "ventana.js"), "--fondo"], { env, windowsHide: true, stdio: "ignore" });
+  const gente = action => api("/api/launcher/ventana", { pass: JSON.parse(readFileSync(path.join(D, "ventana.json"), "utf8")).pass, action });
+  await until("la página se abre en el navegador predeterminado", async () => (await gente("gente")).here > 0);
+  assert.match(readFileSync(path.join(D, "registro.txt"), "utf8"), /navegador del sistema/);
+  await gente("cerrar");
+  await until("también así se cierra todo", () => procesos() === 0, 30000);
+  /* La pestaña se queda, y taparía la ventana de la prueba siguiente. Solo se
+     cierra un navegador que no estuviera ya abierto. */
+  const pid = v => v.split(" ")[1], previos = new Set([...antes].map(pid));
+  for (const v of ventanas()) if (/^(msedge|chrome|firefox|opera) /.test(v) && !previos.has(pid(v))) execFileSync("taskkill", ["/PID", pid(v)]);
+  bien("sin Edge ni Chrome se abre en el navegador predeterminado");
   console.log("\nTodo bien\n");
   process.exit(0);
 } catch (e) {
