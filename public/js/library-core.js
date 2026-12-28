@@ -92,7 +92,7 @@ function indexOf(book) {
     book._index = [];
     book.sections.forEach((s, si) => s.entries.forEach((e, ei) => {
       const text = plain(e.html);
-      book._index.push({ si, ei, section: s.title, title: e.title, text, hay: fold(`${e.title} ${e.meta || ""} ${text}`) });
+      book._index.push({ si, ei, section: s.title, title: e.title, text, hay: fold(`${e.title} ${e.aka || ""} ${e.meta || ""} ${text}`) });
     }));
   }
   return book._index;

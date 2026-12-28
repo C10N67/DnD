@@ -6,14 +6,14 @@
    Los campos están explicados en normalizeSpell (schema.js). */
 
 import { normalizeSpell, registerSpellLibrary, registerSpellUpgrade } from "./schema.js";
-import { ROWS, CLS } from "./libros/conjuros-lista.js";
+import { ROWS, CLS, OLD_NAMES, spellId } from "./libros/conjuros-lista.js";
 import { MEC, EN } from "./libros/conjuros-mec.js";
 
 const S = (o) => normalizeSpell(o);
 
 export const SPELL_LIBRARY = [
   /* ---------- Trucos ---------- */
-  S({ id: "rayo-de-fuego", name: "Rayo de fuego", level: 0, school: "Evocación", time: "Acción", range: "120 pies", components: "V, S",
+  S({ id: "rayo-de-fuego", name: "Descarga de fuego", level: 0, school: "Evocación", time: "Acción", range: "120 pies", components: "V, S",
     duration: "Instantáneo", mode: "attack", damage: "1d10", type: "fuego", scale: true,
     desc: "Ataque de conjuro a distancia contra una criatura u objeto. Un objeto inflamable que impacte y que nadie lleve puesto ni cargue empieza a arder. Sube 1d10 a los niveles 5, 11 y 17." }),
   S({ id: "rayo-de-escarcha", name: "Rayo de escarcha", level: 0, school: "Evocación", time: "Acción", range: "60 pies", components: "V, S",
@@ -52,7 +52,7 @@ export const SPELL_LIBRARY = [
   S({ id: "curar-heridas", name: "Curar heridas", level: 1, school: "Abjuración", time: "Acción", range: "Toque", components: "V, S",
     duration: "Instantáneo", mode: "heal", heal: "2d8", healMod: true, upcast: "2d8",
     desc: "Una criatura que toques recupera 2d8 más tu modificador de característica de lanzamiento. +2d8 por nivel de espacio por encima del 1." }),
-  S({ id: "palabra-curativa", name: "Palabra curativa", level: 1, school: "Abjuración", time: "Acción adicional", range: "60 pies", components: "V",
+  S({ id: "palabra-curativa", name: "Palabra de curación", level: 1, school: "Abjuración", time: "Acción adicional", range: "60 pies", components: "V",
     duration: "Instantáneo", mode: "heal", heal: "2d4", healMod: true, upcast: "2d4",
     desc: "Una criatura que veas recupera 2d4 más tu modificador de característica de lanzamiento. +2d4 por nivel de espacio por encima del 1." }),
   S({ id: "saeta-guia", name: "Saeta guía", level: 1, school: "Evocación", time: "Acción", range: "120 pies", components: "V, S",
@@ -74,7 +74,7 @@ export const SPELL_LIBRARY = [
   S({ id: "enmaranar", name: "Enmarañar", level: 1, school: "Conjuración", time: "Acción", range: "90 pies", components: "V, S",
     duration: "Concentración, hasta 1 minuto", conc: true, mode: "save", save: "str", cond: "apresado", condRounds: 10, targets: 20, shape: "square", size: 10,
     desc: "Brotan plantas en un cuadrado de 20 pies que se vuelve terreno difícil. Cada criatura dentro al lanzarlo (salvo tú) hace una salvación de Fuerza o queda apresada mientras dure. Con una acción puede hacer una prueba de Fuerza (Atletismo) contra tu CD de conjuros para soltarse." }),
-  S({ id: "bendecir", name: "Bendecir", level: 1, school: "Encantamiento", time: "Acción", range: "30 pies", components: "V, S, M (un símbolo sagrado de 5 po o más)",
+  S({ id: "bendecir", name: "Bendición", level: 1, school: "Encantamiento", time: "Acción", range: "30 pies", components: "V, S, M (un símbolo sagrado de 5 po o más)",
     duration: "Concentración, hasta 1 minuto", conc: true, mode: "none", targets: 3, targetsUp: 1,
     desc: "Hasta tres criaturas suman 1d4 a sus tiradas de ataque y salvaciones mientras dure. Un objetivo más por nivel de espacio por encima del 1." }),
   S({ id: "escudo-de-fe", name: "Escudo de fe", level: 1, school: "Abjuración", time: "Acción adicional", range: "60 pies", components: "V, S, M (un pergamino con una plegaria)",
@@ -91,10 +91,10 @@ export const SPELL_LIBRARY = [
   S({ id: "telarana", name: "Telaraña", level: 2, school: "Conjuración", time: "Acción", range: "60 pies", components: "V, S, M (un trozo de telaraña)",
     duration: "Concentración, hasta 1 hora", conc: true, mode: "save", save: "dex", cond: "apresado", condRounds: 600, targets: 20, shape: "square", size: 10,
     desc: "Un cubo de 20 pies de telarañas: terreno difícil y poco oscuro. Si no está anclada entre dos superficies o sobre una, se desploma al principio de tu siguiente turno. La primera vez en un turno que una criatura entra o empieza su turno en ella, hace una salvación de Destreza o queda apresada mientras siga dentro; con una acción y una prueba de Fuerza (Atletismo) contra tu CD se suelta. Arde: cada cubo de 5 pies expuesto al fuego se quema en un asalto y hace 2d4 fuego a quien empiece el turno allí." }),
-  S({ id: "ceguera-sordera", name: "Ceguera/sordera", level: 2, school: "Transmutación", time: "Acción", range: "120 pies", components: "V",
+  S({ id: "ceguera-sordera", name: "Sordera/ceguera", level: 2, school: "Transmutación", time: "Acción", range: "120 pies", components: "V",
     duration: "1 minuto", mode: "save", save: "con", cond: "cegado", condRounds: 10, targetsUp: 1,
     desc: "Una criatura que veas hace una salvación de Constitución o queda cegada o ensordecida (a tu elección) mientras dure. Al final de cada uno de sus turnos repite la salvación y, si la supera, se libra. Un objetivo más por nivel de espacio por encima del 2." }),
-  S({ id: "romper", name: "Romper", level: 2, school: "Evocación", time: "Acción", range: "60 pies", components: "V, S, M (una lasca de mica)",
+  S({ id: "romper", name: "Hacer añicos", level: 2, school: "Evocación", time: "Acción", range: "60 pies", components: "V, S, M (una lasca de mica)",
     duration: "Instantáneo", mode: "save", save: "con", half: true, damage: "3d8", upcast: "1d8", type: "trueno", targets: 20, shape: "circle", size: 10,
     desc: "Cada criatura en una esfera de 10 pies de radio hace una salvación de Constitución: daño completo si falla, la mitad si la supera. Los constructos tienen desventaja. Los objetos no mágicos que nadie lleve también reciben el daño. +1d8 por nivel de espacio por encima del 2." }),
   S({ id: "arma-espiritual", name: "Arma espiritual", level: 2, school: "Evocación", time: "Acción adicional", range: "60 pies", components: "V, S",
@@ -108,17 +108,17 @@ export const SPELL_LIBRARY = [
   S({ id: "relampago", name: "Relámpago", level: 3, school: "Evocación", time: "Acción", range: "Personal (línea de 100 pies)", components: "V, S, M (un poco de pelaje y una varilla de cristal)",
     duration: "Instantáneo", mode: "save", save: "dex", half: true, damage: "8d6", upcast: "1d6", type: "relámpago", targets: 20, shape: "line", size: 100, width: 5,
     desc: "Cada criatura en una línea de 100 pies de largo y 5 de ancho hace una salvación de Destreza: daño completo si falla, la mitad si la supera. +1d6 por nivel de espacio por encima del 3." }),
-  S({ id: "miedo", name: "Miedo", level: 3, school: "Ilusión", time: "Acción", range: "Personal (cono de 30 pies)", components: "V, S, M (una pluma blanca)",
+  S({ id: "miedo", name: "Terror", level: 3, school: "Ilusión", time: "Acción", range: "Personal (cono de 30 pies)", components: "V, S, M (una pluma blanca)",
     duration: "Concentración, hasta 1 minuto", conc: true, mode: "save", save: "wis", cond: "asustado", condRounds: 10, targets: 20, shape: "cone", size: 30,
     failText: "suelta lo que lleve y huye de ti con la acción de Correr",
     desc: "Cada criatura en un cono de 30 pies hace una salvación de Sabiduría o suelta lo que lleve y queda asustada mientras dure: en cada turno usa la acción de Correr para alejarse de ti por la ruta más segura. Si acaba su turno sin línea de visión hacia ti, repite la salvación y, si la supera, se libra." }),
   S({ id: "espiritus-guardianes", name: "Espíritus guardianes", level: 3, school: "Conjuración", time: "Acción", range: "Personal (emanación de 15 pies)", components: "V, S, M (un pergamino con una plegaria)",
     duration: "Concentración, hasta 10 minutos", conc: true, mode: "save", save: "wis", half: true, damage: "3d8", upcast: "1d8", type: "radiante", targets: 20, shape: "circle", size: 15,
     desc: "Espíritus en una emanación de 15 pies alrededor de ti. Las criaturas que no excluyas tienen la velocidad a la mitad dentro y, cuando la emanación entra en su espacio o ellas entran o acaban el turno dentro, hacen una salvación de Sabiduría (una vez por turno): 3d8 radiante (necrótico si eres malvado) si fallan, la mitad si la superan. +1d8 por nivel de espacio por encima del 3." }),
-  S({ id: "palabra-curativa-en-masa", name: "Palabra curativa en masa", level: 3, school: "Abjuración", time: "Acción adicional", range: "60 pies", components: "V",
+  S({ id: "palabra-curativa-en-masa", name: "Palabra de curación en masa", level: 3, school: "Abjuración", time: "Acción adicional", range: "60 pies", components: "V",
     duration: "Instantáneo", mode: "heal", heal: "2d4", healMod: true, upcast: "1d4", targets: 6,
     desc: "Hasta seis criaturas que veas recuperan 2d4 más tu modificador de característica de lanzamiento. +1d4 por nivel de espacio por encima del 3." }),
-  S({ id: "revivificar", name: "Revivificar", level: 3, school: "Nigromancia", time: "Acción", range: "Toque", components: "V, S, M (un diamante de 300 po o más, que se consume)",
+  S({ id: "revivificar", name: "Revivir", level: 3, school: "Nigromancia", time: "Acción", range: "Toque", components: "V, S, M (un diamante de 300 po o más, que se consume)",
     duration: "Instantáneo", mode: "none",
     desc: "Una criatura que haya muerto en el último minuto revive con 1 punto de golpe. No sirve si murió de vejez ni devuelve partes del cuerpo perdidas." }),
 
@@ -147,14 +147,13 @@ export const SPELL_LIBRARY = [
    Los demás conjuros del compendio (libros/conjuros-lista.js), con lo que
    hacen en la mesa según libros/conjuros-mec.js. Los de arriba, escritos a
    mano, mandan sobre estos. */
-export const spellSlug = name => String(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const HAND = new Set(SPELL_LIBRARY.map(sp => sp.id));
 const TIME_2024 = t => t.replace(/^1 (acción|reacción)/, (m, w) => w[0].toUpperCase() + w.slice(1));
 const DURATION_2024 = d => d.replace(/^Conc\., /, "Concentración, hasta ");
 /* Rondas de un estado según la duración, si el conjuro no las dice */
 const roundsOf = d => /1 minuto/.test(d) ? 10 : /10 minutos/.test(d) ? 100 : /asalto|turno/.test(d) ? 1 : 0;
 for (const [name, level, school, time, range, components, duration, , desc, higher] of ROWS) {
-  const id = spellSlug(name);
+  const id = spellId(name);
   if (HAND.has(id)) continue;
   const m = MEC[id] || {};
   const full = higher ? `${desc} A niveles superiores: ${higher}` : desc;
@@ -167,8 +166,10 @@ for (const [name, level, school, time, range, components, duration, , desc, high
 
 /* Clases de cada conjuro de serie y su nombre en el manual en inglés:
    para filtrar la biblioteca y para buscar en los dos idiomas */
-export const SPELL_CLASSES = new Map(ROWS.map(r => [spellSlug(r[0]), r[7].split(/\s+/).map(k => CLS[k]).filter(Boolean)]));
+export const SPELL_CLASSES = new Map(ROWS.map(r => [spellId(r[0]), r[7].split(/\s+/).map(k => CLS[k]).filter(Boolean)]));
 export const spellEnglish = id => EN[id] || "";
+/* Todo por lo que se busca un conjuro: su nombre, el de antes y el inglés */
+export const spellNames = sp => [sp.name, OLD_NAMES[sp.name], spellEnglish(sp.id)].filter(Boolean).join(" ");
 
 /* Categorías para filtrar: salen de lo que hace el conjuro (su modo, daño,
    estado, invocación) y de su texto. Un conjuro puede estar en varias. */
@@ -193,8 +194,8 @@ const CAT_FIX = {
   "libertad-de-movimiento": ["defensa"], "disipar-el-bien-y-el-mal": ["defensa"], "agrandar-reducir": ["defensa", "estados"],
   "revivir-a-los-muertos": ["cura"], "reencarnar": ["cura"], "vigor-arcano": ["cura"], "teletransporte": ["movimiento"],
   "zancada-arborea": ["movimiento"], "transporte-vegetal": ["movimiento"], "pasamuros": ["movimiento"], "forma-eterea": ["movimiento"],
-  "palabra-de-poder-matar": ["dano"], "carcaj-veloz": ["defensa"], "invertir-la-gravedad": ["control"], "laberinto": ["estados", "control"],
-  "glifo-custodio": ["dano", "control"], "silencio": ["control"], "polimorfar": ["estados"]
+  "carcaj-veloz": ["defensa"], "invertir-la-gravedad": ["control"], "laberinto": ["estados", "control"],
+  "glifo-custodio": ["control"], "silencio": ["control"], "polimorfar": ["estados"]
 };
 const CAT_DROP = {
   "vision-en-la-oscuridad": ["control"], "hablar-con-las-plantas": ["control"], "ojo-arcano": ["control", "defensa"],
@@ -204,15 +205,25 @@ const CAT_DROP = {
   "elementalismo": ["control"], "crear-o-destruir-agua": ["control"], "libertad-de-movimiento": ["control"],
   "silencio": ["defensa"], "polimorfar": ["defensa"], "mano-arcana": ["defensa"]
 };
+/* Hacen daño, pero de una forma que Mesa no tira sola (la criatura que
+   invocan, una runa, una opción del conjuro…): solo lo cuenta su descripción */
+const HARMS = new Set(["agrandar-reducir", "alterar-el-propio-aspecto", "animar-objetos", "aliento-de-dragon", "arma-elemental", "armadura-de-agathys", "conjurar-elementales-menores",
+  "controlar-el-agua", "encontrar-montura", "fuente-de-luz-de-luna", "fuerza-fantasmal", "garrote", "geas", "glifo-custodio", "golpe-atrapador", "golpe-certero",
+  "imponer-maldicion", "insecto-gigante", "invocar-aberracion", "invocar-bestia", "invocar-celestial", "invocar-constructo", "invocar-dragon",
+  "invocar-elemental", "invocar-feerico", "invocar-infernal", "invocar-muerto-viviente", "muro-prismatico", "palabra-de-poder-matar",
+  "prohibicion", "simbolo", "sueno", "telarana", "terremoto"]);
+/* En una ficha el id puede ser otro: entonces se reconoce por el nombre */
+export const dealsDamage = sp => sp.damage ? !["heal", "temp", "sleep"].includes(sp.mode) : HARMS.has(sp.id) || HARMS.has(spellId(sp.name || ""));
+
 export function spellCats(sp) {
   const d = `${sp.desc || ""}`, out = [];
   const harms = !!sp.damage && !["heal", "temp"].includes(sp.mode);
-  if (harms) out.push("dano");
+  if (dealsDamage(sp)) out.push("dano");
   if (["heal", "temp"].includes(sp.mode) || /recupera[n]? [^.]*puntos de golpe|puntos de golpe temporales|PG temporales|vuelve a la vida|revive|resucita/i.test(d)) out.push("cura");
   if (sp.cond || sp.failText || COND_WORDS.test(d)) out.push("estados");
   if (/terreno difícil|\bmuro\b|un muro|niebla|oscuridad mágica|esfera de oscuridad|telarañas?|tentáculos|empuja|\bderriba|ralentiz/i.test(d) || (sp.shape && sp.conc)) out.push("control");
   if (!harms && /resistencia (a|al)|inmun|ventaja en las salvaciones|ventaja en sus|\bCA\b|suma 1d4|suman 1d4|\+[123] (a|al)|se vuelve invisible|queda invisible|reduce [^.]*daño|bonificador|puntos de golpe máximos|PG temporales|extra al impactar/i.test(d)) out.push("defensa");
-  if (sp.summon || /^(Invocar|Conjurar|Encontrar (familiar|montura)|Animar|Crear muertos)/.test(sp.name || "")) out.push("invocacion");
+  if (sp.summon || /^(invocar|conjurar|encontrar-(familiar|montura)|animar|crear-muertos)/.test(sp.id || "")) out.push("invocacion");
   if (/teletransport|\bvuel[ao]|volar|velocidad (de vuelo|aumenta|sube)|\bsalt|trepa|camina|zancada|portal|otro plano|viaja/i.test(d)) out.push("movimiento");
   if (sp.school === "Adivinación") out.push("info");
   out.push(...(CAT_FIX[sp.id] || []));
@@ -225,7 +236,7 @@ export function spellCats(sp) {
 }
 
 /* Para que las fichas con los conjuros escritos a mano los encuentren aquí */
-registerSpellLibrary(SPELL_LIBRARY);
+registerSpellLibrary(SPELL_LIBRARY, OLD_NAMES);
 
 /* De 2014 a 2024. Cada ficha guarda su copia de los conjuros que conoce. Si
    una copia es exactamente la de serie de antes (nadie la ha retocado), pasa
@@ -234,7 +245,14 @@ registerSpellLibrary(SPELL_LIBRARY);
 const OLD_2014 = {"rayo-de-fuego":"1rxsc93","rayo-de-escarcha":"1n3dwpi","llama-sagrada":"m3iexg","burla-danina":"e87vm0","toque-helado":"14pg365","descarga-sobrenatural":"1muaiic","rociada-venenosa":"a9t8vx","salpicadura-acida":"7xgfcp","proyectil-magico":"xypyl3","manos-ardientes":"1qc8k92","ola-atronadora":"1s8wxfx","curar-heridas":"16l7c8f","palabra-curativa":"1855usl","saeta-guia":"1on95xe","infligir-heridas":"1vcqsy0","dormir":"fid4ur","hechizar-persona":"eqheo3","orden-imperiosa":"1c8r6if","enmaranar":"qma2jn","bendecir":"1k6tppa","escudo-de-fe":"1fyt4rt","inmovilizar-persona":"15b69yr","rayo-abrasador":"tirkil","telarana":"mqkotl","ceguera-sordera":"vzpywq","romper":"iuu4on","arma-espiritual":"40kgn8","bola-de-fuego":"zemtgp","relampago":"xj2fe0","miedo":"9r90rw","espiritus-guardianes":"14xrcyt","palabra-curativa-en-masa":"k3o66r","revivificar":"3w3tbf","tormenta-de-hielo":"97b2o1","destierro":"kald0d","cono-de-frio":"1iwc5oe","golpe-flamigero":"yodzlg","curar-heridas-en-masa":"1jei8oc","inmovilizar-monstruo":"1ijny5r"};
 const hash = t => { let x = 5381; for (let i = 0; i < t.length; i++) x = ((x << 5) + x + t.charCodeAt(i)) >>> 0; return x.toString(36); };
 const OLD_BY_HASH = new Map(Object.entries(OLD_2014).map(([id, h]) => [h, id]));
+/* De la 2.39 a la siguiente: nombres oficiales y efectos corregidos */
+const OLD_239 = {"Rayo de fuego":"1hefr3q","Palabra curativa":"1qxn73n","Bendecir":"zejpbk","Ceguera/sordera":"11zziis","Romper":"mlsgsx","Miedo":"iu45gh","Palabra curativa en masa":"1syhufl","Revivificar":"fg83eu","Destello estelar":"11n2wbw","Druidismo":"vop7sv","Estallido de hechicería":"1l8ipic","Garrote":"1b50z1m","Golpe certero":"1ftomm8","Orientación":"mob7gc","Perdonar la vida":"bn7e7s","Amistad con los animales":"i5oeat","Bayas buenas":"vr5kjw","Comprensión idiomática":"1eui416","Cuchillo de hielo":"1umu7rj","Detectar el bien y el mal":"f2ygb7","Escritura ilusoria":"1434xa9","Golpe atrapador":"1ci5unf","Nube de niebla":"1iq75js","Susurros disonantes":"1vxf7s4","Aura mágica del arcanista":"1hykfqd","Ayuda":"6ma5uh","Custodia":"4lzvf8","Descanso apacible":"u7aqc","Desenfocar":"ljricp","Embelesar":"1sy6utr","Encontrar montura":"1mxem4n","Encontrar trampas":"uqysd1","Esfera llameante":"x9na18","Castigo resplandeciente":"ry75ep","Hoja de fuego":"1buivs4","Protección contra el veneno":"10zpage","Púa mental":"1cklfjs","Rayo de debilitamiento":"1hlg844","Ráfaga de viento":"bkl8pm","Trepar como una araña":"18yqra2","Ver lo invisible":"vgzd63","Zona de verdad":"xgzax1","Contraconjuro":"1sltgq9","Faro de esperanza":"19vly52","Intermitencia":"z53gw5","Invocar relámpagos":"w97qcf","Protección contra la energía":"1gz6nxj","Cofre secreto":"15q4x7q","Controlar el agua":"1h7sg04","Custodia contra la muerte":"13e6f8d","Esfera resistente":"1ohbcgs","Guardián de la fe":"9dktty","Invisibilidad mayor":"14fe0ru","Piel de piedra":"1j49og9","Sabueso fiel":"16sfvn9","Santuario privado":"y640tu","Conjurar elemental":"1juso8s","Conocimiento legendario":"1xn9hnz","Círculo de teletransporte":"10zlz10","Engaño":"1749ccy","Geas":"7kfl4y","Mano arcana":"vkkvub","Modificar recuerdo":"1za0w9","Revivir a los muertos":"1r2fa6h","Santuario consagrado":"pf0xg7","Sueño":"1bxlm7n","Vínculo planar":"1v9fqhl","Vínculo telepático":"mw5teq","Zancada arbórea":"1738ok9","Banquete de héroes":"lf9rcq","Cadena de relámpagos":"1xr8hat","Caminar con el viento":"1fwpebv","Carne a piedra":"12e4vqw","Conjurar feérico":"5lgyb8","Convocación instantánea":"r3fe82","Crear muertos vivientes":"12wl619","Danza irresistible":"d55qf3","Guardas y protecciones":"1p95lfu","Mirada penetrante":"13nytqj","Muro de hielo":"1rmts1","Rayo de sol":"hegqh2","Receptáculo mágico":"1u3a5ys","Transporte vegetal":"o5ddk0","Visión verdadera":"1d61fha","Aislamiento":"1lna46p","Bola de fuego retardada":"ynqd5c","Forma etérea":"1fpispi","Embotamiento mental":"1chs5rp","Formas animales":"w5sd83","Resplandor solar":"1gtcldg","Detener el tiempo":"ksthua","Encarcelamiento":"1h0pn59","Lluvia de meteoritos":"1k1rhr","Palabra de poder: curar":"1cintpx","Pesadilla":"ky0mse","Tormenta de venganza":"xw51gc","Granizo de espinas":"ga0uuq","Flecha relampagueante":"19w64xt","Tormenta radiante de Jallarzi":"27bmrq"};
 function upgradeSpell(sp) {
+  const past = sp && OLD_239[sp.name];
+  if (past) {
+    const { id, ...rest } = sp;
+    return hash(JSON.stringify(rest)) === past ? { ...SPELL_LIBRARY.find(x => x.id === spellId(sp.name)), id } : sp;
+  }
   if (!sp || sp.components || sp.time === "Acción" || sp.time === "Acción adicional") return sp;   // ya es de 2024
   const { id, ...rest } = sp;
   const was = OLD_BY_HASH.get(hash(JSON.stringify(rest)));

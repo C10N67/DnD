@@ -17,8 +17,8 @@ test("el archivo se reconoce por el nombre de la criatura antes que por su alias
   assert.equal(matchName("Wendigo token.png", idx).name, "Wendigo");
 });
 
-test("todas las criaturas traen su foto de serie", () => {
-  assert.ok(CATALOG.every(b => b.avatarId === "caras/" + b.id + ".webp" && b.photo));
+test("cada criatura trae su foto de serie o, si no tiene, su icono", () => {
+  assert.ok(CATALOG.every(b => b.photo ? b.avatarId === "caras/" + b.id + ".webp" : b.iconId && b.avatarId === b.iconId));
 });
 
 test("la carpeta local tapa la foto de serie, y la foto de la partida a las dos", () => {
