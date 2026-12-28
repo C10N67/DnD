@@ -4,11 +4,12 @@
 
    Abre la ventana, comprueba que entra como DM sin pedir nada, abre la
    dirección de internet, se actualiza a una versión de mentira, cierra, vuelve
-   a abrir y mira que todo siga ahí. Corre en Windows en cada cambio. */
+   a abrir y mira que todo siga ahí. Con el instalador a mano, también la
+   desinstala desde el launcher. Corre en Windows en cada cambio. */
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { promises as dns } from "node:dns";
 import { createServer } from "node:http";
@@ -170,6 +171,40 @@ try {
   }
   assert.ok(!/fallo:/.test(readFileSync(path.join(casa, "registro.txt"), "utf8")));
   bien("se puede cerrar a medio abrir");
+
+  const instalador = path.resolve("escritorio", "salida", "Mesa-Instalador.exe");
+  if (WIN && existsSync(instalador)) {
+    const instalar = () => execFileSync(instalador, ["/S"]);
+    const sobra = [exe, path.join(process.env.LOCALAPPDATA, "mesa-escritorio-updater"), path.join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", "Mesa.lnk")];
+    console.log("        el instalador deja: " + sobra.map(f => existsSync(f)).join(" "));
+    const registrada = () => execFileSync("reg.exe", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "/s"], { encoding: "utf8" }).includes("Uninstall Mesa.exe");
+    assert.ok(registrada());
+    const desinstalar = async (que, foto) => {
+      abierta = abrir();
+      w = await pagina();
+      await until("la campaña sigue ahí", () => w.js(`document.body.innerText.toLowerCase().includes("la mina perdida") && !!document.querySelector('[data-act="new"]')`));
+      await w.js(`document.querySelector('[data-act="app"]').click(); document.querySelector('[data-k="uninstall"]').click()`);
+      await until("pregunta por las partidas", () => w.js(`!!document.querySelector('[data-games="${que}"]')`));
+      await w.js(`document.querySelector('[data-games="${que}"]').click()`);
+      await until("pide confirmarlo", () => w.js(`!!document.querySelector(".modal .btn.danger")`));
+      await wait(400);
+      await w.foto(foto);
+      t0 = Date.now();
+      await w.js(`document.querySelector(".modal .btn.danger").click()`);
+      assert.equal(await Promise.race([abierta.fin, wait(25000).then(() => "sigue abierta")]), 0);
+      await until("no queda el programa", () => !sobra.some(f => existsSync(f)) && !existsSync(path.join(casa, "juego")) && !readdirSync(tmpdir()).some(f => f.startsWith("mesa-desinstalar-")), 120000);
+      assert.equal(registrada(), false, "sigue en la lista de aplicaciones de Windows");
+      return ((Date.now() - t0) / 1000).toFixed(0);
+    };
+    let s = await desinstalar("conservar", "4-desinstalar-conservar");
+    assert.deepEqual(readdirSync(casa), ["partidas"]);
+    bien(`se desinstala desde el launcher conservando las partidas, en ${s} s`);
+    instalar();
+    s = await desinstalar("borrar", "5-desinstalar-borrar");
+    assert.equal(existsSync(casa), false);
+    bien(`al volver a instalarla siguen las partidas, y al borrarlo todo no queda nada, en ${s} s`);
+    instalar();       // como estaba
+  }
   console.log("\nTodo bien\n");
   process.exit(0);
 } catch (e) {

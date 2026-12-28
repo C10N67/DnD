@@ -5,11 +5,12 @@
    Extrae el ZIP, crea el icono con el .bat, abre Mesa desde ese icono, mira que
    entre como DM en una ventana de Edge y sin ventanas negras, se actualiza a
    una versión de mentira, cierra y vuelve a abrir. Al final, lo mismo sin Edge
-   ni Chrome a la vista: tiene que salir en el navegador predeterminado. */
+   ni Chrome a la vista: tiene que salir en el navegador predeterminado. Y se
+   desinstala desde el launcher, primero conservando las partidas y luego no. */
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -29,7 +30,7 @@ const SIN_MODULOS = Object.fromEntries(Object.entries(process.env).filter(([k]) 
 const ps = orden => execFileSync("powershell.exe", ["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + orden], { encoding: "utf8", env: SIN_MODULOS, stdio: ["ignore", "pipe", "inherit"] }).trim();
 const TAR = path.join(process.env.SystemRoot, "System32", "tar.exe");
 
-const tmp = await mkdtemp(path.join(tmpdir(), "mesa-ligera-")), sitio = path.join(tmp, "Señor de las Mazmorras (casa)"), M = path.join(sitio, "Mesa");
+const tmp = await mkdtemp(path.join(tmpdir(), "mesa-ligera-")), sitio = path.join(tmp, "Señor & Cía (casa)", "MesaDnD"), M = path.join(sitio, "Mesa");
 await mkdir(sitio, { recursive: true });
 await mkdir(capturas, { recursive: true });
 
@@ -37,6 +38,7 @@ let tar = null, ultima = "0.0.1";
 const origen = createServer((req, res) => {
   if (req.url === "/raw/package.json") return res.end(JSON.stringify({ version: ultima }));
   if (req.url === "/raw/public/novedades.json") return res.end(JSON.stringify({ versiones: [{ version: ultima, titulo: { es: "Nueva" }, cambios: [] }] }));
+  if (req.url === "/zip") return res.end(readFileSync(zip));
   if (req.url === "/tar" && tar) { res.writeHead(200, { "Content-Length": tar.length }); return res.end(tar); }
   res.writeHead(404); res.end("{}");
 });
@@ -152,6 +154,41 @@ try {
   const pid = v => v.split(" ")[1], previos = new Set([...antes].map(pid));
   for (const v of ventanas()) if (/^(msedge|chrome|firefox|opera) /.test(v) && !previos.has(pid(v))) execFileSync("taskkill", ["/PID", pid(v)]);
   bien("sin Edge ni Chrome se abre en el navegador predeterminado");
+
+  const oscuras = new Set();
+  const desinstalar = async (que, foto) => {
+    ps(`${vars.map(v => `$env:${v}='${env[v]}'`).join("; ")}; Start-Process -FilePath '${lnk}'`);
+    const v = await pagina();
+    await until("la campaña sigue ahí", () => v.js(`document.body.innerText.toLowerCase().includes("la mina perdida") && !!document.querySelector('[data-act="new"]')`));
+    await v.js(`document.querySelector('[data-act="app"]').click(); document.querySelector('[data-k="uninstall"]').click()`);
+    await until("pregunta por las partidas", () => v.js(`!!document.querySelector('[data-games="${que}"]')`));
+    await v.foto(foto + "-1");
+    await v.js(`document.querySelector('[data-games="${que}"]').click()`);
+    await until("pide confirmarlo", () => v.js(`!!document.querySelector(".modal .btn.danger")`));
+    await wait(400);
+    await v.foto(foto + "-2");
+    const t = Date.now();
+    await v.js(`document.querySelector(".modal .btn.danger").click()`);
+    await until("no queda el programa", () => { negras().forEach(x => oscuras.add(x)); return procesos() === 0 && !existsSync(path.join(M, "node")) && !existsSync(path.join(tmp, "perfil")) && !readdirSync(tmpdir()).some(f => f.startsWith("mesa-desinstalar-")); }, 90000);
+    assert.ok(!existsSync(lnk) && !existsSync(menu), "siguen los iconos");
+    assert.deepEqual([...oscuras], []);
+    return ((Date.now() - t) / 1000).toFixed(0);
+  };
+  let s1 = await desinstalar("conservar", "ligera-3-conservar");
+  assert.deepEqual(readdirSync(M), ["data"]);
+  assert.ok(existsSync(path.join(D, "campanas", id)));
+  bien(`se desinstala desde el launcher conservando las partidas, en ${s1} s`);
+
+  /* Se vuelve a poner con el comando del README, que no debe pisar las partidas */
+  const orden = /cmd \/c (".+acceso\.js.*")/.exec(readFileSync("README.md", "utf8"))[1]
+    .replace("cd /d %USERPROFILE%", "cd .").replace(/https:\S+\.zip/, `http://127.0.0.1:${origen.address().port}/zip`).replace("acceso.js", "acceso.js --solo");
+  const instalar = () => new Promise(r => { let dice = ""; const c = spawn("cmd.exe", ["/d", "/c", orden], { cwd: path.dirname(sitio), env, windowsVerbatimArguments: true, windowsHide: true }); for (const s of [c.stdout, c.stderr]) s.on("data", d => { dice += d; }); c.on("exit", () => r(dice)); });
+  console.log(await instalar());
+  assert.ok(existsSync(lnk) && existsSync(path.join(M, "server.js")));
+  assert.match(await instalar(), /ya esta instalada/);
+  s1 = await desinstalar("borrar", "ligera-4-borrar");
+  await until("no queda ni su carpeta", () => !existsSync(sitio), 20000);
+  bien(`al volver a instalarla siguen las partidas, y al borrarlo todo no queda nada, en ${s1} s`);
   console.log("\nTodo bien\n");
   process.exit(0);
 } catch (e) {

@@ -9,7 +9,7 @@
    para no depender de PowerShell, que en esos equipos va limitado. */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -76,13 +76,19 @@ function desktop() {
   return path.join(home, "Desktop");
 }
 
+const places = () => [desktop(), path.join(process.env.APPDATA || "", "Microsoft", "Windows", "Start Menu", "Programs")];
+/* Los iconos que abren la Mesa de esta carpeta, y no la de otra */
+export const iconFiles = root => places().map(d => path.join(d, "Mesa.lnk")).filter(f => {
+  try { return readFileSync(f).includes(Buffer.from(path.join(root, "servidor", "ventana.js"), "utf16le")); } catch { return false; }
+});
+
 export function putIcons({ root = RAIZ, node = process.execPath } = {}) {
   const link = lnk({
     target: node, args: `"${path.join(root, "servidor", "ventana.js")}"`, dir: root,
     icon: path.join(root, "public", "icons", "mesa.ico"), name: "Mesa", minimized: true
   });
   const done = [];
-  for (const dir of [desktop(), path.join(process.env.APPDATA || "", "Microsoft", "Windows", "Start Menu", "Programs")]) {
+  for (const dir of places()) {
     try { mkdirSync(dir, { recursive: true }); const f = path.join(dir, "Mesa.lnk"); writeFileSync(f, link); done.push(f); } catch (e) { console.error("  " + e.message); }
   }
   return done;

@@ -49,11 +49,29 @@ ordenador sigue siendo el servidor y los jugadores entran desde el navegador.
   puede salir un instalador nuevo del propio programa: te avisa, y se instala
   encima sin tocar nada.
 - **Dónde está todo**: `%APPDATA%\Mesa`. Dentro, `partidas` (lo que en la otra
-  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalar el programa
-  no borra esa carpeta. Si el puerto 8080 está ocupado, usa el siguiente libre.
+  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalarlo desde
+  Windows no borra esa carpeta; desde el launcher, tú eliges. Si el puerto 8080 está ocupado, usa el siguiente libre.
 
 Si no arranca, el botón **Reparar** vuelve a poner los archivos del juego sin
 tocar las partidas.
+
+### Desinstalar Mesa
+
+En el launcher, botón de la rueda, **Desinstalar Mesa**. Vale para el programa y
+para Mesa sin instalador. Pregunta qué hacer con tus campañas, mapas y personajes:
+
+- **Conservarlos.** Se quita todo lo demás y ellos se quedan en su carpeta, con las
+  fotos y las copias de seguridad. La ventana te dice cuál es. Si vuelves a
+  instalar Mesa en el mismo sitio, ahí estarán.
+- **Borrarlo todo.** No queda nada y no se puede recuperar. Si dudas, exporta antes
+  lo que quieras guardar.
+
+En los dos casos se van el programa, los iconos, los ajustes, el registro y la
+clave de tu dirección fija. Lo que hayas metido tú en la carpeta de Mesa no se
+toca. Mesa no puede quitar el permiso que diste en el cortafuegos, porque Windows
+pide ser administrador: ya no abre nada, y se borra en **Permitir una aplicación a
+través de Firewall de Windows**. Tampoco borra el instalador o el ZIP que
+descargaste. Si abres Mesa con Node.js, sin icono, basta con borrar su carpeta.
 
 ### Si Windows no deja abrir el instalador
 
@@ -1954,6 +1972,7 @@ servidor/
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
   ventana.js           lo que abre el icono: el servidor sin consola y su ventana
   acceso.js            crea el icono de Windows
+  desinstalar.js       quita Mesa del ordenador, con o sin las partidas
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
   direccion.js         la dirección fija con dominio propio: la clave y por qué no funciona
