@@ -37,10 +37,10 @@ def pack(src, pub, i):
         k = float(np.percentile(x.max(-1), 99.7)) * 1.5 + 1e-6; e = np.clip(x / k, 0, 1) ** (1 / 2.4); e = e + np.random.default_rng(1).normal(0, .35 / 255, e.shape); d["luz"].append(float(f"{k:.4g}"))
         im = Image.fromarray((np.clip(e, 0, 1) * 255 + .5).astype(np.uint8))
         if i in ("barco", "portal-rocas"): a = np.clip(fit(c["A"], w, h), 0, 1); im.putalpha(Image.fromarray((a * 255).astype(np.uint8)))
-        p = f"{out}/{i}-{g}.webp"; im.save(p, quality=86 if w > 1000 else 90, method=6); tot += os.path.getsize(p)
+        p = f"{out}/{i}-{g}.webp"; im.save(p, quality=86 if w > 1000 else 90, method=6, exact=True); tot += os.path.getsize(p)
     dp = f"{src}/{i}-datos.exr"
     if os.path.exists(dp) and i not in ("barco", "portal-rocas", "dragon-cerrado"):
-        c = chans(dp); z = c["Depth"]["Z" if "Z" in c["Depth"] else "V"]; W, H = 960, 540; near = float(np.percentile(z, .5)); q = np.clip(near / np.maximum(z, near), 0, 1); q = fit(maximum_filter(q, 3), W, H); q = gaussian_filter(maximum_filter(q, 3), 1.0); d["cerca"] = float(f"{near:.4g}")
+        c = chans(dp); z = chans(f"{src}/{i}-cerca.exr")["Combined"]["R"]; W, H = 960, 540; near = 1 / float(np.percentile(z, 99.5)); q = np.clip(near * z, 0, 1); q = fit(maximum_filter(q, 3), W, H); q = np.clip(gaussian_filter(maximum_filter(q, 3), 1.0), 0, 1); d["cerca"] = float(f"{near:.4g}")
         sheet = [q ** .5, np.clip(fit(c["Combined"]["R"], W, H) * 1.02 - .01, 0, 1)] + [np.clip(fit(chans(f"{src}/{i}-m-{m}.exr")["Combined"]["R"], W, H), 0, 1) for m in masks]
         p = f"{out}/{i}-datos.webp"; Image.fromarray((np.clip(np.concatenate(sheet), 0, 1) * 255 + .5).astype(np.uint8)).convert("L").save(p, quality=92, method=6); tot += os.path.getsize(p)
     print(f"{i}: {tot / 1024:.0f} KB", d["luz"], flush=True); return d

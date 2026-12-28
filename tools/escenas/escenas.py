@@ -201,7 +201,7 @@ def castillo():
     for x, y, k in ((-9.5, 14, 1.6), (-7.2, 12.4, .9), (-12, 17, 2.2), (9.6, 13, 1.5), (12.4, 16, 2.0), (7.4, 11.6, .7), (-5.6, 11.4, .45), (15, 21, 1.6)): put(rk[int(x * x) % 6], (x, y, -.35 * k), x * 50 % 360, k)
     for k in range(60): x, y = R.choice([-1, 1]) * R.uniform(5.5, 15), R.uniform(10.6, 22); put(rk[k % 6], (x, y, -.12), R.uniform(0, 360), R.uniform(.08, .32))
     mirror(0, (-900, -40, 900, 900)); lamp("luna", "SUN", (0, 0, 0), 3.4, (.62, .76, 1), .015, to=(-.80, -.18, -.52)); ambient("luna", (.11, .18, .34), .7); lamp("aurora", "AREA", (-60, 240, 330), 2.4e5, (.14, 1, .62), 420, to=(0, 120, 0)); ambient("aurora", (.02, .15, .10), .35)
-    cam((0, 0, 3.2), (.2, 100, 21.5), 30); mark("puente", (cx, cy - 14, zb)); mark("torre", (cx, cy, zb + 50))
+    cam((0, 0, 3.2), (.2, 100, 18.8), 30); mark("puente", (cx, cy - 14, zb)); mark("torre", (cx, cy, zb + 50))
 
 def seen(u, v, d):
     """El punto del mundo que se ve en (u, v) a d metros."""
@@ -265,7 +265,7 @@ def portal():
     ground(-900, 900, 900, 130, 1300, 600, lambda x, y: np.maximum(0, fbm(x, y, .0032, 6, 31, True) + .36) ** 1.5 * 170 - 60, pbr("aerial_rocks_02", tint=(.42, .42, .55), sat=.3), None, .006)
     # Rocas que flotan: se ven aparte, para que se muevan
     bo = model("namaqualand_boulder_04"); dim("namaqualand_boulder_04", .45, .3); S.floaters = []
-    for i, (x, y, z, h) in enumerate(((-3.6, 11.5, 5.7, 1.0), (5.9, 12.3, 6.1, 1.15), (-2.2, 14.5, 8.2, .75), (4.6, 15, 8.3, .62), (-5.4, 13.5, 7.6, .55), (7.6, 14, 4.2, .6), (1.0, 12.6, 8.35, .42), (-4.4, 10.2, 3.5, .42), (6.4, 10.6, 8.0, .4))): S.floaters.append(put(bo, (x, y, z - h / 2), i * 67, h=h, tilt=(i * 37 % 90, i * 53 % 80))); mark("flota", (x, y, z), h)
+    for i, (x, y, z, h) in enumerate(((-3.6, 11.5, 5.7, 1.0), (5.9, 12.3, 6.1, 1.15), (-2.2, 14.5, 8.2, .75), (4.6, 15, 8.3, .62), (-5.4, 13.5, 7.6, .55), (7.6, 14, 4.2, .6), (1.0, 12.6, 8.35, .42), (-5.9, 10.6, 5.3, .42), (6.4, 10.6, 8.0, .4))): S.floaters.append(put(bo, (x, y, z - h / 2), i * 67, h=h, tilt=(i * 37 % 90, i * 53 % 80))); mark("flota", (x, y, z), h)
     lamp("portal", "AREA", (px, py - .35, pz), 1500, (.46, .32, 1), 4.6, to=(px, 0, pz - 2.2)); lamp("portal", "AREA", (px, py + .35, pz), 1000, (.40, .40, 1), 4.6, to=(px, 30, pz)); lamp("portal", "POINT", (px, py - 1.5, pz), 700, (.62, .42, 1), 1.6)
     lamp("cielo", "SUN", (0, 0, 0), 1.5, (.60, .66, 1), .03, to=(.62, -.35, -.52)); lamp("cielo", "SUN", (0, 0, 0), .6, (1, .50, .42), .1, to=(-.7, .1, -.22)); ambient("cielo", (.17, .16, .34), .75)
     cam((.2, -1.7, 1.75), (.15, 13.5, 4.25), 27); mark("centro", (px, py, pz), r)
@@ -344,7 +344,7 @@ def taberna():
     put(vs[3], (.32, ty + .24, tz), 40, h=.20); put(model("ornate_medieval_dagger"), (-.02, ty - .02, tz + .022), 64, k=1.0, tilt=(90, 0)) ; put(model("wooden_bowl_01"), (.86, ty + .28, tz), 0, h=.09); put(model("food_apple_01"), (.86, ty + .26, tz + .03), 0, h=.075); put(model("food_apple_01"), (.93, ty + .32, tz + .03), 90, h=.07); put(vs[2], (-1.66, ty + .30, tz), 215, h=.235); put(vs[2], (1.22, ty + .02, tz), -40, h=.235); put(model("book_encyclopedia_set_01"), (-2.05, ty + .1, tz), 80, h=.22)
     candle(-1.18, ty + .33, tz, .20); candle(-1.06, ty + .25, tz, .12, .032); candle(.60, ty + .40, tz, .17)
     dice = O.mat(None, tint=(.45, .03, .03), rough=.25); [O.box(-.08 + i * .06, ty - .02 + (i % 2) * .05, tz, .032, .032, .032, dice, rot=i * .7, bevel=.005) for i in range(3)]
-    ln = model("wooden_lantern_01"); put(ln, (-.9, 1.4, H - 1.0), 0, h=.42); O.tube([(-.9, 1.4, H - .58), (-.9, 1.4, H - .3)], .008, iron); lamp("velas", "POINT", (-.9, 1.4, H - .8), 26, (1, .56, .22), .04)
+    ln = model("wooden_lantern_01"); put(ln, (-.9, 1.4, H - 1.0), 0, h=.42); O.tube([(-.9, 1.4, H - .58), (-.9, 1.4, H - .3)], .008, iron); lamp("velas", "POINT", (-.9, 1.4, H - .8), 26, (1, .56, .22), .04); lamp("velas", "POINT", (4.3, 3.6, 2.7), 42, (1, .58, .26), .12); lamp("velas", "POINT", (.2, 2.9, 3.2), 26, (1, .56, .24), .2); lamp("velas", "POINT", (-3.2, 3.4, 2.9), 26, (1, .58, .26), .15)
     fog(.012, (1, .92, .85), .3, ((x0, y0, 0), (x1, y1, H))); cam((-.55, -3.75, 1.52), (-.15, 5, 1.62), 25)
 
 # ---------- Fragua ----------

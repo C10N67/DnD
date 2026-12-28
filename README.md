@@ -121,7 +121,7 @@ es lo mismo con `npm start`.
 
 ![El launcher: campañas a la izquierda, personajes a la derecha](docs/img/entrada.webp)
 
-- **Campañas a la izquierda, personajes a la derecha.** Cada campaña tiene sus fichas, sus mapas, su emblema y su escena: seis animadas y once pintadas, estas con música clásica.
+- **Campañas a la izquierda, personajes a la derecha.** Cada campaña tiene sus fichas, sus mapas, su emblema y su escena: nueve animadas y once pintadas, estas con música clásica.
 - **Varias a la vez.** Prepara las que quieras, cada una en su pestaña si te viene bien, e inicia la que toque. Las demás no las ve nadie.
 - **Personajes antes de la sesión.** Los jugadores crean o eligen el suyo días antes, sin esperar al DM.
 - **Invitar con un QR.** El botón **Invitar** del DM lo enseña junto a la dirección, y también se puede poner en la tele.

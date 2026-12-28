@@ -242,7 +242,6 @@ def bake(out, w=1280, samples=64, only=None, data=True):
     if not data or (only and "datos" not in only): return
     t = time.time(); c = sc.cycles; c.use_denoising = False
     for o in S.hide_data: o.hide_render = True
-    sc.view_layers[0].use_pass_z = True
     # El cielo, visto directamente o en el agua: blanco para la cámara y los espejos, negro para lo demás
     nt = sc.world.node_tree; b = nt.nodes["Background"]; [nt.links.remove(l) for l in list(b.inputs[0].links)]
     lp = nt.nodes.new("ShaderNodeLightPath"); mx = nt.nodes.new("ShaderNodeMath"); mx.operation = "MAXIMUM"; nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0]); nt.links.new(lp.outputs["Is Singular Ray"], mx.inputs[1])
@@ -257,7 +256,14 @@ def bake(out, w=1280, samples=64, only=None, data=True):
         shoot(f"{out}/{name}-m-{k}.exr", w, 16)
         for q, ms in zip(obs, old):
             for s, m in zip(q.material_slots, ms): s.material = m
-    print(f"  {name}/datos: {time.time() - t:.0f} s", flush=True)
+    # La cercanía (1 / distancia), respetando los recortes de las hojas. La última: cambia todos los materiales
+    for m in bpy.data.materials:
+        n = m.node_tree; o = next((q for q in n.nodes if q.type == "OUTPUT_MATERIAL"), None) if n else None
+        if not o: continue
+        N, L = n.nodes.new, n.links.new; z = N("ShaderNodeCameraData"); d = N("ShaderNodeMath"); d.operation = "DIVIDE"; d.inputs[0].default_value = 1; L(z.outputs["View Z Depth"], d.inputs[1]); e = N("ShaderNodeEmission"); L(d.outputs[0], e.inputs["Strength"]); b = next((q for q in n.nodes if q.type == "BSDF_PRINCIPLED"), None)
+        if b and b.inputs["Alpha"].is_linked: mx = N("ShaderNodeMixShader"); L(b.inputs["Alpha"].links[0].from_socket, mx.inputs[0]); L(N("ShaderNodeBsdfTransparent").outputs[0], mx.inputs[1]); L(e.outputs[0], mx.inputs[2]); L(mx.outputs[0], o.inputs["Surface"])
+        else: L(e.outputs[0], o.inputs["Surface"])
+    shoot(f"{out}/{name}-cerca.exr", w, 16); print(f"  {name}/datos: {time.time() - t:.0f} s", flush=True)
 
 def tone(x): return (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14)
 def preview(out, path, mix, w=1280):
