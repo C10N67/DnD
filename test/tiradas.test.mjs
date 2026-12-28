@@ -43,7 +43,7 @@ test("ataque furtivo y castigo: quién puede y cuántos dados", () => {
   assert.equal(sneakDice(rogue), "3d6");
   assert.equal(smiteDice(1), "2d8");
   assert.equal(smiteDice(4), "5d8");
-  assert.equal(smiteDice(5), "5d8");
+  assert.equal(smiteDice(5), "6d8");
   assert.equal(smiteDice(2, true), "4d8");
   assert.ok(smiteFoe({ sizeType: "Muerto viviente mediano" }));
   assert.ok(!smiteFoe({ sizeType: "Humanoide mediano" }));

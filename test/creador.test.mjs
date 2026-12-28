@@ -1,4 +1,4 @@
-/* Creador de personajes: de las elecciones a una ficha de nivel 1 correcta */
+/* Creador de personajes: de las elecciones a una ficha correcta */
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,14 +10,15 @@ const base = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
 const make = (classId, speciesId, extra = {}) => buildCharacter({ name: "X", classId, speciesId, bgId: "soldado", base, ...extra });
 
 test("vida y CA de nivel 1 según clase, especie y equipo", () => {
+  /* El soldado da +2 y +1 a lo que más usa la clase entre FUE, DES y CON */
   const casos = [
-    ["guerrero", "enano", 13, 19],     // d10 + CON 2 + enano 1 · malla 16 + escudo 2 + Defensa 1
-    ["picaro", "elfo", 9, 14],         // d8 + CON 1 · cuero 11 + DES 3
+    ["guerrero", "enano", 12, 17],     // d10 + CON 1 + enano 1 · malla 16 + Defensa 1
+    ["picaro", "elfo", 10, 14],        // d8 + CON 2 · cuero 11 + DES 3
     ["mago", "gnomo", 8, 12],          // d6 + CON 2 · 10 + DES 2
-    ["monje", "humano", 10, 12],       // d8 + CON 2 · 10 + DES 2 + SAB 0
+    ["monje", "humano", 10, 13],       // d8 + CON 2 · 10 + DES 3 + SAB 0
     ["barbaro", "semiorco", 14, 14],   // d12 + CON 2 · 10 + DES 2 + CON 2
-    ["hechicero", "draconido", 8, 15], // d6 + CON 1 + linaje 1 · 13 + DES 2
-    ["clerigo", "mediano", 9, 18]      // d8 + CON 1 · escamas 14 + DES (máx. 2) + escudo 2
+    ["hechicero", "draconido", 8, 12], // d6 + CON 2 · 10 + DES 2: el linaje dracónico llega a nivel 3
+    ["clerigo", "mediano", 10, 17]     // d8 + CON 2 · camisa de malla 13 + DES (máx. 2) + escudo 2
   ];
   for (const [c, s, hp, ac] of casos) {
     const ch = make(c, s);
@@ -29,18 +30,19 @@ test("vida y CA de nivel 1 según clase, especie y equipo", () => {
 test("los ataques usan FUE, DES o la mejor de las dos si el arma es sutil", () => {
   const ch = make("picaro", "elfo");          // FUE 15 (+2), DES 16 (+3)
   const by = Object.fromEntries(ch.attacks.map(a => [a.name, a]));
-  assert.equal(by["Estoque"].atk, 5);
-  assert.equal(by["Estoque"].damage, "1d8+3");
+  assert.equal(by["Espada corta"].atk, 5);
+  assert.equal(by["Espada corta"].damage, "1d6+3");
   assert.equal(by["Arco corto"].atk, 5);
-  const g = make("guerrero", "humano");      // FUE 16 (+3), DES 15 (+2)
-  assert.equal(g.attacks.find(a => a.name === "Espada larga").damage, "1d8+3");
-  assert.equal(g.attacks.find(a => a.name === "Ballesta ligera").atk, 4);
+  const g = make("guerrero", "humano", { kit: "ligero", opts: { estilo: ["tiro"] } });      // FUE 17 (+3), DES 15 (+2)
+  assert.equal(g.attacks.find(a => a.name === "Cimitarra").damage, "1d6+3");
+  assert.equal(g.attacks.find(a => a.name === "Arco largo").atk, 2 + 2 + 2, "DES, competencia y Tiro con arco");
 });
 
-test("las especies suben sus características, y el semielfo las que elija", () => {
-  assert.equal(finalScores({ speciesId: "humano", base }).cha, 9);
-  const se = finalScores({ speciesId: "semielfo", base, free: ["str", "con"] });
-  assert.deepEqual([se.str, se.con, se.cha], [16, 14, 10]);
+test("el trasfondo sube las características: las que convienen a la clase o las que se elijan", () => {
+  const auto = finalScores({ classId: "picaro", speciesId: "humano", bgId: "soldado", base });
+  assert.deepEqual([auto.str, auto.dex, auto.con], [15, 16, 14]);
+  const own = finalScores({ classId: "picaro", speciesId: "humano", bgId: "soldado", base, boost: ["str", "dex", "con"] });
+  assert.deepEqual([own.str, own.dex, own.con, own.cha], [16, 15, 14, 8]);
 });
 
 test("la ficha sale completa: competencias, equipo, rasgos, recursos y conjuros", () => {
@@ -50,8 +52,8 @@ test("la ficha sale completa: competencias, equipo, rasgos, recursos y conjuros"
   assert.ok(ch.items.some(i => i.name === "Armadura de cuero" && i.equipped));
   assert.deepEqual(ch.features.map(f => f.source).filter((v, i, a) => a.indexOf(v) === i), ["Clase", "Especie", "Trasfondo", "Dote"]);
   assert.equal(ch.resources[0].name, "Inspiración bárdica");
-  assert.equal(ch.resources[0].max, 1);                  // CAR 8 + 2 = 10 → +0, pero al menos 1
-  assert.deepEqual(ch.spellbook.map(s => s.name), ["Burla dañina", "Dormir"]);
+  assert.equal(ch.resources[0].max, 1);                  // CAR 8, pero al menos 1
+  assert.deepEqual(ch.spellbook.map(s => s.name), ["Burla dañina", "Dormir", "Taumaturgia", "Rayo de fuego"]);
   assert.equal(ch.castAbility, "cha");
   assert.equal(ch.slots[0], 2);
   assert.equal(ch.vision, 12);
@@ -70,22 +72,22 @@ test("los datos son coherentes con el resto de la aplicación", () => {
 });
 
 /* ---------- Personajes de nivel alto ---------- */
-import { slotsFor, spellPicks, spellOptions, asiLevels, subclassOf, classFeaturesUpTo, maxSpellLevel } from "../public/js/creador-datos.js";
+import { slotsFor, spellPicks, spellOptions, spellFits, fillSpells, fixedSpells, asiLevels, subclassOf, classFeaturesUpTo, maxSpellLevel } from "../public/js/creador-datos.js";
 const base15 = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
 
 test("nivel alto: vida media por nivel, competencia, dados de golpe y espacios", () => {
-  const ch = buildCharacter({ classId: "guerrero", speciesId: "humano", bgId: "soldado", level: 9, base: base15, asi: [["str", "str"], ["con", "dex"], ["str", "con"]] });
+  const ch = buildCharacter({ classId: "guerrero", speciesId: "humano", bgId: "soldado", level: 9, base: base15, boost: ["str", "str", "con"], asi: [["str", "con"], ["con", "dex"], ["str", "con"]] });
   assert.equal(ch.level, 9);
   assert.equal(ch.proficiency, 4);
   assert.equal(ch.hitDice, "9d10");
-  /* Humano +1 a todo: FUE 16 +2 +1 = 19; CON 14 +1 +1 = 16 (+3) */
+  /* FUE 15 +2 del trasfondo +1 +1; CON 13 +1 +1 +1 +1 = 17 (+3) */
   assert.equal(ch.str, 19);
-  assert.equal(ch.con, 16);
+  assert.equal(ch.con, 17);
   assert.equal(ch.maxHp, 10 + 3 + 8 * (6 + 3));
   assert.deepEqual(asiLevels(CLASSES.find(c => c.id === "guerrero"), 9), [4, 6, 8], "el guerrero tiene mejoras de más");
   assert.equal(ch.subclass, "Campeón");
   assert.ok(ch.features.some(f => f.name === "Crítico mejorado"));
-  assert.equal(ch.attacks.find(a => a.name === "Espada larga").atk, 4 + 4, "FUE +4 y la competencia de su nivel, +4");
+  assert.equal(ch.attacks.find(a => a.name === "Espadón").atk, 4 + 4, "FUE +4 y la competencia de su nivel, +4");
 });
 
 test("las tablas de espacios: completo, medio lanzador y pacto del brujo", () => {
@@ -109,8 +111,9 @@ test("la mejora no pasa de 20 y los rasgos no se repiten", () => {
   const names = ch.features.filter(f => f.source === "Clase").map(f => f.name);
   assert.equal(new Set(names).size, names.length);
   const mago = CLASSES.find(c => c.id === "mago");
-  assert.equal(subclassOf(mago).name, "Escuela de evocación");
-  assert.ok(classFeaturesUpTo(mago, 20).some(f => f.name === "Sobrecarga"), "trae los rasgos de la subclase hasta su nivel");
+  const last = subclassOf(mago).features.at(-1)[1];
+  assert.ok(classFeaturesUpTo(mago, 20).some(f => f.name === last), "trae los rasgos de la subclase hasta su nivel");
+  assert.ok(!classFeaturesUpTo(mago, 20, { subclass: "Adivino" }).some(f => f.name === last), "una subclase escrita a mano va sin ellos");
 });
 
 test("nivel 1 sigue igual que antes", () => {
@@ -119,4 +122,41 @@ test("nivel 1 sigue igual que antes", () => {
   assert.equal(ch.proficiency, 2);
   assert.equal(ch.subclass, "");
   assert.deepEqual(ch.slots, [2, 0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+test("las elecciones de clase cambian la ficha y salen con su nombre", () => {
+  const cle = opts => make("clerigo", "humano", { opts });
+  const pro = cle({ orden: ["protector"] }), tau = cle({ orden: ["taumaturgo"] });
+  assert.ok(pro.armorTraining.includes("heavy") && !tau.armorTraining.includes("heavy"));
+  assert.ok(tau.features.some(f => f.name === "Orden divina: Taumaturgo"));
+  const C = CLASSES.find(c => c.id === "clerigo");
+  assert.equal(spellPicks(C, 1, { orden: ["taumaturgo"] }), spellPicks(C, 1, { orden: ["protector"] }) + 1);
+  /* Algo que no está en la lista no cuela: vuelve la recomendada */
+  assert.deepEqual(cle({ orden: ["nada"] }).features, cle({}).features);
+});
+
+test("lo que llega al subir de nivel llega a la ficha", () => {
+  const at = (c, s, level, extra) => make(c, s, { level, ...extra });
+  assert.equal(at("monje", "elfo", 6, { opts: { "linaje-elfico": ["bosques"] } }).speed, 35 + 15);
+  assert.equal(at("monje", "humano", 14).saves.length, 6);
+  assert.equal(at("barbaro", "humano", 20).str, 17 + 4);
+  assert.equal(at("hechicero", "humano", 3).maxHp - at("hechicero", "humano", 3, { subclass: "Magia salvaje" }).maxHp, 3);
+  assert.equal(at("hechicero", "humano", 6, { opts: { afinidad: ["frio"] } }).resistances, "frío");
+  assert.ok(!at("mago", "draconido", 4).features.some(f => f.name === "Vuelo dracónico"));
+  assert.ok(at("mago", "draconido", 5).features.some(f => f.name === "Vuelo dracónico"));
+  assert.equal(at("picaro", "humano", 6, { skills: ["sigilo", "acrobacias", "enganio", "percepcion"] }).expertise.length, 4);
+});
+
+test("los conjuros siempre preparados van aparte del cupo, y cada cupo se respeta", () => {
+  const C = id => CLASSES.find(c => c.id === id);
+  const fixed = fixedSpells(C("clerigo"), SPECIES.find(s => s.id === "tiefling"), 5);
+  assert.ok(fixed.includes("taumaturgia") && fixed.length > 5);
+  const list = fillSpells(C("clerigo"), 5, { fixed });
+  assert.equal(list.length, spellPicks(C("clerigo"), 5));
+  assert.ok(!list.some(id => fixed.includes(id)));
+  /* El brujo de nivel 17: un arcanum de cada nivel del 6 al 9 y ninguno más */
+  const levels = fillSpells(C("brujo"), 17).map(id => SPELL_LIBRARY.find(s => s.id === id).level).filter(l => l > 5);
+  assert.deepEqual(levels.sort(), [6, 7, 8, 9]);
+  const lv6 = spellOptions(C("brujo"), 17).filter(s => s.level === 6);
+  assert.ok(!spellFits(C("brujo"), 17, [lv6[0].id], lv6[1]));
 });

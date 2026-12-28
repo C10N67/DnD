@@ -4,7 +4,7 @@ import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
 import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
-import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
+import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, skillMod, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
 import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
@@ -968,7 +968,7 @@ function deathSave(c) {
 function pickAndRoll(c, kind) {
   const list = kind === "save"
     ? ABILITIES.map(([k, l]) => ({ id: k, name: l, mod: modOf(c[k]) + (c.saves.includes(k) ? c.proficiency : 0) }))
-    : SKILLS.map(([id, name, ab]) => ({ id, name, mod: modOf(c[ab]) + (c.skills.includes(id) ? c.proficiency : 0) }));
+    : SKILLS.map(([id, name]) => ({ id, name, mod: skillMod(c, id) }));
   const body = el(`<div class="cond-grid">${list.map(x =>
     `<button class="btn sm" data-pick="${x.id}" data-mod="${x.mod}">${esc(x.name)} ${sign(x.mod)}</button>`).join("")}</div>`);
   const m = modal({ title: (kind === "save" ? "Salvación de " : "Prueba de ") + c.name, body, wide: true, actions: [{ label: "Cerrar" }] });

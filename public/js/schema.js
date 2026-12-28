@@ -66,8 +66,8 @@ export const CONDITIONS = [
   { id: "incapacitado", name: "Incapacitado", hint: "Sin acciones, acciones adicionales ni reacciones. No se concentra ni habla. Iniciativa con desventaja." },
   { id: "invisible", name: "Invisible", hint: "Ventaja en la iniciativa. Sus ataques con ventaja y los que recibe con desventaja, salvo que le vean." },
   { id: "paralizado", name: "Paralizado", hint: "Incapacitado y velocidad 0. Falla las salvaciones de FUE y DES. Ataques con ventaja; a 5 pies, críticos." },
-  { id: "petrificado", name: "Petrificado", hint: "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune al veneno." },
-  { id: "inconsciente", name: "Inconsciente", hint: "Incapacitado y derribado; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos." },
+  { id: "petrificado", name: "Petrificado", hint: "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune a envenenado. Ataques con ventaja." },
+  { id: "inconsciente", name: "Inconsciente", hint: "Incapacitado, derribado y velocidad 0; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos." },
   { id: "agotamiento", name: "Agotamiento", hint: "Acumulativo: −2 a las pruebas de d20 y −5 pies de velocidad por nivel. Con 6, muere. El descanso largo quita uno." },
   { id: "concentrado", name: "Concentrado", hint: "Al recibir daño, salvación de CON: CD 10 o la mitad del daño (hasta 30). Se pierde si queda incapacitado." }
 ];
@@ -92,7 +92,7 @@ const CHAR_DEFAULTS = {
   color: "#c89b4a", avatarId: "",
   hp: 10, maxHp: 10, tempHp: 0, ac: 10, tempAc: 0, initiative: 0, speed: 30, proficiency: 2,
   str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
-  saves: [], skills: [], passivePerception: 0,
+  saves: [], skills: [], expertise: [], passivePerception: 0,
   conditions: [], exhaustion: 0, concentration: "", inspiration: false,
   hitDice: "", hitDiceUsed: 0, deathOk: 0, deathFail: 0,
   slots: [0, 0, 0, 0, 0, 0, 0, 0, 0], slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -134,6 +134,9 @@ const CHAR_DEFAULTS = {
 export const ARMOR_TRAINING = [["light", "Ligeras"], ["medium", "Medias"], ["heavy", "Pesadas"], ["shields", "Escudos"]];
 export const COINS = [["cp", "PC", "cobre"], ["sp", "PP", "plata"], ["ep", "PE", "electro"], ["gp", "PO", "oro"], ["pp", "PPT", "platino"]];
 /* Competencia por nivel (2024): +2 hasta el 4, +3 hasta el 8… */
+/* Lo que se suma a una prueba de habilidad: la competencia, doble con Pericia */
+export const skillMod = (c, id) => modOf(c[SKILLS.find(s => s[0] === id)[2]])
+  + (c.skills.includes(id) ? c.proficiency * ((c.expertise || []).includes(id) ? 2 : 1) : 0);
 export const profForLevel = lv => 2 + Math.floor((clamp(Math.trunc(+lv || 1), 1, 20) - 1) / 4);
 
 /* Cuántas casillas ocupa cada tamaño, como en el manual: lo diminuto y lo
@@ -197,6 +200,7 @@ export function normalizeChar(raw = {}) {
   c.saves = Array.isArray(c.saves) ? c.saves.filter(k => ABILITY_KEYS.includes(k)) : [];
   c.init = c.init === null || c.init === "" || c.init === undefined || !Number.isFinite(+c.init) ? null : clamp(Math.trunc(+c.init), -10, 30);
   c.skills = Array.isArray(c.skills) ? c.skills : [];
+  c.expertise = Array.isArray(c.expertise) ? c.expertise.filter(k => c.skills.includes(k)) : [];
   c.resources = Array.isArray(c.resources)
     ? c.resources.map(r => ({ name: String(r.name || ""), uses: num(r.uses), max: num(r.max) })).filter(r => r.name)
     : [];
@@ -282,9 +286,9 @@ const hasFeature = (c, re) => re.test(c.className || "") || (c.features || []).s
 export const canSneak = c => hasFeature(c, /p[ií]car|rogue|ataque furtivo|sneak attack/i);
 export const canSmite = c => hasFeature(c, /palad[ií]n|paladin|castigo divino|divine smite/i);
 export const sneakDice = c => `${Math.ceil(clamp(c.level || 1, 1, 20) / 2)}d6`;
-/* 2d8 con un espacio de nivel 1, uno más por nivel por encima, hasta 5d8; y
-   uno más contra muertos vivientes e infernales */
-export const smiteDice = (slot, foe = false) => `${Math.min(5, 1 + clamp(slot, 1, 9)) + (foe ? 1 : 0)}d8`;
+/* 2d8 con un espacio de nivel 1, uno más por nivel por encima (en 2024, sin
+   tope); y uno más contra muertos vivientes e infernales */
+export const smiteDice = (slot, foe = false) => `${1 + clamp(slot, 1, 9) + (foe ? 1 : 0)}d8`;
 export const smiteFoe = t => !!t && /muerto viviente|infernal|undead|fiend/i.test(`${t.sizeType || ""} ${t.type || ""}`);
 
 /* ---------- Listas de la ficha ----------
@@ -475,7 +479,7 @@ export function normalizeSpell(raw = {}) {
     id: safeId(raw.id),
     name: str(raw.name, 48) || "Conjuro",
     level: clamp(Math.trunc(num(raw.level)), 0, 9),
-    school: str(raw.school, 24), time: str(raw.time, 40), range: str(raw.range, 40),
+    school: str(raw.school, 24), time: str(raw.time, 80), range: str(raw.range, 40),
     duration: str(raw.duration, 48), conc: !!raw.conc, desc: str(raw.desc, 900),
     components: str(raw.components, 100),
     mode: SPELL_MODES.includes(raw.mode) ? raw.mode : "none",

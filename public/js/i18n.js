@@ -808,8 +808,8 @@ const EN = {
   "Sin acciones, acciones adicionales ni reacciones. No se concentra ni habla. Iniciativa con desventaja.": "No actions, bonus actions or reactions. Can't concentrate or speak. Disadvantage on initiative.",
   "Ventaja en la iniciativa. Sus ataques con ventaja y los que recibe con desventaja, salvo que le vean.": "Advantage on initiative. Its attacks have advantage and attacks against it disadvantage, unless it can be seen.",
   "Incapacitado y velocidad 0. Falla las salvaciones de FUE y DES. Ataques con ventaja; a 5 pies, críticos.": "Incapacitated and speed 0. Fails STR and DEX saves. Attacks have advantage; within 5 feet, they crit.",
-  "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune al veneno.": "Turned to stone: incapacitated, speed 0, fails STR and DEX saves, resists all damage and is immune to poison.",
-  "Incapacitado y derribado; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos.": "Incapacitated and prone; drops what it holds. Fails STR and DEX saves. Attacks have advantage; within 5 feet, they crit.",
+  "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune a envenenado. Ataques con ventaja.": "Turned to stone: incapacitated, speed 0, fails STR and DEX saves, resists all damage and is immune to poisoned. Attacks have advantage.",
+  "Incapacitado, derribado y velocidad 0; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos.": "Incapacitated, prone and speed 0; drops what it holds. Fails STR and DEX saves. Attacks have advantage; within 5 feet, they crit.",
   "Acumulativo: −2 a las pruebas de d20 y −5 pies de velocidad por nivel. Con 6, muere. El descanso largo quita uno.": "Cumulative: −2 to d20 tests and −5 feet of speed per level. At 6, it dies. A long rest removes one.",
   "Al recibir daño, salvación de CON: CD 10 o la mitad del daño (hasta 30). Se pierde si queda incapacitado.": "When it takes damage, CON save: DC 10 or half the damage (up to 30). Lost if incapacitated.",
 
@@ -972,65 +972,71 @@ const EN = {
   "Legal malvado": "Lawful evil", "Neutral malvado": "Neutral evil", "Caótico malvado": "Chaotic evil",
   /* Rasgos de clase y de especie */
   "Furia": "Rage",
-  "Dos veces por descanso largo: ventaja en pruebas y salvaciones de FUE, +2 al daño cuerpo a cuerpo y resistencia al daño contundente, cortante y perforante.":
-    "Twice per long rest: advantage on STR checks and saves, +2 melee damage and resistance to bludgeoning, slashing and piercing damage.",
+  
   "Defensa sin armadura": "Unarmored Defense",
-  "Sin armadura, tu CA es 10 + DES + CON.": "Without armor, your AC is 10 + DEX + CON.",
-  "Sin armadura ni escudo, tu CA es 10 + DES + SAB.": "Without armor or shield, your AC is 10 + DEX + WIS.",
+  
+  
   "Lanzamiento de conjuros": "Spellcasting",
-  "Usas el Carisma para lanzar conjuros de bardo.": "You use Charisma to cast bard spells.",
-  "Usas la Sabiduría para lanzar conjuros de clérigo.": "You use Wisdom to cast cleric spells.",
-  "Usas la Sabiduría para lanzar conjuros de druida.": "You use Wisdom to cast druid spells.",
-  "Usas el Carisma para lanzar conjuros de hechicero.": "You use Charisma to cast sorcerer spells.",
-  "Usas la Inteligencia y tu libro de conjuros.": "You use Intelligence and your spellbook.",
+  
+  
+  
+  
+  
   "Inspiración bárdica": "Bardic Inspiration",
-  "Como acción adicional, das a un aliado un d6 que puede sumar a una tirada. Tantas veces como tu modificador de CAR por descanso largo.":
-    "As a bonus action, you give an ally a d6 they can add to a roll. As many times as your CHA modifier per long rest.",
-  "Dominio de la vida": "Life Domain",
-  "Tus conjuros de curación curan 2 + el nivel del conjuro más.": "Your healing spells heal an extra 2 + the spell's level.",
-  "Druídico": "Druidic", "Conoces el idioma secreto de los druidas.": "You know the secret language of druids.",
-  "Artes marciales": "Martial Arts",
-  "Tus golpes sin armas hacen 1d4 y puedes dar uno más como acción adicional.": "Your unarmed strikes deal 1d4 and you can make one more as a bonus action.",
-  "Sentido divino": "Divine Sense", "Notas a celestiales, infernales y muertos vivientes cercanos.": "You sense nearby celestials, fiends and undead.",
-  "Imposición de manos": "Lay on Hands", "Una reserva de 5 puntos de vida por descanso largo para curar con el tacto.": "A pool of 5 hit points per long rest to heal by touch.",
-  "Enemigo predilecto": "Favored Enemy", "Ventaja para rastrear y recordar datos de un tipo de criatura.": "Advantage to track and recall lore about one type of creature.",
-  "Explorador nato": "Natural Explorer", "En tu terreno favorito el viaje es más rápido y no te pierdes.": "In your favored terrain you travel faster and never get lost.",
-  "Una vez por turno, 1d6 de daño extra si tienes ventaja o un aliado está junto al objetivo.": "Once per turn, 1d6 extra damage if you have advantage or an ally is next to the target.",
-  "Pericia": "Expertise", "Doble competencia en dos habilidades que elijas.": "Double proficiency in two skills of your choice.",
-  "Jerga de ladrones": "Thieves' Cant", "Un código secreto de gestos y palabras.": "A secret code of signs and words.",
-  "Linaje dracónico": "Draconic Bloodline", "+1 vida por nivel y, sin armadura, tu CA es 13 + DES.": "+1 hit point per level and, without armor, your AC is 13 + DEX.",
-  "Patrón infernal": "The Fiend", "Al derribar a un enemigo, ganas vida temporal.": "When you drop an enemy, you gain temporary hit points.",
-  "Magia del pacto": "Pact Magic", "Un espacio de conjuro que vuelve con cada descanso corto.": "A spell slot that comes back with every short rest.",
-  "En un descanso corto recuperas un espacio de conjuro de nivel 1.": "On a short rest you recover one level 1 spell slot.",
-  "Versátil": "Versatile", "+1 a todas las características.": "+1 to every ability score.",
-  "Ves en la penumbra a 60 pies.": "You see in dim light within 60 feet.",
-  "Trance": "Trance", "Cuatro horas de meditación te bastan.": "Four hours of meditation are enough for you.",
-  "Ventaja contra el veneno y resistencia a su daño.": "Advantage against poison and resistance to its damage.",
-  "Dureza enana": "Dwarven Toughness", "+1 a la vida máxima por nivel.": "+1 maximum hit point per level.",
-  "Afortunado": "Lucky", "Si sacas un 1 en el d20, repites la tirada.": "If you roll a 1 on the d20, you reroll it.",
-  "Ventaja contra quedar asustado.": "Advantage against being frightened.",
-  "Ventaja contra quedar encantado.": "Advantage against being charmed.",
-  "Agilidad de mediano": "Halfling Nimbleness", "Puedes atravesar el espacio de criaturas más grandes.": "You can move through the space of larger creatures.",
-  "Arma de aliento": "Breath Weapon",
-  "Exhalas fuego en un cono de 15 pies: 2d6 de daño, salvación de DES para la mitad.": "You exhale fire in a 15-foot cone: 2d6 damage, DEX save for half.",
-  "Resistencia al fuego": "Fire Resistance", "Resistencia al daño de fuego.": "Resistance to fire damage.",
-  "Astucia gnoma": "Gnome Cunning", "Ventaja en salvaciones de INT, SAB y CAR contra la magia.": "Advantage on INT, WIS and CHA saves against magic.",
-  "Versatilidad": "Versatility", "+1 a dos características y dos habilidades más a tu elección.": "+1 to two ability scores and two more skills of your choice.",
-  "Aguante implacable": "Relentless Endurance", "Una vez por descanso, si caes a 0 de vida, te quedas a 1.": "Once per rest, if you drop to 0 hit points, you stay at 1.",
-  "Ataques salvajes": "Savage Attacks", "En un crítico, un dado de daño más.": "On a critical hit, one more damage die.",
-  "Resistencia infernal": "Hellish Resistance",
+  
+  
+  
+  
+  
+  
+  "Sentido divino": "Divine Sense",
+  
+  
+  
+  
+  "Pericia": "Expertise",
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  "Afortunado": "Lucky",
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   /* Equipo inicial */
-  "Gran hacha": "Greataxe", "Estoque": "Rapier", "Dardo": "Dart", "Dardos": "Darts", "Jabalinas": "Javelins",
+  "Gran hacha": "Greataxe", "Estoque": "Rapier", "Dardo": "Dart", "Dardos": "Darts",
   "Paquete de explorador": "Explorer's pack", "Paquete de artista": "Entertainer's pack", "Paquete de sacerdote": "Priest's pack",
   "Paquete de mazmorreo": "Dungeoneer's pack", "Paquete de ladrón": "Burglar's pack", "Paquete de erudito": "Scholar's pack",
-  "Laúd": "Lute", "Escudo de madera": "Wooden shield", "Foco druídico": "Druidic focus", "Foco arcano": "Arcane focus",
+  "Laúd": "Lute",
   /* Pasos y pantallas */
   "Resumen": "Summary", "Pasos": "Steps", "Siguiente": "Next", "Atrás": "Back", "Bajar": "Lower", "Subir": "Raise",
   "Fuerza": "Strength", "Destreza": "Dexterity", "Constitución": "Constitution",
   "Rasgos de nivel 1": "Level 1 features", "Dado de golpe": "Hit die", "Característica principal": "Primary ability",
   "Armaduras": "Armor", "Ligeras": "Light", "Ligeras, intermedias y escudos": "Light, medium and shields",
-  "Ligeras, intermedias y escudos (no de metal)": "Light, medium and shields (not metal)", "Todas y escudos": "All and shields", "Ninguna": "None",
-  "Mejora de características": "Ability score increase", "+1 a dos características": "+1 to two ability scores", "Dos habilidades más": "Two more skills",
+  "Todas y escudos": "All and shields", "Ninguna": "None",
+  "Mejora de características": "Ability score increase",
+  "+2 a una y +1 a otra, o +1 a tres distintas, de las que da tu trasfondo. Ninguna pasa de 20.": "+2 to one and +1 to another, or +1 to three different ones, from those your background gives. None goes over 20.",
+  "mediano": "medium", "pequeño": "small", "Habilidades de tu especie": "Your species skills",
+  "+2 y +1": "+2 and +1", "+1, +1 y +1": "+1, +1 and +1", "Mejora del trasfondo": "Background increase", "Dote de origen": "Origin feat",
+  "Pericia: doble competencia": "Expertise: double proficiency", "Además, siempre preparados:": "Also, always prepared:", "Sin repartir todavía.": "Not assigned yet.",
+  "Cota de malla y espadón": "Chain mail and greatsword", "Cuero tachonado y arco largo": "Studded leather and longbow",
+  "Camisa de malla": "Chain shirt", "Cuero tachonado": "Studded leather", "Hoz": "Sickle", "Mangual": "Flail", "Aljaba": "Quiver", "Túnica": "Robe",
+  "Canalizador druídico": "Druidic focus", "Canalizador arcano": "Arcane focus", "Libro de saber oculto": "Book of occult lore",
+  "Golpe sin armas": "Unarmed strike", "Puntos de concentración": "Focus points", "Puntos de hechicería": "Sorcery points", "Castigo divino gratis": "Free Divine Smite",
   "Serie estándar": "Standard array", "Compra de puntos": "Point buy", "Tirar dados": "Roll dice", "A mano": "Manual",
   "Sin bonificador": "No bonus", "Cómo se reparten": "How they're assigned",
   "Reparte 15, 14, 13, 12, 10 y 8 entre las seis características.": "Assign 15, 14, 13, 12, 10 and 8 among the six abilities.",
@@ -1050,7 +1056,7 @@ const EN = {
   "ya la tenías: elige otra a cambio.": "you already had it: choose another instead.",
   "Habilidades de tu trasfondo": "Background skills", "Habilidades a cambio": "Replacement skills", "Tus habilidades": "Your skills",
   "Sin armadura": "Unarmored", "+ DES (máx. 2)": "+ DEX (max 2)", "+ DES": "+ DEX", "+ 1 por Defensa": "+ 1 for Defense", "+ 2 del escudo": "+ 2 from the shield",
-  "10 + DES": "10 + DEX", "10 + DES + CON": "10 + DEX + CON", "10 + DES + SAB": "10 + DEX + WIS", "13 + DES": "13 + DEX",
+  "10 + DES": "10 + DEX", "10 + DES + CON": "10 + DEX + CON", "10 + DES + SAB": "10 + DEX + WIS",
   "Elige hasta": "Choose up to",
   "Nivel inicial": "Starting level", "Del 1 al 20: vida, competencia, rasgos, mejoras y conjuros se calculan para ese nivel.": "1 to 20: hit points, proficiency, features, improvements and spells are worked out for that level.",
   "Bajar de nivel": "Level down", "Subir de nivel": "Level up", "Mejora de característica": "Ability Score Improvement",
@@ -1078,15 +1084,15 @@ const EN = {
   "Ermitaño": "Hermit", "Mercader": "Merchant", "Noble": "Noble", "Marinero": "Sailor", "Escriba": "Scribe", "Vagabundo": "Wayfarer",
   "Hijos de los gigantes, hechos para las cumbres y las hazañas.": "Children of giants, made for peaks and great deeds.",
   "Incansables y feroces, con la fuerza de su dios Gruumsh.": "Tireless and fierce, with the strength of their god Gruumsh.",
-  "Resistencia de piedra": "Stone's Endurance",
-  "Con tu reacción, al recibir daño, tiras 1d12 + CON y lo restas. Tantas veces como tu competencia por descanso largo.": "With your reaction when you take damage, roll 1d12 + CON and subtract it. Proficiency bonus times per long rest.",
-  "Constitución poderosa": "Powerful Build",
-  "Cuentas como un tamaño mayor para cargar y empujar; ventaja para librarte de un agarre.": "You count as one size larger for carrying and pushing; advantage to escape a grapple.",
-  "Zancada": "Long Stride", "Tu velocidad es de 35 pies.": "Your speed is 35 feet.",
-  "Ves en la penumbra a 120 pies.": "You see in dim light within 120 feet.",
-  "Subidón de adrenalina": "Adrenaline Rush",
-  "Correr como acción adicional y ganas vida temporal igual a tu competencia. Tantas veces como tu competencia por descanso corto o largo.": "Dash as a bonus action and gain temporary hit points equal to your proficiency bonus. Proficiency bonus times per short or long rest.",
-  "Una vez por descanso largo, si caes a 0 de vida, te quedas a 1.": "Once per long rest, if you drop to 0 hit points, you stay at 1.",
+  
+  
+  
+  
+  
+  
+  
+  
+  
   "Aprendiste un oficio en el taller de un maestro.": "You learned a trade in a master's workshop.",
   "Vivías de vender humo con una sonrisa.": "You lived by selling smoke with a smile.",
   "Te ganabas el pan sobre un escenario.": "You earned your bread on a stage.",
@@ -1753,23 +1759,22 @@ const PATTERNS = [
       .replace(/^.+$/, w => EN[w] || w)).join(", ")).join("")],
   /* Creador de personajes */
   [/^Elige (\d+) habilidad(?:es)? más de tu (clase|especie|trasfondo)$/, (m, n, w) => `Choose ${n} more ${n === "1" ? "skill" : "skills"} from your ${{ clase: "class", especie: "species", trasfondo: "background" }[w]}`],
-  [/^Elige (\d+) características? más para subir \+1$/, (m, n) => `Choose ${n} more ${n === "1" ? "ability" : "abilities"} to raise by +1`],
-  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por especie$/, (m, a, n) => `${SAVE_EN[a]} +${n} from species`],
+  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por trasfondo$/, (m, a, n) => `${SAVE_EN[a]} +${n} from background`],
   /* Creador de cualquier nivel */
-  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por especie · \+(\d+) por mejoras$/, (m, a, n, k) => `${SAVE_EN[a]} +${n} from species · +${k} from improvements`],
+  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por trasfondo · \+(\d+) por mejoras$/, (m, a, n, k) => `${SAVE_EN[a]} +${n} from background · +${k} from improvements`],
   [/^Sin bonificador · \+(\d+) por mejoras$/, "No bonus · +$1 from improvements"],
   [/^Subclase \(llega a nivel (\d+)\)$/, "Subclass (arrives at level $1)"],
   [/^Lo que gana hasta el nivel (\d+)$/, "What it gains up to level $1"],
   [/^Mejora del nivel (\d+)$/, "Level $1 improvement"],
   [/^(Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma) \+1$/, (m, a) => `${EN[a] || a} +1`],
-  [/^trucos y conjuros preparados de nivel (\d+), hasta conjuros de nivel (\d+)\. Luego puedes cambiarlos desde «Conjuros» en la ficha\.$/,
-    "cantrips and prepared spells for level $1, up to level $2 spells. You can change them later from “Spells” on the sheet."],
   [/^trucos y conjuros preparados\. Luego puedes cambiarlos desde «Conjuros» en la ficha\.$/, "cantrips and prepared spells. You can change them later from “Spells” on the sheet."],
-  [/^(\S+) · (\S+) · nivel (\d+)(?: · (.+))?$/, (m, c, s, n, sub) => `${EN[c] || c} · ${EN[s] || s} · level ${n}${sub ? " · " + sub : ""}`],
+  [/^(\S+) · (\S+) · nivel (\d+)(?: · (.+))?$/, (m, c, s, n, sub) => `${EN[c] || c} · ${EN[s] || s} · level ${n}${sub ? " · " + (EN[sub] || sub) : ""}`],
   [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+)$/, (m, a, n) => `${SAVE_EN[a]} +${n}`],
-  [/^y \+1 a otras (\d+)$/, "and +1 to $1 others"],
   [/^elige (\d+)$/, "choose $1"],
   [/^(.+?) se sienta a la mesa$/, "$1 takes a seat at the table"],
+  [/^(\d+) po$/, "$1 gp"],
+  [/^Pericia en (.+)$/, (m, n) => `Expertise in ${EN[n] || n}`],
+  [/^Maestría: (Debilitar|Derribar|Empujar|Hender|Mellar|Molestar|Ralentizar|Rozar)$/, (m, n) => `Mastery: ${{ Debilitar: "Sap", Derribar: "Topple", Empujar: "Push", Hender: "Cleave", Mellar: "Nick", Molestar: "Vex", Ralentizar: "Slow", Rozar: "Graze" }[n]}`],
   [/^(\d+) criaturas$/, "$1 creatures"],
   [/^(\d+) pies$/, "$1 ft."],
   [/^vd (\S+)$/i, "CR $1"],
@@ -1799,7 +1804,7 @@ const PATTERNS = [
   [/^Rasgo de (\S+) de nivel (\d+)\.$/, (m, c, n) => `${word(c[0].toUpperCase() + c.slice(1))} feature at level ${n}.`],
   [/^([^(),]+) \((\d+) dados?\)$/, (m, f, n) => `${word(f)} (${n} ${n === "1" ? "die" : "dice"})`],
   [/^([^(),]+) \(VD ([\d/]+)\)$/, (m, f, n) => `${word(f)} (CR ${n})`],
-  [/^([^(),]+) \(nivel (\d)\)$/, (m, f, n) => `${word(f)} (level ${n})`],
+  [/^([^(),]+) \(nivel (\d+)\)$/, (m, f, n) => `${word(f)} (level ${n})`],
   [/^([^(),]+) \((d\d+|\d+|\d+d\d+)\)$/, (m, f, d) => EN[f.trim()] ? `${word(f)} (${d})` : m],
   /* Biblioteca de conjuros (filtros) y los modos de daño directo y vida temporal */
   [/^Nv (\d)$/, "Lv $1"],
