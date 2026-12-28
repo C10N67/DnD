@@ -25,28 +25,48 @@ export const uploadedArt = (kind, id) => !!(store.doc && store.doc.session && (s
 
 /* Imágenes recortadas (PNG o WebP con el fondo transparente, como las cartas
    de clase con la figura saliéndose del marco): se notan porque el borde es
-   transparente en buena parte. Esas se enseñan enteras sobre un escenario,
-   sin recortarlas en rectángulo. El resultado se recuerda por dirección para
+   transparente en buena parte. El resultado se recuerda por dirección para
    que al repintar no parpadee. */
-const cutouts = new Map();
-export const isCutout = src => cutouts.get(src) === true;
+const looks = new Map();
+export const isCutout = src => !!(looks.get(src) || {}).cut;
+export const cardFrame = src => (looks.get(src) || {}).frame || null;
+
+/* Dónde está el marco de la carta: [izquierda, ancho], en partes de la imagen.
+   Sus dos líneas verticales son las únicas columnas opacas de arriba abajo; lo
+   que queda fuera de ellas es la figura, que se sale. Se mira de media altura
+   hacia abajo: arriba la pintura se deshace y el marco falta. */
+export function frameOf(alpha, w, h) {
+  const top = Math.round(h * 0.35), end = Math.round(h * 0.92);
+  const solid = x => {
+    let n = 0;
+    for (let y = top; y < end; y++) if (alpha[y * w + x] > 110) n++;
+    return n >= (end - top) * 0.9;
+  };
+  let l = 0, r = w - 1;
+  while (l < w && !solid(l)) l++;
+  while (r > l && !solid(r)) r--;
+  const width = (r + 1 - l) / w;
+  return width >= 0.6 ? [l / w, width] : null;
+}
 export function probeCutout(img) {
   const src = img.getAttribute("src");
-  if (cutouts.has(src)) return cutouts.get(src);
-  let cut = false;
+  if (looks.has(src)) return isCutout(src);
+  const look = { cut: false, frame: null };
   try {
-    const n = 24, c = document.createElement("canvas");
-    c.width = c.height = n;
+    const w = Math.min(420, img.naturalWidth), h = 100, c = document.createElement("canvas");
+    c.width = w; c.height = h;
     const g = c.getContext("2d", { willReadFrequently: true });
-    g.drawImage(img, 0, 0, n, n);
-    const d = g.getImageData(0, 0, n, n).data;
+    g.drawImage(img, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data, alpha = new Uint8Array(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3];
     let edge = 0, clear = 0;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      if (x && y && x < n - 1 && y < n - 1) continue;
-      edge++; if (d[(y * n + x) * 4 + 3] < 24) clear++;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x && y && x < w - 1 && y < h - 1) continue;
+      edge++; if (alpha[y * w + x] < 24) clear++;
     }
-    cut = clear / edge > 0.12;
-  } catch { cut = false; }
-  cutouts.set(src, cut);
-  return cut;
+    look.cut = clear / edge > 0.12;
+    if (look.cut) look.frame = frameOf(alpha, w, h);
+  } catch { /* sin lienzo no se sabe: se enseña como una foto normal */ }
+  looks.set(src, look);
+  return look.cut;
 }
