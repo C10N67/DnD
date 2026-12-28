@@ -214,7 +214,7 @@ def tormenta():
     cr = lambda x, y: step(31, 6, np.hypot((x - fx) * .82, (y - fy) * 1.0) + fbm(x, y, .07, 4, 3) * 15); zf = lambda x, y: -9 + 17.5 * cr(x, y) ** .7 + fbm(x, y, .13, 5, 4, True) * 4.2 * step(.02, .4, cr(x, y)) * step(1.05, .75, cr(x, y)) + fbm(x, y, .6, 3, 6) * .3
     rock = pbr("rock_face_03", tint=(.27, .28, .30), sat=.3, rough=.85, noise=.5, wet=.15); ground(fx - 45, fx + 45, 900, fy - 40, fy + 40, 800, zf, rock, "rock_face_03", .10, .45); S.masks["roca"] = []
     b = model("namaqualand_cliff_01", "1k"); dim("namaqualand_cliff_01", .38, .3); q = model("rock_moss_set_01", "1k", each=True); dim("rock_moss_set_01", .4, .3)
-    for x, y, z, k in ((fx - 27, fy - 12, -5, 1.6), (fx - 18, fy - 27, -4, 1.3), (fx + 4, fy - 32, -4.2, 1.2), (fx - 36, fy - 4, -5, 1.4), (fx - 9, fy - 30, -3.4, .8), (fx + 24, fy - 25, -4, 1.5)): put(b, (x, y, z), x * 41 % 360, k, tilt=(8, -6))
+    for x, y, z, k in ((fx - 27, fy - 12, -5, 1.6), (fx - 18, fy - 27, -4, 1.3), (fx + 4, fy - 32, -4.2, 1.2), (fx - 9, fy - 30, -3.4, .8), (fx + 24, fy - 25, -4, 1.5)): put(b, (x, y, z), x * 41 % 360, k, tilt=(8, -6))
     c = model("coastal_cliff_02", "2k"); dim("coastal_cliff_02", .42, .4)
     for x, y, z, a, k in ((-27, -8, -5.5, -48, .8), (-19, -17, -4.2, -26, .9), (-8, -22, -3.6, -8, .95), (4, -23.5, -3.8, 6, .95), (15.5, -20, -4.4, 24, .9), (26, -11, -5.6, 48, .85)): put(c, (fx + x, fy + y, z), a, k)
     z0 = float(zf(np.array([fx]), np.array([fy]))[0]) - .6; H = 24; w, rd, tr = pbr("white_plaster_rough_01", tint=(.80, .79, .76), sat=.5, noise=.35), pbr("white_plaster_rough_01", tint=(.52, .09, .06), sat=.6, noise=.35), pbr("rock_wall_10", box=.5, tint=(.5, .5, .5), sat=.3); iron = pbr("rusty_metal_04", box=1.2, tint=(.10, .10, .11), rough=.7)
@@ -231,14 +231,14 @@ def tormenta():
     O.mesh([at(u, v, z) for u in (-4.2, 4.2) for v, z in ((-3.1, 3.3), (0, 6.3), (3.1, 3.3))], [(0, 1, 4, 3), (1, 2, 5, 4), (0, 2, 1), (3, 4, 5)], pbr("grey_roof_tiles", box=.35, tint=(.4, .42, .46), sat=.5)); O.mesh([at(u, v, z) for u in (-3.8, 3.8) for v, z in ((-2.7, 3.5), (0, 6.0), (2.7, 3.5))], [(0, 2, 1), (3, 4, 5)], w); O.box(*at(2.4, .4, 4.3)[:2], hz + 4.3, .9, .9, 2.6, tr, rot=.18, bevel=.05)
     for u in (-2.2, .2, 2.4): window(*at(u, -2.72, .9), .18 - 1.5708, .95, 1.5, lit[0], tr); lamp("faro", "POINT", at(u, -3.9, 1.3), 60, (1, .55, .2), .2)
     lamp("gris", "AREA", (0, 40, 120), 90000, (.60, .72, .88), 120, to=(20, 90, 0)); ambient("gris", (.30, .38, .48), .09); lamp("rayo", "SUN", (0, 0, 0), 9, (.72, .80, 1), .02, to=(.75, .25, -.55)); ambient("rayo", (.5, .6, .9), .18)
-    cam((0, 0, 6.5), (3.5, 100, 15.5), 30); mark("roca", (fx, fy, 0)); mark("barco", (-19, 100, 1))
+    cam((0, 0, 6.5), (3.5, 100, 15.5), 30); mark("roca", (fx, fy, 0)); mark("barco", (-21, 100, 1))
 @scene(gris=1, rayo=.6, faroles=1)
 def barco():
     """El barco de la tormenta, aparte y con el fondo transparente: así cabecea de verdad."""
-    start("barco"); m = model("dutch_ship_large_01", "2k"); dim("dutch_ship_large_01", .62, .7); put(m, (-19, 100, -2.6), 152); S.alpha = True
+    start("barco"); m = model("dutch_ship_large_01", "2k"); dim("dutch_ship_large_01", .62, .7); put(m, (-21, 100, -2.6), 152); S.alpha = True
     lamp("gris", "AREA", (0, 40, 120), 90000, (.60, .72, .88), 120, to=(20, 90, 0)); ambient("gris", (.30, .38, .48), .09); lamp("rayo", "SUN", (0, 0, 0), 9, (.72, .80, 1), .02, to=(.75, .25, -.55)); ambient("rayo", (.5, .6, .9), .18)
-    cam((0, 0, 6.5), (-19, 100, 13), 61); bpy.context.view_layer.update()
-    for x, y, z in ((-3.11, 104.03, 10.36), (-15.26, 98.0, 8.7), (-24.45, 96.07, 11.68)): lamp("faroles", "POINT", (x, y, z), 420, (1, .56, .2), .12); O.ball(x, y, z, .24, glow("faroles", (1, .6, .24), 40)); mark("farol", (x, y, z))
+    cam((0, 0, 6.5), (-21, 100, 13), 61); bpy.context.view_layer.update()
+    for x, y, z in ((-6.6, 103.4, 9.7), (-17.26, 98.0, 8.7), (-26.45, 96.07, 11.68)): lamp("faroles", "POINT", (x, y, z), 420, (1, .56, .2), .12); O.ball(x, y, z, .24, glow("faroles", (1, .6, .24), 40)); mark("farol", (x, y, z))
 
 # ---------- Portal ----------
 @scene(portal=1, cielo=1)

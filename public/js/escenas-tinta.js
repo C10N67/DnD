@@ -150,13 +150,13 @@ vec3 escena(vec2 uv){ vec2 v=asoma(uv,.012); v.y+=.0016*sin(uT*.85)*S(0.,.6,cerc
 #define AGUA hoja(v,2.,3.)
 const vec3 LU=vec3(.2150,.9072,.3616);
 /* Cortinas: se sube por la altura y en cada capa se mira cuánto cae cerca del pliegue */
-vec3 aurora(vec3 d){ if(d.z<.03) return vec3(0.); vec3 s=vec3(0.); vec2 b0=d.xy/(d.z+.10); float j=h4(gl_FragCoord.xy).r,w=1.1*(fb3(b0*.50+vec2(uT*.011,0.))-.5),ma=mix(.30,1.,S(.22,.62,ns(vec2(b0.x*.50-uT*.02,12.)))); for(int i=0;i<16;i++){ float f=(float(i)+j)/16.,h=.80+f*.95; vec2 p=b0*h; p.x+=w; p.y+=.9*(ns(p*vec2(.9,.3)+vec2(-uT*.016,4.))-.5);
-    float y=p.y*.34-.22*sin(uT*.027),b=exp(-abs(y-ns(vec2(p.x*.55+uT*.013,3.))*1.3-.40)*24.)+.55*exp(-abs(y-ns(vec2(p.x*.9+uT*.013,10.))*1.3-.95)*24.);
-    b*=.30+1.1*pow(ns(vec2(p.x*7.+uT*.20,3.)),1.6)+.5*ns(vec2(p.x*19.-uT*.35,8.)); vec3 t=mix(vec3(.10,1.,.45),vec3(.10,.60,.80),S(.12,.45,f)); t=mix(t,vec3(.55,.14,.70),S(.40,.95,f)); s+=t*b*exp(-f*2.3); } return s*.154*ma*S(.03,.20,d.z); }
+vec3 aurora(vec3 d){ if(d.z<.03) return vec3(0.); vec3 s=vec3(0.); vec2 b0=d.xy/(d.z+.16); float j=.25+.5*h4(gl_FragCoord.xy).r; for(int i=0;i<18;i++){ float f=(float(i)+j)/18.,h=.62+f*.62; vec2 p=b0*h; float w=(ns(vec2(p.x*1.1+uT*.020,3.))-.5)*1.5+(ns(vec2(p.x*3.1-uT*.045,8.))-.5)*.42;
+    float a=p.y-1.55-w,b=exp(-a*a*75.)+.7*exp(-(a-.62)*(a-.62)*55.); b*=.25+1.5*pow(ns(vec2(p.x*9.+uT*.16,3.)),2.)+.45*ns(vec2(p.x*26.-uT*.30,8.)); b*=mix(.25,1.,S(.25,.65,ns(vec2(p.x*.9-uT*.03,12.))));
+    vec3 t=mix(vec3(.09,1.,.42),vec3(.10,.55,.85),S(.10,.45,f)); t=mix(t,vec3(.60,.13,.72),S(.38,.95,f)); s+=t*b*exp(-f*2.1); } return s*.155*S(.03,.16,d.z); }
 vec3 cielo(vec3 d,float fino){ float h=max(d.z,0.); vec3 c=mix(vec3(.020,.036,.070),vec3(.0035,.006,.018),S(0.,.55,h)); c+=vec3(.02,.05,.055)*exp(-h*9.);
   float cl=fbm(vec2(d.x/(d.z+.22)*1.4+uT*.010,1.4/(d.z+.22)+uT*.004)); float nb=S(.50,.82,cl)*S(.03,.15,h);
-  if(fino>.5){ vec2 g=vec2(atan(d.x,d.y),asin(d.z))*vec2(120.,120.),i=floor(g),f=fract(g)-.5; vec4 r=h4(i); vec2 o=f-(r.xy-.5)*.7; c+=step(.72,r.z)*mix(vec3(.7,.82,1.),vec3(1.,.88,.7),r.x)*exp(-dot(o,o)*(330.-200.*r.w))*pow(r.w,7.)*2.0*(.75+.25*sin(uT*(2.+3.*r.y)+r.x*40.))*S(.02,.2,h);
-    g=g*2.3+31.; i=floor(g); f=fract(g)-.5; r=h4(i+77.); o=f-(r.xy-.5)*.7; c+=step(.6,r.z)*vec3(.8,.88,1.)*exp(-dot(o,o)*110.)*r.w*r.w*.06; }
+  if(fino>.5){ vec2 g=vec2(atan(d.x,d.y),asin(d.z))*vec2(120.,120.),i=floor(g),f=fract(g)-.5; vec4 r=h4(i); vec2 o=f-(r.xy-.5)*.7; c+=step(.72,r.z)*mix(vec3(.7,.82,1.),vec3(1.,.88,.7),r.x)*exp(-dot(o,o)*(900.-560.*r.w))*pow(r.w,7.)*2.4*(.75+.25*sin(uT*(2.+3.*r.y)+r.x*40.))*S(.02,.2,h);
+    g=g*2.3+31.; i=floor(g); f=fract(g)-.5; r=h4(i+77.); o=f-(r.xy-.5)*.7; c+=step(.6,r.z)*vec3(.8,.88,1.)*exp(-dot(o,o)*260.)*r.w*r.w*.08; }
   c+=aurora(d); float m=acos(clamp(dot(d,LU),-1.,1.)); vec3 x=normalize(cross(LU,vec3(0.,0.,1.))),y=cross(x,LU); if(m<.046){ vec2 q=vec2(dot(d,x),dot(d,y))/.0445*.5+.5; vec3 t=texture2D(uS,q).rgb; c=mix(c,t*t*vec3(1.75,1.80,1.85),S(.0455,.0435,m)); }
   c+=vec3(.42,.52,.70)*(.00060/(m*m+.0022)+.020*exp(-m*5.)); c=mix(c,vec3(.030,.045,.075)+vec3(.50,.58,.72)*.16*exp(-m*4.5),nb*.72); return c; }
 vec3 foto(vec2 v){ float t=v.x*61.+floor(v.y*90.); return luz(uL0,v,uK.x)*.95+luz(uL1,v,uK.y)*(.9+.12*ns(vec2(uT*1.7,floor(v.x*90.)+floor(v.y*60.)*7.)))+luz(uL2,v,uK.z)*(.75+.5*ns(vec2(uT*.16,1.))); }
@@ -196,7 +196,7 @@ vec3 escena(vec2 uv){ vec2 v=asoma(uv,.008); vec3 d=rayo(uv); vec2 re=relam(); f
   { float u=d.x/d.y,b=(re.y-.5)*1.1,y=d.z/d.y; float k=u-b-rama(u,y,re.y*90.); float w=.00055/(abs(k)+.0008); float k2=u-b-rama(u,y,re.y*90.)-(y-.30)*.55*step(y,.30)-(ns(vec2(y*30.,8.))-.5)*.03; w+=.00022/(abs(k2)+.0009)*step(y,.30)*S(.08,.2,y); c+=vec3(.75,.84,1.)*w*re.x*re.x*S(-.01,.03,y)*S(.62,.42,y)*1.7; }
   float giro=pow(max(0.,cos(gi+1.57)),24.)+pow(max(0.,-cos(gi+1.57)),24.); vec3 F=luz(uL0,v,uK.x)*1.35+luz(uL1,v,uK.y)*(re.x*1.25+.035)+luz(uL2,v,uK.z)*(.85+.5*giro); c=mix(c,F,1.-cl); float fondo=cl>.5?1e4:z;
   /* El barco, montado en la ola que le toca */
-  vec2 bp=vec2(-19.,100.); float o0=ola(bp),o1=ola(bp+vec2(9.,0.)),o2=ola(bp-vec2(9.,0.)); { vec3 e=d; vec2 q=vec2(dot(e,uBX),dot(e,uBY))/dot(e,uBZ)/uBTan; vec2 pie=vec2(0.,-.43); q=rot(-clamp((o1-o2)*.030,-.16,.16)+.025*sin(uT*.7))*(q-pie)+pie; q.y-=(o0*.55+.3)/(102.*uBTan); vec2 b=q*vec2(.5,.5*AS)+.5; if(b.x>.002&&b.x<.998&&b.y>.002&&b.y<.998&&cl>.5){ vec4 G=texture2D(uF,b); vec3 B=pow(G.rgb,vec3(2.4))*uBK.x*1.5+pow(texture2D(uS,b).rgb,vec3(2.4))*uBK.y*(re.x*1.25+.03)+pow(texture2D(uL3,b).rgb,vec3(2.4))*uBK.z*(.8+.4*uV[3]); c=c*(1.-G.a)+B*S(.02,.12,G.a); if(G.a>.5) fondo=100.; }
+  vec2 bp=vec2(-21.,100.); float o0=ola(bp),o1=ola(bp+vec2(9.,0.)),o2=ola(bp-vec2(9.,0.)); { vec3 e=d; vec2 q=vec2(dot(e,uBX),dot(e,uBY))/dot(e,uBZ)/uBTan; vec2 pie=vec2(0.,-.43); q=rot(-clamp((o1-o2)*.030,-.16,.16)+.025*sin(uT*.7))*(q-pie)+pie; q.y-=(o0*.55+.3)/(102.*uBTan); vec2 b=q*vec2(.5,.5*AS)+.5; if(b.x>.002&&b.x<.998&&b.y>.002&&b.y<.998&&cl>.5){ vec4 G=texture2D(uF,b); vec3 B=pow(G.rgb,vec3(2.4))*uBK.x*1.5+pow(texture2D(uS,b).rgb,vec3(2.4))*uBK.y*(re.x*1.25+.03)+pow(texture2D(uL3,b).rgb,vec3(2.4))*uBK.z*(.8+.4*uV[3]); c=c*(1.-G.a)+B*S(.02,.12,G.a); if(G.a>.5) fondo=100.; }
     for(int i=3;i<6;i++){ vec2 g=(b-uQ[i].xy)*vec2(AS,1.); c+=vec3(1.,.50,.16)*.0011/(dot(g,g)+.0009)*uV[i]*.55; } }
   /* El mar: se camina el rayo hasta tocar la ola */
   if(d.z<.012){ float t=max(6.,(uP.z-3.6)/max(.004,-d.z)),toca=0.,h=0.; for(int i=0;i<28;i++){ vec3 p=uP+d*t; h=ola(p.xy); float g=p.z-h; if(g<.0016*t){ toca=1.; break; } t+=max(.10+t*.004,g*.62)/(max(.10,-d.z)+.34); if(t>420.) break; }
@@ -207,7 +207,7 @@ vec3 escena(vec2 uv){ vec2 v=asoma(uv,.008); vec3 d=rayo(uv); vec2 re=relam(); f
       /* Espuma: en las crestas, en vetas que arrastra el viento, y contra la roca */
       float ve=fbm(p*vec2(.55,.16)+vec2(uT*.35,uT*.05)); float es=S(1.5,3.3,a+ve*1.7-.6)*S(.40,.70,fbm(p*1.5+vec2(uT*.14,0.))*.7+.3*ns(p*7.)); es+=S(.62,.84,ve)*S(.35,.7,fbm(p*2.6))*.20; float ro=length((p-vec2(27.,94.))*vec2(.82,1.)); es+=S(38.,25.,ro+4.*fb3(p*.2+uT*.3))*S(.30,.62,fbm(p*.7-uT*.25))*.9; float cerca1=S(3.,0.,fondo-t); es+=cerca1*.6*step(fondo,900.)*S(.35,.65,fbm(p*1.7-uT*.4));
       es+=S(.66,.78,ns(p*vec2(.9,.35)+vec2(uT*.5,0.)))*S(.5,2.,a)*.35*ns(p*5.); es=clamp(es,0.,1.); vec3 le=vec3(.135,.165,.190)+vec3(.75,.85,1.1)*re.x; vec3 haz=vec3(0.); vec3 q=vec3(p,a)-len; float dl=length(q.xy); vec2 bd=vec2(cos(gi),sin(gi)); float al=pow(abs(dot(q.xy/dl,bd)),220.); haz=vec3(1.,.80,.48)*(al*2.2*S(170.,10.,dl)+3./(8.+dl*dl*.03)*.25); w=mix(w,le*(.55+.45*N.z)+haz*.55,es*.85)+haz*(.05+fr*.30)*(.3+.7*pow(max(0.,dot(N,normalize(-q))),2.));
-      vec3 bb=vec3(-19.,98.,4.)-vec3(p,a); w=min(w,vec3(.9)); w+=vec3(1.,.45,.13)*.6*exp(-abs(bb.x)*.16-abs(bb.y)*.10)*fr*S(.4,.7,ns(p*1.3+uT))*.8;
+      vec3 bb=vec3(-21.,98.,4.)-vec3(p,a); w=min(w,vec3(.9)); w+=vec3(1.,.45,.13)*.6*exp(-abs(bb.x)*.16-abs(bb.y)*.10)*fr*S(.4,.7,ns(p*1.3+uT))*.8;
       w=mix(w,nubes(normalize(vec3(d.xy,.004)),re)*.96,1.-exp(-t*.0066)); c=w; fondo=t; } }
   /* El haz del faro, hecho de lluvia iluminada */
   for(int i=0;i<2;i++){ vec3 b=vec3(cos(gi)*(i==0?1.:-1.),sin(gi)*(i==0?1.:-1.),-.012); vec3 w=uP-len; float A=dot(d,b),D=dot(d,w),E=dot(b,w),q=1.-A*A; float s=(E-A*D)/q,t=(A*E-D)/q; s=max(s,0.); t=max(0.,A*s-D); t=min(t,fondo); s=max(0.,dot(uP+d*t-len,b)); vec3 e=uP+d*t-len-b*s; float r=.55+s*.030; float k=exp(-dot(e,e)/(r*r))/(1.+s*.020)/sqrt(q+.004); c+=vec3(1.,.82,.52)*k*.115*(.8+.3*ns(vec2(s*.05-uT*.8,3.)))*S(260.,60.,s); float ha=max(0.,dot(b,normalize(uP-len))); vec2 g=(uv-uQ[0].xy)*vec2(AS,1.); c+=vec3(1.,.84,.56)*(pow(ha,90.)*(.012/(dot(g,g)+.004)+.25*exp(-abs(g.y)*38.)*exp(-abs(g.x)*2.4))); }
@@ -257,6 +257,8 @@ vec3 escena(vec2 uv){ vec2 v=asoma(uv,.018); vec4 m=uQ[0]; vec2 fv=ancla(uv,.018
   /* El aire caliente tiembla delante del fuego */
   float ca=S(1.3,.2,abs(q.x))*S(-.1,.5,q.y)*S(2.4,.8,q.y); v+=(vec2(ns(vec2(v.x*90.,v.y*50.-uT*3.4)),ns(vec2(v.x*80.+9.,v.y*46.-uT*3.)))-.5)*.0016*ca; float z=lejos(v);
   float f=.80*uV[1]+.24*(ns(vec2(uT*3.3,6.))-.4),g=.86+.22*(uV[5]-.8); vec3 c=luz(uL0,v,uK.x)*f*1.5+luz(uL1,v,uK.y)*g*1.1+luz(uL2,v,uK.z)*1.5;
+  /* El hueco del hogar, más oscuro que la foto: si no, la llama no se recorta */
+  c*=1.-.66*S(m.w-.45,m.w-.15,z)*S(1.35,1.2,abs(q.x))*S(-.02,.12,q.y)*S(2.1,1.9,q.y);
   float x=llama(uF,fv,vec4(m.x-.12*m.z,m.y+.10*m.z,m.zw),1.9,.95,2.),y=llama(uF,fv,vec4(m.x+.20*m.z,m.y+.02*m.z,m.zw),1.55,1.15,5.),w=llama(uF,fv,vec4(m.x-.02*m.z,m.y-.06*m.z,m.zw),1.15,1.6,9.); c+=fuego(min(1.,x*1.15))+fuego(min(1.,y*1.1))*.8+fuego(w)*.6; c+=vec3(1.,.36,.08)*.10/(1.+dot(q-vec2(0.,.45),q-vec2(0.,.45))*3.)*f;
   /* Ascuas: respiran al rojo */
   c*=1.+.5*S(.34,.05,length((q-vec2(0.,-.02))*vec2(.55,1.6)))*(ns(q*14.+uT*.4)-.35);
