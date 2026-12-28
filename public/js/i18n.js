@@ -65,8 +65,6 @@ const EN = {
   "Más opciones": "More options", "Añadir personaje": "Add character", "Salir": "Leave",
   "Mi ficha": "My sheet", "Party": "Party", "Dados y charla": "Dice and chat",
   "en la mesa": "at the table", "Nadie más conectado": "Nobody else connected",
-  "Se ha perdido la conexión con la partida. Reintentando…": "Lost connection to the game. Retrying…",
-  "Se ha perdido la conexión. Reintentando…": "Lost connection. Retrying…",
   "Sin conexión con la partida": "No connection to the game",
   "Conexión": "Connection", "Pantalla completa": "Full screen", "Salir de la pantalla": "Leave the screen",
   "Salir de pantalla completa": "Exit full screen",
@@ -1690,6 +1688,7 @@ const PATTERNS = [
   [/^Sin criatura \(cambia el nombre del archivo\): (.+)$/, "No creature (rename the file): $1"],
   [/^Poniendo fotos: (\d+) de (\d+)…$/, "Adding photos: $1 of $2…"],
   [/^(\d+) criaturas? tienen? cara( · (\d+) no se pudieron leer)?$/, (m, n, t, f) => `${n} ${n === "1" ? "creature has" : "creatures have"} a face${f ? ` · ${f} couldn't be read` : ""}`],
+  [/^(Eso no se ha podido hacer\.|No se ha (?:podido entrar en la partida|subido la imagen|subido el archivo|descargado la imagen)\.) (.+)$/, (m, what, why) => `${EN[what]} ${EN[why] || why}`],
   [/^La web contestó (\d+): no deja descargar esa imagen$/, "The website answered $1: it won't let that image be downloaded"],
   /* La ficha de criatura de 2024 */
   [/^(\S+) \(([\d.,]+) PX; BC ([+−-]\d+)\)$/, "$1 (XP $2; PB $3)"],

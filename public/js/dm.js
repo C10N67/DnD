@@ -7,7 +7,7 @@ import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, i
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
-import { store, onState, onPresence, onStatus, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
+import { store, onState, onPresence, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
 import { undeployed, deployTray } from "./despliegue.js";
 import { startDice3D } from "./dice3d.js";
@@ -171,7 +171,6 @@ export function mountDM(root) {
         </div>
         <div class="prep hidden" id="prep"><span class="prep-text" title="En preparación: tus jugadores no ven esta campaña.">${withIcon("eyeOff", "En preparación: tus jugadores no ven esta campaña.")}</span><button class="btn sm primary" id="goLive">Empezar partida</button></div>
       </div>
-      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión con la partida. Reintentando…</div>
       <header class="topbar">
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="mesa" aria-selected="true">${withIcon("users", "La mesa")}</button>
@@ -243,10 +242,17 @@ export function mountDM(root) {
   setTimeout(() => inviteTour("dm", help), 1500);
 
   $("#goLive", root).addEventListener("click", goLive);
-  const showGame = info => { game = info; $("#prep", root).classList.toggle("hidden", !!info.live); $(".titlebar", root).classList.toggle("live", !!info.live); };
+  const showGame = info => {
+    /* Los de fuera se han quedado con una dirección que ya no lleva aquí */
+    if (info.web && lastWeb && info.web !== lastWeb) modal({ title: "La dirección de internet ha cambiado",
+      body: `<p class="prose">El túnel se ha cortado y Cloudflare ha dado otra dirección. Pásasela a quien juegue desde fuera: con la de antes ya no puede entrar.</p><p><code class="addr" data-keep>${esc(info.web)}</code></p>`,
+      actions: [{ label: "Copiar y cerrar", tone: "primary", run: () => { navigator.clipboard && navigator.clipboard.writeText(info.web).catch(() => {}); } }] });
+    lastWeb = info.web || lastWeb;
+    game = info; $("#prep", root).classList.toggle("hidden", !!info.live); $(".titlebar", root).classList.toggle("live", !!info.live);
+    stayAwake(!!info.live);
+  };
   onGame(showGame);
   if (store.game) showGame(store.game);
-  onStatus(ok => { const off = $("#offline", root) || $("#offline"); if (off) off.classList.toggle("hidden", ok); });
   onPresence(list => { renderPresence(list); if (tab === "mesa" && doc()) renderTable(); });
   onState(render);
   bindTable(root);
@@ -2665,6 +2671,19 @@ function openMapSettings(map) {
 
 /* ---------- La sesión: en directo o en preparación ---------- */
 let game = { id: "", live: true };
+let lastWeb = "";
+
+/* Con la partida en directo, el ordenador que hace de servidor no se duerme:
+   se quedarían todos fuera. Mover fichas desde los móviles no cuenta como uso.
+   El navegador suelta el permiso al esconder la pestaña: se vuelve a pedir. */
+let awake = null, wantAwake = false;
+async function stayAwake(on = wantAwake) {
+  wantAwake = on && /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  if (!wantAwake) { if (awake) awake.release().catch(() => {}); awake = null; return; }
+  if (document.hidden || !navigator.wakeLock || (awake && !awake.released)) return;
+  awake = await navigator.wakeLock.request("screen").catch(() => null);
+}
+document.addEventListener("visibilitychange", () => stayAwake());
 async function goLive() {
   try {
     const now = (await launcher.get()).campaigns.find(c => c.live && c.id !== game.id);

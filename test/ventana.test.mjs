@@ -4,7 +4,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -103,6 +103,12 @@ setInterval(() => { if (require("fs").existsSync(${JSON.stringify(path.join(tmp,
     await until(async () => (await orden("gente")).here === 1);
     sse.destroy();
     await until(async () => (await orden("gente")).here === 0);
+
+    /* Si el servidor se cae a media partida, vuelve solo en el mismo sitio */
+    const hijo = () => execFileSync("pgrep", ["-P", String(uno.pid), "-f", "server.js"], { encoding: "utf8" }).trim();
+    const antes = hijo();
+    process.kill(+antes, "SIGKILL");
+    await until(async () => hijo() !== antes && (await orden("gente")).ok);
 
     await orden("cerrar");
     await writeFile(path.join(tmp, "cierra"), "1");

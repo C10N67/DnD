@@ -274,8 +274,6 @@ test("los avisos se mudan al tablero y vuelven a su sitio; la estantería no ent
   const src = name => readFileSync(new URL("../public/js/" + name, import.meta.url), "utf8");
   assert.match(src("player.js"), /fs-notices fs-notice/);
   assert.match(src("player.js"), /handout-btn hidden fs-notice/);
-  assert.match(src("dm.js"), /banner hidden fs-notice/);
-  assert.match(src("player.js"), /banner hidden fs-notice/);
 });
 
 test("un flotante dentro de otro no se aplana al mudarse", () => {
