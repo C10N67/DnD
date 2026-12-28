@@ -20,7 +20,7 @@ import { DATOS } from "./escenas-datos.js";
 import { ESCENAS, COMUN, PIE } from "./escenas-tinta.js";
 
 const DIR = "art/escenas/vivas/";
-/* El paso a la escena: solo existen las que tienen programa y datos */
+/* Las que se mueven; las demás son una pintura */
 export const SCENE_NAMES = Object.keys(ESCENAS);
 
 /* La composición: disolución con borde en ascuas, viñeta, grano y el salto */
@@ -36,6 +36,10 @@ void main(){ vec2 uv=gl_FragCoord.xy/uR; vec2 p=(gl_FragCoord.xy-.5*uR)/uR.y; ve
   c+=(h2(gl_FragCoord.xy+fract(uT)*61.)-.5)*.022; gl_FragColor=vec4(c,1.); }`;
 
 const VERT = "attribute vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }";
+/* El temblor de cada luz de fuego: ruido suave a tres ritmos */
+const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const wave = (t, s) => { const i = Math.floor(t), f = t - i, k = f * f * (3 - 2 * f); return rnd(i + s * 57) * (1 - k) + rnd(i + 1 + s * 57) * k; };
+const pulse = (t, s) => .74 + .26 * wave(t * 2.1, s) + .24 * wave(t * 6.7, s + 40) + .1 * wave(t * 15, s + 80);
 const SAMPLERS = ["uL0", "uL1", "uL2", "uL3", "uD", "uF", "uS", "uN"];
 
 /* createScenes(canvas) -> { show(id), focus(x), launch(ms), pause(on), dim(v), destroy() }, o null sin WebGL.
@@ -59,7 +63,7 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
     return { p, u };
   }
   const program = id => {
-    if (!programs.has(id)) programs.set(id, build((ESCENAS[id].defs || "") + COMUN + ESCENAS[id].tinta + PIE, ["uR", "uT", "uM", "uC", "uE", "uFx", "uNear", "uK", "uP", "uX", "uY", "uZ", "uTan", "uBP", "uBX", "uBY", "uBZ", "uBTan", "uBK", "uQ", ...SAMPLERS]));
+    if (!programs.has(id)) programs.set(id, build((ESCENAS[id].defs || "") + COMUN + ESCENAS[id].tinta + PIE, ["uR", "uT", "uM", "uC", "uE", "uFx", "uNear", "uK", "uP", "uX", "uY", "uZ", "uTan", "uBP", "uBX", "uBY", "uBZ", "uBTan", "uBK", "uQ", "uV", ...SAMPLERS]));
     return programs.get(id);
   };
   function texture(src, repeat, size) {
@@ -143,6 +147,7 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
     const cam = (c, q) => { ["P", "X", "Y", "Z"].forEach((n, i) => { if (u[q + n]) gl.uniform3fv(u[q + n], c[i]); }); if (u[q + "Tan"]) gl.uniform1f(u[q + "Tan"], c[4]); };
     cam(d.cam, "u"); if (other) cam(other.cam, "uB");
     if (u.uQ) { const q = new Float32Array(64); def.puntos.flatMap(n => (d.marcas[n] || (other && other.marcas[n]) || [])).slice(0, 16).forEach((m, i) => q.set(m, i * 4)); gl.uniform4fv(u.uQ, q); }
+    if (u.uV) gl.uniform1fv(u.uV, Float32Array.from({ length: 12 }, (x, i) => pulse(clock, i)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function paint(at) {
@@ -165,13 +170,13 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /* La resolución se adapta: si cuesta, baja; si sobra, sube. A 30 imágenes
-     por segundo como mucho cuando no hay cambio ni salto: basta para un fondo
-     y ahorra batería. */
+     por segundo como mucho cuando no hay cambio ni salto ni se mueve el ratón: basta
+     para un fondo y ahorra batería. */
   function tick(at) {
     raf = 0;
     if (dead || paused || document.hidden || !now) return;
-    const busy = mixAt || launchAt;
-    if (!busy && at - last < 30) { raf = requestAnimationFrame(tick); return; }
+    const busy = mixAt || launchAt, moving = Math.abs(tx - mx) + Math.abs(ty - my) > .02;
+    if (!busy && !moving && at - last < 30) { raf = requestAnimationFrame(tick); return; }
     const gap = at - last;
     last = at;
     const dt = Math.min(.1, gap / 1000);

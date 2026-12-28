@@ -241,6 +241,8 @@ def bake(out, w=1280, samples=64, only=None, data=True):
         t = time.time(); [on() for on, _ in q]; shoot(f"{out}/{name}-{g}.exr", w, samples); [off() for _, off in q]; print(f"  {name}/{g}: {time.time() - t:.0f} s", flush=True)
     if not data or (only and "datos" not in only): return
     t = time.time(); c = sc.cycles; c.use_denoising = False
+    # Con la escena en caché, cada cambio de materiales guarda otra copia: la cascada llegaba a 14 GB
+    sc.render.use_persistent_data = False
     for o in S.hide_data: o.hide_render = True
     # El cielo, visto directamente o en el agua: blanco para la cámara y los espejos, negro para lo demás
     nt = sc.world.node_tree; b = nt.nodes["Background"]; [nt.links.remove(l) for l in list(b.inputs[0].links)]
