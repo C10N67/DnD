@@ -2,7 +2,7 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
-      "version": "2.40.0",
+      "version": "2.41.0",
       "fecha": "2026-12-28",
       "titulo": { "es": "Las reglas, repasadas", "en": "Rules, double-checked" },
       "resumen": {
@@ -35,6 +35,21 @@
       "datos": { "estado": "convierte",
         "es": "Los conjuros que no habías retocado se ponen al día solos; los retocados y los personajes ya creados se quedan como están.",
         "en": "Spells you never edited update themselves; edited ones and characters already created stay as they are." }
+    },
+    {
+      "version": "2.40.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "La conexión vuelve sola", "en": "The connection comes back by itself" },
+      "resumen": { "es": "Si se corta la red, Mesa se entera, lo dice claro y se vuelve a conectar sin cerrar nada.", "en": "If the network drops, Mesa notices, says so clearly and reconnects without closing anything." },
+      "cambios": [
+        { "tipo": "arreglo", "es": "Tras un corte, a veces Mesa se quedaba «reintentando» para siempre y había que cerrarla. Ya no: ninguna espera es infinita, y al volver la red o desbloquear el móvil se conecta al momento.", "en": "After a drop, Mesa could keep \"retrying\" forever and had to be closed. Not any more: no wait is endless, and it reconnects at once when the network returns or the phone is unlocked." },
+        { "tipo": "arreglo", "es": "Una conexión que moría en silencio no se notaba: la partida parecía congelada y sin aviso. Ahora se nota en medio minuto, más o menos.", "en": "A connection that died silently went unnoticed: the game looked frozen with no warning. It's now noticed in about half a minute." },
+        { "tipo": "arreglo", "es": "Los cambios hechos durante un corte se guardan al volver, sin repetirse. Los golpes, las tiradas y los turnos no se apuntan: se avisa para que los repitas.", "en": "Changes made during a drop are saved when it comes back, never twice. Hits, rolls and turns aren't queued: you're told to repeat them." },
+        { "tipo": "mejora", "es": "El aviso de sin conexión sale por encima de cualquier ventana y explica qué pasa y qué hacer, en lugar de «Failed to fetch».", "en": "The offline notice shows above any window and explains what's wrong and what to do, instead of \"Failed to fetch\"." },
+        { "tipo": "mejora", "es": "Con la partida en directo, el ordenador del DM no se duerme mientras Mesa está a la vista, y si la abriste con su icono y el servidor se cae, vuelve a arrancar solo.", "en": "With a live game, the DM's computer stays awake while Mesa is on screen, and if you opened it from its icon and the server crashes, it restarts by itself." },
+        { "tipo": "mejora", "es": "Si un corte largo cambia la dirección de internet, el DM ve la nueva al momento para pasársela al grupo.", "en": "If a long drop changes the internet address, the DM sees the new one straight away to share with the group." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
     },
     {
       "version": "2.39.1",

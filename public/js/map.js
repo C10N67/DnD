@@ -50,6 +50,12 @@ function image(id) {
   return img;
 }
 
+/* Un plano pedido sin red se quedaría en negro para siempre */
+if (typeof document !== "undefined") document.addEventListener("mesa:online", () => {
+  for (const [url, img] of images) if (!img.naturalWidth) images.delete(url);
+  document.dispatchEvent(new CustomEvent("mesa:image"));
+});
+
 /* ---------- Ir fluido en una tableta ----------
    Un iPad tiene pantalla de portátil y mucho menos con qué pintarla. Aquí van
    los recortes: menos píxeles si el lienzo es enorme, retratos ya recortados

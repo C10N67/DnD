@@ -193,6 +193,9 @@ function push(game) {
     }
   }, 50);
 }
+/* Un evento y no un comentario: el navegador esconde los comentarios, y sin
+   ellos una página no sabe que su conexión ha muerto (public/js/conexion.js) */
+const beat = res => setInterval(() => { try { res.write("event: latido\ndata: {}\n\n"); } catch {} }, 10000);
 function send(client, event, payload) {
   if (!client.res || client.res.writableEnded) return;
   try {
@@ -234,7 +237,7 @@ function lobbyTo(w) {
 /* Y dentro de cada partida, el DM sabe si está en directo o preparando */
 function tellGames() {
   for (const game of table.games.values()) {
-    const info = JSON.stringify({ id: game.meta.id, live: table.isLive(game) });
+    const info = JSON.stringify({ id: game.meta.id, live: table.isLive(game), web: publicUrl });
     for (const c of game.engine.clients.values()) {
       if (c.role !== "dm" || !c.res || c.gameInfo === info) continue;
       c.gameInfo = info;
@@ -346,8 +349,11 @@ function serveStatic(req, res, file) {
   }
   res.writeHead(200, { ...headers, "Content-Length": st.size });
   if (req.method === "HEAD") return res.end();
-  createReadStream(file).pipe(res);
+  sendFile(res, file);
 }
+/* Un archivo que no se puede leer (borrado, o cogido por el antivirus) corta
+   esa descarga, no Mesa entera */
+const sendFile = (res, file) => createReadStream(file).on("error", () => res.destroy()).pipe(res);
 
 /* La sesión de un testigo, esté en la campaña que esté */
 const clientOf = token => (table.find(token) || {}).client;
@@ -416,7 +422,7 @@ const handler = async (req, res) => {
       if (mine && mine.client.role === "player") table.setWaiting(mine.client, true);
       lobbyTo(w);
       if (table.isDM(w.key)) updater.check().catch(() => {});
-      const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 20000);
+      const ping = beat(res);
       req.on("close", () => {
         clearInterval(ping);
         watchers.delete(w);
@@ -628,7 +634,7 @@ const handler = async (req, res) => {
       send(client, "version", { version: APP_VERSION });
       broadcastPresence(game);
       lobbySoon();
-      const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 20000);
+      const ping = beat(res);
       req.on("close", () => {
         clearInterval(ping);
         /* Al reconectar, la conexión vieja puede cerrarse después de abrirse
@@ -647,7 +653,7 @@ const handler = async (req, res) => {
     if (p === "/api/op" && req.method === "POST") {
       const body = JSON.parse((await readBody(req, 8 * 1024 * 1024)).toString() || "{}");
       const ops = Array.isArray(body.ops) ? body.ops : [body.op];
-      const out = await table.run(body.token || "", ops);
+      const out = await table.run(body.token || "", ops, typeof body.batch === "string" ? body.batch.slice(0, 40) : "");
       if (out.applied) push(out.game);
       if (out.error) return json(res, out.status || 400, { error: out.error });
       return json(res, 200, { ok: true, charId: out.client.charId });
@@ -748,7 +754,7 @@ const handler = async (req, res) => {
         "Content-Length": statSync(file).size,
         ...FRESH
       });
-      return createReadStream(file).pipe(res);
+      return sendFile(res, file);
     }
 
     if (p.startsWith("/img/")) {
@@ -760,7 +766,7 @@ const handler = async (req, res) => {
         "Content-Length": statSync(file).size,
         "Cache-Control": "public, max-age=31536000, immutable"
       });
-      return createReadStream(file).pipe(res);
+      return sendFile(res, file);
     }
 
     /* Estático */
@@ -897,6 +903,9 @@ function openTunnel(attempt = 1) {
     const text = String(chunk);
     for (const line of text.split(/\r?\n/)) if (line.trim()) { log.push(line.trim()); if (log.length > 40) log.shift(); }
     if (/registered tunnel connection|connection [0-9a-f-]+ registered/i.test(text)) joined = true;
+    /* Tras un corte largo Cloudflare olvida los túneles rápidos: cloudflared lo
+       intentaría sin fin con una dirección muerta. Al cerrarse se pide otra. */
+    if (!own && publicUrl && refusedTwice(log)) return void child.kill();
     if (own) return void (!joined && refusedTwice(log) && giveUp(KEY_REFUSED));
     const m = text.match(QUICK_URL);
     if (m && !address) {
@@ -1066,6 +1075,9 @@ async function handOver(undo) {
 await boot();
 setInterval(() => { for (const g of table.games.values()) g.engine.purge(); }, 3600 * 1000).unref();
 server.listen(PORT, "0.0.0.0", () => {
+  /* Ya en marcha, un fallo suelto se apunta pero no deja a todos sin partida.
+     Antes no: si el puerto está ocupado hay que terminar. */
+  for (const ev of ["uncaughtException", "unhandledRejection"]) process.on(ev, e => console.error("Fallo inesperado:", (e && e.stack) || e));
   relay.ready();
   const ip = lanIP();
   const scheme = secure ? "https" : "http";

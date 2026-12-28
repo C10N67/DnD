@@ -114,7 +114,6 @@ export function mountPlayer(root) {
   ensureStyles();
   root.innerHTML = `
     <div class="shell">
-      <div class="banner hidden fs-notice" id="offline">Se ha perdido la conexión. Reintentando…</div>
       <header class="topbar player-top">
         <div class="brand"><h1>Mesa</h1></div>
         <span class="spacer"></span>
@@ -153,8 +152,6 @@ export function mountPlayer(root) {
   setTimeout(() => inviteTour("player", help), 1500);
   $("#ambientSlot", root).replaceWith(ambientToggle("player"));
   onStatus(ok => {
-    const off = $("#offline", root) || $("#offline");
-    if (off) off.classList.toggle("hidden", ok);
     const dot = $("#dot", root);
     if (dot) dot.classList.toggle("off", !ok);
   });

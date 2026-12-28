@@ -165,7 +165,7 @@ export function overlayHost(doc = typeof document !== "undefined" ? document : n
 export const OVERLAY_SELECTOR = [
   ".modal-back", ".toasts", ".drawer", ".builder-back", ".tour", ".tour-invite",
   ".shelf", ".tome-back", ".forja", ".token-pop", ".vfx-layer", ".vfx-banner",
-  ".vfx-float", ".vfx-hero", ".vfx-ko", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
+  ".vfx-float", ".net-lost", ".vfx-hero", ".vfx-ko", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
 ].join(", ");
 const hasClass = (node, name) => !!(node && node.classList && node.classList.contains
   ? node.classList.contains(name)
@@ -286,7 +286,8 @@ export function toast(message, tone = "") {
   overlayHost().appendChild(toastHost);
   const node = el(`<div class="toast ${tone}">${esc(message)}</div>`);
   toastHost.appendChild(node);
-  setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, 3200);
+  /* Una explicación larga necesita más tiempo para leerse */
+  setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, Math.max(3200, String(message).length * 60));
 }
 
 /* ---------- Ventanas ---------- */

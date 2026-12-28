@@ -4,7 +4,8 @@
 import { useArtSet } from "./conjuntos.js";
 import "./ventana.js";
 import { toast } from "./util.js";
-import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, onState, DEMO } from "./net.js";
+import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, reconnect, onState, onStatus, DEMO } from "./net.js";
+import { showLost } from "./conexion.js";
 import { startI18n, loadSpellTexts } from "./i18n.js";
 import { transition } from "./efectos.js";
 import { setBaseFaces } from "./schema.js";
@@ -83,6 +84,8 @@ function firstState() {
   connect();
   return once;
 }
+
+if (!DEMO) showLost({ onStatus, retry: reconnect });
 
 /* Las imágenes que eligió el DM para esta campaña: antes de que nadie pinte */
 onState(doc => useArtSet(doc && doc.session && doc.session.artSet));
