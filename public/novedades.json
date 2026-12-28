@@ -2,6 +2,27 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.38.1",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Iconos más limpios", "en": "Cleaner icons" },
+      "resumen": {
+        "es": "Un repaso a los iconos de toda la aplicación para que se entiendan de un vistazo, también en pequeño.",
+        "en": "A pass over the icons across the whole app so they read at a glance, even when small."
+      },
+      "cambios": [
+        { "tipo": "mejora",
+          "es": "37 iconos redibujados: espadas, varita, engranaje, dado, regla, muro, pergamino, calavera, bota, cueva, llave…",
+          "en": "37 icons redrawn: swords, wand, gear, die, ruler, wall, scroll, skull, boot, cave, key…" },
+        { "tipo": "arreglo",
+          "es": "En las espadas cruzadas, cada hoja vuelve a coincidir con su empuñadura, y la varita ya no se confunde con sus estrellas.",
+          "en": "On the crossed swords each blade lines up with its hilt again, and the wand no longer blends into its stars." },
+        { "tipo": "arreglo",
+          "es": "Idioma e internet ya no comparten el mismo dibujo.",
+          "en": "Language and internet no longer share the same drawing." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.38.0",
       "fecha": "2026-12-24",
       "titulo": { "es": "La forja, en fotografía", "en": "The forge goes photographic" },
