@@ -670,6 +670,8 @@ const EN = {
   "agarrado": "grappled", "apresado": "restrained", "asustado": "frightened", "aturdido": "stunned", "cegado": "blinded",
   "derribado": "prone", "encantado": "charmed", "ensordecido": "deafened", "envenenado": "poisoned", "en llamas": "burning", "incapacitado": "incapacitated",
   "paralizado": "paralysed", "petrificado": "petrified", "inconsciente": "unconscious",
+  "Hace daño": "Deals damage", "Hace daño: cuánto y cómo, en su descripción": "Deals damage: how much and how, in its description",
+  "del tipo que elijas": "of the type you choose", "según el rayo": "depending on the ray",
   "contundente y frío": "bludgeoning and cold", "fuego y radiante": "fire and radiant",
   "Evocación": "Evocation", "Encantamiento": "Enchantment", "Nigromancia": "Necromancy", "Conjuración": "Conjuration",
   "Abjuración": "Abjuration", "Ilusión": "Illusion",
@@ -1711,6 +1713,8 @@ const PATTERNS = [
   [/^Tirada de ataque de conjuro (cuerpo a cuerpo|a distancia)(?:, (\d+) rayos)?$/, (m, k, n) => `${k === "a distancia" ? "Ranged" : "Melee"} spell attack roll${n ? `, ${n} rays` : ""}`],
   [/^Salvación de (Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma)(; si la supera, la mitad del daño)?$/, (m, ab, half) => `${EN[ab] || ab} saving throw${half ? "; half damage on a success" : ""}`],
   [/^Salvación de (Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma) CD (\d+)$/, (m, ab, dc) => `DC ${dc} ${EN[ab] || ab} saving throw`],
+  [/^Daño: (.+)$/, (m, ty) => "Damage:" + dmgTail(ty)],
+  [/^Hace daño: (\d\S*)( .+?)?( por dardo| por rayo)?$/, (m, d, ty, each) => `Deals damage: ${d}${dmgTail(ty)}${each ? (each === " por dardo" ? " per dart" : " per ray") : ""}`],
   [/^Impacta siempre(?:: (\d+) dardos)?$/, (m, n) => "Always hits" + (n ? `: ${n} darts` : "")],
   [/^Puede dejarlo (.+)$/, (m, c) => "Can leave it " + (EN[c] || c)],
   /* Ronda 6 */

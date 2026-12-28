@@ -194,8 +194,8 @@ const CAT_FIX = {
   "libertad-de-movimiento": ["defensa"], "disipar-el-bien-y-el-mal": ["defensa"], "agrandar-reducir": ["defensa", "estados"],
   "revivir-a-los-muertos": ["cura"], "reencarnar": ["cura"], "vigor-arcano": ["cura"], "teletransporte": ["movimiento"],
   "zancada-arborea": ["movimiento"], "transporte-vegetal": ["movimiento"], "pasamuros": ["movimiento"], "forma-eterea": ["movimiento"],
-  "palabra-de-poder-matar": ["dano"], "carcaj-veloz": ["defensa"], "invertir-la-gravedad": ["control"], "laberinto": ["estados", "control"],
-  "glifo-custodio": ["dano", "control"], "silencio": ["control"], "polimorfar": ["estados"]
+  "carcaj-veloz": ["defensa"], "invertir-la-gravedad": ["control"], "laberinto": ["estados", "control"],
+  "glifo-custodio": ["control"], "silencio": ["control"], "polimorfar": ["estados"]
 };
 const CAT_DROP = {
   "vision-en-la-oscuridad": ["control"], "hablar-con-las-plantas": ["control"], "ojo-arcano": ["control", "defensa"],
@@ -205,10 +205,20 @@ const CAT_DROP = {
   "elementalismo": ["control"], "crear-o-destruir-agua": ["control"], "libertad-de-movimiento": ["control"],
   "silencio": ["defensa"], "polimorfar": ["defensa"], "mano-arcana": ["defensa"]
 };
+/* Hacen daño, pero de una forma que Mesa no tira sola (la criatura que
+   invocan, una runa, una opción del conjuro…): solo lo cuenta su descripción */
+const HARMS = new Set(["agrandar-reducir", "alterar-el-propio-aspecto", "animar-objetos", "aliento-de-dragon", "arma-elemental", "armadura-de-agathys", "conjurar-elementales-menores",
+  "controlar-el-agua", "encontrar-montura", "fuente-de-luz-de-luna", "fuerza-fantasmal", "garrote", "geas", "glifo-custodio", "golpe-atrapador", "golpe-certero",
+  "imponer-maldicion", "insecto-gigante", "invocar-aberracion", "invocar-bestia", "invocar-celestial", "invocar-constructo", "invocar-dragon",
+  "invocar-elemental", "invocar-feerico", "invocar-infernal", "invocar-muerto-viviente", "muro-prismatico", "palabra-de-poder-matar",
+  "prohibicion", "simbolo", "sueno", "telarana", "terremoto"]);
+/* En una ficha el id puede ser otro: entonces se reconoce por el nombre */
+export const dealsDamage = sp => sp.damage ? !["heal", "temp", "sleep"].includes(sp.mode) : HARMS.has(sp.id) || HARMS.has(spellId(sp.name || ""));
+
 export function spellCats(sp) {
   const d = `${sp.desc || ""}`, out = [];
   const harms = !!sp.damage && !["heal", "temp"].includes(sp.mode);
-  if (harms) out.push("dano");
+  if (dealsDamage(sp)) out.push("dano");
   if (["heal", "temp"].includes(sp.mode) || /recupera[n]? [^.]*puntos de golpe|puntos de golpe temporales|PG temporales|vuelve a la vida|revive|resucita/i.test(d)) out.push("cura");
   if (sp.cond || sp.failText || COND_WORDS.test(d)) out.push("estados");
   if (/terreno difícil|\bmuro\b|un muro|niebla|oscuridad mágica|esfera de oscuridad|telarañas?|tentáculos|empuja|\bderriba|ralentiz/i.test(d) || (sp.shape && sp.conc)) out.push("control");

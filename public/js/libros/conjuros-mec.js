@@ -71,7 +71,7 @@ export const MEC = {
   "conjurar-animales": {"mode": "save", "save": "dex", "damage": "3d10", "type": "cortante", "upcast": "1d10", "summon": 1},
   "conjurar-celestial": {"mode": "save", "save": "dex", "damage": "6d12", "type": "radiante", "half": 1, "shape": "circle", "size": 10, "targets": 20, "upcast": "1d12", "summon": 1},
   "conjurar-descarga": {"mode": "save", "save": "dex", "damage": "8d8", "type": "fuerza", "half": 1, "shape": "circle", "size": 40, "targets": 20},
-  "conjurar-elemental": {"mode": "save", "save": "dex", "damage": "8d8", "upcast": "1d8", "cond": "apresado", "condRounds": 100, "summon": 1},
+  "conjurar-elemental": {"mode": "save", "save": "dex", "damage": "8d8", "type": "del tipo que elijas", "upcast": "1d8", "cond": "apresado", "condRounds": 100, "summon": 1},
   "conjurar-elementales-menores": {"shape": "circle", "size": 15, "upcast": "1d8", "summon": 1, "mode": "none"},
   "conjurar-feerico": {"mode": "attack", "melee": 1, "damage": "3d12", "dmgMod": 1, "type": "psíquico", "upcast": "1d12", "cond": "asustado", "condRounds": 1, "summon": 1},
   "conjurar-seres-del-bosque": {"mode": "save", "save": "wis", "damage": "5d8", "type": "fuerza", "half": 1, "shape": "circle", "size": 10, "targets": 20, "upcast": "1d8", "summon": 1},

@@ -816,6 +816,7 @@ dicen de un vistazo lo que hace, con la explicación entera al pasar el ratón:
 | mano · «Toque», silueta · «Personal» | hay que tocar / sale de quien lo lanza |
 | esfera, cono, línea, cubo · «20 pies» | de área, con su tamaño (ámbar) |
 | dado · «Ataque», escudo · «DES ½» | tirada de ataque / salvación y si es a mitad |
+| gota · «Daño: fuego» | hace daño y de qué tipo (rojo); al pasar el ratón, cuánto. Sin tipo, lo cuenta la descripción |
 | corazón · «Cura», rayo · «Impacta» | cura / impacta siempre |
 | espiral · «Paralizado» | el estado que puede poner (violeta) |
 | figura en un círculo · «Invoca» | crea o invoca algo que se queda en el tablero |

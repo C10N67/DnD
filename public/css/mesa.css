@@ -2768,6 +2768,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .spell-card dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .spell-classes { display: flex; flex-wrap: wrap; gap: 4px; }
 .spell-classes span { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(110, 75, 30, .4); color: var(--ink-soft); }
+.spell-classes .harmful { color: #8e2a1c; border-color: currentColor; font-weight: 700; }
 .spell-classes .castable { background: var(--c, #6b3a2a); color: #f4e2b6; border-color: transparent; }
 .tome .rollf { color: #7a2a0c; background: rgba(160, 60, 10, .08); border-bottom-color: rgba(122, 42, 12, .45); }
 .tome .rollf:hover { background: #7a2a0c; color: #f4e2b6; }
@@ -3169,7 +3170,7 @@ button.ac-shield:hover::before { background: var(--stone-2); }
 
 /* ---------- Indicadores de ataques y conjuros (chips.js) ----------
    Una familia, un color: alcance en piedra, área en ámbar, tirada en dorado,
-   cura en verde, estado en arcano, invocación en turquesa y concentración en
+   daño en rojo, cura en verde, estado en arcano, invocación en turquesa y concentración en
    azul. El icono dice qué es; el texto, cuánto. */
 .fx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; }
 .fx-chips.reach { justify-content: center; margin-top: 0; }
@@ -3186,6 +3187,7 @@ button.ac-shield:hover::before { background: var(--stone-2); }
 .fx-reach { --fx: #a9b7c2; }
 .fx-area { --fx: var(--amber); }
 .fx-roll { --fx: var(--accent); }
+.fx-dmg { --fx: #e2665a; }
 .fx-heal { --fx: var(--moss); }
 .fx-cond { --fx: var(--arcane); }
 .fx-summon { --fx: #3fb8a6; }

@@ -9,7 +9,7 @@
    Las filas salen de un guion a partir del texto del SRD: si se rehacen,
    que los nombres de los que están en spells.js sigan siendo los mismos. */
 
-import { SPELL_LIBRARY } from "../spells.js";
+import { SPELL_LIBRARY, dealsDamage } from "../spells.js";
 import { esc } from "../util.js";
 import { rollable } from "../rollable.js";
 import { t, currentLang } from "../i18n.js";
@@ -26,6 +26,7 @@ export const CONJUROS = S.map(([name, level, school, time, range, comps, duratio
 /* Todos se pueden añadir a una ficha; el sello marca los que Mesa resuelve
    sola (tirada de ataque, salvación, daño directo, cura o vida temporal) */
 const castable = new Set(SPELL_LIBRARY.filter(s => s.mode !== "none").map(s => s.id));
+const harmful = new Set(SPELL_LIBRARY.filter(dealsDamage).map(s => s.id));
 
 /* En inglés el libro se arma ya traducido (i18n.js trae los textos de los
    conjuros): traducir después en el documento no sirve, porque las fórmulas
@@ -40,7 +41,7 @@ const card = (sp, en) => ({
       <div><dt>${en ? "Components" : "Componentes"}</dt><dd>${esc(en ? t(sp.comps) : sp.comps)}</dd></div><div><dt>${en ? "Duration" : "Duración"}</dt><dd>${esc(en ? t(sp.duration) : sp.duration)}</dd></div></dl>
     <p>${rollable(sp.desc)}</p>
     ${sp.higher ? `<p><b>${en ? "At higher levels." : "A niveles superiores."}</b> ${rollable(sp.higher)}</p>` : ""}
-    <p class="spell-classes">${sp.classes.map(c => `<span>${esc(en ? t(c) : c)}</span>`).join("")}${castable.has(spellId(sp.name)) ? `<span class="castable">${en ? "Mesa resolves it on its own" : "Se resuelve solo en Mesa"}</span>` : ""}</p>`
+    <p class="spell-classes">${sp.classes.map(c => `<span>${esc(en ? t(c) : c)}</span>`).join("")}${harmful.has(spellId(sp.name)) ? `<span class="harmful">${en ? "Deals damage" : "Hace daño"}</span>` : ""}${castable.has(spellId(sp.name)) ? `<span class="castable">${en ? "Mesa resolves it on its own" : "Se resuelve solo en Mesa"}</span>` : ""}</p>`
 });
 
 export function spellsBook() {

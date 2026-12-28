@@ -12,9 +12,9 @@ const kinds = list => list.map(c => `${c.kind}:${c.text}`);
 const spell = id => normalizeSpell(SPELL_LIBRARY.find(s => s.id === id));
 
 test("conjuros: alcance máximo, área, salvación, estado, invocación y concentración", () => {
-  assert.deepEqual(kinds(spellChips(spell("bola-de-fuego"))), ["reach:150 pies", "area:esfera 20 pies", "roll:DES ½"]);
-  assert.deepEqual(kinds(spellChips(spell("ola-atronadora"))), ["reach:Personal", "area:cubo 15 pies", "roll:CON ½"]);
-  assert.deepEqual(kinds(spellChips(spell("rayo-de-fuego"))), ["reach:120 pies", "roll:Ataque"]);
+  assert.deepEqual(kinds(spellChips(spell("bola-de-fuego"))), ["reach:150 pies", "area:esfera 20 pies", "roll:DES ½", "dmg:Daño: fuego"]);
+  assert.deepEqual(kinds(spellChips(spell("ola-atronadora"))), ["reach:Personal", "area:cubo 15 pies", "roll:CON ½", "dmg:Daño: trueno"]);
+  assert.deepEqual(kinds(spellChips(spell("rayo-de-fuego"))), ["reach:120 pies", "roll:Ataque", "dmg:Daño: fuego"]);
   assert.deepEqual(kinds(spellChips(spell("curar-heridas"))), ["reach:Toque", "heal:Cura"]);
   const hold = kinds(spellChips(spell("inmovilizar-persona")));
   assert.ok(hold.includes("cond:Paralizado") && hold.includes("conc:Conc.") && hold.includes("roll:SAB"), hold.join());
@@ -23,6 +23,16 @@ test("conjuros: alcance máximo, área, salvación, estado, invocación y concen
   assert.ok(kinds(spellChips(spell("toque-helado"))).includes("reach:Toque"));
   /* Todos los de la biblioteca dicen al menos hasta dónde llegan */
   for (const sp of SPELL_LIBRARY) assert.ok(spellChips(normalizeSpell(sp)).some(c => c.kind === "reach"), sp.name);
+});
+
+test("la etiqueta de daño sale también cuando solo lo cuenta el texto, y no en lo que cura", () => {
+  const dmg = sp => kinds(spellChips(sp)).filter(k => k.startsWith("dmg:"));
+  assert.deepEqual(dmg(spell("invocar-bestia")), ["dmg:Daño"]);
+  /* En la ficha el conjuro lleva otro id, y quizá el nombre de antes */
+  assert.deepEqual(dmg({ ...spell("golpe-atrapador"), id: "x1" }), ["dmg:Daño"]);
+  assert.deepEqual(dmg({ ...spell("golpe-atrapador"), id: "x1", name: "Golpe atrapador" }), ["dmg:Daño"]);
+  assert.deepEqual(dmg(normalizeSpell({ name: "Mío", mode: "hit", damage: "2d6" })), ["dmg:Daño"]);
+  for (const id of ["curar-heridas", "falsa-vida", "bendecir", "resistencia"]) assert.deepEqual(dmg(spell(id)), [], id);
 });
 
 test("ataques: cuerpo a cuerpo, a distancia con máximo, arrojadizos, área y estado", () => {
