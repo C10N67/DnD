@@ -364,7 +364,23 @@ legend { padding: 0 6px; color: var(--dim); font-size: 12px; }
 .toast.out { opacity: 0; transition: opacity .3s; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
 
-.banner { padding: 8px 16px; background: var(--danger-wash); border-bottom: 1px solid var(--danger-line); color: var(--danger-text); font-size: 13px; text-align: center; }
+/* Sin conexión: por encima de las ventanas (60 a 75), los avisos (80) y el tutorial (90) */
+.net-lost { position: fixed; z-index: 95; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: min(600px, calc(100vw - 20px)); display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center;
+  padding: 12px 16px; border: 1px solid var(--danger-line); border-radius: 10px; box-shadow: var(--shadow);
+  background: linear-gradient(var(--danger-wash), var(--danger-wash)), var(--stone-3); animation: fadeIn .2s ease; }
+.net-lost > svg { color: var(--danger-text); }
+.net-lost b { color: var(--danger-text); font-size: 15px; }
+.net-lost p { margin: 2px 0 4px; font-size: 14px; }
+.net-lost small { color: var(--dim); font-size: 12.5px; }
+.is-lost .modal-back { padding-top: 130px; }
+.is-lost .modal { max-height: calc(100vh - 150px); }
+@media (max-width: 560px) {
+  .net-lost { grid-template-columns: auto 1fr; padding: 10px 12px; }
+  .net-lost .btn { grid-column: 2; justify-self: start; }
+  .is-lost .modal-back { padding-top: 222px; }
+  .is-lost .modal { max-height: calc(100vh - 240px); }
+}
 
 /* ---------- Entrada a la partida ---------- */
 .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
@@ -2474,10 +2490,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   width: 100%; height: 100%; border: 0; border-radius: 0;
 }
 .board > .fs-notice { position: absolute; z-index: 5; }
-.board > #offline.fs-notice {
-  top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
-  max-width: calc(100% - 24px); border: 1px solid var(--danger-line); border-radius: 10px;
-}
 .board > .fs-notices {
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: calc(10px + env(safe-area-inset-left, 0px));
@@ -2498,9 +2510,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 }
 @media (orientation: portrait) {
   .board > .fs-notices { width: calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
-  .board:has(> #offline.fs-notice:not(.hidden)) > .fs-notices {
-    top: calc(64px + env(safe-area-inset-top, 0px));
-  }
   .board > #handoutBtn.fs-notice { top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
   .board > .voice { top: auto; bottom: calc(106px + env(safe-area-inset-bottom, 0px)); }
 }

@@ -368,6 +368,13 @@ dirección de la wifi no funciona: hace falta la de internet.
 - **Bloquear el móvil no te echa.** La sesión se queda guardada aunque se
   corte la conexión; al volver, sigues en tu ficha sin pasar por la entrada.
   Y como se guarda en disco, **reiniciar el servidor tampoco echa a nadie**.
+- **Si se corta la conexión**, sale un aviso rojo que explica qué pasa y Mesa
+  se vuelve a conectar sola: no hace falta cerrarla. Lo que edites mientras
+  tanto se guarda al volver (sin cerrar la página); los golpes, las tiradas y
+  los turnos no, y se avisa para repetirlos.
+- **El ordenador del DM tiene que seguir despierto.** Con la partida en directo
+  y Mesa a la vista en ese ordenador, no se duerme solo. Con la ventana
+  minimizada o la tapa cerrada, sí puede dormirse, y se quedan todos fuera.
 - **Cambiar de móvil.** Si tu sesión está desconectada (el móvil viejo sin
   batería), entras desde otro aparato con tu personaje y el viejo lo pierde.
   Si sigue conectado, sal allí primero o pide al DM que lo libere.
@@ -1937,7 +1944,8 @@ public/
     combatefx.js       cómo se dibuja cada golpe y cada conjuro en el mapa
     efectos.js         chispas, rótulos, derribos, turno y subida de nivel
     i18n-launcher.js   el inglés del launcher
-    net.js             conexión, reconexión y envío de operaciones
+    net.js             sesiones, estado de la partida y envío de operaciones
+    conexion.js        peticiones con límite de espera, latido y aviso de sin conexión
     engine.js          las reglas de la partida (lo usan el servidor y la versión de prueba)
     local.js           versión de prueba: habla con la partida que corre en el navegador
     local-host.js      versión de prueba: el «servidor» dentro del navegador

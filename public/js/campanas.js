@@ -198,11 +198,17 @@ export function createCampaigns({ rid, storage, absorbImages = async d => d, onP
     return true;
   }
 
-  async function run(token, ops) {
+  async function run(token, ops, batch = "") {
     const who = find(token);
     if (!who) return { error: "sesión caducada", status: 401 };
     const { game, client } = who;
     if (!canPlay(game, client) && ops.some(o => !o || !LOBBY_OPS.has(o.type))) return { error: "El DM todavía no ha iniciado esta campaña", status: 409 };
+    /* Un lote repetido: el aparato no supo si la primera vez había llegado */
+    if (batch) {
+      const seen = client.batches || (client.batches = []);
+      if (seen.includes(batch)) return { applied: 0, game, client };
+      if (seen.push(batch) > 40) seen.shift();
+    }
     const out = await game.engine.run(client, ops);
     if (out.applied) { save(game); onLobby(); }
     return { ...out, game, client };

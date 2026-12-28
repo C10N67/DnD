@@ -15,6 +15,7 @@ import { useArtSet, altImage } from "./conjuntos.js";
 import { $, el, esc, on, toast, modal, confirmBox, initials, imgURL, reducedMotion } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { store, join, ping, launcher, dmKey, setDMKey, savedSeat, saveSeat, forgetSeat, DEMO } from "./net.js";
+import { whyLost } from "./conexion.js";
 import { langPicker, currentLang, t } from "./i18n.js";
 import { tourButton } from "./tour.js";
 import { styleOf, fxHTML, sigilHTML, ensureStyles, styleLabel } from "./estilos.js";
@@ -229,7 +230,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
 
   function homeHTML() {
     const c = camp();
-    if (!S.ready) return `<div class="lz-title"><h1 data-keep>Mesa</h1><p class="lz-tag">${S.offline ? "No se encuentra el servidor. ¿Está abierta la ventana de Mesa?" : "Abriendo la mesa"}</p></div>`;
+    if (!S.ready) return `<div class="lz-title"><h1 data-keep>Mesa</h1><p class="lz-tag">${S.offline ? whyLost() : "Abriendo la mesa"}</p></div>`;
     if (!c) return `<div class="lz-title"><h1 data-keep>Mesa</h1><p class="lz-tag">El DM todavía no ha preparado ninguna campaña.</p></div>`;
     const p = plan(), players = c.players, ready = players.filter(x => x.taken).length;
     const latest = S.versions[0];
@@ -258,7 +259,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   /* Qué hace el botón grande ahora mismo */
   function plan() {
     const c = camp(), live = liveCamp();
-    if (S.offline) return { label: "Sin conexión", off: true, hint: "Se vuelve a intentar solo" };
+    if (S.offline) return { label: "Sin conexión", off: true, hint: S.ready ? whyLost() : "Se vuelve a intentar solo" };
     if (!c) return { label: "Esperando al DM", off: true, waiting: true };
     if (S.role === "dm") {
       if (!S.info.dm) return { label: "Entrar como DM", act: "login", hint: DEMO ? "En la versión de prueba no hace falta código." : "Con el código que sale en la ventana de Mesa" };
