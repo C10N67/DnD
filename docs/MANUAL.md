@@ -264,8 +264,9 @@ empezar sale una cuenta atrás y entras solo.
 
 **Si eres el DM**, el código se pide una vez en cada aparato. Después:
 
-- **Nueva** crea una campaña con su nombre, su frase, una de las diecisiete escenas
-  animadas y un emblema, o la trae de un archivo. Caben 24.
+- **Nueva** crea una campaña con su nombre, su frase, una de las veinte escenas
+  (nueve animadas a la vista y, en **Ver más escenas**, once paisajes pintados) y un
+  emblema, o la trae de un archivo. Caben 24.
 - **Empezar partida** la pone en directo. Solo hay una en directo: si había otra,
   sus jugadores vuelven al launcher y su partida queda guardada.
 - **Preparar sin abrirla** (en la flecha junto al botón) entra a trabajar en ella
@@ -1996,7 +1997,9 @@ public/
   js/
     main.js            arranque y reparto de vistas
     launcher.js        el launcher: campañas, personajes, notas del parche y actualizar
-    escenas.js         las seis escenas animadas del launcher (WebGL)
+    escenas.js         las nueve escenas animadas del launcher (WebGL): carga y composición
+    escenas-tinta.js   lo que se mueve en cada una (fuego, agua, niebla, luz)
+    escenas-datos.js   cámara y luces de cada una; lo escribe tools/escenas
     campanas.js        varias campañas a la vez (lo usan el servidor y la versión de prueba)
     paquete.js         exportar, importar y comparar qué se queda por el camino
     combatefx.js       cómo se dibuja cada golpe y cada conjuro en el mapa

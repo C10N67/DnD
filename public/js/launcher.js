@@ -26,6 +26,7 @@ const ROLES = [["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", 
 
 const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["dragon", "Ojo del dragón", "lava"], ["bosque", "Bosque lunar", "bosque-oscuro"],
   ["tormenta", "Faro en la tormenta", "tormenta"], ["cripta", "Cripta", "cripta"], ["portal", "Portal", "magia"],
+  ["taberna", "Taberna", "taberna"], ["fragua", "Fragua enana", "forja"], ["cascada", "Templo de la cascada", "cascada"],
   /* Paisajes al óleo: imagen quieta y música clásica de dominio público */
   ["desierto", "Ciudad del desierto", "clasica-desierto"],
   ["paso", "Paso nevado", "clasica-paso"],
@@ -39,6 +40,8 @@ const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["drago
   ["minas", "Ciudad minera", "clasica-minas"],
   ["puerto", "Puerto al atardecer", "clasica-puerto"]];
 const painted = id => (SCENES.find(s => s[0] === id) || SCENES[0])[2].startsWith("clasica-");
+/* En el selector se ven de entrada nueve animadas; lo demás va plegado */
+const FIRST = SCENES.filter(s => !painted(s[0])).slice(0, 9), REST = SCENES.filter(s => !FIRST.includes(s));
 const thumb = id => `art/escenas/${painted(id) ? "mini/" : ""}${id}.webp`;
 const EMBLEMS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
 /* La aplicación de escritorio (escritorio/puente.cjs) deja aquí lo que sabe hacer */
@@ -117,7 +120,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   const mine = () => { const m = S.info.me, c = camp(); return m && c && m.campaign === c.id && m.charId ? c.players.find(p => p.id === m.charId) || null : null; };
 
   /* ---------- La escena ---------- */
-  const scenes = createScenes(ui.scene, { still: reducedMotion(), onFail: () => app.classList.add("lz-noscene") });
+  const scenes = createScenes(ui.scene, { still: reducedMotion(), onFail: () => app.classList.add("lz-noscene"), onShow: (id, live) => { if (id !== shown) return; app.classList.toggle("lz-viva", live); app.classList.toggle("lz-painted", !live); } });
   if (!scenes) app.classList.add("lz-noscene");
   if (scenes && S.still) scenes.pause(true);
   const wide = matchMedia("(min-width: 901px)");
@@ -128,8 +131,10 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   let shown = "";
   function setScene(id) {
     if (!id || id === shown) return;
-    const first = !shown;
+    /* La animación entra cuando ha llegado; hasta entonces se ve su foto */
+    const first = !shown || painted(shown);
     shown = id;
+    if (first || painted(id)) app.classList.remove("lz-viva");
     ui.still.src = `art/escenas/${id}.webp`;
     app.classList.toggle("lz-painted", painted(id));
     if (scenes) { scenes.pause(S.still || painted(id)); if (!painted(id)) scenes.show(id, { instant: first }); }
@@ -466,7 +471,11 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       ${(S.info.trash || []).length ? `<h3 class="lz-sub">Papelera</h3><div class="lz-trash">${S.info.trash.map(x => `<div><b data-keep>${esc(x.title)}</b><small data-keep>${esc(since(x.at))}</small><button class="btn sm" data-restore="${esc(x.id)}">${withIcon("undo", "Recuperar", 15)}</button></div>`).join("")}</div>` : ""}</div>`;
   }
   const tile = (act, ic, a, b) => `<button class="lz-tile" data-act="${act}">${icon(ic, 20)}<span><b>${a}</b><small>${b}</small></span></button>`;
-  const scenePick = cur => `<div class="lz-scenes" role="radiogroup" aria-label="Escena">${SCENES.map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === cur}" data-scene="${id}"><img src="${thumb(id)}" alt="" loading="lazy"><span>${n}</span></button>`).join("")}</div>`;
+  const scenePick = cur => {
+    const grid = list => `<div class="lz-scenes">${list.map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === cur}" data-scene="${id}"><img src="${thumb(id)}" alt="" loading="lazy"><span>${n}</span></button>`).join("")}</div>`;
+    return `<div class="lz-pick" role="radiogroup" aria-label="Escena">${grid(FIRST)}
+      <details class="lz-mas" ${S.more || REST.some(s => s[0] === cur) ? "open" : ""}><summary>${icon("down", 18)}<b>Ver más escenas</b><small data-keep>${REST.length}</small></summary>${grid(REST)}</details></div>`;
+  };
   const emblemPick = cur => `<div class="lz-emblems" role="radiogroup" aria-label="Emblema">${EMBLEMS.map(id => `<button type="button" role="radio" aria-checked="${id === cur}" data-emblem="${id}" aria-label="${id}">${icon(id, 20)}</button>`).join("")}</div>`;
 
   /* ---------- Avisos ---------- */
@@ -786,7 +795,9 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   on(app, "click", "[data-act]", (e, b) => run(b.dataset.act, b));
   on(app, "click", "[data-copy]", async (e, b) => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copiado", "good"); } catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); } });
   on(app, "click", "[data-restore]", (e, b) => guard(async () => { const out = await launcher.command({ type: "restore", id: b.dataset.restore }); S.wantCamp = out.id; toast("Campaña recuperada", "good"); }));
-  on(app, "click", ".lz-page [data-scene]", (e, b) => { b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); setScene(b.dataset.scene); if (scenes) { scenes.dim(1); setTimeout(() => S.tab !== "resumen" && scenes.dim(.38), 1900); } setField({ scene: b.dataset.scene }); });
+  on(app, "click", ".lz-page [data-scene]", (e, b) => { b.closest(".lz-pick").querySelectorAll("[data-scene]").forEach(x => x.setAttribute("aria-checked", String(x === b))); setScene(b.dataset.scene); if (scenes) { scenes.dim(1); setTimeout(() => S.tab !== "resumen" && scenes.dim(.38), 1900); } setField({ scene: b.dataset.scene }); });
+  /* Al guardar la escena la página se vuelve a pintar: que no se pliegue sola */
+  app.addEventListener("toggle", e => { if (e.target.matches(".lz-page .lz-mas")) S.more = e.target.open; }, true);
   on(app, "click", ".lz-page [data-emblem]", (e, b) => setField({ emblem: b.dataset.emblem }));
   app.addEventListener("change", e => { const t = e.target, f = t.dataset && t.dataset.field; if (f) setField({ [f]: t.type !== "checkbox" ? t.value : t.dataset.on ? (t.checked ? t.dataset.on : "") : t.checked }); });
   app.addEventListener("submit", e => { if (!e.target.matches(".lz-login")) return; e.preventDefault(); doLogin($("#pin", app).value.trim()); });

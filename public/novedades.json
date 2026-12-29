@@ -2,6 +2,19 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.43.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Nueve escenas vivas", "en": "Nine living scenes" },
+      "resumen": { "es": "Los fondos animados del launcher se han rehecho de cero en 3D, y hay tres nuevos.", "en": "The launcher's animated backgrounds have been remade from scratch in 3D, and there are three new ones." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "Tres escenas nuevas, cada una con su sonido: la taberna, la fragua enana y el templo de la cascada.", "en": "Three new scenes, each with its own sound: the tavern, the dwarven forge and the waterfall temple." },
+        { "tipo": "mejora", "es": "Castillo, ojo del dragón, bosque, faro, cripta y portal, rehechos: el fuego ilumina la piedra cuando tiembla, el agua refleja de verdad, la niebla pasa entre las columnas y nada se repite.", "en": "Castle, dragon's eye, forest, lighthouse, crypt and portal, remade: fire lights the stone as it flickers, water truly reflects, mist drifts between the columns and nothing loops." },
+        { "tipo": "mejora", "es": "Los fondos se ajustan a cada equipo: Mesa mide su gráfica, también la integrada de un portátil, y elige la resolución que mueve con holgura. Si no llega, deja la foto fija.", "en": "Backgrounds adapt to each device: Mesa measures its graphics, including a laptop's integrated ones, and picks the resolution it can run comfortably. If it can't keep up, the still picture stays." },
+        { "tipo": "mejora", "es": "Al elegir escena se ven primero las nueve animadas; los paisajes pintados están en «Ver más escenas».", "en": "When choosing a scene you see the nine animated ones first; the painted landscapes are under \"More scenes\"." }
+      ],
+      "datos": { "estado": "igual", "es": "Tus campañas conservan la escena que tenían.", "en": "Your campaigns keep the scene they had." }
+    },
+    {
       "version": "2.42.0",
       "fecha": "2026-12-28",
       "titulo": { "es": "Desinstalar sin dejar rastro", "en": "A clean uninstall" },
