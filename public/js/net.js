@@ -202,7 +202,7 @@ const http = {
 };
 
 let transportP = null;
-const transport = () => transportP || (transportP = DEMO ? import("./local.js").then(m => m.localTransport()) : Promise.resolve(http));
+const transport = () => transportP || (transportP = DEMO ? import("./local.js").then(m => m.localTransport()).catch(e => { transportP = null; throw e; }) : Promise.resolve(http));
 
 /* Entrar en una campaña. Con «lobby», solo en su antesala: el personaje queda
    elegido y el launcher espera a que el DM empiece. No cambia de sesión. */

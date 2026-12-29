@@ -146,10 +146,17 @@ export function forgetPaintedHTML(host) {
 export const paintedHTML = host => host._paintedHTML;
 
 /* Delegación de eventos: un solo escuchador por raíz. */
+/* Con el mapa a pantalla completa las ventanas cuelgan del tablero, y sus
+   clics subirían también a la vista de debajo: una pestaña de la forja
+   cambiaba la del DM. Lo que pasa en una ventana se queda en ella. */
+const WINDOWS = ".modal-back, .builder-back, .tome-back, .forja, .tour";
 export function on(root, event, selector, handler) {
   root.addEventListener(event, e => {
     const target = e.target.closest(selector);
-    if (target && root.contains(target)) handler(e, target);
+    if (!target || !root.contains(target)) return;
+    const win = target.closest(WINDOWS);
+    if (win && win !== root && root.contains(win)) return;
+    handler(e, target);
   });
 }
 

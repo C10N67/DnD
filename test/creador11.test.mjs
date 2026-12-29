@@ -73,3 +73,17 @@ test("El marco de la carta se encuentra aunque la figura se salga, y sin marco n
   for (let y = 0; y < h; y++) for (let x = 40; x < 60; x++) figure[y * w + x] = 255;
   assert.equal(frameOf(figure, w, h), null);
 });
+
+test("si la lista de imágenes no llega a la primera, se vuelve a pedir", async () => {
+  const { loadCreatorArt, artSrc } = await import("../public/js/creador-arte.js");
+  const real = globalThis.fetch, answers = [() => Promise.reject(new Error("red")), async () => ({ ok: false, status: 502 }),
+    async () => ({ ok: true, json: async () => ({ "clase/mago": "art/mago.webp" }) })];
+  globalThis.fetch = () => answers.shift()();
+  try {
+    await loadCreatorArt();
+    await loadCreatorArt();
+    assert.equal(artSrc("clase", "mago"), "");
+    await loadCreatorArt();
+    assert.match(artSrc("clase", "mago"), /mago\.webp$/);
+  } finally { globalThis.fetch = real; }
+});

@@ -55,7 +55,7 @@ const mod = v => { const n = Math.floor(((+v || 10) - 10) / 2); return (n >= 0 ?
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 let news = null;
-const loadNews = () => news || (news = fetch("novedades.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : { versiones: [] }).catch(() => ({ versiones: [] })));
+const loadNews = () => news || (news = fetch("novedades.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => { news = null; return { versiones: [] }; }));
 export const cmpVersion = (a, b) => {
   const x = String(a || 0).split("."), y = String(b || 0).split(".");
   for (let i = 0; i < 3; i++) { const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d > 0 ? 1 : -1; }

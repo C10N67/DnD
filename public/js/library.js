@@ -77,12 +77,20 @@ export function mountLibrary(host) {
    Todos acaban igual: { id, title, subtitle, color, sections: [{ id, title,
    intro?, entries: [{ id, title, html, meta? }] }] } */
 const cache = new Map();
+/* Lo que falla no se guarda: al volver a abrir el libro se pide otra vez */
+const once = (key, load) => {
+  if (!cache.has(key)) {
+    const p = load();
+    p.catch(() => { if (cache.get(key) === p) cache.delete(key); });
+    cache.set(key, p);
+  }
+  return cache.get(key);
+};
 async function loadBook(id) {
   const builtin = BUILTIN.find(b => b.id === id);
   if (builtin) {
     if (id === "b-bestiario") cache.delete(id);        // el DM puede haber añadido criaturas
-    if (!cache.has(id)) cache.set(id, builtin.load().then(book => ({ ...book, id, title: builtin.title, subtitle: builtin.subtitle, color: builtin.color, rune: builtin.rune, builtin: true })));
-    return cache.get(id);
+    return once(id, () => builtin.load().then(book => ({ ...book, id, title: builtin.title, subtitle: builtin.subtitle, color: builtin.color, rune: builtin.rune, builtin: true })));
   }
   const item = userBooks().find(b => b.id === id);
   if (!item) throw new Error("Ese libro ya no está en la biblioteca");
@@ -90,14 +98,12 @@ async function loadBook(id) {
   if (item.kind === "notebook") return { ...base, sections: item.sections.map(s => ({ id: s.id, title: s.title, entries: [{ id: s.id + "-e", title: "", html: textHTML(s.text), raw: s.text }] })) };
   if (item.kind === "image") return { ...base, sections: [{ id: "img", title: item.title, entries: [{ id: "img-e", title: "", html: `<figure class="tome-figure"><img src="${esc(imgURL(item.fileId))}" alt=""></figure>` }] }] };
   if (item.kind === "text") {
-    const key = "t:" + item.fileId;
-    if (!cache.has(key)) cache.set(key, fetch(imgURL(item.fileId)).then(r => { if (!r.ok) throw new Error("No se encuentra el texto"); return r.text(); }));
-    return { ...base, sections: markdownSections(await cache.get(key), item.title) };
+    const text = await once("t:" + item.fileId, () => fetch(imgURL(item.fileId)).then(r => { if (!r.ok) throw new Error("No se encuentra el texto"); return r.text(); }));
+    return { ...base, sections: markdownSections(text, item.title) };
   }
   /* PDF: el texto se sacó al subirlo; el índice del propio PDF hace de secciones */
-  const key = "p:" + item.textId;
-  if (!cache.has(key)) cache.set(key, fetch(imgURL(item.textId)).then(r => { if (!r.ok) throw new Error("No se encuentra el texto del PDF"); return r.json(); }));
-  return { ...base, sections: pdfSections(await cache.get(key)) };
+  const pages = await once("p:" + item.textId, () => fetch(imgURL(item.textId)).then(r => { if (!r.ok) throw new Error("No se encuentra el texto del PDF"); return r.json(); }));
+  return { ...base, sections: pdfSections(pages) };
 }
 const subtitleOf = item => ({ pdf: `PDF · ${item.pages} páginas`, text: "Texto", image: "Imagen", notebook: "Cuaderno del DM" }[item.kind] || "");
 
@@ -338,7 +344,7 @@ export function pdfjs() {
   if (!pdfjsP) pdfjsP = import(new URL("vendor/pdfjs/pdf.min.mjs", document.baseURI).href).then(m => {
     m.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", document.baseURI).href;
     return m;
-  });
+  }).catch(e => { pdfjsP = null; throw e; });
   return pdfjsP;
 }
 async function showOriginal(item, page) {

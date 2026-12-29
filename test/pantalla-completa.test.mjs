@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fullscreenSupported, fullscreenElement, toggleFullscreen, fullscreenButton }
   from "../public/js/fullscreen.js";
 import { readFileSync } from "node:fs";
-import { overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter, paintHTML, appendHTML, forgetPaintedHTML } from "../public/js/util.js";
+import { on, overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter, paintHTML, appendHTML, forgetPaintedHTML } from "../public/js/util.js";
 
 function fakeDoc(extra = {}) {
   const listeners = new Map();
@@ -489,4 +489,23 @@ test("pintar otra cosa encima invalida lo pintado antes en el mismo panel", () =
 
   /* Una fila ya fuera del bestiario no tiene lista que olvidar: no rompe */
   assert.doesNotThrow(() => forgetPaintedHTML(null));
+});
+
+test("un clic dentro de una ventana no llega a la vista de debajo, y sí a la propia ventana", () => {
+  /* A pantalla completa la forja cuelga del tablero, que está dentro de la vista */
+  const node = (parent, matches) => ({
+    parent, matches, fns: [],
+    closest(sel) { let n = this; while (n && !n.matches.some(m => sel.split(", ").includes(m))) n = n.parent; return n; },
+    contains(n) { while (n && n !== this) n = n.parent; return !!n; },
+    addEventListener(type, fn) { this.fns.push(fn); },
+    click() { for (let n = this; n; n = n.parent) n.fns.forEach(fn => fn({ target: this })); }
+  });
+  const view = node(null, []), forge = node(view, [".forja"]), own = node(view, ["[data-tab]"]), inner = node(forge, ["[data-tab]"]);
+  const heard = [];
+  on(view, "click", "[data-tab]", () => heard.push("vista"));
+  on(forge, "click", "[data-tab]", () => heard.push("forja"));
+  inner.click();
+  assert.deepEqual(heard, ["forja"]);
+  own.click();
+  assert.deepEqual(heard, ["forja", "vista"]);
 });

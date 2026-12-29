@@ -177,6 +177,14 @@ export function acParts(c) {
   return { total: base + extra, base, extra, title: extra ? `Clase de armadura: ${base} de base ${extra > 0 ? "+" : "−"} ${Math.abs(extra)} temporal` : "Clase de armadura" };
 }
 
+/* Reparte los personajes de la lista por los sitios que ya ocupan entre
+   ellos: quien no va en la lista (un monstruo, uno recién llegado) no se mueve. */
+export function reorderChars(chars, ids) {
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const moved = chars.filter(c => rank.has(c.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id));
+  return chars.map(c => rank.has(c.id) ? moved.shift() : c);
+}
+
 export function normalizeChar(raw = {}) {
   const c = { ...CHAR_DEFAULTS, ...raw };
   c.id = safeId(raw.id);

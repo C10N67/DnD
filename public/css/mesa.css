@@ -694,6 +694,7 @@ button .ico { pointer-events: none; }
 .pick-row input { width: auto; }
 .pick-row span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .pick-row small { color: var(--dim); font-size: 11px; }
+.pick-row.init small { margin-left: 8px; }
 .pick-row:has(input:checked) { border-color: var(--accent); }
 
 .atk .slots-left { font-size: 11px; color: var(--arcane); margin-top: 2px; }
@@ -2925,7 +2926,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 
 /* La invitación de la primera vez, abajo para no tapar botones */
 .tour-invite {
-  position: fixed; z-index: 85; width: min(320px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 10px;
+  position: fixed; z-index: 59; width: min(320px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 10px;
   background: var(--stone); border: 1px solid var(--accent-line); box-shadow: var(--shadow); animation: modalIn .25s ease;
 }
 .tour-invite > b { display: flex; align-items: center; gap: 6px; color: var(--accent-soft); font-size: 14px; }
@@ -3914,6 +3915,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 :is(.bd-card, .bd-slot) .bd-photo.framed img {
   top: -3%; left: calc((var(--air) - var(--fl) / var(--fw)) / (1 + 2 * var(--air)) * 100%); width: calc(100% / var(--fw) / (1 + 2 * var(--air)));
   height: auto; max-width: none; pointer-events: none;
+  aspect-ratio: auto 2 / 3;   /* antes de cargar ya ocupa sitio: con altura cero quedaría fuera de la vista y la carga diferida no la pediría nunca */
 }
 .builder .bd-cards[data-kind=class] .bd-photo.framed {
   --air: .2; inset: -1px -20%; border-radius: 0; background: none; pointer-events: none;
@@ -4855,6 +4857,13 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   box-shadow: inset 0 0 14px #000, 0 -1px 0 1px rgba(255, 196, 120, .28), 0 10px 24px rgba(0, 0, 0, .6);
 }
 .seat > .card { box-shadow: 0 16px 26px -8px rgba(0, 0, 0, .85), 0 3px 6px rgba(0, 0, 0, .5); }
+/* Los personajes se reordenan arrastrando su tarjeta (orden-tarjetas.js) */
+.card.sortable { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.card.sortable .detail { cursor: auto; user-select: text; -webkit-user-select: text; }
+.sorting, .sorting * { cursor: grabbing !important; }
+.sorting .card.sortable { transition: transform .2s var(--out); }
+.sorting .card.sortable.lifted { position: relative; z-index: 6; transition: none; box-shadow: 0 26px 40px -6px rgba(0, 0, 0, .9), 0 0 0 1px var(--accent); }
+@media (prefers-reduced-motion: reduce) { .sorting .card.sortable { transition: none; } }
 .far-side > .empty { place-self: center; background: rgba(12, 14, 16, .8); border-color: rgba(214, 170, 90, .4); margin-top: 40px; }
 
 /* La pantalla por dentro: cuatro hojas de cuero; las de los lados se te acercan */
