@@ -414,6 +414,22 @@ export function motionMask(design, S = 8) {
   }
   return movingBox(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height) ? c : null;
 }
+/* Lo que puede cambiar la máscara de movimiento: todo menos lo puramente
+   visual (colores, tintes, opacidad o material). */
+const VISUAL = new Set(["color", "tone", "hue", "sat", "bri", "con", "alpha", "opacity", "label", "note", "stroke", "fill", "mat", "style", "dashed", "anim", "name", "text", "bold", "shadow", "font", "align", "dim"]);
+const motionItem = it => {
+  const o = {};
+  for (const k of Object.keys(it).sort()) if (!VISUAL.has(k)) o[k] = it[k];
+  return o;
+};
+export function motionSignature(design) {
+  return JSON.stringify([
+    design.cols, design.rows,
+    design.base && [design.base.scene, design.base.img, design.base.x, design.base.y, design.base.w, design.base.h, design.base.flipX, design.base.flipY],
+    styleOf(design).ground,
+    shownItems(design).map(motionItem)
+  ]);
+}
 /* La máscara para guardarla con el mapa. Safari no sabe escribir WebP y el PNG
    puede pasarse del tope: entonces, a la mitad de detalle. */
 export function motionData(design) {
@@ -505,6 +521,22 @@ export function renderDesign(ctx, design, opts = {}) {
 
 const lineOf = it => (it.smooth ? smoothPath(it.points, false, 6) : it.points);
 
+/* La caja que cubre toda el agua de una vez, para no pintar y desenfocar el
+   plano entero cuando el agua es un estanque o un río pequeño */
+function waterBounds(loops, rivers) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y, pad = 0) => { x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad); x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad); };
+  for (const l of loops) for (const [x, y] of l) add(x, y);
+  for (const it of rivers) { const h = it.width / 2; for (const [x, y] of lineOf(it)) add(x, y, h); }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+function pathBounds(it) {
+  const h = it.width / 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of lineOf(it)) { x0 = Math.min(x0, x - h); y0 = Math.min(y0, y - h); x1 = Math.max(x1, x + h); y1 = Math.max(y1, y + h); }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: 0, h: 0 };
+}
+
 function renderReal(ctx, design, st, items, ppc, { grid, live }) {
   const W = design.cols * ppc, H = design.rows * ppc, s = solve(design);
   const floorP = loopsPath(s.floorLoops, ppc), all = items.map(([, it]) => it);
@@ -549,13 +581,13 @@ function renderReal(ctx, design, st, items, ppc, { grid, live }) {
     real.water(ctx, design, ppc, st, x => {
       if (s.waterLoops.length) fillLoops(x, s.waterLoops);
       for (const it of rivers) strokeLine(it)(x);
-    }, { reach: rivers.length && !s.waterLoops.length ? 0.6 : 0.9 });
+    }, { reach: rivers.length && !s.waterLoops.length ? 0.6 : 0.9, box: waterBounds(s.waterLoops, rivers) });
   }
   for (const [layer, it] of items) {
     if (it.type !== "path" || it.points.length < 2 || it.mat === "river") continue;
     withAlpha(ctx, layer.opacity, () => {
       if (it.mat === "planks") real.plankWalk(ctx, lineOf(it), it.width, ppc, hashId(it.id));
-      else if (hasMat(it.mat)) real.blend(ctx, design, ppc, it.mat, strokeLine(it), { box: boundsOf(it), soft: it.mat === "cobble" ? 0.12 : 0.24, ragged: it.mat === "lava" ? 0.3 : 0.6 });
+      else if (hasMat(it.mat)) real.blend(ctx, design, ppc, it.mat, strokeLine(it), { box: pathBounds(it), soft: it.mat === "cobble" ? 0.12 : 0.24, ragged: it.mat === "lava" ? 0.3 : 0.6 });
       else drawPath(ctx, it, ppc);
     });
   }
