@@ -42,7 +42,8 @@ const SHELL = [
   /* Lo que usa el agua y la lava en cualquier aparato; el resto de texturas,
      objetos y escenarios de la forja se guarda al usarse: solo los necesita quien dibuja */
   "tex/oleaje.webp", "tex/lava.webp",
-  "js/gridfind.js", "js/gridfit.js", "js/wallfind.js", "js/wallmodel.js", "js/freewalls.js",
+  "js/gridfind.js", "js/gridfit.js", "js/wallfind.js", "js/mapnet.js", "js/plan-worker.js", "js/freewalls.js",
+  "modelos/muros.bin",
   /* Las escenas de los huecos sin imagen, quietas */
   ...["retrato", "clase", "especie", "trasfondo", "mesa", "monstruo", "mapa", "grimorio", "cofre", "pluma"].map(n => `art/creador/muestras/${n}-fija.webp`),
   /* Siluetas del creador de personajes */

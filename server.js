@@ -61,7 +61,6 @@ const STATE_FILE = path.join(DATA, "mesa.json");             // la partida únic
 const INDEX_FILE = path.join(DATA, "campanas.json");         // qué campañas hay, cuál está en directo y el código del DM
 const GAMES = path.join(DATA, "campanas");                   // una carpeta por campaña
 const TRASH = path.join(DATA, "papelera");
-const WALL_MODEL_FILE = path.join(DATA, "wallmodel.json");   // lo aprendido de planos corregidos
 const CERT = process.env.MESA_CERT || arg("cert", "");
 const KEY = process.env.MESA_KEY || arg("key", "");
 /* La aplicación de escritorio arranca este servidor como hijo suyo y le habla
@@ -691,38 +690,6 @@ const handler = async (req, res) => {
       if (!client.voice || !target || !target.voice) return json(res, 409, { error: "Esa persona no está en la voz" });
       send(target, "rtc", { from: client.id, data: body.data });
       return json(res, 200, { ok: true });
-    }
-
-    /* Lo que la propuesta de muros ha aprendido: el modelo y los planos con
-       los que se enseñó (para volver a aprender si cambia la versión, o
-       llevárselo a otra instalación). Vale para todas las partidas de este
-       servidor; solo el DM. */
-    if (p === "/api/wallmodel") {
-      const token = req.method === "GET" ? url.searchParams.get("token") : null;
-      const body = req.method === "POST" ? JSON.parse((await readBody(req, 16 * 1024 * 1024)).toString() || "{}") : {};
-      const client = clientOf(token || body.token || "");
-      if (!client || client.role !== "dm") return json(res, 403, { error: "Solo el DM" });
-      let saved = existsSync(WALL_MODEL_FILE) ? JSON.parse(await readFile(WALL_MODEL_FILE, "utf8")) : null;
-      if (saved && Array.isArray(saved.w)) saved = { model: saved, lessons: [] };   // formato de la primera versión
-      saved = saved || { model: null, lessons: [] };
-      if (req.method === "GET") return json(res, 200, saved);
-      if (req.method === "POST") {
-        const nums = a => Array.isArray(a) && a.every(v => Number.isFinite(v));
-        if ("model" in body) {
-          const m = body.model;
-          if (m !== null && (!m || !nums(m.w) || !Number.isFinite(m.bias) || !Array.isArray(m.H) || m.H.length !== m.w.length + 1
-            || !m.H.every(nums) || !Array.isArray(m.names))) return json(res, 400, { error: "Modelo no válido" });
-          saved.model = m;
-        }
-        if ("lessons" in body) {
-          const l = body.lessons;
-          if (!Array.isArray(l) || l.length > 1000 || !l.every(x => x && typeof x === "object" && typeof x.imageId === "string"))
-            return json(res, 400, { error: "Planos enseñados no válidos" });
-          saved.lessons = l;
-        }
-        await writeSafe(WALL_MODEL_FILE, JSON.stringify(saved));
-        return json(res, 200, { ok: true });
-      }
     }
 
     if (p === "/api/image" && req.method === "POST") {

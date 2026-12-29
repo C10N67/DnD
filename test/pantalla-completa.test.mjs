@@ -171,7 +171,7 @@ test("ningún flotante se cuelga del body a pelo: todo pasa por overlayHost", ()
   const src = name => readFileSync(new URL("../public/js/" + name, import.meta.url), "utf8");
   /* Solo descargas y audio de voz pueden colgar del body. */
   const allowed = {
-    "chars-io.js": 1, "forja.js": 1, "gridfit.js": 1, "voice.js": 1
+    "chars-io.js": 1, "forja.js": 1, "voice.js": 1
   };
   for (const name of ["dm.js", "creador.js", "tour.js", "library.js", "forja.js",
                       "retratos.js", "efectos.js", "dice3d.js", "util.js",

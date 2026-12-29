@@ -481,6 +481,13 @@ test("un tercer dedo no hace saltar el pellizco y arrastrar suelta la cámara", 
   up(1);
 });
 
+function centro(v, id) {
+  const c = v.data.chars.find(x => x.id === id);
+  for (let y = 0; y < 800; y += 4) for (let x = 0; x < 1200; x += 4) {
+    const p = v.toCell(x, y);
+    if (p && p.x === c.mx && p.y === c.my) return { x: x + 6, y: y + 6 };
+  }
+}
 function conGestos({ mode = "party", opts = {} } = {}) {
   const handlers = {}, win = {}, doc = {}, quitados = [];
   globalThis.cancelAnimationFrame = () => {};
@@ -595,6 +602,23 @@ test("ratón y lápiz durante el pellizco no desplazan ni sueltan la cámara", (
   handlers.pointerup(ev("touch", 2, 760, 400));
   handlers.pointerup(ev("touch", 1, 500, 400));
   assert.equal(v.touches.size, 0);
+});
+
+test("dos pulsaciones seguidas en la misma ficha avisan de doble; en otra, no", () => {
+  for (const [mode, tipo] of [["dm", "mouse"], ["party", "touch"]]) {
+    const vistos = [];
+    const { v, handlers, ev } = conGestos({ mode, opts: { onToken: (id, e, twice) => vistos.push([id, twice]), onMove() {} } });
+    v.rangeFor = () => null;
+    v.data.chars = ["p1", "g1", "g2"].map((id, i) => ({ id, mapId: "m1", mx: 18 + i * 2, my: 15 }));
+    v.draw();
+    const pulsa = id => {
+      const { x, y } = centro(v, id);
+      handlers.pointerdown(ev(tipo, 1, x, y));
+      handlers.pointerup(ev(tipo, 1, x, y));
+    };
+    pulsa("g1"); pulsa("g1"); pulsa("g2"); pulsa("g1");
+    assert.deepEqual(vistos, [["g1", false], ["g1", true], ["g2", false], ["g1", false]], mode);
+  }
 });
 
 test("soltar el recuadro sin geometría no lanza", () => {

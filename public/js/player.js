@@ -630,13 +630,13 @@ function renderMap(pane, mine) {
            ventana con quienes han quedado dentro ya marcados */
         if (afterArea) { lastArea = shape; const go = afterArea; afterArea = null; setTimeout(go, 350); }
       },
-      onToken: id => {
+      onToken: (id, e, twice) => {
         const t = doc().chars.find(c => c.id === id);
         if (!t || !mine || mine.mx === null || t.mx === null) return;
         const yo = me(), pies = feetTo(t);
         if (!yo || yo.mx === null || t.id === yo.id) return;
         if (t.memory || t.hp <= 0 || !canAim()) return pies === null ? null : toast(`${t.name}: a ${pies} pies`);
-        setAim(myAim() === t.id ? "" : t.id);
+        setAim(!twice && myAim() === t.id ? "" : t.id);   // un doble toque apunta, no apunta y suelta
         paintAim(pane, yo);
       }
     });

@@ -3,7 +3,7 @@
 import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, sceneHTML, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
+import { $, el, on, doubleTap, DOUBLE_TAP, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, sceneHTML, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, skillMod, PIN_KINDS, normalizeSound, modOf, normalizeChar, reorderChars, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
@@ -17,7 +17,7 @@ import { openBuilder, quickRandom } from "./creador.js";
 import { MapView } from "./map.js";
 import { fullscreenButton, fullscreenElement, toggleFullscreen } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
-import { openGridFit, openWallFit, teachFromMap, forgetLearned, learnedCount, exportLearned, importLearned } from "./gridfit.js";
+import { openGridFit, openWallFit } from "./gridfit.js";
 import { langPicker } from "./i18n.js";
 import { qrSVG } from "./qr.js";
 import { icon, withIcon } from "./icons.js";
@@ -50,11 +50,19 @@ let mapView = null;
 let mapTool = "token";
 /* El mapa se abre siempre para jugar; ribbonTab es la pestaña abierta en cada modo */
 let mapMode = "jugar";
-const ribbonTab = { jugar: "fichas", editar: "inicio" };
+const ribbonTab = { jugar: "fichas", editar: "plano" };
 const RIBBON = {
-  jugar: [["fichas", "Inicio"], ["areas", "Plantillas"], ["dibujo", "Dibujo"], ["clima", "Ambiente"]],
-  editar: [["inicio", "Inicio"], ["insertar", "Insertar"], ["vision", "Visión"], ["mapa", "Mapa"]]
+  jugar: [["fichas", "Inicio"], ["party", "Party"], ["areas", "Plantillas"], ["dibujo", "Dibujo"], ["clima", "Ambiente"]],
+  editar: [["plano", "Plano"], ["muros", "Muros"], ["terreno", "Terreno y visión"], ["insertar", "Insertar"]]
 };
+/* Los interruptores de la cinta: de qué documento es cada uno (el mapa activo
+   o la partida entera) y si viene encendido de serie. */
+const FLIPS = {
+  showMapToParty: ["session"], revealAll: ["session"], showWallsToParty: ["session", true], showFoeHP: ["session"],
+  showAims: ["session", true], showMoveRange: ["session", true], allowPlayerMove: ["session"], allowPlayerDraw: ["session", true],
+  playerZoom: ["map"], roomCamera: ["map"], dark: ["map"]
+};
+const flipOn = (key, map) => { const [of, serie] = FLIPS[key], v = (of === "map" ? map : session())[key]; return serie ? v !== false : !!v; };
 const modeOf = id => RIBBON.jugar.some(r => r[0] === id) ? "jugar" : "editar";
 let beastQuery = "";
 let beastType = "";         // filtro por tipo de criatura
@@ -73,6 +81,16 @@ function syncAim() {
   const c = doc() && session().combat;
   const from = c && c.on && c.order.length ? c.order[c.index] || "" : "";
   aimAt(from, targetId || "", { src: "pick", secret: isSecret() });
+}
+/* Botón, globo, Ctrl+clic y doble clic, en la mesa y en el mapa: todos aquí */
+function toggleAim(id) {
+  const c = byId(id);
+  if (!c) return;
+  targetId = targetId === id ? null : id;
+  if (mapView) mapView.target = targetId;
+  syncAim();
+  toast(targetId ? "Apuntando a " + c.name : "Sin objetivo");
+  render();
 }
 let lastAlert = null;   // null = todavía no se ha pintado nada
 let lastArea = null;    // la última plantilla colocada para un conjuro
@@ -700,7 +718,7 @@ function cardHTML(c) {
   const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
 
   return `
-  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : monster ? "" : "sortable"} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
+  <article class="card ${c.hp <= 0 ? "down" : ""} ${targetId === c.id ? "aimed" : ""} ${isExample(c.id) ? "tour-example" : monster ? "" : "sortable"} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
     ${isExample(c.id) ? `<span class="ex-ribbon">${icon("help", 12)}<span>Ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
     <div class="head ${st ? "st-surface" : ""}">
       ${fxHTML(st)}
@@ -794,6 +812,13 @@ function detailHTML(c) {
 
 /* ---------- Acciones de la mesa ---------- */
 function bindTable(root) {
+  const twice = doubleTap();
+  const onCard = e => !e.target.closest("button, input, textarea, select, a, [data-act], .detail");
+  on(root, "click", ".card[data-id]", (e, card) => {
+    if (onCard(e) && twice(card.dataset.id)) toggleAim(card.dataset.id);
+  });
+  /* Que el doble clic no deje además una palabra seleccionada */
+  on(root, "mousedown", ".card[data-id]", e => { if (e.detail > 1 && onCard(e)) e.preventDefault(); });
   on(root, "click", "[data-act]", (e, btn) => {
     const card = btn.closest("[data-id]");
     const c = card ? byId(card.dataset.id) : null;
@@ -882,13 +907,7 @@ function bindTable(root) {
       }
       case "attack": return attack(c);
       case "spells": return openSpellbook(c, dmSpellCtx());
-      case "target": {
-        targetId = targetId === c.id ? null : c.id;
-        if (mapView) mapView.target = targetId;
-        syncAim();
-        toast(targetId ? "Apuntando a " + c.name : "Sin objetivo");
-        return render();
-      }
+      case "target": return toggleAim(c.id);
       case "concSave": {
         const dc = +btn.dataset.dc || 10;
         const r = throwDice("1d20" + sign(modOf(c.con) + (c.saves.includes("con") ? c.proficiency : 0)),
@@ -1676,13 +1695,14 @@ function renderMap() {
        y grupos, encima del tablero. */
     const group = (title, tools, id = "") => `<section class="rb-group" aria-label="${title}"><div class="tool-set"${id ? ` id="${id}"` : ""}>${tools}</div><small aria-hidden="true">${title}</small></section>`;
     const form = (title, body, cls = "") => `<section class="rb-group" aria-label="${title}"><div class="rb-form ${cls}">${body}</div><small aria-hidden="true">${title}</small></section>`;
+    const flip = (key, ico, label, title) => `<button type="button" data-flip="${key}" aria-pressed="false" title="${title}">${icon(ico, 20)}${label}</button>`;
     const page = (id, groups) => `<div class="rb-page" role="tabpanel" data-panel="${id}" aria-labelledby="rb-${id}" hidden>${groups.join("")}</div>`;
     rescueOverlays(pane);
     pane.innerHTML = `
       <div class="map-wrap">
         <div class="ms-mode" role="group" aria-label="Qué quieres hacer con el mapa">
-          <button type="button" data-mode="jugar" title="Mover fichas, medir, plantillas y dibujo">${icon("play", 15)}<span>Jugar</span></button>
-          <button type="button" data-mode="editar" title="Muros, terreno, salas, notas y ajustes del mapa">${icon("pencil", 15)}<span>Editar</span></button>
+          <button type="button" data-mode="jugar" title="Lo que se usa con la partida en marcha">${icon("play", 15)}<span>Jugar</span></button>
+          <button type="button" data-mode="editar" title="Preparar el mapa antes de jugar">${icon("pencil", 15)}<span>Editar</span></button>
         </div>
         <div class="ms-head">
           <select id="mapPick" aria-label="Mapa activo"></select>
@@ -1692,17 +1712,37 @@ function renderMap() {
           <button class="icon-btn rb-fold">${icon("up", 16)}</button>
         </div>
         <div class="rb">
+          <div class="rb-page rb-pin">${group("Selección", `
+              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas, y abrir lo que ya está puesto">${icon("move", 20)}Mover</button>`)}</div>
           ${page("fichas", [
-            group("Fichas y medidas", `
-              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas">${icon("move", 20)}Mover</button>
+            group("Medir y puertas", `
               <button data-tool="measure" aria-pressed="false" title="Medir distancias">${icon("ruler", 20)}Regla</button>
-              <button data-tool="door" aria-pressed="false" title="Abrir o cerrar una puerta que ya esté puesta">${icon("door", 20)}Puertas</button>`, "tools"),
-            group("Añadir", `
+              <button data-tool="door" aria-pressed="false" title="Abrir o cerrar una puerta que ya esté puesta">${icon("door", 20)}Abrir puertas</button>`, "tools"),
+            group("Niebla y memoria", `
+              <button data-map="resetFog" title="La party olvida lo explorado: solo queda a la vista lo que ven ahora">${icon("cloud", 20)}Restablecer niebla</button>
+              ${flip("revealAll", "eye", "Revelar mapa", "La party ve el mapa entero, sin niebla ni muros que lo tapen")}
+              <button data-map="forgetFoes" title="La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí">${icon("eyeOff", 20)}Olvidar criaturas</button>`),
+            group("Añadir a la mesa", `
               <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>
               <button data-go="add" title="Añadir personaje">${icon("userPlus", 20)}Personaje</button>
-              <button data-go="random" title="Personaje al azar, directo a la mesa y al mapa">${icon("dice", 20)}Al azar</button>`),
-            group("Memoria", `
-              <button data-map="forgetFoes" title="La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí">${icon("eyeOff", 20)}Olvidar criaturas</button>`)
+              <button data-go="random" title="Personaje al azar, directo a la mesa y al mapa">${icon("dice", 20)}Al azar</button>`)
+          ])}
+          ${page("party", [
+            group("La party ve", `
+              ${flip("showMapToParty", "tv", "Mapa", "Enseñar este mapa en la pantalla de la party")}
+              ${flip("showWallsToParty", "wall", "Muros", "Enseñar los muros y las puertas a la party")}
+              ${flip("showFoeHP", "heart", "Vida enemiga", "Enseñar a la party cuánta vida les queda a los enemigos")}
+              ${flip("showAims", "target", "Apuntado", "Enseñar a la party a quién se apunta al atacar (tú lo ves siempre)")}
+              ${flip("showMoveRange", "boot", "Alcance", "Pintar el alcance al arrastrar una ficha")}`, "partySees"),
+            group("Los jugadores pueden", `
+              ${flip("allowPlayerMove", "move", "Mover ficha", "Dejar que cada jugador mueva su ficha")}
+              ${flip("allowPlayerDraw", "scribble", "Dibujar", "Dejar que los jugadores dibujen en el mapa")}
+              ${flip("playerZoom", "search", "Hacer zoom", "Dejar que los jugadores se acerquen y alejen en este mapa")}`, "partyCan"),
+            `<section class="rb-group" aria-label="Cámara"><div class="rb-form">
+              <select id="camPick" aria-label="Cámara de la party en este mapa" title="Cámara de la party en este mapa">
+                <option value="full">Todo el mapa</option><option value="follow">Centrada en el personaje</option></select>
+              <div class="tool-set">${flip("roomCamera", "expand", "Encuadrar salas", "Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes")}</div>
+            </div><small aria-hidden="true">Cámara</small></section>`
           ])}
           ${page("areas", [
             group("Plantillas de área", `
@@ -1746,46 +1786,51 @@ function renderMap() {
               </div>`),
             group("Sonido", `<span id="ambientSlot"></span>`)
           ])}
-          ${page("inicio", [
-            group("Selección", `
-              <button data-tool="token" aria-pressed="true" title="Mover y seleccionar fichas, y abrir lo que ya está puesto">${icon("move", 20)}Mover</button>`),
-            group("Muros y puertas", `
+          ${page("plano", [
+            group("Mapa", `
+              <button data-map="newMap" title="Crear otro mapa y abrir sus ajustes">${icon("plus", 20)}Mapa nuevo</button>
+              <button data-map="settings" title="Nombre, tamaño, medidas y visión">${icon("gear", 20)}Ajustes del mapa</button>`),
+            group("Dibujo del plano", `
+              <button data-map="forge" title="Dibujar el plano aquí mismo">${icon("map", 20)}Forja de mapas</button>
+              <button data-map="image" title="Cargar un plano en imagen">${icon("image", 20)}Imagen de fondo</button>
+              <button data-map="fitGrid" title="Hacer coincidir la cuadrícula con la del plano">${icon("grid", 20)}Encajar cuadrícula</button>
+              <input type="file" id="mapImage" accept="image/*" hidden>`)
+          ])}
+          ${page("muros", [
+            group("Dibujar", `
               <button data-tool="wall" aria-pressed="false" title="Muro: arrastra en recto, en esquina o en diagonal">${icon("wall", 20)}Muro</button>
               <button data-tool="freewall" aria-pressed="false" title="Muro a mano alzada; si dejas quieto el puntero, se convierte en la forma que dibujas">${icon("scribble", 20)}Muro libre</button>
               <button data-tool="door" aria-pressed="false" title="Puerta, recta, en diagonal o en un muro libre: se abre y se cierra">${icon("door", 20)}Puerta</button>
               <button data-tool="window" aria-pressed="false" title="Ventana: deja ver a través, pero no se cruza. Recta, en diagonal o en un muro libre">${icon("window", 20)}Ventana</button>
               <button data-tool="erase" aria-pressed="false" title="Quitar muros, diagonales, muros libres, puertas y ventanas">${icon("eraser", 20)}Borrar</button>`),
+            group("De una vez", `
+              <button data-map="fitWalls" title="Buscar los muros y las puertas dibujados en el plano">${icon("sparkle", 20)}Detectar en el plano</button>
+              <button data-map="frameWalls" title="Un muro alrededor de todo el mapa">${icon("square", 20)}Cerrar contorno</button>
+              <button data-map="clearWalls" title="Quitar todos los muros, puertas y ventanas de este mapa">${icon("trash", 20)}Vaciar muros</button>`)
+          ])}
+          ${page("terreno", [
             group("Terreno", `
-              <button data-brush="fog" title="Niebla: ver a través cuesta el triple">${icon("cloud", 20)}Niebla</button>
+              <button data-brush="fog" title="Bruma: ver a través cuesta el triple">${icon("cloud", 20)}Bruma</button>
               <button data-brush="dark" title="Oscuridad: no se ve a través">${icon("moon", 20)}Oscuridad</button>
               <button data-brush="lit" title="Luz fija: alumbra aunque el mapa esté a oscuras">${icon("bulb", 20)}Luz</button>
               <button data-layer="rough" data-value="1" title="Terreno difícil: entrar cuesta el doble de movimiento">${icon("boot", 20)}Difícil</button>
-              <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 20)}Limpiar</button>`, "terrain")
-          ])}
-          ${page("insertar", [
-            group("Añadir", `
-              <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>`),
-            group("Marcas", `
-              <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 20)}Nota</button>
-              <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 20)}Acceso</button>`),
-            group("Ambiente", `
-              <button data-tool="sound" aria-pressed="false" title="Sonido ambiente: una hoguera, un río, la música de la taberna">${icon("volume", 20)}Sonido</button>`)
-          ])}
-          ${page("vision", [
+              <button data-brush="none" title="Quitar terreno pintado y terreno difícil">${icon("eraser", 20)}Limpiar</button>`, "terrain"),
             group("Salas y zonas", `
               <button data-layer="rooms" data-value="1" title="Sala: la cámara de la party la encuadra entera. No revela nada">${icon("room", 20)}Sala</button>
               <button data-layer="vis" data-value="show" title="Revelar: la party lo ve siempre">${icon("eye", 20)}Revelar</button>
               <button data-layer="vis" data-value="hide" title="Ocultar: la party no lo ve nunca">${icon("eyeOff", 20)}Ocultar</button>
               <button data-layer="zones" data-value="" title="Quitar salas y zonas reveladas u ocultas">${icon("eraser", 20)}Quitar</button>`, "zones"),
-            group("Cámara", `
-              <button data-map="roomCam" id="roomCamBtn" aria-pressed="false"
-                title="Cuando la party entre en una sala, su cámara la encuadra entera; al salir, vuelve a la de antes">${icon("expand", 20)}Encuadrar salas</button>`)
+            group("Mapa entero", `
+              ${flip("dark", "moon", "A oscuras", "Solo se ve con antorchas o visión en la oscuridad")}
+              <button data-map="clearTerrain" title="Quitar toda la bruma, la oscuridad, las luces y el terreno difícil pintados">${icon("trash", 20)}Vaciar terreno</button>`)
           ])}
-          ${page("mapa", [
-            group("Plano", `
-              <button data-map="forge" title="Dibujar el plano aquí mismo">${icon("map", 20)}Forja de mapas</button>`),
-            group("Mapa", `
-              <button data-map="settings" title="Imagen, cuadrícula, visión y cámara. También crear otro mapa">${icon("gear", 20)}Ajustes del mapa</button>`)
+          ${page("insertar", [
+            group("Criaturas", `
+              <button data-go="bestiary" title="Bestiario (Ctrl+B)">${icon("book", 20)}Bestiario</button>`),
+            group("Marcas", `
+              <button data-tool="pin" aria-pressed="false" title="Clavar una nota">${icon("note", 20)}Nota</button>
+              <button data-tool="portal" aria-pressed="false" title="Escalera o pasadizo: a otro mapa o a otro punto de este">${icon("stairs", 20)}Acceso</button>
+              <button data-tool="sound" aria-pressed="false" title="Un sonido que sale de un punto: una hoguera, un río, la música de la taberna">${icon("volume", 20)}Foco de sonido</button>`)
           ])}
         </div>
         <div class="board" id="board"><canvas id="canvas"></canvas><div class="coords" id="coords"></div>
@@ -1803,13 +1848,9 @@ function renderMap() {
       onMove: (id, x, y) => { op("token.move", { id, x, y, mapId: activeMap().id }); afterMove(id, x, y, { isDM: true }); },
       onMoveMany: moves => op("token.moveMany", { moves: moves.map(m => ({ ...m, mapId: activeMap().id })) }),
       onCell: (x, y) => placeHere(x, y),
-      onToken: (id, e) => {
-        if (e && (e.ctrlKey || e.metaKey)) {
-          targetId = targetId === id ? null : id;
-          mapView.target = targetId;
-          syncAim();
-          return render();
-        }
+      onToken: (id, e, twice) => {
+        if (twice) closeTokenMenu();
+        if (twice || (e && (e.ctrlKey || e.metaKey))) return toggleAim(id);
         tokenMenu(id);
       },
       onEdge: (keys, tool) => paintEdges(keys, tool),
@@ -1862,7 +1903,7 @@ function renderMap() {
       wrap.classList.toggle("rb-folded", folded);
       wrap.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === mapMode)));
       wrap.querySelectorAll("[data-rb]").forEach(x => { const on = x.dataset.rb === now; x.hidden = modeOf(x.dataset.rb) !== mapMode; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
-      wrap.querySelectorAll(".rb-page").forEach(x => { x.hidden = x.dataset.panel !== now; });
+      wrap.querySelectorAll(".rb-page[data-panel]").forEach(x => { x.hidden = x.dataset.panel !== now; });
       const f = $(".rb-fold", wrap), t = folded ? "Enseñar la cinta" : "Plegar la cinta";
       f.title = t; f.setAttribute("aria-label", t); f.setAttribute("aria-expanded", String(!folded));
     };
@@ -1994,6 +2035,9 @@ function renderMap() {
     }
     $('[data-panel="areas"]', pane).addEventListener("input", refreshPending);
     on(pane, "click", "[data-map]", (e, b) => mapAction(b.dataset.map));
+    on(pane, "click", "[data-flip]", (e, b) => flipSetting(b.dataset.flip));
+    $("#camPick", pane).addEventListener("change", e => patchMap(activeMap().id, { camera: e.target.value }));
+    $("#mapImage", pane).addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) loadMapImage(f); });
     /* El ambiente, en directo: la party lo ve cambiar poco a poco */
     const setAtmos = patch => { const m = activeMap(); patchMap(m.id, { atmos: normalizeAtmos({ ...m.atmos, ...patch }) }); };
     on(pane, "click", "[data-aquick]", (e, b) => setAtmos(ATMOS_QUICK[+b.dataset.aquick][1]));
@@ -2015,9 +2059,9 @@ function renderMap() {
   paintHTML(pick, pickHtml);
   if (pick.value !== map.id) pick.value = map.id;
   if (tokenPop) requestAnimationFrame(placeTokenMenu);
-  const roomCam = $("#roomCamBtn", pane);
-  roomCam.setAttribute("aria-pressed", String(map.roomCamera));
-  roomCam.classList.toggle("on", map.roomCamera);
+  pane.querySelectorAll("[data-flip]").forEach(b => b.setAttribute("aria-pressed", String(flipOn(b.dataset.flip, map))));
+  const cam = $("#camPick", pane);
+  if (document.activeElement !== cam) cam.value = map.camera;
   const at = normalizeAtmos(map.atmos);
   pane.querySelectorAll("[data-atmos]").forEach(x => { if (document.activeElement !== x) x.value = at[x.dataset.atmos]; });
   pane.querySelectorAll("[data-aquick]").forEach(b => { const q = ATMOS_QUICK[+b.dataset.aquick][1]; b.setAttribute("aria-pressed", String(Object.keys(q).every(k => at[k] === q[k]))); });
@@ -2146,6 +2190,10 @@ function tokenMenu(id) {
       ${item("off", "close", "Sacar del mapa", "danger")}
     </div>
   </div>`);
+  /* Si no hay sitio, el globo tapa la ficha: el segundo clic de un doble clic
+     tiene que llegar a ella, no a un botón del globo */
+  node.style.pointerEvents = "none";
+  setTimeout(() => { node.style.pointerEvents = ""; }, DOUBLE_TAP);
   overlayHost().appendChild(node);
 
   const outside = e => { if (!node.contains(e.target)) closeTokenMenu(); };
@@ -2201,7 +2249,7 @@ function tokenMenu(id) {
   on(node, "click", "[data-tk]", (e, b) => {
     const what = b.dataset.tk;
     closeTokenMenu();
-    if (what === "target") { targetId = targetId === id ? null : id; mapView.target = targetId; syncAim(); return render(); }
+    if (what === "target") return toggleAim(id);
     if (what === "attack") return attack(c);
     if (what === "focus") { patchSession({ focusId: id }); return toast("La cámara sigue a " + c.name); }
     if (what === "conditions") return openConditions(c);
@@ -2464,7 +2512,7 @@ function ribbonFolded(set) {
     return v === null ? innerWidth <= 700 || innerHeight <= 560 : v === "1";
   } catch { return false; }
 }
-function mapAction(what) {
+async function mapAction(what) {
   const map = activeMap();
   if (what === "zoomIn") return mapView.zoomBy(1.25);
   if (what === "zoomOut") return mapView.zoomBy(1 / 1.25);
@@ -2472,13 +2520,62 @@ function mapAction(what) {
   if (what === "forgetFoes") { op("foes.forget"); return toast("La party olvida las criaturas que no tiene a la vista"); }
   if (what === "settings") return openMapSettings(map);
   if (what === "forge") return openMapForge(map);
-  if (what === "roomCam") {
-    const on = !map.roomCamera;
-    patchMap(map.id, { roomCamera: on });
-    const rooms = Object.keys(map.rooms || {}).length;
-    return toast(on ? (rooms ? "La cámara de la party encuadrará cada sala al entrar"
-      : "Activado. Marca las salas con la herramienta «Sala» para que se encuadren") : "La cámara de la party ya no encuadra las salas");
+  if (what === "newMap") return newMap();
+  if (what === "image") return $("#mapImage").click();
+  if (what === "fitGrid") return openGridFit(map);
+  if (what === "fitWalls") return openWallFit(map);
+  if (what === "resetFog") { patchMap(map.id, { explored: [] }); return toast("Niebla restablecida: la party vuelve a explorar"); }
+  if (what === "frameWalls") {
+    const edges = { ...map.edges };
+    for (let x = 0; x < map.cols; x++) { edges[`${x},0,h`] = "wall"; edges[`${x},${map.rows},h`] = "wall"; }
+    for (let y = 0; y < map.rows; y++) { edges[`0,${y},v`] = "wall"; edges[`${map.cols},${y},v`] = "wall"; }
+    return patchMap(map.id, { edges });
   }
+  if (what === "clearWalls") {
+    if (await confirmBox("¿Quitar todos los muros, puertas y ventanas de este mapa?", { okLabel: "Vaciar" })) patchMap(map.id, { edges: {}, walls: [] });
+    return;
+  }
+  if (what === "clearTerrain") {
+    if (await confirmBox("¿Quitar todo el terreno pintado de este mapa: bruma, oscuridad, luces y terreno difícil?", { okLabel: "Vaciar" })) patchMap(map.id, { cells: {}, rough: {} });
+  }
+}
+
+async function flipSetting(key) {
+  const map = activeMap(), on = !flipOn(key, map);
+  if (key === "revealAll" && on && !await confirmBox("La party verá el mapa entero, también lo que no ha explorado. ¿Lo revelamos?", { danger: false, okLabel: "Revelar mapa" })) return;
+  if (FLIPS[key][0] === "map") patchMap(map.id, { [key]: on }); else patchSession({ [key]: on });
+  if (key === "roomCamera") toast(!on ? "La cámara de la party ya no encuadra las salas"
+    : Object.keys(map.rooms || {}).length ? "La cámara de la party encuadrará cada sala al entrar"
+      : "Activado. Marca las salas con la herramienta «Sala» para que se encuadren");
+}
+
+/* Mapa nuevo: pasa a ser el activo y se abren sus ajustes en cuanto la
+   partida lo tiene */
+function newMap() {
+  const fresh = normalizeMap({ name: "Mapa " + (doc().maps.length + 1) });
+  op("map.add", { map: fresh });
+  toast("Mapa creado", "good");
+  let tries = 0;
+  const open = () => {
+    const made = doc().maps.find(m => m.id === fresh.id);
+    if (made) return openMapSettings(made);
+    if (++tries < 20) setTimeout(open, 100);
+  };
+  setTimeout(open, 100);
+}
+
+/* Plano en imagen: se busca su cuadrícula y se enseña para confirmarla */
+async function loadMapImage(file) {
+  const map = activeMap();
+  try {
+    const { blob, w, h, fullW, fullH } = await shrinkImage(file, 2200);
+    const imageId = await uploadImage(blob);
+    const rows = clamp(Math.round(map.cols / (w / h)), 5, MAX_ROWS);
+    const fields = { imageId, imageW: w, imageH: h, rows, imgGrid: null, fx: [] };
+    patchMap(map.id, fields);
+    toast("Plano cargado", "good");
+    openGridFit({ ...map, ...fields }, { walls: true, file: { name: file.name, w: fullW, h: fullH } });
+  } catch (err) { toast(err.message, "bad"); }
 }
 
 /* La forja de mapas: dibujar el plano aquí mismo. Al usarlo, la imagen pasa
@@ -2506,155 +2603,39 @@ export async function openMapForge(map = activeMap()) {
 }
 
 function openMapSettings(map) {
-  const body = el(`<div>
-    <div class="cols2">
-      <label class="field"><span>Nombre</span><input name="name" value="${esc(map.name)}"></label>
-      <label class="field"><span>Radio de visión (casillas)</span><input name="radius" type="number" min="1" max="40" value="${map.radius}"></label>
-      <label class="field"><span>Columnas</span><input name="cols" type="number" min="5" max="${MAX_COLS}" value="${map.cols}"></label>
-      <label class="field"><span>Filas</span><input name="rows" type="number" min="5" max="${MAX_ROWS}" value="${map.rows}"></label>
-    </div>
-    <div class="row" style="margin-bottom:12px">
-      <button type="button" class="btn sm" id="forgeBtn">${withIcon("map", "Forja de mapas", 15)}</button>
-      <button type="button" class="btn sm" id="imgBtn">Imagen de fondo</button>
-      <button type="button" class="btn sm" id="fitGrid">Encajar cuadrícula con el plano</button>
-      <button type="button" class="btn sm" id="fitWalls">Muros y puertas del plano</button>
-    </div>
+  const field = (label, name, attrs) => `<label class="field"><span>${label}</span><input name="${name}" ${attrs}></label>`;
+  const check = (name, label, on) => `<label class="check"><input type="checkbox" name="${name}" ${on ? "checked" : ""}> ${label}</label>`;
+  const body = el(`<div class="map-set">
     <fieldset>
-      <legend>Lo aprendido para proponer muros</legend>
-      <p class="hint" id="learnedInfo" style="margin:0 0 10px">…</p>
-      <div class="row">
-        <button type="button" class="btn sm" id="teachWalls" title="Cuando los muros de este plano estén bien puestos, la propuesta aprende de ellos para los próximos planos">Enseñar con este plano</button>
-        <button type="button" class="btn sm" id="exportWalls" title="Un archivo con los planos enseñados, para otra instalación o una versión nueva">Exportar</button>
-        <button type="button" class="btn sm" id="importWalls" title="Aprender de un archivo exportado desde Mesa">Importar</button>
-        <button type="button" class="btn sm" id="forgetWalls">Olvidar lo aprendido</button>
-        <input type="file" id="importFile" accept=".json,application/json" hidden>
-      </div>
-    </fieldset>
-    <div class="row" style="margin-bottom:12px">
-      <input type="file" id="imgFile" accept="image/*" hidden>
-    </div>
-    <fieldset>
-      <legend>Qué ve la party</legend>
-      <label class="check"><input type="checkbox" name="show" ${session().showMapToParty ? "checked" : ""}> Enseñar este mapa en la pantalla de la party</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="reveal" ${session().revealAll ? "checked" : ""}> Revelar el mapa entero</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="remember" ${map.remember ? "checked" : ""}> Recordar lo explorado</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="grid" ${map.grid ? "checked" : ""}> Dibujar la cuadrícula</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="move" ${session().allowPlayerMove ? "checked" : ""}> Dejar que cada jugador mueva su ficha</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="draw" ${session().allowPlayerDraw !== false ? "checked" : ""}> Dejar que los jugadores dibujen en el mapa</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="walls" ${session().showWallsToParty !== false ? "checked" : ""}> Enseñar los muros y las puertas a la party</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="dark" ${map.dark ? "checked" : ""}> Mapa a oscuras (solo se ve con antorchas o visión en la oscuridad)</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="animate" ${map.animate !== false ? "checked" : ""}> ${(map.fx || []).length ? "Animar el plano: agua, marea, fuego, niebla y humo. Solo se ve; no cambia las reglas" : "Animar el plano (el agua, el fuego y la niebla los pone la forja de mapas). Solo se ve; no cambia las reglas"}</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="playerZoom" ${map.playerZoom ? "checked" : ""}> Dejar que los jugadores se acerquen y alejen</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="range" ${session().showMoveRange !== false ? "checked" : ""}> Pintar el alcance al arrastrar una ficha</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="aims" ${session().showAims !== false ? "checked" : ""}> Enseñar a la party a quién se apunta al atacar (tú lo ves siempre)</label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="foehp" ${session().showFoeHP ? "checked" : ""}> Enseñar a la party cuánta vida les queda a los enemigos</label>
-      <div class="cols2" style="margin-top:12px">
-        <label class="field"><span>Cámara</span>
-          <select name="camera">
-            <option value="full" ${map.camera === "full" ? "selected" : ""}>Todo el mapa</option>
-            <option value="follow" ${map.camera === "follow" ? "selected" : ""}>Centrada en el personaje</option>
-          </select></label>
-        <label class="check" style="grid-column:1 / -1"><input type="checkbox" name="roomCamera" ${map.roomCamera ? "checked" : ""}> Encuadrar cada sala marcada cuando la party entre en ella (al salir, vuelve esta cámara)</label>
-        <label class="field"><span>Casillas a lo ancho al seguir</span>
-          <input name="followSpan" type="number" min="4" max="60" value="${map.followSpan}"></label>
-        <label class="field"><span>Pies por casilla</span>
-          <input name="feet" type="number" min="1" max="100" value="${map.feet}"></label>
+      <legend>Mapa y cuadrícula</legend>
+      ${field("Nombre", "name", `value="${esc(map.name)}"`)}
+      <div class="cols2">
+        ${field("Columnas", "cols", `type="number" min="5" max="${MAX_COLS}" value="${map.cols}"`)}
+        ${field("Filas", "rows", `type="number" min="5" max="${MAX_ROWS}" value="${map.rows}"`)}
+        ${field("Pies por casilla", "feet", `type="number" min="1" max="100" value="${map.feet}"`)}
         <label class="field"><span>Diagonales</span>
           <select name="diagonals">
             <option value="5e" ${map.diagonals !== "alt" ? "selected" : ""}>Cada una, 5 pies</option>
             <option value="alt" ${map.diagonals === "alt" ? "selected" : ""}>Variante 5-10-5</option>
           </select></label>
       </div>
+      ${check("grid", "Dibujar la cuadrícula", map.grid)}
     </fieldset>
-    <div class="row">
-      <button type="button" class="btn sm" id="resetFog">Restablecer niebla</button>
-      <button type="button" class="btn sm" id="clearWalls">Vaciar muros</button>
-      <button type="button" class="btn sm" id="clearCells">Quitar niebla y oscuridad</button>
-      <button type="button" class="btn sm" id="frameWalls">Cerrar contorno</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button type="button" class="btn sm" id="newMap">Mapa nuevo</button>
-      <button type="button" class="btn sm danger" id="dropMap">Borrar este mapa</button>
-    </div>
+    <fieldset>
+      <legend>Visión y cámara</legend>
+      <div class="cols2">
+        ${field("Radio de visión (casillas)", "radius", `type="number" min="1" max="40" value="${map.radius}"`)}
+        ${field("Casillas a lo ancho al seguir", "followSpan", `type="number" min="4" max="60" value="${map.followSpan}"`)}
+      </div>
+      ${check("remember", "Recordar lo explorado", map.remember)}
+      ${check("animate", (map.fx || []).length ? "Animar el plano: agua, marea, fuego, niebla y humo. Solo se ve; no cambia las reglas" : "Animar el plano (el agua, el fuego y la niebla los pone la forja de mapas). Solo se ve; no cambia las reglas", map.animate !== false)}
+    </fieldset>
+    <div class="row"><button type="button" class="btn sm danger" id="dropMap">Borrar este mapa</button></div>
   </div>`);
-
-  const file = body.querySelector("#imgFile");
-  /* Si se encaja la cuadrícula con este formulario abierto, que «Guardar» no
-     devuelva las columnas y filas de antes */
-  const onApply = ({ cols, rows }) => {
-    body.querySelector('[name="cols"]').value = cols;
-    body.querySelector('[name="rows"]').value = rows;
-  };
-  body.querySelector("#imgBtn").addEventListener("click", () => file.click());
-  body.querySelector("#forgeBtn").addEventListener("click", () => { win.close(); openMapForge(map); });
-  file.addEventListener("change", async () => {
-    if (!file.files[0]) return;
-    try {
-      const { blob, w, h } = await shrinkImage(file.files[0], 2200);
-      const imageId = await uploadImage(blob);
-      const cols = map.cols, rows = clamp(Math.round(cols / (w / h)), 5, MAX_ROWS);
-      patchMap(map.id, { imageId, imageW: w, imageH: h, rows, imgGrid: null, fx: [] });
-      onApply({ cols, rows });
-      toast("Plano cargado", "good");
-      /* Plano nuevo: se busca su cuadrícula y se enseña para confirmarla */
-      openGridFit({ ...map, imageId, imageW: w, imageH: h, imgGrid: null }, { onApply, walls: true });
-    } catch (err) { toast(err.message, "bad"); }
-  });
-  body.querySelector("#fitGrid").addEventListener("click", () => openGridFit(activeMap(), { onApply }));
-  body.querySelector("#fitWalls").addEventListener("click", () => openWallFit(activeMap()));
-  const learnedInfo = async () => {
-    const n = await learnedCount().catch(() => 0);
-    const info = body.querySelector("#learnedInfo");
-    if (info) info.textContent = n
-      ? `Ha aprendido de ${n} ${n === 1 ? "plano enseñado" : "planos enseñados"}. Exporta para llevártelo a otra instalación o a una versión nueva.`
-      : "Todavía no se ha enseñado con ningún plano. Cuando los muros de un plano estén bien, «Enseñar con este plano».";
-  };
-  learnedInfo();
-  body.querySelector("#teachWalls").addEventListener("click", async () => { await teachFromMap(activeMap()); learnedInfo(); });
-  body.querySelector("#exportWalls").addEventListener("click", () => exportLearned());
-  const importFile = body.querySelector("#importFile");
-  body.querySelector("#importWalls").addEventListener("click", () => importFile.click());
-  importFile.addEventListener("change", async () => {
-    if (!importFile.files[0]) return;
-    await importLearned(importFile.files[0]);
-    importFile.value = "";
-    learnedInfo();
-  });
-  body.querySelector("#forgetWalls").addEventListener("click", async () => {
-    const n = await learnedCount();
-    if (!n) return toast("Todavía no ha aprendido de ningún plano");
-    if (await confirmBox(`¿Olvidar lo aprendido de ${n} ${n === 1 ? "plano" : "planos"}? La propuesta de muros vuelve a la de serie. Si quieres conservarlo, exporta antes.`, { okLabel: "Olvidar" })) {
-      await forgetLearned();
-      learnedInfo();
-    }
-  });
-  body.querySelector("#resetFog").addEventListener("click", () => patchMap(map.id, { explored: [] }));
-  body.querySelector("#clearWalls").addEventListener("click", () => patchMap(map.id, { edges: {}, walls: [] }));
-  body.querySelector("#clearCells").addEventListener("click", () => patchMap(map.id, { cells: {} }));
-  body.querySelector("#frameWalls").addEventListener("click", () => {
-    const edges = { ...map.edges };
-    for (let x = 0; x < map.cols; x++) { edges[`${x},0,h`] = "wall"; edges[`${x},${map.rows},h`] = "wall"; }
-    for (let y = 0; y < map.rows; y++) { edges[`0,${y},v`] = "wall"; edges[`${map.cols},${y},v`] = "wall"; }
-    patchMap(map.id, { edges });
-  });
-  /* Mapa nuevo: esta ventana es la del mapa de antes, así que se cierra y se
-     abren los ajustes del nuevo. Si no, la imagen de fondo (y «Guardar») iban
-     a parar al mapa en el que estabas. */
-  body.querySelector("#newMap").addEventListener("click", () => {
-    const fresh = normalizeMap({ name: "Mapa " + (doc().maps.length + 1) });
-    op("map.add", { map: fresh });
-    win.close();
-    toast("Mapa creado", "good");
-    let tries = 0;
-    const open = () => {
-      const made = doc().maps.find(m => m.id === fresh.id);
-      if (made) return openMapSettings(made);
-      if (++tries < 20) setTimeout(open, 100);
-    };
-    setTimeout(open, 100);
-  });
   body.querySelector("#dropMap").addEventListener("click", async () => {
-    if (await confirmBox("¿Borrar este mapa y todo lo que tiene dibujado?")) op("map.remove", { id: map.id });
+    if (!await confirmBox("¿Borrar este mapa y todo lo que tiene dibujado?")) return;
+    op("map.remove", { id: map.id });
+    win.close();
   });
 
   const win = modal({
@@ -2670,24 +2651,10 @@ function openMapSettings(map) {
           rows: clamp(Math.trunc(+v("rows").value || map.rows), 5, MAX_ROWS),
           remember: v("remember").checked,
           grid: v("grid").checked,
-          camera: v("camera").value,
-          roomCamera: v("roomCamera").checked,
           followSpan: +v("followSpan").value || 14,
-          dark: v("dark").checked,
           animate: v("animate").checked,
-          playerZoom: v("playerZoom").checked,
           feet: +v("feet").value || 5,
           diagonals: v("diagonals").value
-        });
-        patchSession({
-          showMapToParty: v("show").checked,
-          revealAll: v("reveal").checked,
-          allowPlayerMove: v("move").checked,
-          allowPlayerDraw: v("draw").checked,
-          showWallsToParty: v("walls").checked,
-          showMoveRange: v("range").checked,
-          showAims: v("aims").checked,
-          showFoeHP: v("foehp").checked
         });
       }
     }]
