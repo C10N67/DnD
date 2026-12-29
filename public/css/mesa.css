@@ -2142,7 +2142,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .bd-head h2 .ico { color: var(--accent-soft); }
 .bd-steps { flex: 1; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .bd-steps::-webkit-scrollbar { display: none; }
-.bd-random { margin-left: auto; }   /* a la derecha también sin la barra de pasos */
+.bd-head > [data-close] { margin-left: auto; }   /* a la derecha también sin la barra de pasos */
 .bd-step {
   display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 6px 10px 6px 6px; border-radius: 999px;
   font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--dim);
@@ -3711,6 +3711,8 @@ body.screen .dice3d-result small { font-size: 16px; }
 
 /* La portada */
 .bd-hub { display: grid; gap: 22px; max-width: 1040px; margin: 0 auto; padding: 4px 2px 8px; }
+.bd-hub-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-items: center; }
+.bd-hub-head p { grid-column: 1 / -1; }
 .bd-hub-head h3 { margin: 0; font-family: var(--serif); font-size: clamp(22px, 3vw, 30px); letter-spacing: .01em; }
 .bd-hub-head p { margin: 6px 0 0; color: var(--dim); }
 .bd-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

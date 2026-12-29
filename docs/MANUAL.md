@@ -698,7 +698,9 @@ su ficha (dado de golpe, característica principal, salvaciones, armaduras,
 habilidades y rasgos) y se elige con **Elegir**. Con los tres huecos y el
 nombre, **Crear personaje**, abajo a la derecha, completa el resto con lo más sensato
 (características según la clase, habilidades, conjuros y equipo) y lo sienta
-en la mesa; **Personalizar paso a paso** abre el creador entero, que empieza
+en la mesa; **Al azar**, junto al título, rellena la portada con un personaje coherente que
+puedes retocar; no se crea hasta que pulsas **Crear personaje**.
+**Personalizar paso a paso** abre el creador entero, que empieza
 con lo ya elegido y enseña arriba la barra de pasos (en la portada no sale).
 
 **Las imágenes.** Las clases, las especies y los trasfondos llevan las

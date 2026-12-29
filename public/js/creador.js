@@ -230,7 +230,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       <div class="bd-stepper"><button type="button" data-lv="-1" aria-label="Bajar de nivel" ${st.level <= 1 ? "disabled" : ""}>−</button>
         <b class="tnum">${st.level}</b><button type="button" data-lv="1" aria-label="Subir de nivel" ${st.level >= MAX_LEVEL ? "disabled" : ""}>+</button></div></div>`;
   const hub = () => `<div class="bd-hub">
-      <div class="bd-hub-head"><h3>Prepárate. Empieza tu historia.</h3><p>Tu personaje es una combinación de una clase, un trasfondo y una especie.</p></div>
+      <div class="bd-hub-head"><h3>Prepárate. Empieza tu historia.</h3><button type="button" class="btn sm bd-random" data-random title="Un personaje entero al azar: luego puedes cambiar lo que quieras">${withIcon("dice", "Al azar", 15)}</button><p>Tu personaje es una combinación de una clase, un trasfondo y una especie.</p></div>
       <div class="bd-hub-row">
         <div class="bd-hub-portrait">
           <button type="button" class="bd-portrait" data-portrait aria-label="${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}">
@@ -527,7 +527,6 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   /* ---------- La ventana ---------- */
   const back = el(`<div class="builder-back"><div class="builder" role="dialog" aria-modal="true" aria-label="Crear personaje">
     <header class="bd-head"><h2>${icon("userPlus", 20)}<span>Crear personaje</span></h2><nav class="bd-steps" aria-label="Pasos"></nav>
-      <button type="button" class="btn sm bd-random" data-random title="Un personaje entero al azar: luego puedes cambiar lo que quieras">${withIcon("dice", "Al azar", 15)}</button>
       <button type="button" class="icon-btn" data-close aria-label="Cerrar" title="Cerrar">${icon("close")}</button></header>
     <div class="bd-body"></div>
     <footer class="bd-foot"><button type="button" class="btn" data-prev>${withIcon("prev", "Atrás", 15)}</button>
@@ -600,10 +599,11 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     const d = t.dataset;
     if ("close" in d) return askClose();
     if ("random" in d) {
-      /* Todo elegido de golpe; se va al resumen, que se puede retocar paso a paso */
+      /* Rellena la portada; no se crea nada hasta pulsar «Crear personaje» */
       Object.assign(st, randomChoice(Math.random, { level: st.level }).state, UNSET);
       for (const k of steps()) st.seen.add(k);
-      return go("ficha");
+      st.suggest = [];
+      return paint(true);
     }
     if (d.go) { st.pick = null; return go(d.go); }
     /* La portada y su selector */
@@ -616,6 +616,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     if ("next" in d && st.step === "inicio") {
       /* Lo que falte, con lo más sensato para lo elegido; si aun así queda
          algo por decidir, se va a ese paso */
+      if (!steps().some(k => missing(k))) return create();   // ya está todo: se respeta lo elegido
       const keep = { name: st.name, color: st.color, alignment: st.alignment };
       Object.assign(st, randomChoice(Math.random, { classId: st.classId, speciesId: st.speciesId, bgId: st.bgId, level: st.level }).state, keep, UNSET);
       for (const k of steps()) st.seen.add(k);
