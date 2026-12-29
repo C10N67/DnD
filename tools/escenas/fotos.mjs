@@ -18,7 +18,7 @@ const out = await page.evaluate(async only => {
   const c = document.createElement("canvas"); c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh"; document.body.append(c);
   const m = await import("/js/escenas.js"), s = m.createScenes(c), out = {};
   s.pause(true);
-  for (const id of only.length ? only : m.SCENE_NAMES) { await s.show(id, { instant: true }); s.freeze(12, 1); out[id] = c.toDataURL("image/webp", .86); }
+  for (const id of only.length ? only : m.SCENE_NAMES) { await s.show(id, { instant: true }); s.freeze(id === "tormenta" ? 14 : 12, 1); /* A los 14 el haz del faro barre el mar */ out[id] = c.toDataURL("image/webp", .86); }
   return out;
 }, only);
 for (const [id, data] of Object.entries(out)) { const b = Buffer.from(data.split(",")[1], "base64"); writeFileSync(new URL(`../../public/art/escenas/${id}.webp`, import.meta.url), b); console.log(id, Math.round(b.length / 1024) + " KB"); }
