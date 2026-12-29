@@ -2,6 +2,16 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.45.1",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "El dado se llena", "en": "The die fills up" },
+      "resumen": { "es": "El programa de Windows enseña el icono de Mesa mientras arranca.", "en": "The Windows program shows the Mesa icon while it starts." },
+      "cambios": [
+        { "tipo": "mejora", "es": "Programa de Windows 1.1.1: al abrir Mesa, el dado del icono se va llenando de dorado en lugar de la barra. Si tienes las animaciones desactivadas en el sistema, sale lleno y quieto.", "en": "Windows program 1.1.1: when Mesa opens, the die in the icon fills with gold instead of the bar. If you have animations turned off in the system, it shows full and still." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.45.0",
       "fecha": "2026-12-29",
       "titulo": { "es": "Planos listos en dos pasos", "en": "Maps ready in two steps" },
