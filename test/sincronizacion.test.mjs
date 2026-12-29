@@ -795,6 +795,46 @@ test("deshacer devuelve el personaje a su jugador aunque otro lo reclamara despu
   assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Ana");
 });
 
+test("deshacer no borra quién llevaba un personaje tras echar a su jugador", async () => {
+  const eng = createEngine({ rid });
+  const doc = campaign();
+  doc.chars.find(c => c.id === "pc1").name = "Borin";
+  eng.doc = doc;
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const beto = eng.join({ name: "Beto", role: "player", charId: "pc1" }, { checkPin: false });
+  eng.setOnline(beto.client, true);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Beto");
+
+  const kicked = await eng.run(dmSeat.client, [{ type: "client.kick", id: beto.client.id }]);
+  assert.equal(kicked.error, null);
+  assert.ok(!eng.clients.has(beto.token));
+  const hit = await eng.run(dmSeat.client, [{ type: "hp.apply", id: "mon1", damage: 2 }]);
+  assert.equal(hit.error, null);
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Beto",
+    "deshacer el daño no olvida que Beto llevaba a Borin");
+});
+
+test("deshacer no borra el nombre de quien llevaba un personaje sin sesión activa", async () => {
+  const eng = createEngine({ rid });
+  const doc = campaign();
+  const borin = doc.chars.find(c => c.id === "pc1");
+  borin.name = "Borin";
+  borin.claimedBy = "Beto";
+  eng.doc = doc;
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  assert.ok(![...eng.clients.values()].some(c => c.name === "Beto" && c.charId === "pc1"));
+
+  const hit = await eng.run(dmSeat.client, [{ type: "hp.apply", id: "mon1", damage: 2 }]);
+  assert.equal(hit.error, null);
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Beto",
+    "deshacer un cambio ajeno no libera a un jugador ausente");
+});
+
 test("deshacer una ficha recién añadida deja sin ficha al jugador que se unió a ella", async () => {
   const eng = createEngine({ rid });
   eng.doc = campaign();

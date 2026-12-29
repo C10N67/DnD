@@ -248,6 +248,73 @@ test("Espacio e Intro pasan turno salvo ventana, pantalla completa o foco visibl
   assert.doesNotMatch(sw, /"mesa-2\.26\.[0-2]"/, "la caché sube tras el 2.26.2 de la sincronización");
 });
 
+test("cerrar una ventana con el ratón devuelve el foco sin bloquear Espacio; con Tab sí lo conserva", () => {
+  const dmSrc = readFileSync(new URL("../public/js/dm.js", import.meta.url), "utf8");
+  const start = dmSrc.indexOf("function bindKeys() {");
+  const end = dmSrc.indexOf("\n}\n", start);
+  assert.ok(start >= 0 && end > start, "dm.js define bindKeys");
+  const source = dmSrc.slice(start, end + 2);
+  const makeButton = (doc, name) => ({
+    name, focusVisible: true,
+    focus() { doc.activeElement = this; doc.fire("focusin", { target: this }); },
+    closest(sel) { return sel.includes("button") ? this : null; },
+    matches(sel) { return sel === ":focus-visible" && this.focusVisible; }
+  });
+  const setup = () => {
+    const listeners = new Map();
+    const doc = {
+      activeElement: null, modals: [],
+      addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) || []), fn]); },
+      fire(type, ev) { for (const fn of [...(listeners.get(type) || [])]) fn(ev); },
+      querySelectorAll(sel) { return sel.includes(".modal-back") ? doc.modals : []; }
+    };
+    let steps = 0;
+    const bindKeys = new Function(
+      "document", "keepsSpaceEnter", "doc", "session", "step", "mapView",
+      "toggleCombat", "toggleDrawer", "newCharacter", "op", "toast",
+      source + "\nreturn bindKeys;"
+    )(doc, keepsSpaceEnter, () => ({}), () => ({ combat: { on: true } }),
+      () => { steps++; }, null, () => {}, () => {}, () => {}, () => {}, () => {});
+    bindKeys();
+    const key = (target, k) => {
+      const ev = { key: k, target, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false,
+        prevented: false, preventDefault() { this.prevented = true; } };
+      doc.fire("keydown", ev);
+      return ev;
+    };
+    return { doc, key, steps: () => steps };
+  };
+
+  /* Ratón: abre Descansar, cierra con la X y el foco vuelve al botón */
+  const mouse = setup();
+  const opener = makeButton(mouse.doc, "Descansar");
+  const close = makeButton(mouse.doc, "Cerrar");
+  mouse.doc.activeElement = opener;
+  mouse.doc.fire("pointerdown", { target: opener });
+  opener.focus();
+  mouse.doc.modals = [{ classList: { contains: () => false } }];
+  close.focus();
+  mouse.doc.fire("pointerdown", { target: close });
+  close.focus();
+  mouse.doc.modals = [];
+  opener.focus();
+  const space = mouse.key(opener, " ");
+  assert.equal(mouse.steps(), 1, "el foco devuelto tras cerrar con el ratón no se come el Espacio");
+  assert.equal(space.prevented, true);
+
+  /* Teclado: tras Tab, el botón enfocado sí conserva Espacio e Intro */
+  const keyboard = setup();
+  const before = makeButton(keyboard.doc, "Antes");
+  const focused = makeButton(keyboard.doc, "Después");
+  keyboard.doc.fire("pointerdown", { target: before });
+  before.focus();
+  keyboard.key(before, "Tab");
+  focused.focus();
+  const tabSpace = keyboard.key(focused, " ");
+  assert.equal(keyboard.steps(), 0, "un botón alcanzado con Tab conserva el Espacio");
+  assert.equal(tabSpace.prevented, false);
+});
+
 test("los avisos se mudan al tablero y vuelven a su sitio; la estantería no entra", () => {
   const mk = (name, cls = "") => ({
     name, className: cls, parentNode: null, nextSibling: null, children: [],
