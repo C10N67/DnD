@@ -1147,9 +1147,11 @@ lo cancela. Al estar todos puestos, la lista desaparece.
 un conjuro y elige objetivo, los tres mapas (el del DM, el de los jugadores y
 la tele) dibujan una **flecha a rayas que avanza**, del color de quien ataca,
 y una **mira roja** que gira alrededor del objetivo; cambia al cambiar de
-objetivo y se quita al cerrar la ventana. El objetivo que el DM deja marcado
-desde el globo (o con [[Ctrl]]+clic) sale apuntado por quien tiene el turno y
-pasa al siguiente al avanzar la iniciativa. **El DM lo ve siempre**; para la
+objetivo y se quita al cerrar la ventana. El DM marca un objetivo con **doble
+clic** (o doble toque) sobre alguien, en su tarjeta de **La mesa** o en su ficha
+del mapa; otro doble clic lo suelta. También desde el globo, con el botón de la
+mira o con [[Ctrl]]+clic. Su tarjeta queda con el borde rojo, sale ya elegido en
+los ataques y lo apunta quien tiene el turno, hasta que avanza la iniciativa. **El DM lo ve siempre**; para la
 party y la tele está encendido de serie y se apaga en **Ajustes del mapa →
 Enseñar a la party a quién se apunta**. Lo que se tira en secreto, y las
 criaturas que la party no ve, no se enseñan.
@@ -1266,7 +1268,8 @@ así que no hay que volver a enseñarlos nunca:
   solo puede usarlo con su personaje encima, y solo se lleva a personajes, no a
   monstruos; el DM puede llevarse a cualquiera.
 - Pulsa una casilla vacía para **colocar** ahí a quien todavía no esté en el
-  tablero; pulsa una ficha para su menú (apuntar, atacar, estados, sacarla).
+  tablero; pulsa una ficha para su menú (apuntar, atacar, estados, sacarla) y haz
+  doble clic en ella para apuntarle.
 - `Alt` + clic **señala** un punto: sale un círculo animado en la pantalla de
   todos. Los jugadores tienen su propio botón «Señalar».
 - Botón derecho (o `Mayús` + arrastrar) mueve la vista; `Ctrl` + rueda hace

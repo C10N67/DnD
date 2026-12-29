@@ -7,7 +7,7 @@
 
 import { cellKey, edgeKey, clamp, footprint, conditionName } from "./schema.js";
 import { visibleCells, reachableCells, shapeCells, shapeOutline, gridDistance, occupied, fits, nextRoomId } from "./los.js";
-import { initials, imgURL, pct, hpTone, reducedMotion } from "./util.js";
+import { initials, imgURL, pct, hpTone, reducedMotion, doubleTap } from "./util.js";
 import { drawFx, drawCellMist, splitFx, STILL_FX } from "./mapfx.js";
 import { getAtmos } from "./atmos.js";
 import { getMotion } from "./mapmotion.js";
@@ -207,6 +207,7 @@ export class MapView {
     this.ctx = canvas.getContext("2d");
     this.mode = opts.mode || "party";        // "dm" | "party"
     this.opts = opts;
+    this.tappedTwice = doubleTap();
     this.zoom = 1;
     this.manualZoom = false;
     this._zoomFloor = 1;
@@ -652,6 +653,11 @@ export class MapView {
     });
   }
 
+  pressToken(id, e) {
+    const twice = this.tappedTwice(id);
+    if (this.opts.onToken) this.opts.onToken(id, e, twice);
+  }
+
   canDrag(c) { return this.mode === "dm" || c.id === this.data.you; }
 
   /* ---------- Interacción ---------- */
@@ -813,7 +819,7 @@ export class MapView {
       /* En el DM responde al momento. En lo demás se espera a soltar: el dedo
          puede haber empezado encima de una ficha para arrastrar el mapa */
       if (token && !this.canDrag(token) && this.mode === "dm") {
-        this.opts.onToken && this.opts.onToken(token.id, e);
+        this.pressToken(token.id, e);
         return;
       }
 
@@ -988,7 +994,7 @@ export class MapView {
         this.tap = null;
         if (!t.moved) {
           if (this.pinging && this.opts.onPing) this.opts.onPing(t.cell.x, t.cell.y);
-          else if (t.token) this.opts.onToken && this.opts.onToken(t.token, e);
+          else if (t.token) this.pressToken(t.token, e);
           else if (this.mode === "dm") this.opts.onCell && this.opts.onCell(t.cell.x, t.cell.y, e);
           else if (this.data.you && this.opts.onMove) {
             const me = this.data.chars.find(c => c.id === this.data.you);
@@ -1024,7 +1030,7 @@ export class MapView {
           setTimeout(() => this.draw(), 1550);
           if (group.length > 1) this.opts.onMoveMany(group.map(g => ({ id: g.id, x: from.x + g.dx + dx, y: from.y + g.dy + dy })));
           else this.opts.onMove(id, at.x, at.y);
-        } else if (!moved && this.opts.onToken) this.opts.onToken(id, e);
+        } else if (!moved) this.pressToken(id, e);
         this.draw();
       }
     };

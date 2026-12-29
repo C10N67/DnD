@@ -80,7 +80,7 @@ const EN = {
   "Oculto para la party": "Hidden from the party", "Visible para la party": "Visible to the party",
   "Restar vida": "Take hit points", "Curar": "Heal", "Vida temporal": "Temporary hit points",
   "Restar vida (1 si no pones cantidad)": "Take hit points (1 if no amount)", "Curar (1 si no pones cantidad)": "Heal (1 if no amount)",
-  "Estados": "Conditions", "Atacar": "Attack", "Apuntar con los ataques": "Target with attacks", "Dejar de apuntarle": "Stop targeting",
+  "Estados": "Conditions", "Atacar": "Attack", "Apuntar con los ataques": "Target with attacks", "Dejar de apuntarle": "Stop targeting", "Sin objetivo": "No target",
   "Tirar un ataque": "Roll an attack", "Iniciativa": "Initiative", "Velocidad": "Speed",
   "Concentrado en": "Concentrating on", "Agotamiento": "Exhaustion", "Inspiración": "Inspiration",
   "En el mapa": "On the map", "Tirar la salvación de concentración": "Roll the concentration save",

@@ -2,6 +2,18 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.44.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Doble clic para apuntar", "en": "Double-click to target" },
+      "resumen": { "es": "El objetivo de los ataques se marca con un doble clic, en la mesa y en el mapa.", "en": "Attack targets are set with a double click, at the table and on the map." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "Doble clic (o doble toque) sobre un personaje o una criatura, en su tarjeta o en su ficha del mapa, y queda apuntado para los ataques. Otro doble clic lo suelta.", "en": "Double-click (or double-tap) a character or creature, on its card or its map token, to target it with attacks. Double-click again to let go." },
+        { "tipo": "mejora", "es": "La tarjeta del objetivo se distingue por su borde rojo.", "en": "The target's card stands out with a red border." },
+        { "tipo": "arreglo", "es": "Si el objetivo marcado era quien ataca, o alguien caído, la ventana de ataque enseñaba un nombre y tiraba sin él. Ahora elige a un rival válido.", "en": "If the marked target was the attacker, or someone down, the attack window showed one name but rolled without it. It now picks a valid foe." }
+      ],
+      "datos": { "estado": "igual", "es": "Nada que hacer: tus campañas y personajes siguen igual.", "en": "Nothing to do: your campaigns and characters stay the same." }
+    },
+    {
       "version": "2.43.0",
       "fecha": "2026-12-29",
       "titulo": { "es": "Nueve escenas vivas", "en": "Nine living scenes" },

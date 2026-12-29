@@ -153,6 +153,20 @@ export function on(root, event, selector, handler) {
   });
 }
 
+/* Doble pulsación sobre lo mismo, con ratón o con el dedo. No se usa el
+   «dblclick» del navegador: en algunas tabletas no llega, y entre un toque y
+   otro la pantalla se ha podido repintar. */
+export const DOUBLE_TAP = 350;
+export function doubleTap(ms = DOUBLE_TAP) {
+  let last = null, at = -Infinity;
+  return (id, now = performance.now()) => {
+    const twice = id === last && now - at <= ms;
+    last = twice ? null : id;
+    at = now;
+    return twice;
+  };
+}
+
 /* ---------- Avisos ---------- */
 /* Solo se pinta el subárbol a pantalla completa: lo flotante cuelga de él. */
 export function overlayHost(doc = typeof document !== "undefined" ? document : null) {

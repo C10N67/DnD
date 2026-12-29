@@ -3,7 +3,7 @@
 import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
+import { $, el, on, doubleTap, DOUBLE_TAP, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
 import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, skillMod, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
@@ -70,6 +70,16 @@ function syncAim() {
   const c = doc() && session().combat;
   const from = c && c.on && c.order.length ? c.order[c.index] || "" : "";
   aimAt(from, targetId || "", { src: "pick", secret: isSecret() });
+}
+/* Botón, globo, Ctrl+clic y doble clic, en la mesa y en el mapa: todos aquí */
+function toggleAim(id) {
+  const c = byId(id);
+  if (!c) return;
+  targetId = targetId === id ? null : id;
+  if (mapView) mapView.target = targetId;
+  syncAim();
+  toast(targetId ? "Apuntando a " + c.name : "Sin objetivo");
+  render();
 }
 let lastAlert = null;   // null = todavía no se ha pintado nada
 let lastArea = null;    // la última plantilla colocada para un conjuro
@@ -676,7 +686,7 @@ function cardHTML(c) {
   const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
 
   return `
-  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : ""} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
+  <article class="card ${c.hp <= 0 ? "down" : ""} ${targetId === c.id ? "aimed" : ""} ${isExample(c.id) ? "tour-example" : ""} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
     ${isExample(c.id) ? `<span class="ex-ribbon">${icon("help", 12)}<span>Ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
     <div class="head ${st ? "st-surface" : ""}">
       ${fxHTML(st)}
@@ -770,6 +780,13 @@ function detailHTML(c) {
 
 /* ---------- Acciones de la mesa ---------- */
 function bindTable(root) {
+  const twice = doubleTap();
+  const onCard = e => !e.target.closest("button, input, textarea, select, a, [data-act], .detail");
+  on(root, "click", ".card[data-id]", (e, card) => {
+    if (onCard(e) && twice(card.dataset.id)) toggleAim(card.dataset.id);
+  });
+  /* Que el doble clic no deje además una palabra seleccionada */
+  on(root, "mousedown", ".card[data-id]", e => { if (e.detail > 1 && onCard(e)) e.preventDefault(); });
   on(root, "click", "[data-act]", (e, btn) => {
     const card = btn.closest("[data-id]");
     const c = card ? byId(card.dataset.id) : null;
@@ -858,13 +875,7 @@ function bindTable(root) {
       }
       case "attack": return attack(c);
       case "spells": return openSpellbook(c, dmSpellCtx());
-      case "target": {
-        targetId = targetId === c.id ? null : c.id;
-        if (mapView) mapView.target = targetId;
-        syncAim();
-        toast(targetId ? "Apuntando a " + c.name : "Sin objetivo");
-        return render();
-      }
+      case "target": return toggleAim(c.id);
       case "concSave": {
         const dc = +btn.dataset.dc || 10;
         const r = throwDice("1d20" + sign(modOf(c.con) + (c.saves.includes("con") ? c.proficiency : 0)),
@@ -1779,13 +1790,9 @@ function renderMap() {
       onMove: (id, x, y) => { op("token.move", { id, x, y, mapId: activeMap().id }); afterMove(id, x, y, { isDM: true }); },
       onMoveMany: moves => op("token.moveMany", { moves: moves.map(m => ({ ...m, mapId: activeMap().id })) }),
       onCell: (x, y) => placeHere(x, y),
-      onToken: (id, e) => {
-        if (e && (e.ctrlKey || e.metaKey)) {
-          targetId = targetId === id ? null : id;
-          mapView.target = targetId;
-          syncAim();
-          return render();
-        }
+      onToken: (id, e, twice) => {
+        if (twice) closeTokenMenu();
+        if (twice || (e && (e.ctrlKey || e.metaKey))) return toggleAim(id);
         tokenMenu(id);
       },
       onEdge: (keys, tool) => paintEdges(keys, tool),
@@ -2122,6 +2129,10 @@ function tokenMenu(id) {
       ${item("off", "close", "Sacar del mapa", "danger")}
     </div>
   </div>`);
+  /* Si no hay sitio, el globo tapa la ficha: el segundo clic de un doble clic
+     tiene que llegar a ella, no a un botón del globo */
+  node.style.pointerEvents = "none";
+  setTimeout(() => { node.style.pointerEvents = ""; }, DOUBLE_TAP);
   overlayHost().appendChild(node);
 
   const outside = e => { if (!node.contains(e.target)) closeTokenMenu(); };
@@ -2177,7 +2188,7 @@ function tokenMenu(id) {
   on(node, "click", "[data-tk]", (e, b) => {
     const what = b.dataset.tk;
     closeTokenMenu();
-    if (what === "target") { targetId = targetId === id ? null : id; mapView.target = targetId; syncAim(); return render(); }
+    if (what === "target") return toggleAim(id);
     if (what === "attack") return attack(c);
     if (what === "focus") { patchSession({ focusId: id }); return toast("La cámara sigue a " + c.name); }
     if (what === "conditions") return openConditions(c);
