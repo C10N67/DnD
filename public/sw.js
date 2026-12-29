@@ -96,7 +96,7 @@ async function networkFirst(req) {
        viejo junto a otros nuevos y la aplicación no arrancaba («does not
        provide an export named …»). */
     const res = await fetch(req, { cache: "no-cache" });
-    if (res.ok) cache.put(stripQuery(req), res.clone());
+    if (res.ok && res.status === 200) await cacheIfChanged(cache, stripQuery(req), res);
     /* Contesta el túnel que Mesa no está: mejor la copia, que avisa y se
        conecta sola, que la página de error de Cloudflare */
     if (res.status >= 500) throw new Error("sin Mesa");
@@ -110,6 +110,24 @@ async function networkFirst(req) {
     }
     return new Response("Sin conexión con la partida", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
+}
+
+/* Si el ETag no ha cambiado, la copia guardada ya vale: ni se clona ni se
+   vuelve a escribir. Un fallo de cuota o de almacenamiento no puede romper
+   la respuesta. */
+async function cacheIfChanged(cache, key, res) {
+  if (!res.ok || res.status !== 200) return;
+  let prev = null;
+  try { prev = await cache.match(key); } catch {}
+  if (prev && sameVersion(prev.headers, res.headers)) return;
+  const copy = res.clone();
+  cache.put(key, copy).catch(() => {});
+}
+function sameVersion(a, b) {
+  const etagA = a.get("ETag"), etagB = b.get("ETag");
+  if (etagA || etagB) return !!etagA && etagA === etagB;
+  const lastA = a.get("Last-Modified"), lastB = b.get("Last-Modified");
+  return !!lastA && lastA === lastB && a.get("Content-Length") === b.get("Content-Length");
 }
 
 /* «/?role=dm» y «/» son la misma página: se guarda una sola vez */

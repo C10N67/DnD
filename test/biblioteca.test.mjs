@@ -95,6 +95,14 @@ test("deshacer la partida no borra lo escrito en la biblioteca", async () => {
   await eng.run(dm, [{ type: "undo" }]);
   assert.equal(eng.doc.library.length, 1);
   assert.deepEqual(eng.doc.openBooks, ["b-srd", "nb"], "ni vuelve a cerrar un libro");
+
+  /* Quitar un libro abierto no hace que lo siguiente parezca un cambio */
+  await eng.run(dm, [{ type: "session.patch", fields: { title: "Uno" } }]);
+  await eng.run(dm, [{ type: "session.patch", fields: { title: "Dos" } }]);
+  await eng.run(dm, [{ type: "library.remove", id: "nb" }]);
+  await eng.run(dm, [{ type: "session.patch", fields: { title: "Dos" } }]);
+  await eng.run(dm, [{ type: "undo" }]);
+  assert.equal(eng.doc.session.title, "Uno");
   assert.notEqual(eng.doc.session.title, "Antes");
 });
 
