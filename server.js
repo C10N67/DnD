@@ -394,11 +394,13 @@ function compressedStatic(file, etag, enc) {
   return job;
 }
 
+const staticMiss = e => ["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ERR_INVALID_ARG_VALUE"].includes(e.code);
+
 async function serveStatic(req, res, file) {
   let st;
   try { st = await stat(file); }
   catch (e) {
-    if (e.code === "ENOENT" || e.code === "ENOTDIR") { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
+    if (staticMiss(e)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
     throw e;
   }
   if (!st.isFile()) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
@@ -419,7 +421,7 @@ async function serveStatic(req, res, file) {
     let body;
     try { body = await compressedStatic(file, etag, enc); }
     catch (e) {
-      if (e.code === "ENOENT" || e.code === "ENOTDIR") { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
+      if (staticMiss(e)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
       throw e;
     }
     res.writeHead(200, { ...headers, "Content-Encoding": enc, "Content-Length": body.length });
@@ -789,7 +791,6 @@ const handler = async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
-
     if (p === "/api/image" && req.method === "POST") {
       const client = clientOf(url.searchParams.get("token") || "");
       if (!client) return json(res, 401, { error: "sesión caducada" });
@@ -833,7 +834,7 @@ const handler = async (req, res) => {
     if (p.startsWith("/fotos/")) {
       const name = path.basename(decodeURIComponent(p.slice(7)));
       const file = path.join(FOTOS, name);
-      const st = FACE_EXT.test(name) ? await stat(file).catch(() => null) : null;
+      const st = FACE_EXT.test(name) ? await stat(file).catch(e => { if (staticMiss(e)) return null; throw e; }) : null;
       if (!st || !st.isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name).toLowerCase()] || "application/octet-stream",
@@ -846,7 +847,7 @@ const handler = async (req, res) => {
     if (p.startsWith("/img/")) {
       const name = path.basename(p.slice(5));
       const file = path.join(IMAGES, name);
-      const st = await stat(file).catch(() => null);
+      const st = await stat(file).catch(e => { if (staticMiss(e)) return null; throw e; });
       if (!st || !st.isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name)] || "application/octet-stream",

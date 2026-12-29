@@ -48,7 +48,7 @@ test("pedir una carpeta como si fuera una imagen no tumba el servidor", async ()
   const h = spawn(process.execPath, [path.join(ROOT, "server.js"), "--port", String(PORT), "--data", path.join(tmp, "img"), "--sin-novedades"], { stdio: "ignore", env: { ...process.env, MESA_RELEVO: "", MESA_APP: "", MESA_ID: "" } });
   try {
     for (let i = 0; i < 100 && !(await fetch(base + "/api/hello").catch(() => null)); i++) await wait(80);
-    for (const ruta of ["/img/", "/img/."]) assert.equal((await fetch(base + ruta)).status, 404, ruta);
+    for (const ruta of ["/img/", "/img/.", "/js/map.js%00", "/" + "a".repeat(300)]) assert.equal((await fetch(base + ruta)).status, 404, ruta);
     assert.equal((await fetch(base + "/api/hello")).status, 200);
   } finally {
     h.kill();
