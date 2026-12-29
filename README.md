@@ -176,7 +176,7 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 **Mapa y exploración**
 - Dos modos, **Jugar** y **Editar**, con las herramientas en una cinta encima del tablero.
 - Niebla de guerra con visión real: muros, puertas, ventanas, luz, oscuridad y visión en la oscuridad.
-- Planos propios: la cuadrícula y los muros se detectan solos en la imagen, y la propuesta aprende de tus correcciones.
+- Planos propios: Mesa propone la cuadrícula, los muros, las puertas y las ventanas de cualquier imagen; tú los confirmas.
 - Muros a mano alzada, salas que la cámara de la tele encuadra, sonido ambiente y accesos entre mapas.
 
 **Forja de mapas**
@@ -220,7 +220,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 ├── Crear icono de Mesa (…) icono en el escritorio y ventana propia, en Windows
 ├── escritorio/            el programa de Windows y su instalador (Electron)
 ├── test/                  pruebas automáticas
-├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos, texturas y objetos de la forja)
+├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos, texturas y objetos de la forja, y los modelos que leen los planos)
 ├── docs/                  manual completo e imágenes del README
 ├── Abrir Mesa (…)         arrancar en casa (Windows / Mac y Linux)
 ├── Jugar por internet (…) arrancar para jugar a distancia

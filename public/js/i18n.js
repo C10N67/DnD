@@ -80,7 +80,7 @@ const EN = {
   "Oculto para la party": "Hidden from the party", "Visible para la party": "Visible to the party",
   "Restar vida": "Take hit points", "Curar": "Heal", "Vida temporal": "Temporary hit points",
   "Restar vida (1 si no pones cantidad)": "Take hit points (1 if no amount)", "Curar (1 si no pones cantidad)": "Heal (1 if no amount)",
-  "Estados": "Conditions", "Atacar": "Attack", "Apuntar con los ataques": "Target with attacks", "Dejar de apuntarle": "Stop targeting",
+  "Estados": "Conditions", "Atacar": "Attack", "Apuntar con los ataques": "Target with attacks", "Dejar de apuntarle": "Stop targeting", "Sin objetivo": "No target",
   "Tirar un ataque": "Roll an attack", "Iniciativa": "Initiative", "Velocidad": "Speed",
   "Concentrado en": "Concentrating on", "Agotamiento": "Exhaustion", "Inspiración": "Inspiration",
   "En el mapa": "On the map", "Tirar la salvación de concentración": "Roll the concentration save",
@@ -134,37 +134,64 @@ const EN = {
   "Fichas": "Tokens", "Regla": "Ruler", "Muro": "Wall", "Puerta": "Door", "Borrar": "Erase",
   "Nota": "Note", "Acceso": "Passage", "Niebla": "Fog", "Oscuridad": "Darkness", "Luz": "Light",
   "Medir": "Measure", "Mover": "Move", "Señalar": "Ping", "Encajar": "Fit", "Todo el mapa": "Whole map",
+  "Mapa y cuadrícula": "Map and grid", "Visión y cámara": "Vision and camera",
+  "Lo que se usa con la partida en marcha": "What you use while the game is running",
+  "Preparar el mapa antes de jugar": "Prepare the map before playing",
+  "La party olvida lo explorado: solo queda a la vista lo que ven ahora": "The party forgets what it explored: only what they see now stays visible",
+  "Cámara de la party en este mapa": "Party camera on this map", "Crear otro mapa y abrir sus ajustes": "Create another map and open its settings",
+  "Nombre, tamaño, medidas y visión": "Name, size, measures and vision", "Cargar un plano en imagen": "Load a map image",
+  "Hacer coincidir la cuadrícula con la del plano": "Line the grid up with the map's",
+  "Buscar los muros y las puertas dibujados en el plano": "Find the walls and doors drawn on the map",
+  "Un muro alrededor de todo el mapa": "A wall around the whole map",
+  "Quitar todos los muros, puertas y ventanas de este mapa": "Remove every wall, door and window from this map",
+  "Bruma: ver a través cuesta el triple": "Mist: seeing through it costs triple",
+  "Quitar toda la bruma, la oscuridad, las luces y el terreno difícil pintados": "Remove all painted mist, darkness, lights and difficult terrain",
+  "Un sonido que sale de un punto: una hoguera, un río, la música de la taberna": "A sound coming from one spot: a campfire, a river, tavern music",
+  "Terreno y visión": "Terrain & vision", "Medir y puertas": "Measure and doors", "Abrir puertas": "Open doors", "Niebla y memoria": "Fog and memory",
+  "Revelar mapa": "Reveal map",
+  "La party ve el mapa entero, sin niebla ni muros que lo tapen": "The party sees the whole map, with no fog or walls hiding it",
+  "Añadir a la mesa": "Add to the table", "La party ve": "The party sees", "Vida enemiga": "Enemy health", "Apuntado": "Targeting",
+  "Los jugadores pueden": "Players can", "Mover ficha": "Move token", "Hacer zoom": "Zoom",
+  "Dejar que los jugadores se acerquen y alejen en este mapa": "Let players zoom in and out on this map", "Dibujo del plano": "Map artwork",
+  "Encajar cuadrícula": "Fit grid", "Detectar en el plano": "Detect on the map", "De una vez": "All at once", "Mapa entero": "Whole map",
+  "A oscuras": "In the dark", "Vaciar terreno": "Clear terrain", "Foco de sonido": "Sound source",
+  "Solo se ve con antorchas o visión en la oscuridad": "Only visible with torches or darkvision", "Criaturas": "Creatures",
+  "Niebla restablecida: la party vuelve a explorar": "Fog reset: the party explores again",
+  "¿Quitar todos los muros, puertas y ventanas de este mapa?": "Remove every wall, door and window from this map?",
+  "¿Quitar todo el terreno pintado de este mapa: bruma, oscuridad, luces y terreno difícil?": "Remove all painted terrain from this map: mist, darkness, lights and difficult terrain?",
+  "La party verá el mapa entero, también lo que no ha explorado. ¿Lo revelamos?": "The party will see the whole map, including what it hasn't explored. Reveal it?",
   "Ajustes del mapa": "Map settings", "Mapa activo": "Active map", "Mapa nuevo": "New map",
   "Mapa creado": "Map created", "Borrar este mapa": "Delete this map", "Imagen de fondo": "Background image",
-  "Plano cargado": "Floor plan loaded", "Cuadrar cuadrícula con la imagen": "Fit the grid to the image",
-  "Encajar cuadrícula con el plano": "Match the grid to the floor plan",
-  "Encajar la cuadrícula con el plano": "Match the grid to the floor plan",
-  "Buscando la cuadrícula del plano…": "Looking for the floor plan's grid…",
-  "Ver a tamaño real": "Actual size", "Casillas cuadradas": "Square cells",
+  "Plano cargado": "Floor plan loaded", 
+  "Cuadrícula del plano": "Floor plan grid", "Midiendo el plano…": "Measuring the floor plan…",
+  "Casillas más grandes": "Bigger cells", "Casillas más pequeñas": "Smaller cells", "Marcar una casilla": "Mark one cell", "Ver de cerca": "Zoom in", "Ajuste fino": "Fine tuning",
+  "El círculo es una ficha de una persona: ocupa una casilla. Arrastra el plano para mover la cuadrícula.": "The circle is a person's token: it fills one cell. Drag the plan to move the grid.",
+  "He encontrado la cuadrícula del plano. Si las líneas caen sobre las suyas, está lista.": "I found the plan's own grid. If the lines fall on top of it, you're done.",
+  "El plano no trae cuadrícula clara; esta es la que mejor encaja con sus muros.": "The map has no clear grid; this is the one that best fits its walls.",
+  "Este plano da pocas pistas de su escala. Compara la ficha con una puerta o un pasillo y ajusta con − y +.": "This plan gives few clues about its scale. Compare the token with a door or a corridor and adjust with − and +.",
+  "Dibuja un recuadro sobre una casilla del plano, o sobre el hueco de una puerta.": "Draw a box over one cell of the plan, or over a doorway.",
+  "Cuadrícula puesta a partir de la casilla marcada.": "Grid set from the cell you marked.",
+  "Usar y buscar los muros": "Use it and find the walls", "Usar esta cuadrícula": "Use this grid",
   "Casilla, ancho (px)": "Cell width (px)", "Casilla, alto (px)": "Cell height (px)",
   "Primera línea X (px)": "First line X (px)", "Primera línea Y (px)": "First line Y (px)",
-  "Casilla a la mitad": "Halve the cell", "Casilla al doble": "Double the cell", "Buscar otra vez": "Search again",
-  "Estirar sin encajar": "Stretch without matching",
   "Muros y puertas del plano": "Floor plan walls and doors",
-  "Buscando muros y puertas en el plano…": "Looking for walls and doors on the floor plan…",
-  "Sensibilidad": "Sensitivity", "Menos muros": "Fewer walls", "Más muros": "More walls",
-  "Muro en diagonal": "Diagonal wall", "Diagonal o muro libre": "Diagonal or freehand wall", "Enseñar con este plano": "Teach with this floor plan",
-  "Olvidar lo aprendido": "Forget what was learned", "Olvidar": "Forget",
-  "Lo aprendido para proponer muros": "What wall proposals have learned", "Exportar": "Export", "Importar": "Import", "Muro libre": "Freehand wall", "Muros libres": "Freehand walls",
+  "Menos": "Fewer", "Más": "More", "Buscando muros, puertas y ventanas…": "Looking for walls, doors and windows…", "Cuántos muros proponer": "How many walls to suggest",
+  "Pulsa un muro para volverlo puerta y otra vez para quitarlo. Pulsa un borde vacío para poner un muro.": "Click a wall to turn it into a door, and again to remove it. Click an empty edge to add a wall.",
+  "No veo muros en este plano. Si es un exterior, está bien así; si no, prueba con «Más».": "I see no walls on this plan. If it's outdoors, that's fine; if not, try “More”.",
+  "Muros y puertas puestos": "Walls and doors placed",
+  "Muro en diagonal": "Diagonal wall", 
+  "Olvidar": "Forget",
+  "Exportar": "Export", "Importar": "Import", "Muro libre": "Freehand wall", "Muros libres": "Freehand walls",
   "Traza la pared como un dibujo. Deja quieto el puntero sin soltar y se convierte en recta, círculo, rectángulo… (Mayúsculas: recta)": "Draw the wall like a sketch. Hold the pointer still without releasing and it becomes a line, circle, rectangle… (Shift: straight)", "Ahora no": "Not now", "Poner muros y puertas": "Place walls and doors",
-  "Sustituirlos por los propuestos": "Replace them with the proposed ones",
-  "Añadir los propuestos y dejar los que hay": "Add the proposed ones and keep the current ones",
-  "Cuadrícula ajustada a la imagen": "Grid fitted to the image",
   "Este mapa no tiene imagen de fondo": "This map has no background image",
   "Restablecer niebla": "Reset the fog", "Vaciar muros": "Clear walls", "Cerrar contorno": "Close the outline",
-  "Quitar niebla y oscuridad": "Clear fog and darkness", "Quitar el terreno pintado": "Clear painted terrain",
+  "Quitar el terreno pintado": "Clear painted terrain",
   "Radio de visión (casillas)": "Sight radius (squares)", "Columnas": "Columns", "Filas": "Rows",
   "Qué ve la party": "What the party sees",
   "Enseñar este mapa en la pantalla de la party": "Show this map on the party screen",
   "Revelar el mapa entero": "Reveal the whole map", "Recordar lo explorado": "Remember what was explored",
   "Dibujar la cuadrícula": "Draw the grid",
   "Dejar que cada jugador mueva su ficha": "Let each player move their own token",
-  "Dejar que los jugadores se acerquen y alejen": "Let players zoom in and out",
   "Pintar el alcance al arrastrar una ficha": "Show the reach when dragging a token",
   "Mapa a oscuras (solo se ve con antorchas o visión en la oscuridad)":
     "Map in darkness (only torches and darkvision see)",
@@ -177,7 +204,6 @@ const EN = {
   "Tamaño de la plantilla en pies": "Template size in feet",
   "Mover y seleccionar fichas": "Move and select tokens", "Medir distancias": "Measure distances",
   "Clavar una nota": "Pin a note", "Escalera o acceso a otro mapa": "Stairs or passage to another map",
-  "Niebla: ver a través cuesta el triple": "Fog: seeing through costs triple",
   "Oscuridad: no se ve a través": "Darkness: you cannot see through",
   "Luz fija: alumbra aunque el mapa esté a oscuras": "Fixed light: it shines even on a dark map",
   "Qué es": "What it is", "Peligro": "Danger", "Tesoro": "Treasure", "Algo raro": "Something odd",
@@ -627,7 +653,7 @@ const EN = {
   "Pulsa un borde, el centro de una casilla (diagonal) o un muro libre; arrastra para poner varias en línea. Se ve a través; para quitarla, Borrar": "Click an edge, a square's centre (diagonal) or a freehand wall; drag to place several in a row. You can see through it; to remove it, use Erase",
   "Arrastra para quitar muros, puertas y ventanas, también trozos de muro libre": "Drag to remove walls, doors and windows, including bits of freehand wall",
   "Quitar muros, diagonales, muros libres, puertas y ventanas": "Remove walls, diagonals, freehand walls, doors and windows",
-  "Memoria": "Memory", "Olvidar criaturas": "Forget creatures",
+  "Olvidar criaturas": "Forget creatures",
   "La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí": "The party forgets where it saw each creature. Those in sight stay there",
   "La party olvida las criaturas que no tiene a la vista": "The party forgets the creatures it cannot see right now",
   "Ajustar en la mesa": "Adjust at the table",
@@ -972,51 +998,12 @@ const EN = {
   "Legal malvado": "Lawful evil", "Neutral malvado": "Neutral evil", "Caótico malvado": "Chaotic evil",
   /* Rasgos de clase y de especie */
   "Furia": "Rage",
-  
   "Defensa sin armadura": "Unarmored Defense",
-  
-  
   "Lanzamiento de conjuros": "Spellcasting",
-  
-  
-  
-  
-  
   "Inspiración bárdica": "Bardic Inspiration",
-  
-  
-  
-  
-  
-  
   "Sentido divino": "Divine Sense",
-  
-  
-  
-  
   "Pericia": "Expertise",
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
   "Afortunado": "Lucky",
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
   /* Equipo inicial */
   "Gran hacha": "Greataxe", "Estoque": "Rapier", "Dardo": "Dart", "Dardos": "Darts",
   "Paquete de explorador": "Explorer's pack", "Paquete de artista": "Entertainer's pack", "Paquete de sacerdote": "Priest's pack",
@@ -1084,15 +1071,6 @@ const EN = {
   "Ermitaño": "Hermit", "Mercader": "Merchant", "Noble": "Noble", "Marinero": "Sailor", "Escriba": "Scribe", "Vagabundo": "Wayfarer",
   "Hijos de los gigantes, hechos para las cumbres y las hazañas.": "Children of giants, made for peaks and great deeds.",
   "Incansables y feroces, con la fuerza de su dios Gruumsh.": "Tireless and fierce, with the strength of their god Gruumsh.",
-  
-  
-  
-  
-  
-  
-  
-  
-  
   "Aprendiste un oficio en el taller de un maestro.": "You learned a trade in a master's workshop.",
   "Vivías de vender humo con una sonrisa.": "You lived by selling smoke with a smile.",
   "Te ganabas el pan sobre un escenario.": "You earned your bread on a stage.",
@@ -1128,7 +1106,6 @@ const EN = {
   "Rellenar la ficha a mano": "Fill in the sheet by hand",
   /* Sonido ambiente */
   "Sonido": "Sound", "Ambiente": "Ambience",
-  "Sonido ambiente: una hoguera, un río, la música de la taberna": "Ambient sound: a campfire, a river, the tavern music",
   "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre": "Tap where it sounds: an empty square adds a new sound; an existing one opens it",
   "Desde este punto": "From this spot", "En toda la sala": "Across the whole room", "En todo el mapa (música)": "Across the whole map (music)",
   "Hoguera, río, taberna…": "Campfire, river, tavern…", "Elegir audio": "Choose audio", "Sin audio todavía": "No audio yet",
@@ -1152,7 +1129,6 @@ const EN = {
   "La cámara de la party encuadrará cada sala al entrar": "The party camera will frame each room on entering",
   "Activado. Marca las salas con la herramienta «Sala» para que se encuadren": "On. Mark rooms with the “Room” tool so they get framed",
   "La cámara de la party ya no encuadra las salas": "The party camera no longer frames rooms",
-  "Encuadrar cada sala marcada cuando la party entre en ella (al salir, vuelve esta cámara)": "Frame each marked room when the party enters it (on leaving, this camera comes back)",
 
   /* Pestañas de la ficha */
   "Salvación de": "Save ability", "Cantidad de vida": "Amount of hit points", "Tu ficha": "Your sheet", "El DM te enseña algo": "The DM is showing you something",
@@ -1209,13 +1185,6 @@ const EN = {
   "Muro a mano alzada; si dejas quieto el puntero, se convierte en la forma que dibujas": "Freehand wall; hold the pointer still and it becomes the shape you are drawing",
   "Puerta, recta, en diagonal o en un muro libre: se abre y se cierra": "Door, straight, diagonal or on a freehand wall: opens and closes",
   "Pulsa un borde, el centro de una casilla (diagonal) o un muro libre; arrastra para poner varias en línea. Otra pulsación la abre o la cierra; para quitarla, Borrar": "Click an edge, a square's centre (diagonal) or a freehand wall; drag to place several in a row. Another click opens or closes it; to remove it, use Erase",
-  "Todavía no se ha enseñado con ningún plano. Cuando los muros de un plano estén bien, «Enseñar con este plano».":
-    "Nothing has been taught from a map yet. When a map's walls are right, use “Teach from this map”.",
-  "Todavía no se ha enseñado con ningún plano": "Nothing has been taught from a map yet",
-  "Cuando los muros de este plano estén bien puestos, la propuesta aprende de ellos para los próximos planos":
-    "When this map's walls are right, the suggestion learns from them for future maps",
-  "Un archivo con los planos enseñados, para otra instalación o una versión nueva": "A file with the taught maps, for another install or a new version",
-  "Aprender de un archivo exportado desde Mesa": "Learn from a file exported from Mesa",
 
   /* La partida de ejemplo */
   "Partida de prueba": "Test game", "Sala de la guardia": "Guard room",
@@ -1316,20 +1285,17 @@ const EN = {
   "Insertar": "Insert",
   "Visión": "Vision",
   "Selección": "Selection",
-  "Plano": "Plan",
+  "Plano": "Map",
   "Qué quieres hacer con el mapa": "What you want to do with the map",
-  "Mover fichas, medir, plantillas y dibujo": "Move tokens, measure, templates and drawing",
-  "Muros, terreno, salas, notas y ajustes del mapa": "Walls, terrain, rooms, notes and map settings",
   "Abrir o cerrar una puerta que ya esté puesta": "Open or close an existing door",
   "Herramientas para editar el mapa": "Map editing tools",
   "Mover y seleccionar fichas, y abrir lo que ya está puesto": "Move and select tokens, and open what is already placed",
   "Dibujar el plano aquí mismo": "Draw the map right here",
-  "Imagen, cuadrícula, visión y cámara. También crear otro mapa": "Image, grid, vision and camera. Also create another map",
   "Enseñar la cinta": "Show the ribbon",
   "Plegar la cinta": "Fold the ribbon",
   "Pulsa una puerta para abrirla o cerrarla": "Click a door to open or close it",
   "Ahí no hay ninguna puerta. Para poner una, pasa a Editar": "There is no door there. To add one, switch to Edit",
-  "Herramientas del mapa": "Map tools", "Fichas y medidas": "Tokens and measuring", "Muros y puertas": "Walls and doors",
+  "Herramientas del mapa": "Map tools", "Muros y puertas": "Walls and doors",
   "Salas y zonas": "Rooms and zones", "Notas, sonido y accesos": "Notes, sound and passages", "Plantillas de área": "Area templates",
   "Forja de mapas": "Map forge", "Anillo": "Ring", "Rectángulo": "Rectangle", "Polígono": "Polygon", "rectángulo": "rectangle", "línea": "line",
   "Anillo (radio de fuera y de dentro): un muro de fuego redondo": "Ring (outer and inner radius): a round wall of fire",
@@ -1558,8 +1524,6 @@ const EN = {
   "Castillo": "Castle", 
   "Barco": "Ship", 
   "Costa": "Coast", 
-  
-  
   "Tablones": "Planks", "Cubierta de barco": "Ship deck", "Losas de piedra": "Flagstones", "Baldosas": "Tiles", "Adoquines": "Cobblestones",
   "Roca de cueva": "Cave rock", "Tierra": "Dirt", "Hierba": "Grass", "Sotobosque": "Forest floor", "Arena": "Sand", "Nieve": "Snow", "Barro": "Mud",
   "Agua (mar)": "Water (sea)", "Río (agua que corre)": "River (flowing water)", "Bruma": "Mist", "Humo": "Smoke",
@@ -1859,6 +1823,12 @@ const PATTERNS = [
   [/^¿Quitar «(.+)» de la biblioteca\? Las fichas que ya lo tienen lo conservan\.$/, "Remove “$1” from the library? Sheets that already have it keep it."],
   [/^«(.+)» guardado en la biblioteca$/, "“$1” saved in the library"],
   [/^¿Quitar la capa «(.*)» con sus (\d+) piezas\?$/, "Remove the layer “$1” with its $2 pieces?"],
+  [/^(\d+) × (\d+) casillas$/, "$1 × $2 cells"], [/^Cuadrícula encajada: (\d+) × (\d+)$/, "Grid fitted: $1 × $2"],
+  [/^Mesa admite hasta (\d+) × (\d+) casillas: el tablero se queda en (\d+) × (\d+)$/, "Mesa allows up to $1 × $2 cells: the board stays at $3 × $4"],
+  [/^El nombre del archivo dice (\d+) × (\d+), y así cuadra\.$/, "The file name says $1 × $2, and it fits."],
+  [/^Propuesta: (\d+) casillas de muro, puertas: (\d+), ventanas: (\d+)\. Corrige aquí lo que haga falta\.$/, "Suggested: $1 cells of wall, doors: $2, windows: $3. Correct whatever you need here."],
+  [/^Conservar también los (\d+) muros y puertas que ya tiene el mapa$/, "Also keep the $1 walls and doors already on the map"],
+  [/^No he podido medir el plano: (.+)$/, "I couldn't measure the plan: $1"],
   [/^El plano pasa a ser el fondo de este mapa, con la cuadrícula ya encajada \((\d+) × (\d+) casillas\), y sus paredes, puertas y ventanas sustituyen a los muros que tenga\.$/, "The plan becomes this map's background, with the grid already aligned ($1 × $2 squares), and its walls, doors and windows replace the map's walls."],
   [/^Plano listo: (\d+) tramos de pared y (\d+) puertas y ventanas$/, "Plan ready: $1 wall runs and $2 doors and windows"],
   [/^a (\d+) pies de (.+)$/, "$1 ft from $2"],
