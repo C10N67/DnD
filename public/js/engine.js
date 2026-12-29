@@ -1057,11 +1057,60 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
 
   /* ---------- Deshacer ---------- */
   const history = [];
-  function remember() {
+  const HISTORY_MAX = 20;
+  const HISTORY_MAX_BYTES = 8 * 1024 * 1024;
+  let historyBytes = 0;
+  /* Operaciones que no se deshacen: ruido de red, biblioteca o solo sesiones */
+  const NO_HISTORY_OPS = new Set([
+    "ping", "aim.set", "chat", "log.add", "request.done", "undo", "voice.set",
+    "library.set", "library.remove", "client.kick"
+  ]);
+  const byteSize = s => {
+    if (typeof Buffer !== "undefined") return Buffer.byteLength(s);
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(s).length;
+    return s.length * 2;
+  };
+  const clientBindings = () => [...clients].map(([token, cl]) => [token, cl.charId || null]);
+  const sameBindings = (a, b) => a.length === b.length
+    && a.every((x, i) => x[0] === b[i][0] && (x[1] || null) === (b[i][1] || null));
+  function snapshotState() {
     /* Sin la biblioteca: deshacer no la toca, y con cuadernos largos era
        lo que más pesaba al copiar la partida a cada cambio */
-    history.push(JSON.stringify({ ...doc, library: [] }));
-    if (history.length > 20) history.shift();
+    const text = JSON.stringify({ ...doc, library: [] });
+    const bindings = clientBindings();
+    return { text, bindings, bytes: byteSize(text) + byteSize(JSON.stringify(bindings)) };
+  }
+  function remember(entry) {
+    history.push(entry);
+    historyBytes += entry.bytes;
+    while (history.length > HISTORY_MAX || (historyBytes > HISTORY_MAX_BYTES && history.length > 1)) {
+      const old = history.shift();
+      historyBytes = Math.max(0, historyBytes - old.bytes);
+    }
+  }
+  function restoreBindings(bindings) {
+    let changed = false;
+    const claimed = new Set();
+    const inSnapshot = new Set();
+    for (const [token, charId] of bindings || []) {
+      inSnapshot.add(token);
+      const cl = clients.get(token);
+      if (!cl) continue;
+      const next = charId && findChar(charId) && !claimed.has(charId) ? charId : null;
+      if (next) claimed.add(next);
+      if ((cl.charId || null) !== next) { cl.charId = next; changed = true; }
+    }
+    for (const [token, cl] of clients) {
+      if (inSnapshot.has(token) || !cl.charId) continue;
+      if (!findChar(cl.charId) || claimed.has(cl.charId)) { cl.charId = null; changed = true; }
+    }
+    const holders = new Map();
+    for (const cl of clients.values()) if (cl.charId && findChar(cl.charId)) holders.set(cl.charId, cl.name);
+    for (const c of doc.chars) {
+      const holder = c.kind === "pc" ? holders.get(c.id) || "" : "";
+      if ((c.claimedBy || "") !== holder) { c.claimedBy = holder; changed = true; }
+    }
+    return changed;
   }
 
   /* ---------- Operaciones ---------- */
@@ -1683,15 +1732,19 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         if (!dm) return "Solo el DM";
         const prev = history.pop();
         if (!prev) return "No queda nada que deshacer";
+        historyBytes = Math.max(0, historyBytes - prev.bytes);
         /* La biblioteca no se deshace: escribir en un cuaderno no debe
            comerse el «deshacer» de la partida, ni deshacer la partida
            borrar lo escrito después */
         const library = doc.library, artSet = doc.session.artSet;
-        doc = JSON.parse(prev);
+        doc = JSON.parse(prev.text);
         doc.library = library;
         doc.session.artSet = artSet;   // se elige en los ajustes de la campaña, no se deshace
         seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false };
         logEpoch++;
+        /* Deshacer también devuelve cada aparato a su personaje: si no, el
+           jugador se queda sin ficha aunque la partida diga que la lleva. */
+        if (restoreBindings(prev.bindings)) onPresence();
         return "SKIP_HISTORY";
       }
 
@@ -1840,8 +1893,9 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   /* Aplica un lote. Si una operación falla, las anteriores ya se aplicaron y
      hay que repartirlas igual: por eso se devuelve cuántas entraron. */
   async function run(client, ops) {
-    const worthRemembering = ops.some(o => o && !["ping", "aim.set", "chat", "log.add", "request.done", "undo", "voice.set", "library.set", "library.remove"].includes(o.type));
-    if (worthRemembering) remember();
+    const mayRemember = ops.some(o => o && !NO_HISTORY_OPS.has(o.type));
+    const before = mayRemember ? snapshotState() : null;
+    let rememberable = false;
     let applied = 0;
     const dirty = ops.flatMap(opDirty);
     for (const k of dirty) pendingDirty.add(k);
@@ -1854,12 +1908,20 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         catch { err = "Operación no válida: " + String(op && op.type).slice(0, 40); }
         if (err === "SKIP_HISTORY") { applied++; afterNotes = []; continue; }
         if (err) { flushNotes(); return { error: err, applied }; }
+        if (op && !NO_HISTORY_OPS.has(op.type)) rememberable = true;
         looseEnds();
         flushNotes();
         applied++;
       }
       return { error: null, applied };
     } finally {
+      /* La foto se guarda al final y solo si algo cambió de verdad: una
+         operación rechazada, una expulsión o un lote que no toca nada no
+         gastan un «deshacer». */
+      if (before && rememberable) {
+        const after = snapshotState();
+        if (after.text !== before.text || !sameBindings(after.bindings, before.bindings)) remember(before);
+      }
       /* Otra vez al terminar: una foto pedida durante el lote no debe darlo por resumido. */
       markDirty(dirty);
       syncGen++;

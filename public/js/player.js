@@ -160,10 +160,12 @@ export function mountPlayer(root) {
   const refit = () => requestAnimationFrame(fitMapPane);
   window.addEventListener("resize", refit);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", refit);
+  bindMapPane($("#pane", root));
   bindActions(root);
   root.classList.add("vfx-arrive");
   setTimeout(() => root.classList.remove("vfx-arrive"), 1400);
   render();
+  fitMapPane();
   watchCombat();
   watchKnockouts();
   watchLevels({ only: () => store.session.charId || null });
@@ -181,10 +183,10 @@ function render() {
   const pane = $("#pane");
   const mine = me();
   noticeHurt(mine);
-  noticeTurn(mine);
+  const turnChanged = noticeTurn(mine);
   noticeChat();
   noticeHandout();
-  renderAsks(mine);
+  const asksChanged = renderAsks(mine);
 
   const switched = tab !== lastTab;
   if (switched) {                 // cada pestaña construye lo suyo desde cero
@@ -206,34 +208,38 @@ function render() {
   let changed = false;
   if (tab === "ficha") changed = renderSheet(pane, mine);
   else if (tab === "party") changed = renderParty(pane);
-  else if (tab === "mapa") { renderMap(pane, mine); fitMapPane(); }
-  else { renderDice(pane); fitMapPane(); }
+  else if (tab === "mapa") renderMap(pane, mine);
+  else renderDice(pane);
+  if (switched || turnChanged || asksChanged) fitMapPane();
   if (changed) tweenBars(pane, "player:" + tab + ":", switched);
 }
 
 /* Cuando llega tu turno se nota: aviso arriba y un toque en el móvil. */
 function noticeTurn(mine) {
   const flash = $("#turnFlash");
-  if (!flash) return;
+  if (!flash) return false;
   const combat = doc().session.combat;
   const nowId = combat.on && combat.order.length ? combat.order[combat.index] : null;
   const now = nowId ? doc().chars.find(c => c.id === nowId) : null;
   const mineTurn = mine && nowId === mine.id;
 
+  const wasHidden = flash.classList.contains("hidden");
   flash.classList.toggle("hidden", !combat.on);
   flash.classList.toggle("yours", !!mineTurn);
+  let changed = wasHidden !== flash.classList.contains("hidden");
   if (combat.on) {
     const next = combat.order.length ? doc().chars.find(c => c.id === combat.order[(combat.index + 1) % combat.order.length]) : null;
     const html = mineTurn
       ? `<b>Es tu turno</b><small>ronda ${combat.round}${mine.used && mine.used.move ? ` · llevas ${mine.used.move} pies` : ""}</small>`
       : `<b>Turno de ${esc(now ? now.name : "—")}</b><small>ronda ${combat.round}${next ? " · después " + esc(next.name) : ""}</small>`;
-    paintHTML(flash, html);
+    changed = paintHTML(flash, html) || changed;
   } else forgetPaintedHTML(flash);
   if (mineTurn && nowId !== lastTurnId) {
     if (navigator.vibrate) navigator.vibrate([90, 60, 90]);
     if (!yourTurn(mine)) toast("Te toca", "good");
   }
   lastTurnId = nowId;
+  return changed;
 }
 
 /* Tu vida, en los bordes de la pantalla: un destello rojo con cada golpe y
@@ -295,11 +301,11 @@ function openHandout() {
 /* Tiradas que el DM ha pedido */
 function renderAsks(mine) {
   const host = $("#asks");
-  if (!host) return;
+  if (!host) return false;
   const list = (doc().session.requests || []).filter(r => mine && r.ids.includes(mine.id));
   const html = list.map(r => `<button class="ask" data-ask="${r.id}" data-formula="${esc(r.formula)}" data-label="${esc(r.label)}" data-dc="${r.dc}">
       El DM te pide: <b>${esc(r.label)}</b>${r.dc ? ` · CD ${r.dc}` : ""} <span>tirar</span></button>`).join("");
-  paintHTML(host, html);
+  return paintHTML(host, html);
 }
 
 /* ---------- Sin personaje todavía ---------- */
@@ -644,48 +650,12 @@ function renderMap(pane, mine) {
     const board = $(".board", pane);
     const fullBtn = fullscreenButton(board, { onChange: () => mapView.draw() });
     if (fullBtn) $(".map-float", board).appendChild(fullBtn);
-    on(pane, "click", "[data-ptool]", (e, b) => {
-      mapView.tool = b.dataset.ptool === "ping" ? "token" : b.dataset.ptool;
-      mapView.pinging = b.dataset.ptool === "ping";
-      pane.querySelectorAll("[data-ptool]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-    });
-    on(pane, "click", "[data-aim]", (e, b) => {
-      const yo = me();
-      if (b.dataset.aim === "attack" && yo) return attackWith(yo);
-      setAim("");
-      if (yo) paintAim(pane, yo);
-    });
     $("#areaBtn", pane).addEventListener("click", () => pickArea(pane));
     $("#areaClear", pane).addEventListener("click", () => {
       mapView.localShapes = [];
       mapView.pending = null;
       mapView.draw();
       $("#areaClear", pane).classList.add("hidden");
-    });
-
-    on(pane, "click", "[data-pmap]", (e, b) => {
-      const what = b.dataset.pmap;
-      if (what === "in") mapView.zoomBy(1.3);
-      if (what === "out") mapView.zoomBy(1 / 1.3);
-      if (what === "fit") mapView.fitZoom();
-      if (what === "followMe") {
-        const yo = doc().chars.find(c => c.id === mine.id);
-        const enMapa = yo && yo.mx !== null && doc().maps[0] && yo.mapId === doc().maps[0].id;
-        if (!mapView.followMe && !enMapa) {
-          mapView.fitZoom();
-          mapView.followMe = true;
-          try { localStorage.setItem("mesa.followMe", "1"); } catch {}
-          b.setAttribute("aria-pressed", "true");
-          toast("Tu personaje no está en este mapa");
-          return;
-        }
-        mapView.fitZoom();
-        mapView.followMe = !mapView.followMe;
-        try { localStorage.setItem("mesa.followMe", mapView.followMe ? "1" : "0"); } catch {}
-        b.setAttribute("aria-pressed", String(mapView.followMe));
-        toast(mapView.followMe ? "La cámara sigue a tu personaje" : "La cámara sigue la acción");
-        mapView.draw();
-      }
     });
   }
   paintAim(pane, mine);
@@ -705,6 +675,62 @@ function renderMap(pane, mine) {
   mapView.set({ map, chars: doc().chars, session: doc().session, log: doc().log, you: mine.id });
 }
 
+/* Los clics del mapa se delegan una sola vez por panel: al cambiar de pestaña
+   y volver, el panel es el mismo nodo y antes se iban apilando escuchas
+   (seguir al personaje se activaba y desactivaba en el mismo clic). */
+const boundMapPanes = new WeakSet();
+export function bindMapPane(pane, env = null) {
+  if (!pane || boundMapPanes.has(pane)) return;
+  boundMapPanes.add(pane);
+  const viewOf = (env && env.view) || (() => mapView);
+  const getMe = (env && env.me) || me;
+  const getDoc = (env && env.doc) || doc;
+  const attackWithNow = (env && env.attack) || (c => attackWith(c));
+  const setAimNow = (env && env.setAim) || setAim;
+  const paintAimNow = (env && env.paintAim) || paintAim;
+  const say = (env && env.toast) || toast;
+  on(pane, "click", "[data-ptool]", (event, b) => {
+    const mapView = viewOf();
+    if (!mapView) return;
+    mapView.tool = b.dataset.ptool === "ping" ? "token" : b.dataset.ptool;
+    mapView.pinging = b.dataset.ptool === "ping";
+    pane.querySelectorAll("[data-ptool]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  });
+  on(pane, "click", "[data-aim]", (event, b) => {
+    if (!viewOf()) return;
+    const yo = getMe();
+    if (b.dataset.aim === "attack" && yo) return attackWithNow(yo);
+    setAimNow("");
+    if (yo) paintAimNow(pane, yo);
+  });
+  on(pane, "click", "[data-pmap]", (event, b) => {
+    const mapView = viewOf();
+    if (!mapView) return;
+    const what = b.dataset.pmap;
+    if (what === "in") mapView.zoomBy(1.3);
+    if (what === "out") mapView.zoomBy(1 / 1.3);
+    if (what === "fit") mapView.fitZoom();
+    if (what === "followMe") {
+      const yo = getMe(), data = getDoc();
+      const enMapa = yo && yo.mx !== null && data.maps[0] && yo.mapId === data.maps[0].id;
+      if (!mapView.followMe && !enMapa) {
+        mapView.fitZoom();
+        mapView.followMe = true;
+        try { localStorage.setItem("mesa.followMe", "1"); } catch {}
+        b.setAttribute("aria-pressed", "true");
+        say("Tu personaje no está en este mapa");
+        return;
+      }
+      mapView.fitZoom();
+      mapView.followMe = !mapView.followMe;
+      try { localStorage.setItem("mesa.followMe", mapView.followMe ? "1" : "0"); } catch {}
+      b.setAttribute("aria-pressed", String(mapView.followMe));
+      say(mapView.followMe ? "La cámara sigue a tu personaje" : "La cámara sigue la acción");
+      mapView.draw();
+    }
+  });
+}
+
 /* La pestaña del mapa ocupa justo lo que queda entre la barra de arriba y
    las pestañas de abajo, en cualquier pantalla. Antes el tablero tenía un
    alto fijo (en un móvil sobraba o faltaba una franja según el aparato) y
@@ -714,13 +740,14 @@ function fitMapPane() {
   /* La de los dados mide lo mismo, pero sin contar el teclado: al escribir en
      la charla es el navegador quien sube el campo */
   const dice = pane && pane.classList.contains("pane-dice");
-  if (!pane || !(dice || pane.classList.contains("pane-map"))) { if (pane) pane.style.height = ""; return; }
+  if (!pane || !(dice || pane.classList.contains("pane-map"))) { if (pane && pane.style.height !== "") pane.style.height = ""; return; }
   if (window.scrollY && !dice) window.scrollTo(0, 0);
   const vh = window.visualViewport && !dice ? window.visualViewport.height : window.innerHeight;
   const bar = document.querySelector(".tabbar");
   const top = pane.getBoundingClientRect().top + window.scrollY;
   const below = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().height : 0;
-  pane.style.height = Math.max(160, Math.floor(vh - top - below)) + "px";
+  const h = Math.max(160, Math.floor(vh - top - below)) + "px";
+  if (pane.style.height !== h) pane.style.height = h;
 }
 
 function renderDice(pane) {
