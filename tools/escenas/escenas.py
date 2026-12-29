@@ -393,7 +393,7 @@ def cascada():
     back = lambda x, y: step(-6, 5, (y - 60) - 11 * np.cos((x - wx) * .055) + 11 + fbm(x, y, .06, 4, 3) * 9 + .016 * np.maximum(0, -(x - wx) - 14) ** 1.7 * -1 + -.02 * np.maximum(0, (x - wx) - 15) ** 1.7)
     side = lambda x, y: np.maximum(back(x, y), step(23, 40, np.abs(x - 3) + fbm(x, y, .05, 4, 8) * 12 + (y - 40) * .16)); gorge = lambda x, y: np.exp(-((x - wx - 1.2 * np.sin(y * .3)) / 3.4) ** 2)
     zf = lambda x, y: -2.4 + side(x, y) * (31 + fbm(x, y, .035, 4, 5) * 13) - side(x, y) * gorge(x, y) * 5.5 * (y > 50) + fbm(x, y, .2, 5, 7, True) * 2.2 * step(.02, .3, side(x, y)) + fbm(x, y, .5, 3, 9) * .3
-    ground(-75, 85, 1500, 8, 115, 1100, zf, pbr("rock_face_03", tint=(.40, .44, .35), sat=.55, noise=.55, wet=.3), "rock_face_03", .07, .7)
+    ground(-75, 85, 1500, 8, 115, 1100, zf, pbr("rock_face_03", tint=(.23, .25, .18), sat=.6, noise=.55, wet=.3), "rock_face_03", .07, .7)
     cl, c4, mt, nc = model("coastal_cliff_02", "2k"), model("coastal_cliff_04", "1k"), model("mountainside"), model("namaqualand_cliff_01"); dim(["coastal_cliff_02"], .60, .95, (1, 1, .86)); dim("mountainside", .55, .7, (.86, 1, .80)); dim("namaqualand_cliff_01", .7, .6)
     # cl mide 41 x 10 m: una pila a cada lado, que deje libre el salto
     for x, y, z, a, k in ((-17.8, 50, -2, 5, 1), (-19.2, 51.8, 5.6, 8, (-1, 1, 1)), (-17.0, 53.6, 13.2, 4, 1), (-19.0, 55.6, 20.4, 7, (-.95, 1, 1)), (33.4, 50.4, -2.4, -8, (-1, 1, 1)), (34.6, 52.2, 5.2, -5, 1), (33.0, 54, 12.8, -9, (-1, 1, 1)), (35.0, 56, 20, -6, .95), (-40, 44, -2, 52, 1), (-42, 47, 7.5, 50, 1), (50, 42, -2, -56, 1), (52, 44, 7.5, -54, 1)): put(cl, (x, y, z), a, k)
