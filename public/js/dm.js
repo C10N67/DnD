@@ -629,7 +629,7 @@ function seatsHTML(shownPcs, shownFoes, monsters, enc) {
   const foe = c => `<div class="foe-spot ${before && before.has(c.id) !== inSight.has(c.id) ? "moved" : ""}">${cardHTML(c)}</div>`;
   return `
     <div class="far-side">
-      <div class="table-top"></div>
+      <div class="table-top"><i></i></div>
       ${n ? `<div class="seat-row" style="--n:${n}">${shownPcs.map((c, i) => {
         const t = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);
         return `<div class="seat" style="--arc:${Math.round(t * t * 18)}px">${cardHTML(c)}</div>`;
