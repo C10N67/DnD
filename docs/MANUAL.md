@@ -581,10 +581,16 @@ proyección compartida.
 
 ## La mesa
 
-**Vista de mesa**, arriba a la derecha, la enseña **como una mesa de verdad**: los
-personajes enfrente, sentados, y los enemigos a tu lado de la pantalla. Es solo tu
-vista: los jugadores no la ven. **Vista de tarjetas** vuelve a la cuadrícula, y Mesa
-recuerda la que elijas.
+Se abre **como una mesa de verdad**: los personajes enfrente, sentados, y los
+enemigos a tu lado de la pantalla. Es solo tu vista: los jugadores no la ven.
+**Vista de tarjetas**, arriba a la derecha, la cambia por una cuadrícula y **Vista
+de mesa** vuelve; Mesa recuerda la que elijas.
+
+Para **cambiar el orden de los jugadores**, arrastra su tarjeta al sitio que quieras,
+en cualquiera de las dos vistas: las demás se corren para hacerle hueco. En una
+pantalla táctil, mantén el dedo un momento antes de moverla. `Esc` lo cancela a
+medias y `Ctrl + Z` lo deshace. El orden se guarda con la partida y es el mismo que
+ven los jugadores en su pestaña Party.
 
 En la vista de mesa, **cuando la party ve a un enemigo, su tarjeta sale de detrás de la pantalla** y se
 pone en el centro de la mesa; en cuanto lo pierden de vista, vuelve. Es la misma
