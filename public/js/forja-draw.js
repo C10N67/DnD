@@ -396,11 +396,21 @@ export function motionMask(design, S = 8) {
   for (const loops of [s.floorLoops, s.waterLoops, s.landLoops, ...items.filter(it => it.type === "area" && it.op !== "cut").map(it => itemLoops(it, design.cols, design.rows))]) x.fill(loopsPath(loops, S), "evenodd");
   for (const it of items) if (it.type === "path" && it.points.length > 1) { x.lineWidth = it.width * S; x.stroke(linePath(lineOf(it), S)); }
   const stamp = make(), y = stamp.getContext("2d");
-  for (const it of props) {
-    y.globalCompositeOperation = "source-over"; y.clearRect(0, 0, stamp.width, stamp.height);
-    drawProp(y, { ...it, alpha: 1, color: "", tone: 0, ...PLAIN }, S, st);
-    y.globalCompositeOperation = "source-in"; y.fillStyle = LEAFY.has(it.kind) ? "#0c0" : "#000"; y.fillRect(0, 0, stamp.width, stamp.height);
-    x.drawImage(stamp, 0, 0);
+  /* Agrupar rachas consecutivas del mismo tipo (follaje o quieto) evita limpiar
+     y componer el lienzo entero una vez por cada objeto */
+  let wroteGreen = !!photo;
+  for (let i = 0; i < props.length; ) {
+    const leafy = LEAFY.has(props[i].kind);
+    let end = i + 1;
+    while (end < props.length && LEAFY.has(props[end].kind) === leafy) end++;
+    if (leafy || wroteGreen) {
+      y.globalCompositeOperation = "source-over"; y.clearRect(0, 0, stamp.width, stamp.height);
+      for (let k = i; k < end; k++) drawProp(y, { ...props[k], alpha: 1, color: "", tone: 0, ...PLAIN }, S, st);
+      y.globalCompositeOperation = "source-in"; y.fillStyle = leafy ? "#0c0" : "#000"; y.fillRect(0, 0, stamp.width, stamp.height);
+      x.drawImage(stamp, 0, 0);
+      if (leafy) wroteGreen = true;
+    }
+    i = end;
   }
   return movingBox(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height) ? c : null;
 }

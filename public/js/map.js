@@ -1944,7 +1944,7 @@ export class MapView {
   fogLayer(ctx, g, map, seen, known, X, Y) {
     const key = [map.id, map.cols, map.rows, map.visible, map.explored, map.fringe].map(v => Array.isArray(v) ? v.length + ":" + v[0] + ":" + v[v.length - 1] : v).join("|");
     let fog = this._fog;
-    if (!fog || fog.key !== key || fog.visible !== map.visible || fog.explored !== map.explored) {
+    if (!fog || fog.key !== key || fog.visible !== map.visible || fog.explored !== map.explored || fog.fringe !== map.fringe) {
       /* La niebla se pinta pegada a lo que se ve. Antes la máscara era de un
          píxel por casilla y se ampliaba suavizada: el degradado se comía
          media casilla de lo que no se ve y, junto a un muro, dejaba asomar el
@@ -1974,7 +1974,7 @@ export class MapView {
       fogMask(alpha, W, H, RES, EDGE, img.data);
       mctx.putImageData(img, 0, 0);
       const soft = mask;
-      fog = this._fog = { key, visible: map.visible, explored: map.explored, mask, soft, img };
+      fog = this._fog = { key, visible: map.visible, explored: map.explored, fringe: map.fringe, mask, soft, img };
     }
     ctx.save();
     ctx.imageSmoothingEnabled = true;
