@@ -179,7 +179,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       case "bestiary.set": return ["bestiary"];
       case "face.set": return ["faceChoice"];
       case "portrait.set": return ["portraits"];
-      case "library.set": case "library.remove": case "library.open": return ["library"];
+      case "library.set": case "library.remove": case "library.open": return ["book:*"];
       case "spellLib.set": case "spellLib.remove": return ["spellLib", "sheet:*"];
       default: return ["*"];
     }

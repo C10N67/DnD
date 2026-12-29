@@ -54,8 +54,10 @@ const shareHint = id => isOpen(id) ? "Los jugadores ven este libro. Pulsa para o
 /* La página de la biblioteca: los libros de cara sobre sus baldas. La del
    jugador se monta cada vez que abre la pestaña: solo se repinta la última. */
 let paintShelves = null;
+let searching = null;          // el buscador de toda la biblioteca, si está abierto
 function stateChanged() {
   if (paintShelves.root.isConnected) paintShelves();
+  if (searching) searching();
   if (!current) return;
   if (canRead(current.id)) return current.refresh();
   current.close();
@@ -543,31 +545,37 @@ export async function extractPdf(buffer, onPage = () => {}) {
 
 /* ---------- Buscar en toda la biblioteca ---------- */
 function searchAll() {
+  let timer = null;
   const body = el(`<div class="lib-search">
     <label class="tome-search">${icon("search", 16)}<input type="search" placeholder="Un conjuro, un monstruo, una regla…" aria-label="Buscar en toda la biblioteca" autocomplete="off"></label>
     <div class="lib-results"><p class="tome-empty">Busca en todos los libros a la vez.</p></div></div>`);
-  const m = modal({ title: "Buscar en la biblioteca", body, wide: true, actions: [{ label: "Cerrar" }] });
+  const m = modal({ title: "Buscar en la biblioteca", body, wide: true, actions: [{ label: "Cerrar" }], onClose: () => { searching = null; clearTimeout(timer); } });
   const input = body.querySelector("input"), out = body.querySelector(".lib-results");
-  let timer = null, seq = 0;
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      const q = input.value, mine = ++seq;
-      if (q.trim().length < 2) { out.innerHTML = `<p class="tome-empty">Busca en todos los libros a la vez.</p>`; return; }
-      out.innerHTML = `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`;
-      const ids = [...BUILTIN.map(b => b.id), ...userBooks().map(b => b.id)].filter(canRead);
-      const groups = [];
-      for (const id of ids) {
-        try { const book = await loadBook(id); const hits = search(book, q, { limit: 6 }); if (hits.length) groups.push([book, hits]); } catch {}
-      }
-      if (mine !== seq) return;
-      out.innerHTML = groups.length ? groups.map(([book, hits]) => `<section class="lib-group" style="--c:${esc(book.color)}" ${book.lang ? `data-keep lang="${book.lang}"` : ""}>
-          <h3>${rune(book.rune || 0, 14)}<span>${esc(book.title)}</span></h3>
-          <ol class="tome-results">${hits.map(r => `<li><button type="button" data-open="${esc(book.id)}" data-at="${r.si}:${r.ei}">
-            <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? " › " + esc(r.title) : ""}</span><span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol></section>`).join("")
-        : `<p class="tome-empty">No aparece en ningún libro.</p>`;
-    }, 250);
-  });
+  const readable = () => [...BUILTIN.map(b => b.id), ...userBooks().map(b => b.id)].filter(canRead);
+  let seq = 0, ids = readable();
+  const run = async () => {
+    const q = input.value, mine = ++seq;
+    if (q.trim().length < 2) { out.innerHTML = `<p class="tome-empty">Busca en todos los libros a la vez.</p>`; return; }
+    out.innerHTML = `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`;
+    const groups = [];
+    for (const id of ids) {
+      try { const book = await loadBook(id); const hits = search(book, q, { limit: 6 }); if (hits.length) groups.push([book, hits]); } catch {}
+    }
+    if (mine !== seq) return;
+    out.innerHTML = groups.length ? groups.map(([book, hits]) => `<section class="lib-group" style="--c:${esc(book.color)}" ${book.lang ? `data-keep lang="${book.lang}"` : ""}>
+        <h3>${rune(book.rune || 0, 14)}<span>${esc(book.title)}</span></h3>
+        <ol class="tome-results">${hits.map(r => `<li><button type="button" data-open="${esc(book.id)}" data-at="${r.si}:${r.ei}">
+          <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? " › " + esc(r.title) : ""}</span><span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol></section>`).join("")
+      : `<p class="tome-empty">No aparece en ningún libro.</p>`;
+  };
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+  /* Si el DM abre o cierra un libro, los resultados dejan de valer */
+  searching = () => {
+    const now = readable();
+    if (now.join() === ids.join()) return;
+    ids = now;
+    run();
+  };
   out.addEventListener("click", e => {
     const b = e.target.closest("[data-open]");
     if (!b) return;

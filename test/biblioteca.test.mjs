@@ -130,6 +130,13 @@ test("en un HTML ya hecho las fórmulas se pueden tirar sin tocar las etiquetas"
   assert.match(html, /^<td title="2d6"><button [^>]*data-roll-formula="8d6"[^>]*>8d6<\/button> de daño<\/td>/);
 });
 
+test("el ataque de una criatura se tira, lo diga la ficha de Mesa o el SRD; una habilidad no", () => {
+  const formulas = s => [...rollableHTML(s).matchAll(/data-roll-formula="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(formulas("<i>Tirada de ataque cuerpo a cuerpo:</i> +9, alcance 1,5 m. <i>Acierto:</i> 12 (2d6 + 5)"), ["1d20+9", "2d6+5"]);
+  assert.deepEqual(formulas("CD 15, +7 a acertar con ataques de conjuro; +4 (con ventaja); +5 al ataque"), ["1d20+7", "1d20+4", "1d20+5"]);
+  assert.deepEqual(formulas("Percepción +9, Sigilo +4 (22)"), []);
+});
+
 test("buscar no distingue tildes ni mayúsculas y prima el título", () => {
   const book = { sections: [
     { title: "A", entries: [{ id: "1", title: "Otra cosa", html: "<p>habla del dragón rojo</p>" }] },

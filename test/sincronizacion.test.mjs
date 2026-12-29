@@ -60,7 +60,7 @@ function fringeDoc(monsterX = 16) {
 test("al entrar viaja todo y al juntarlo sale el documento de siempre", () => {
   const eng = engineWith(campaign());
   const payload = eng.syncFor(dm, {});
-  assert.ok(payload.slow.library, "la biblioteca viaja al entrar");
+  assert.ok(payload.slow["book:lib1"], "la biblioteca viaja al entrar");
   assert.ok(payload.slow.inactiveMaps, "los mapas inactivos viajan al entrar");
   const { doc } = mergeSync(null, payload);
   assert.equal(doc.library[0].sections[0].text.length, 5000);
@@ -86,17 +86,25 @@ test("mover una ficha no reenvia lo lento", async () => {
   assert.ok(JSON.stringify(next).length < JSON.stringify(first).length / 2);
 });
 
-test("si cambia una seccion lenta solo viaja esa", async () => {
+test("si cambia un libro solo viaja ese, y al quitarlo desaparece", async () => {
   const eng = engineWith(campaign());
+  eng.doc.library.push({ ...eng.doc.library[0], id: "lib2", title: "Otro" });
   const first = eng.syncFor(dm, {});
   const { cache } = mergeSync(null, first);
   await eng.run(dm, [{ type: "library.set", item: { id: "lib1", title: "Cuaderno nuevo", kind: "notebook",
     sections: [{ id: "s1", title: "Notas", text: "nuevo" }] } }]);
   eng.advance();
   const next = eng.syncFor(dm, first.slowVersions);
-  assert.deepEqual(Object.keys(next.slow), ["library"]);
-  const { doc } = mergeSync(cache, next);
-  assert.equal(doc.library[0].title, "Cuaderno nuevo");
+  assert.deepEqual(Object.keys(next.slow), ["book:lib1"]);
+  const merged = mergeSync(cache, next);
+  assert.deepEqual(merged.doc.library.map(b => b.title), ["Cuaderno nuevo", "Otro"]);
+  await eng.run(dm, [{ type: "library.remove", id: "lib1" }]);
+  eng.advance();
+  const last = eng.syncFor(dm, next.allSlowVersions);
+  assert.deepEqual(Object.keys(last.slow), []);
+  const { doc, cache: left } = mergeSync(merged.cache, last);
+  assert.deepEqual(doc.library.map(b => b.id), ["lib2"]);
+  assert.ok(!("book:lib1" in left));
 });
 
 test("reconectar anunciando versiones solo recibe lo perdido", async () => {
@@ -108,7 +116,7 @@ test("reconectar anunciando versiones solo recibe lo perdido", async () => {
   eng.advance();
   const back = eng.syncFor(player, first.slowVersions);
   assert.ok(back.slow.spellLib, "el conjuro cambiado viaja");
-  assert.ok(!back.slow.library && !back.slow.inactiveMaps, "lo que no cambio no viaja");
+  assert.ok(!back.slow["book:lib1"] && !back.slow.inactiveMaps, "lo que no cambio no viaja");
   const { doc } = mergeSync(cache, back);
   assert.equal(doc.spellLib[0].name, "Conjuro cambiado");
   assert.equal(doc.chars[0].mx, 4);
@@ -177,7 +185,7 @@ test("importar una partida no deja secciones viejas guardadas", async () => {
   assert.equal(out.error, null);
   eng.advance();
   const after = eng.syncFor(dm, first.slowVersions);
-  assert.ok(after.slow.library, "la biblioteca importada viaja");
+  assert.ok(after.slow["book:lib1"], "la biblioteca importada viaja");
   assert.ok(after.slow.bestiary, "el bestiario importado viaja");
   assert.ok(after.slow.inactiveMaps, "los mapas importados viajan");
   const { doc } = mergeSync(cache, after);

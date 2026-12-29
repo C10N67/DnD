@@ -1,6 +1,6 @@
 export const SYNC_PROTOCOL = 2;
 
-const SLOW_KEYS = ["library", "bestiary", "spellLib", "portraits", "faceChoice"];
+const SLOW_KEYS = ["bestiary", "spellLib", "portraits", "faceChoice"];
 
 const HOT_CHAR = new Set([
   "id", "kind", "name", "color", "avatarId", "claimedBy",
@@ -49,8 +49,13 @@ function splitChar(c) {
   return [hot, sheet];
 }
 
+/* Una sección por libro: un cuaderno se guarda mientras se escribe, y así
+   solo viaja ese y no la biblioteca entera */
+const bookSections = doc => Object.fromEntries((doc.library || []).map(b => ["book:" + b.id, b]));
+const bookOrder = doc => doc.library ? { bookOrder: doc.library.map(b => b.id) } : {};
+
 export function splitSnapshot(doc) {
-  const slow = {};
+  const slow = bookSections(doc);
   for (const k of SLOW_KEYS) if (k in doc) slow[k] = doc[k];
 
   const chars = (doc.chars || []).map(c => {
@@ -88,7 +93,8 @@ export function splitSnapshot(doc) {
   }
   slow.sessionSlow = sessionSlow;
 
-  const hot = { ...doc, chars, maps: active, mapOrder: maps.map(m => m.id), session };
+  const hot = { ...doc, chars, maps: active, mapOrder: maps.map(m => m.id), ...bookOrder(doc), session };
+  delete hot.library;
   for (const k of SLOW_KEYS) delete hot[k];
   return { hot, slow };
 }
@@ -119,7 +125,7 @@ function isDirty(dirty, key) {
 
 function splitSnapshotFast(doc, cached, dirty) {
   const hasCache = !!(cached && cached.sections && cached.versions);
-  const slow = {};
+  const slow = bookSections(doc);
   for (const k of SLOW_KEYS) {
     if (k in doc) slow[k] = hasCache && !isDirty(dirty, k) && k in cached.versions ? cached.sections[k] : doc[k];
   }
@@ -180,7 +186,8 @@ function splitSnapshotFast(doc, cached, dirty) {
     ? cached.sections.sessionSlow
     : sessionSlow;
 
-  const hot = { ...doc, chars, maps: active, mapOrder: maps.map(m => m.id), session };
+  const hot = { ...doc, chars, maps: active, mapOrder: maps.map(m => m.id), ...bookOrder(doc), session };
+  delete hot.library;
   for (const k of SLOW_KEYS) delete hot[k];
   return { hot, slow };
 }
@@ -274,6 +281,8 @@ export function mergeSync(cache, payload) {
     session: { ...(slow.sessionSlow || {}), ...(hot.session || {}) }
   };
   delete doc.mapOrder;
+  if (hot.bookOrder) doc.library = hot.bookOrder.map(id => slow["book:" + id]).filter(Boolean);
+  delete doc.bookOrder;
   for (const k of SLOW_KEYS) if (k in slow) doc[k] = slow[k];
   return { doc, cache: slow };
 }
