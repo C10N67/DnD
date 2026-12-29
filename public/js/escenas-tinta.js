@@ -47,7 +47,8 @@ float motas(vec2 uv,float d,float vel,float sd,float gr){ vec2 g=uv*vec2(AS,1.)*
 #define FILAS 2.
 #endif
 float cerca(vec2 uv){ float q=hoja(uv,0.,FILAS); return q*q; }
-float lejos(vec2 uv){ return uNear/max(cerca(uv),.0008); }
+/* La hoja trae las siluetas ensanchadas, que es lo que pide el asomo; para la niebla y el tono se deshace, o cada columna saldría con un cerco */
+float lejos(vec2 uv){ vec2 e=vec2(2.6/960.,0.),g=vec2(0.,2.6/540.); float q=min(cerca(uv),min(min(cerca(uv+e),cerca(uv-e)),min(cerca(uv+g),cerca(uv-g)))); return uNear/max(q,.0008); }
 vec2 asoma(vec2 uv,float amp){ vec2 o=(uM*vec2(.55,.4)+vec2(sin(uT*.13),.55*cos(uT*.097))*.6)*amp; vec2 z=(uv-vec2(uFx,.52))*uE*.35; vec2 v=uv; for(int i=0;i<3;i++){ float q=cerca(v); v=uv+o*(q-.3)-z*q; } return clamp(v,.002,.998); }
 /* Lo mismo para algo que está a una distancia fija (una llama): si no, se torcería con el fondo que tiene detrás */
 vec2 ancla(vec2 uv,float amp,float dist){ vec2 o=(uM*vec2(.55,.4)+vec2(sin(uT*.13),.55*cos(uT*.097))*.6)*amp; float q=min(1.,uNear/dist); return uv+o*(q-.3)-(uv-vec2(uFx,.52))*uE*.35*q; }
@@ -300,15 +301,18 @@ vec3 escena(vec2 uv){ vec2 v=asoma(uv,.012); float q=cerca(v),z=lejos(v),ag=hoja
   float ra=ns(vec2(uv.x*2.5-uT*.30,uT*.16)); if(ag<.3&&ca<.1&&cl<.6) v+=vec2(ns(uv*46.+uT*1.1)-.5,(ns(uv*42.-uT*.9+9.)-.5)*.6)*.0030*(.35+ra)*S(.004,.10,q); vec3 p=uP+d*z/dot(d,uZ);
   float so=mix(.34,1.12,S(.36,.60,fb3(p.xy*.030+vec2(-uT*.030,uT*.008)))); vec3 c;
   if(ag>.5){ float D=uP.z/max(.003,-d.z); vec2 w=uP.xy+d.xy*D; vec2 pie=vec2(7.9,50.6); float R=length(w-pie); float dt=1./(1.+D*.020); vec2 u=w*vec2(.9,1.7); float a1=(ns(u+uT*vec2(.3,.55))-.5)+(ns(u*2.4-uT*vec2(.5,-.8)+7.)-.5)*.55,a2=ns(w*.32+uT*vec2(-.1,.16))-.5; a2+=sin(R*2.4-uT*4.6)*.42*exp(-R*.085); vec3 s=vec3(0.); float k=0.;
-    for(int i=0;i<6;i++){ float f=(float(i)-2.5)/2.5; float dy=a1*.026*dt+a2*.020+f*.016*(1.-dt*.6); vec2 e=v+vec2((a1*.008+a2*.006)*dt,dy); if(hoja(e,2.,4.)<.6) e=v+vec2(0.,-abs(dy)); float cc=hoja(e,1.,4.),g=1.-abs(f)*.5; float hc=hoja(e,3.,4.); s+=mix(foto(e,so),cielo(vec2(e.x,1.-e.y*.6)),cc)*g+vec3(.30,.33,.34)*hc*g*so; k+=g; } s/=k;
+    for(int i=0;i<6;i++){ float f=(float(i)-2.5)/2.5; float dy=a1*.026*dt+a2*.020+f*.016*(1.-dt*.6); vec2 e=v+vec2((a1*.008+a2*.006)*dt,dy); if(hoja(e,2.,4.)<.6) e=v+vec2(0.,-abs(dy)); float cc=hoja(e,1.,4.),g=1.-abs(f)*.5; float hc=hoja(vec2(e.x,2.*uQ[0].y-e.y),3.,4.); vec3 fe=foto(e,so); if(hc>.02) fe=mix(fe,vec3(.50,.56,.58)*(.40+.52*so)*(.45+.9*S(.30,.75,ns(vec2(e.x*150.,e.y*16.+uT*1.6+f*3.)))),hc); s+=mix(fe,cielo(vec2(e.x,1.-e.y*.6)),cc)*g; k+=g; } s/=k;
     float fr=.09+.91*pow(1.-min(1.,-d.z*1.15),4.); vec3 fo=mix(vec3(.030,.085,.075),vec3(.070,.120,.085),S(26.,4.,D))*(.35+.65*so); c=s*fr+fo*(1.-fr); float es=S(15.,1.5,R+4.*fb3(w*.6-uT*.4))*S(.36,.72,fbm(w*1.3+normalize(w-pie)*-uT*.9)); c=mix(c,vec3(.74,.80,.82)*(.45+.6*so),es*.85);
     vec3 h=normalize(vec3(-.68,.33,.64)-d); float gl=pow(max(0.,dot(normalize(vec3(-a1*.5-a2*.3,-a1*.6-a2*.3,1.)),h)),240.); c+=vec3(1.,.90,.68)*gl*1.6*so; }
-  else { c=foto(v,so); if(ca>.02){ float su=step(uQ[1].y-.004,v.y); vec4 a=su>.5?uQ[1]:uQ[0],b=su>.5?uQ[2]:uQ[1]; float h=hebras(v,a,b); vec3 l=mix(vec3(.13,.20,.22),vec3(1.02,1.04,1.0),S(.30,.72,h))*(.42+.68*so)*(.75+.35*luz(uL0,v,uK.x).g); c=mix(c,l,S(.05,.55,ca)*(.72+.28*S(.30,.5,h))); }
-    float hz=1.-exp(-max(0.,z-22.)*.0085); c=mix(c,vec3(.50,.60,.66)*(.55+.45*so),hz*.52*(1.-cl)); if(cl>.01) c=mix(c,cielo(v),cl); }
+  else { c=foto(v,so); if(ca>.02){ float su=step(uQ[1].y-.004,v.y); vec4 a=su>.5?uQ[1]:uQ[0],b=su>.5?uQ[2]:uQ[1]; float h=hebras(v,a,b); float hondo=fbm(vec2((v.x-a.x)*AS/a.z*.8,v.y*9.+uT*.55)); vec3 l=mix(vec3(.10,.17,.19),vec3(.40,.50,.53),S(.22,.50,h)); l=mix(l,vec3(.98,1.,.97),S(.46,.80,h+.22*(hondo-.5))); l*=(.40+.52*so)*(.62+.40*S(.25,.70,hondo));
+    /* Al asomar por el labio aún es lámina: verde y lisa */
+    if(su>.5){ float la=S(b.y-.045,b.y-.004,v.y); l=mix(l,vec3(.20,.34,.33)*(.5+.7*so)+.12*h,la*.75); }
+    c=mix(c,l,S(.05,.55,ca)*(.66+.34*S(.26,.46,h))); }
+    float hz=1.-exp(-max(0.,z-22.)*.0085); c=mix(c,vec3(.50,.60,.66)*(.55+.45*so),hz*.38*(1.-cl)); if(cl>.01) c=mix(c,cielo(v),cl); }
   /* Agua pulverizada: nubes que nacen al pie y se las lleva el aire */
   for(int j=0;j<2;j++){ vec4 m=j==0?uQ[0]:uQ[1]; vec2 e=(uv-m.xy)*vec2(AS,1.)/m.z; if(j==1) e*=1.9; float n=fbm(e*.34+vec2(-uT*.10,-uT*.26)),k=fbm(e*.85+n*2.+vec2(-uT*.16,-uT*.42)); float s=exp(-pow((e.x+n*2.-1.)/(6.4+max(0.,e.y)*.55),2.))*S(-1.6,.6,e.y)*exp(-max(0.,e.y)*.21)*S(.22,.72,n*.5+k*.55); s*=S(20.,44.,z)*(1.-ag*.35); c=mix(c,vec3(.86,.90,.90)*(.45+.62*so),min(.88,s*1.15)); }
   /* Rayos de sol, que las hojas dejan pasar a ratos */
-  { vec2 e=(uv-vec2(-.12,1.22))*vec2(AS,1.); float an=atan(e.x,-e.y),r=length(e); float h=fb3(vec2(an*8.+uT*.020,uT*.045))*fb3(vec2(an*21.-uT*.03,3.)); c+=vec3(1.,.88,.62)*S(.16,.50,h)*S(2.1,.3,r)*.20*(.4+.6*so)*S(6.,30.,z); }
+  { vec2 e=(uv-vec2(-.12,1.22))*vec2(AS,1.); float an=atan(e.x,-e.y),r=length(e); float h=fb3(vec2(an*8.+uT*.020,uT*.045))*fb3(vec2(an*21.-uT*.03,3.)); c+=vec3(1.,.88,.62)*S(.16,.50,h)*S(2.0,.3,r)*.17*(.4+.6*so)*S(6.,30.,z)*(1.-cl); }
   /* Pájaros lejanos */
   if(uv.y>.5){ for(int i=0;i<7;i++){ float k=float(i); vec4 h=h4(vec2(k,19.)); float t=fract(uT*.011+.12*floor(k/4.)+.42)*1.5-.25; vec2 o=vec2(t+(h.x-.5)*.10,.80+.05*sin(t*6.+k)+(h.y-.5)*.07); vec2 e=(uv-o)*vec2(AS,1.)/(.0075+.004*h.z); if(abs(e.x)<1.2){ float al=sin(uT*(6.5+2.*h.w)+k*2.)*.55*S(-.5,.4,sin(uT*.5+k)); float y=e.y-abs(e.x)*al+.25*e.x*e.x; c=mix(c,vec3(.05,.06,.07),S(.17,.05,abs(y))*S(1.1,.85,abs(e.x))*.85*S(20.,50.,z)); } } }
   c+=vec3(1.,.95,.75)*(motas(uv,12.,.015,2.,1100.)+motas(uv,21.,.02,7.,800.)*.6)*.22*so*S(.5,.1,uv.y); return c; }`
