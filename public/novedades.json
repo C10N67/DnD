@@ -2,6 +2,16 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.45.2",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "La mesa, bien rematada", "en": "A well-finished table" },
+      "resumen": { "es": "El borde del tablero ya no se corta en la Vista de mesa.", "en": "The edge of the tabletop is no longer cut off in Table view." },
+      "cambios": [
+        { "tipo": "arreglo", "es": "Vista de mesa: una línea dorada fina rodea todo el tablero, y sus esquinas ya no asoman junto a la pantalla del DM.", "en": "Table view: a thin gold line runs around the whole tabletop, and its corners no longer poke out beside the DM screen." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.45.0",
       "fecha": "2026-12-29",
       "titulo": { "es": "Planos listos en dos pasos", "en": "Maps ready in two steps" },
