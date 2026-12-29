@@ -2,7 +2,8 @@
 
    El servidor arranca sin ventana negra y la página se enseña en Edge (o
    Chrome) en modo aplicación, con un perfil aparte para no mezclarse con el
-   navegador de cada uno. Quien la abre es el DM y entra sin código.
+   navegador de cada uno. Sin ninguno de los dos, en una pestaña del navegador
+   predeterminado. Quien la abre es el DM y entra sin código.
 
    Al cerrar la ventana se guarda todo y se para el servidor. Si aún hay
    jugadores dentro, la partida sigue hasta que salgan: al abrir otra vez el
@@ -62,7 +63,11 @@ function openWindow(port, pass) {
     mkdirSync(profile, { recursive: true });
     const more = process.env.MESA_NAVEGADOR_MAS ? process.env.MESA_NAVEGADOR_MAS.split(" ") : [];
     child = spawn(bin, [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--hide-crash-restore-bubble", "--window-size=1360,860", ...more], { detached: true, stdio: "ignore" });
-  } else child = spawn(process.platform === "win32" ? "explorer.exe" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+  } else {
+    /* explorer.exe no vale: con el pase en la dirección (#ventana=...) abre Documentos */
+    const [cmd, args] = process.platform === "win32" ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]] : ["xdg-open", [url]];
+    child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+  }
   const w = { open: !!bin, close: () => { if (w.open) child.kill(); } };
   child.on("error", () => { w.open = false; });
   child.on("exit", () => { w.open = false; });
@@ -89,30 +94,45 @@ async function run() {
   log.on("error", () => {});
   const note = t => log.write(`[${new Date().toISOString()}] ${t}\n`);
   const pass = randomBytes(18).toString("hex");
-  const server = fork(path.join(RAIZ, "server.js"), ["--port", String(port), "--data", DATA], {
-    cwd: RAIZ, silent: true, windowsHide: true, env: { ...process.env, MESA_APP: "1", MESA_RELEVO: "", MESA_ID: "", MESA_VENTANA: pass, MESA_REGISTRO: LOG }
-  });
-  server.stdout.on("data", d => log.write(d));
-  server.stderr.on("data", d => log.write(d));
-  let dead = null;
-  server.on("error", e => { dead = e; });
-  server.on("exit", (code, sig) => { dead = dead || new Error(`El servidor ha terminado (${code ?? sig})`); });
-  for (const end = Date.now() + 60000; ;) {
-    if (dead) throw dead;
-    if (await ask(port, "/api/hello").then(x => x.ok, () => false)) break;
-    if (Date.now() > end) { server.kill("SIGKILL"); throw new Error("El servidor no contesta"); }
-    await wait(120);
-  }
+  let server = null, dead = null, crashed = false;
+  const serve = async () => {
+    dead = null;
+    server = fork(path.join(RAIZ, "server.js"), ["--port", String(port), "--data", DATA], {
+      cwd: RAIZ, silent: true, windowsHide: true, env: { ...process.env, MESA_APP: "1", MESA_RELEVO: "", MESA_ID: "", MESA_VENTANA: pass, MESA_REGISTRO: LOG }
+    });
+    server.stdout.on("data", d => log.write(d));
+    server.stderr.on("data", d => log.write(d));
+    server.on("error", e => { dead = e; });
+    server.on("exit", (code, sig) => { crashed = code !== 0; dead = dead || new Error(`El servidor ha terminado (${code ?? sig})`); });
+    for (const end = Date.now() + 60000; ;) {
+      if (dead) throw dead;
+      if (await ask(port, "/api/hello").then(x => x.ok, () => false)) return;
+      if (Date.now() > end) { server.kill("SIGKILL"); throw new Error("El servidor no contesta"); }
+      await wait(120);
+    }
+  };
+  await serve();
   writeFileSync(LOCK, JSON.stringify({ port, pass }), { mode: 0o600 });
   const win = openWindow(port, pass);
   note(`ventana: ${findBrowser() || "navegador del sistema"}`);
 
   /* Sin Edge ni Chrome no se sabe cuándo se cierra la ventana: hay que dar
      tiempo a que el navegador de cada uno arranque */
-  const keep = keeper({ grace: win.open ? 10000 : 60000 });
+  let keep = keeper({ grace: win.open ? 10000 : 60000 });
+  let falls = [];
   let quit = false, asked = false;
   process.on("SIGTERM", () => { quit = true; });
-  while (!dead && !quit) {
+  while (!quit) {
+    if (dead) {
+      /* Se ha caído a media partida: se levanta otra vez y los aparatos vuelven
+         solos. Si se cae tres veces seguidas, no es un tropiezo */
+      falls = [...falls.filter(at => Date.now() - at < 5 * 60000), Date.now()];
+      if (!crashed || falls.length > 3) break;
+      note(dead.message + ": se vuelve a arrancar");
+      await serve();
+      /* Una pestaña escondida puede tardar un minuto en volver a llamar */
+      keep = keeper({ grace: 90000 });
+    }
     const who = await ask(port, "/api/launcher/ventana", { pass, action: "gente" }).catch(() => null);
     if (who && who.quit) { asked = true; break; }
     /* Mientras se actualiza no contesta: no es que no haya nadie */

@@ -4,7 +4,8 @@
 import { useArtSet } from "./conjuntos.js";
 import "./ventana.js";
 import { toast } from "./util.js";
-import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, onState, DEMO } from "./net.js";
+import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, reconnect, onState, onStatus, DEMO } from "./net.js";
+import { showLost } from "./conexion.js";
 import { startI18n, loadSpellTexts } from "./i18n.js";
 import { transition } from "./efectos.js";
 import { setBaseFaces } from "./schema.js";
@@ -72,7 +73,8 @@ async function start(session, hold = Promise.resolve()) {
   const mount = role === "dm" ? view.mountDM : role === "screen" ? view.mountScreen : view.mountPlayer;
   await transition(() => { app().className = ""; mount(app()); });
   /* Sonido ambiente: lo que el servidor diga que se oye desde aquí */
-  const { ambientUpdate } = await import("./ambient.js");
+  const ambient = () => import("./ambient.js").catch(() => new Promise(r => setTimeout(r, 5000)).then(ambient));
+  const { ambientUpdate } = await ambient();
   const sound = () => ambientUpdate(role, store.doc ? store.doc.sounds : []);
   onState(sound);
   sound();
@@ -83,6 +85,18 @@ function firstState() {
   connect();
   return once;
 }
+
+if (!DEMO) showLost({ onStatus, retry: reconnect });
+
+/* Una imagen que falla suelta, con la conexión en pie, se queda rota hasta
+   repintar: se pide otra vez, hasta tres veces y cada vez más tarde */
+const imgTries = new WeakMap();
+document.addEventListener("error", e => {
+  const img = e.target, n = imgTries.get(img) || 0;
+  if (img.tagName !== "IMG" || n >= 3) return;
+  imgTries.set(img, n + 1);
+  setTimeout(() => { if (img.isConnected && !img.naturalWidth && img.src) img.src = img.src; }, 1000 * 3 ** n);
+}, true);
 
 /* Las imágenes que eligió el DM para esta campaña: antes de que nadie pinte */
 onState(doc => useArtSet(doc && doc.session && doc.session.artSet));
@@ -143,4 +157,4 @@ const faces = DEMO ? Promise.resolve() : fetch("fotos/indice.json").then(r => r.
 Promise.all([
   Promise.race([loadSpellTexts(), new Promise(r => setTimeout(r, 1500))]),
   Promise.race([faces, new Promise(r => setTimeout(r, 1500))])
-]).then(boot);
+]).then(boot).catch(e => { console.error(e); if (!app().children.length) window.cargaFallida(); });

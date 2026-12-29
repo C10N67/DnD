@@ -3,3 +3,4 @@ node_modules/
 fotos/
 escritorio/recursos/
 escritorio/salida/
+__pycache__/

@@ -343,7 +343,7 @@ export function openTourIndex(prefer = null, open = modal) {
     const tt = e.target.closest("[data-tt]");
     if (tt) { current = tourOf(tt.dataset.tt); input.value = ""; return paint(); }
     const st = e.target.closest("[data-start]");
-    if (st) { const [si, k] = st.dataset.start.split(":").map(Number); leave(); return setTimeout(() => startTour(current.id, { si, k }), 160); }
+    if (st) { const [si, k] = st.dataset.start.split(":").map(Number), { id } = current; leave(); return setTimeout(() => startTour(id, { si, k }), 160); }
     const hit = e.target.closest("[data-hit]");
     if (hit) { const [id, at] = hit.dataset.hit.split("|"); const [si, k] = at.split(":").map(Number); leave(); return setTimeout(() => startTour(id, { si, k }), 160); }
   });

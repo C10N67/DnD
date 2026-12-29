@@ -1,16 +1,17 @@
 /* Indicadores de ataques y conjuros: chips con icono que dicen de un vistazo
-   hasta dónde llega, si es de área, cómo se resuelve, qué estado pone, si
-   invoca algo y si pide concentración. Los mismos en la ficha, en la ventana
-   de atacar, en el libro de conjuros y en la biblioteca.
+   hasta dónde llega, si es de área, cómo se resuelve, si hace daño, qué
+   estado pone, si invoca algo y si pide concentración. Los mismos en la ficha,
+   en la ventana de atacar, en el libro de conjuros y en la biblioteca.
 
    Cada chip lleva su explicación entera en el título (y en aria-label), y el
-   color dice la familia: alcance, área, tirada, estado, invocación,
+   color dice la familia: alcance, área, tirada, daño, estado, invocación,
    concentración. */
 
 import { icon } from "./icons.js";
 import { esc } from "./util.js";
 import { conditionName, CONDITIONS } from "./schema.js";
 import { durationText } from "./ataques-core.js";
+import { dealsDamage } from "./spells.js";
 
 const SAVE = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
 const SAVE_LONG = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
@@ -90,6 +91,8 @@ export function spellChips(sp) {
   if (sp.mode === "auto") out.push(chip("roll", "zap", "Impacta", `Impacta siempre${sp.darts ? `: ${sp.darts} dardos` : ""}`));
   if (sp.mode === "hit") out.push(chip("roll", "zap", sp.save ? `Directo · ${SAVE[sp.save] || "DES"}` : "Directo",
     `El daño entra sin tirar (se lanza tras impactar)${sp.save ? `; salvación de ${SAVE_LONG[sp.save] || "Destreza"} para el estado` : ""}`));
+  if (dealsDamage(sp)) out.push(chip("dmg", "drop", sp.damage && sp.type ? `Daño: ${sp.type}` : "Daño",
+    sp.damage ? `Hace daño: ${sp.damage}${sp.type ? " " + sp.type : ""}${sp.darts ? " por dardo" : sp.rays > 1 ? " por rayo" : ""}` : "Hace daño: cuánto y cómo, en su descripción"));
   if (sp.mode === "heal") out.push(chip("heal", "heart", "Cura", "Recupera puntos de golpe"));
   if (sp.mode === "temp") out.push(chip("heal", "shield", "PG temp.", "Da puntos de golpe temporales"));
   if (sp.mode === "sleep") out.push(chip("cond", "moon", "Sueño", "Duerme a las criaturas"));

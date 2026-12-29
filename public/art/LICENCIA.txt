@@ -7,6 +7,16 @@ pantano, llanura, fiordo, costa, ruinas y minas los generó C10N67
 de «puerto» como referencia de estilo. «puerto» lo generó C10N67 con Stable
 Diffusion XL 1.0.
 
+Escenas vivas del launcher
+==========================
+
+Las de escenas/vivas/ y sus fotos (castillo, dragon, bosque, tormenta, cripta,
+portal, taberna, fragua y cascada) están modeladas y pintadas para Mesa con
+Blender (tools/escenas). Usan texturas, modelos y cielos de Poly Haven
+(https://polyhaven.com), de dominio público (CC0). La cara de la luna sale del
+mosaico del Lunar Reconnaissance Orbiter (NASA's Scientific Visualization
+Studio, https://svs.gsfc.nasa.gov/4720), de dominio público.
+
 Fondo de la entrada de Mesa
 ===========================
 

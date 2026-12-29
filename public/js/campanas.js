@@ -23,7 +23,9 @@ import { DEFAULT_SCENE } from "./escena-inicial.js";
 
 /* Los fondos animados del launcher (escenas.js) y los emblemas (icons.js) */
 export const SCENE_IDS = ["castillo", "dragon", "bosque", "tormenta", "cripta", "portal",
-  "desierto", "paso", "robledal", "capital", "pantano", "llanura", "fiordo", "costa", "ruinas", "minas", "puerto"];
+  "desierto", "paso", "robledal", "capital", "pantano", "llanura", "fiordo", "costa", "ruinas", "minas", "puerto",
+  /* Al final: las campañas antiguas sin escena la eligen por su número */
+  "taberna", "fragua", "cascada"];
 export const EMBLEM_IDS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
 export const MAX_CAMPAIGNS = 24;
 
@@ -198,11 +200,17 @@ export function createCampaigns({ rid, storage, absorbImages = async d => d, onP
     return true;
   }
 
-  async function run(token, ops) {
+  async function run(token, ops, batch = "") {
     const who = find(token);
     if (!who) return { error: "sesión caducada", status: 401 };
     const { game, client } = who;
     if (!canPlay(game, client) && ops.some(o => !o || !LOBBY_OPS.has(o.type))) return { error: "El DM todavía no ha iniciado esta campaña", status: 409 };
+    /* Un lote repetido: el aparato no supo si la primera vez había llegado */
+    if (batch) {
+      const seen = client.batches || (client.batches = []);
+      if (seen.includes(batch)) return { applied: 0, game, client };
+      if (seen.push(batch) > 40) seen.shift();
+    }
     const out = await game.engine.run(client, ops);
     if (out.applied) { save(game); onLobby(); }
     return { ...out, game, client };

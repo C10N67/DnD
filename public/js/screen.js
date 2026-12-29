@@ -3,7 +3,7 @@
    que alguien pueda descuadrarla al pasar por delante. */
 
 import { ambientToggle } from "./ambient.js";
-import { $, esc, pct, hpTone, initials, imgURL, hpBar, tweenBars, reducedMotion, hpExtra } from "./util.js";
+import { $, esc, pct, hpTone, initials, imgURL, hpBar, tweenBars, reducedMotion, hpExtra, paintHTML, forgetPaintedHTML, paintedHTML } from "./util.js";
 import { store, onState, onStatus, leave, lobby } from "./net.js";
 import { qrSVG } from "./qr.js";
 import { startDice3D } from "./dice3d.js";
@@ -67,6 +67,17 @@ export function mountScreen(root) {
   watchLevels();
 
   document.addEventListener("dblclick", e => { if (!e.target.closest("button")) fullscreen(); });
+  addEventListener("resize", () => {
+    if (!doc()) return;
+    const { session, chars } = doc(), combat = session.combat;
+    if (!combat.on) return;
+    const order = combat.order.map(id => chars.find(c => c.id === id)).filter(Boolean);
+    const now = order[combat.index];
+    const queue = order.slice(combat.index).concat(order.slice(0, combat.index));
+    const upFirst = list => [...list.filter(c => c.hp > 0), ...list.filter(c => c.hp <= 0)];
+    const foes = upFirst(queue.filter(c => c.kind === "monster"));
+    fitRails(true, { foes, now, fighting: new Set(order.map(c => c.id)) });
+  });
 }
 
 function fullscreen() {
@@ -143,14 +154,16 @@ function render() {
   const bar = $("#turnbar");
   bar.classList.toggle("hidden", !combat.on || !now);
   const newTurn = combat.on && now && turnKey !== lastTurnId;
+  let barChanged = false;
   if (combat.on && now) {
-    bar.innerHTML = turnBand(now, next, session, combat);
+    const barHtml = turnBand(now, next, session, combat);
+    barChanged = paintHTML(bar, barHtml);
     if (newTurn) {
       bar.classList.remove("enter");
       void bar.offsetWidth;
       bar.classList.add("enter");
     }
-  }
+  } else forgetPaintedHTML(bar);
   /* Y su retrato sale al centro y vuelve a su carta. Se pide después de que
      los demás vigilantes canten lo suyo (ronda nueva, derribo), para salir
      detrás de ellos y no encima. La primera vez que se pinta no: no es noticia. */
@@ -177,7 +190,7 @@ function render() {
     ? `<small>${esc(last.actor)} · ${esc(last.label || last.formula)}</small>
        <b class="${last.crit ? "crit" : last.fumble ? "fumble" : ""}">${esc(last.total)}</b>`
     : "";
-  if (rollBox.dataset.html !== html) { rollBox.innerHTML = html; rollBox.dataset.html = html; }
+  paintHTML(rollBox, html);
   if (last && last.id !== lastRollId) {
     if (lastRollId !== null) {
       rollBox.classList.remove("pop");
@@ -203,14 +216,16 @@ function render() {
   /* Toda la iniciativa a la vista, que es lo que la mesa mira desde lejos */
   const strip = $("#initStrip");
   strip.classList.toggle("hidden", !combat.on || !order.length);
-  strip.innerHTML = order.map((x, i) => `
+  const stripHtml = order.map((x, i) => `
     <span class="turn ${i === combat.index ? "now" : ""} ${x.hp <= 0 ? "down" : ""} ${x.kind === "pc" ? "pc" : "foe"}">
       <i style="background:${esc(x.color)}"></i>${esc(x.name)}
       ${x.kind === "pc" || !x.wound ? "" : `<small>${esc(x.wound)}</small>`}
     </span>`).join("");
-  const nowNode = strip.querySelector(".turn.now");
-  if (nowNode && strip.scrollWidth > strip.clientWidth) {
-    strip.scrollTo({ left: nowNode.offsetLeft - strip.clientWidth / 2 + nowNode.offsetWidth / 2, behavior: "smooth" });
+  if (paintHTML(strip, stripHtml)) {
+    const nowNode = strip.querySelector(".turn.now");
+    if (nowNode && strip.scrollWidth > strip.clientWidth) {
+      strip.scrollTo({ left: nowNode.offsetLeft - strip.clientWidth / 2 + nowNode.offsetWidth / 2, behavior: "smooth" });
+    }
   }
 
   paintQR(session.joinQR);
@@ -222,23 +237,27 @@ function render() {
   if (hid && hand.querySelector("img").dataset.id !== hid) {
     hand.querySelector("img").dataset.id = hid;
     hand.querySelector("img").src = imgURL(hid);
-    hand.querySelector("span").textContent = session.handoutText || "";
   }
+  if (hid) hand.querySelector("span").textContent = session.handoutText || "";
 
-  $("#roster").innerHTML = heroes.length
+  const rosterEl = $("#roster"), foesEl = $("#foes");
+  const rosterHtml = heroes.length
     ? heroes.map(c => whoCard(c, session, {
         inTurn: now && now.id === c.id, fighting: !combat.on || fighting.has(c.id)
       })).join("")
     : `<p class="state side-empty">${combat.on ? "Nadie de la party en el combate" : "Nadie desplegado en el mapa"}</p>`;
-
-  $("#foes").innerHTML = foes.length
+  const foesHtml = foes.length
     ? foes.map(c => whoCard(c, session, {
         inTurn: now && now.id === c.id, fighting: fighting.has(c.id)
       })).join("")
     : `<p class="state side-empty">Ninguno a la vista</p>`;
 
-  tweenBars(stage, "screen:");
-  fitRails(combat.on, { foes, now, fighting });
+  const rosterChanged = paintHTML(rosterEl, rosterHtml);
+  const foesChanged = paintHTML(foesEl, foesHtml);
+  if (foesChanged) foesEl._grouped = false;
+
+  if (rosterChanged || foesChanged || barChanged) tweenBars(stage, "screen:");
+  if (rosterChanged || foesChanged || switching) fitRails(combat.on, { foes, now, fighting });
   if (before) flip(stage, before);
 }
 
@@ -247,6 +266,10 @@ function render() {
    así no caben, la columna se desliza sola hasta quien tiene el turno. */
 function fitRails(fighting, { foes, now, fighting: inFight }) {
   for (const list of [$("#roster"), $("#foes")]) {
+    /* Agrupados se mide sobre las tarjetas enteras: si la ventana ha crecido
+       desde que se agruparon, vuelven a salir una a una */
+    if (list._grouped && paintedHTML(list) !== undefined) list.innerHTML = paintedHTML(list);
+    list._grouped = false;
     list.classList.remove("dense", "tiny", "grouped");
     if (!fighting) continue;
     if (list.scrollHeight > list.clientHeight + 1) list.classList.add("dense");
@@ -257,6 +280,7 @@ function fitRails(fighting, { foes, now, fighting: inFight }) {
       list.classList.remove("dense", "tiny");
       list.classList.add("grouped");
       list.innerHTML = groupFoes(foes, now, inFight);
+      list._grouped = true;
     }
     const turn = list.querySelector(".is-turn");
     if (turn && list.scrollHeight > list.clientHeight + 1) {

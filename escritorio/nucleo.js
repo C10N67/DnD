@@ -28,7 +28,7 @@ const completo = carpeta => ["server.js", "public/index.html", "servidor/relevo.
 /* Los datos, aparte, antes de que los abra un código más nuevo. Las imágenes
    no: nunca cambian ni se borran. */
 export async function copiaSeguridad(partidas, etiqueta) {
-  const hay = ["campanas.json", "campanas", "mesa.json", "wallmodel.json"].filter(f => existsSync(path.join(partidas, f)));
+  const hay = ["campanas.json", "campanas", "mesa.json"].filter(f => existsSync(path.join(partidas, f)));
   if (!hay.length) return "";
   const a = path.join(partidas, "copias", new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-") + "-" + etiqueta);
   await fs.mkdir(a, { recursive: true });

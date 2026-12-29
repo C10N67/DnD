@@ -15,6 +15,7 @@ import { useArtSet, altImage } from "./conjuntos.js";
 import { $, el, esc, on, toast, modal, confirmBox, initials, imgURL, reducedMotion } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { store, join, ping, launcher, dmKey, setDMKey, savedSeat, saveSeat, forgetSeat, DEMO } from "./net.js";
+import { whyLost } from "./conexion.js";
 import { langPicker, currentLang, t } from "./i18n.js";
 import { tourButton } from "./tour.js";
 import { styleOf, fxHTML, sigilHTML, ensureStyles, styleLabel } from "./estilos.js";
@@ -25,6 +26,7 @@ const ROLES = [["dm", "crown", "DM"], ["player", "user", "Jugador"], ["screen", 
 
 const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["dragon", "Ojo del dragón", "lava"], ["bosque", "Bosque lunar", "bosque-oscuro"],
   ["tormenta", "Faro en la tormenta", "tormenta"], ["cripta", "Cripta", "cripta"], ["portal", "Portal", "magia"],
+  ["taberna", "Taberna", "taberna"], ["fragua", "Fragua enana", "forja"], ["cascada", "Templo de la cascada", "cascada"],
   /* Paisajes al óleo: imagen quieta y música clásica de dominio público */
   ["desierto", "Ciudad del desierto", "clasica-desierto"],
   ["paso", "Paso nevado", "clasica-paso"],
@@ -38,6 +40,8 @@ const SCENES = [["castillo", "Castillo del lago", "musica-exploracion"], ["drago
   ["minas", "Ciudad minera", "clasica-minas"],
   ["puerto", "Puerto al atardecer", "clasica-puerto"]];
 const painted = id => (SCENES.find(s => s[0] === id) || SCENES[0])[2].startsWith("clasica-");
+/* En el selector se ven de entrada nueve animadas; lo demás va plegado */
+const FIRST = SCENES.filter(s => !painted(s[0])).slice(0, 9), REST = SCENES.filter(s => !FIRST.includes(s));
 const thumb = id => `art/escenas/${painted(id) ? "mini/" : ""}${id}.webp`;
 const EMBLEMS = ["shield", "swords", "crown", "skull", "fire", "moon", "leaf", "wand", "star", "key", "book", "globe", "cave", "eye", "zap", "drop"];
 /* La aplicación de escritorio (escritorio/puente.cjs) deja aquí lo que sabe hacer */
@@ -51,7 +55,7 @@ const mod = v => { const n = Math.floor(((+v || 10) - 10) / 2); return (n >= 0 ?
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 let news = null;
-const loadNews = () => news || (news = fetch("novedades.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : { versiones: [] }).catch(() => ({ versiones: [] })));
+const loadNews = () => news || (news = fetch("novedades.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => { news = null; return { versiones: [] }; }));
 export const cmpVersion = (a, b) => {
   const x = String(a || 0).split("."), y = String(b || 0).split(".");
   for (let i = 0; i < 3; i++) { const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d > 0 ? 1 : -1; }
@@ -77,7 +81,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   app.innerHTML = `
     <div class="lz-back" aria-hidden="true"><img class="lz-still" alt=""><canvas class="lz-scene"></canvas><i class="lz-shade"></i></div>
     <aside class="lz-rail" aria-label="Campañas">
-      <div class="lz-mark" title="Mesa">${icon("shield", 26)}</div>
+      <div class="lz-mark" title="Mesa"><img src="icons/icon.svg" alt="" width="42" height="42"></div>
       <div class="lz-camps" role="tablist" aria-orientation="vertical"></div>
       <div class="lz-rail-foot"></div>
     </aside>
@@ -116,7 +120,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   const mine = () => { const m = S.info.me, c = camp(); return m && c && m.campaign === c.id && m.charId ? c.players.find(p => p.id === m.charId) || null : null; };
 
   /* ---------- La escena ---------- */
-  const scenes = createScenes(ui.scene, { still: reducedMotion(), onFail: () => app.classList.add("lz-noscene") });
+  const scenes = createScenes(ui.scene, { still: reducedMotion(), onFail: () => app.classList.add("lz-noscene"), onShow: (id, live) => { if (id !== shown) return; app.classList.toggle("lz-viva", live); app.classList.toggle("lz-painted", !live); } });
   if (!scenes) app.classList.add("lz-noscene");
   if (scenes && S.still) scenes.pause(true);
   const wide = matchMedia("(min-width: 901px)");
@@ -127,8 +131,10 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   let shown = "";
   function setScene(id) {
     if (!id || id === shown) return;
-    const first = !shown;
+    /* La animación entra cuando ha llegado; hasta entonces se ve su foto */
+    const first = !shown || painted(shown);
     shown = id;
+    if (first || painted(id)) app.classList.remove("lz-viva");
     ui.still.src = `art/escenas/${id}.webp`;
     app.classList.toggle("lz-painted", painted(id));
     if (scenes) { scenes.pause(S.still || painted(id)); if (!painted(id)) scenes.show(id, { instant: first }); }
@@ -229,7 +235,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
 
   function homeHTML() {
     const c = camp();
-    if (!S.ready) return `<div class="lz-title"><h1 data-keep>Mesa</h1><p class="lz-tag">${S.offline ? "No se encuentra el servidor. ¿Está abierta la ventana de Mesa?" : "Abriendo la mesa"}</p></div>`;
+    if (!S.ready) return `<div class="lz-title"><h1 data-keep>Mesa</h1><p class="lz-tag">${S.offline ? whyLost() : "Abriendo la mesa"}</p></div>`;
     if (!c) return `<div class="lz-title"><h1 data-keep>Mesa</h1><p class="lz-tag">El DM todavía no ha preparado ninguna campaña.</p></div>`;
     const p = plan(), players = c.players, ready = players.filter(x => x.taken).length;
     const latest = S.versions[0];
@@ -258,7 +264,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   /* Qué hace el botón grande ahora mismo */
   function plan() {
     const c = camp(), live = liveCamp();
-    if (S.offline) return { label: "Sin conexión", off: true, hint: "Se vuelve a intentar solo" };
+    if (S.offline) return { label: "Sin conexión", off: true, hint: S.ready ? whyLost() : "Se vuelve a intentar solo" };
     if (!c) return { label: "Esperando al DM", off: true, waiting: true };
     if (S.role === "dm") {
       if (!S.info.dm) return { label: "Entrar como DM", act: "login", hint: DEMO ? "En la versión de prueba no hace falta código." : "Con el código que sale en la ventana de Mesa" };
@@ -465,7 +471,11 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       ${(S.info.trash || []).length ? `<h3 class="lz-sub">Papelera</h3><div class="lz-trash">${S.info.trash.map(x => `<div><b data-keep>${esc(x.title)}</b><small data-keep>${esc(since(x.at))}</small><button class="btn sm" data-restore="${esc(x.id)}">${withIcon("undo", "Recuperar", 15)}</button></div>`).join("")}</div>` : ""}</div>`;
   }
   const tile = (act, ic, a, b) => `<button class="lz-tile" data-act="${act}">${icon(ic, 20)}<span><b>${a}</b><small>${b}</small></span></button>`;
-  const scenePick = cur => `<div class="lz-scenes" role="radiogroup" aria-label="Escena">${SCENES.map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === cur}" data-scene="${id}"><img src="${thumb(id)}" alt="" loading="lazy"><span>${n}</span></button>`).join("")}</div>`;
+  const scenePick = cur => {
+    const grid = list => `<div class="lz-scenes">${list.map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === cur}" data-scene="${id}"><img src="${thumb(id)}" alt="" loading="lazy"><span>${n}</span></button>`).join("")}</div>`;
+    return `<div class="lz-pick" role="radiogroup" aria-label="Escena">${grid(FIRST)}
+      <details class="lz-mas" ${S.more || REST.some(s => s[0] === cur) ? "open" : ""}><summary>${icon("down", 18)}<b>Ver más escenas</b><small data-keep>${REST.length}</small></summary>${grid(REST)}</details></div>`;
+  };
   const emblemPick = cur => `<div class="lz-emblems" role="radiogroup" aria-label="Emblema">${EMBLEMS.map(id => `<button type="button" role="radio" aria-checked="${id === cur}" data-emblem="${id}" aria-label="${id}">${icon(id, 20)}</button>`).join("")}</div>`;
 
   /* ---------- Avisos ---------- */
@@ -663,6 +673,36 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     ] });
     on(body, "click", "[data-copy]", async () => { try { await navigator.clipboard.writeText(service); toast("Copiado", "good"); } catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); } });
   }
+  /* Primero qué pasa con las partidas; después, si es que sí */
+  async function openUninstall() {
+    const { folder, foreign } = await launcher.uninstall();
+    const body = el(`<div class="choice-list"><p class="prose">Se quitan de este ordenador el programa, sus iconos y sus ajustes. ¿Qué hacemos con tus campañas, mapas y personajes?</p>
+      <button type="button" class="choice" data-games="conservar"><span class="choice-ico">${icon("save", 26)}</span><span class="choice-text"><b>Conservarlos</b><small>Se quedan en su carpeta, y ahí estarán si vuelves a instalar Mesa.</small></span></button>
+      <button type="button" class="choice" data-games="borrar"><span class="choice-ico">${icon("trash", 26)}</span><span class="choice-text"><b>Borrarlo todo</b><small>También las fotos y las copias de seguridad. No se puede recuperar.</small></span></button>
+      ${foreign.length ? `<p class="prose"><span>En la carpeta de Mesa hay cosas que no son suyas y no se tocan:</span> <b data-keep>${esc(foreign.join(", "))}</b></p>` : ""}</div>`);
+    const m = modal({ title: "Desinstalar Mesa", body, actions: [{ label: "Cancelar" }] });
+    on(body, "click", "[data-games]", (e, b) => { m.close(); sureUninstall(b.dataset.games, folder); });
+  }
+  function sureUninstall(games, folder) {
+    const all = games === "borrar", names = S.info.campaigns.map(c => c.title);
+    const body = `${all
+      ? `<p class="prose">Se borra Mesa entera con todo lo que has creado. No va a la papelera y no hay forma de recuperarlo.</p>${names.length ? `<p class="prose"><span>Campañas que se pierden:</span> <b data-keep>${esc(names.join(", "))}</b></p>` : ""}`
+      : `<p class="prose"><span>Se borra Mesa, menos tus campañas, mapas y personajes. Se quedan en:</span> <b class="lz-path" data-keep>${esc(folder)}</b></p>`}
+      ${liveCamp() ? `<p class="prose">Hay una partida en directo: se cerrará para todos.</p>` : ""}`;
+    modal({ title: "¿Seguro que quieres desinstalar Mesa?", body, actions: [{ label: "Cancelar" }, { label: all ? "Borrar todo y desinstalar" : "Desinstalar", tone: "danger", run: () => { guard(() => uninstall(games)); } }] });
+  }
+  async function uninstall(games) {
+    await launcher.uninstall({ go: true, games });
+    S.leaving = true;
+    stopListening();
+    ui.veil.hidden = false;
+    put(ui.veil, `<div class="lz-count"><i class="lz-spin"></i><h2>Desinstalando Mesa</h2><p>Esta ventana se cierra sola y lo demás termina en menos de un minuto.</p></div>`);
+    /* Lo que esta página guardó en el navegador, por si no es la ventana de Mesa */
+    for (const store of [localStorage, sessionStorage]) for (const k of Object.keys(store)) if (k.startsWith("mesa.")) store.removeItem(k);
+    for (const r of await navigator.serviceWorker?.getRegistrations().catch(() => []) || []) await r.unregister();
+    for (const k of await globalThis.caches?.keys().catch(() => []) || []) if (k.startsWith("mesa-")) await caches.delete(k);
+    setTimeout(() => window.close(), 1500);
+  }
   function menu(anchor, items) {
     const old = $(".lz-menu"); if (old) { old.remove(); if (old._a === anchor) return; }
     const r = anchor.getBoundingClientRect(), up = r.bottom + items.length * 46 + 20 > innerHeight;
@@ -697,8 +737,9 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "net-open": return guard(async () => { await launcher.tunnel("open"); });
       case "net-own": return openOwn();
       case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox((S.info.tunnel || {}).fixed ? "Quien esté jugando desde fuera se quedará sin conexión hasta que la vuelvas a abrir." : "Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
-      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"], ["app-cerrar", "exit", "Cerrar Mesa"]]
-        .filter(([k]) => desk.menu ? desk.menu.includes(k.slice(4)) : k !== "app-cerrar"));
+      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"], ["app-cerrar", "exit", "Cerrar Mesa"], ["uninstall", "trash", "Desinstalar Mesa"]]
+        .filter(([k]) => k === "uninstall" || (desk.menu ? desk.menu.includes(k.slice(4)) : k !== "app-cerrar")));
+      case "uninstall": return guard(openUninstall);
       case "newtab": return void window.open(`./?role=dm&c=${encodeURIComponent(S.camp)}`, "_blank");
       case "tele": return void window.open(`./?role=screen${c.live ? "" : "&c=" + encodeURIComponent(S.camp)}`, "_blank", "popup,width=1280,height=720");
       case "stop": return guard(async () => { if (await confirmBox("Tus jugadores volverán al launcher. La partida queda guardada como está.", { danger: false, okLabel: "Terminar la sesión" })) await launcher.command({ type: "stop" }); });
@@ -754,7 +795,9 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   on(app, "click", "[data-act]", (e, b) => run(b.dataset.act, b));
   on(app, "click", "[data-copy]", async (e, b) => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copiado", "good"); } catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); } });
   on(app, "click", "[data-restore]", (e, b) => guard(async () => { const out = await launcher.command({ type: "restore", id: b.dataset.restore }); S.wantCamp = out.id; toast("Campaña recuperada", "good"); }));
-  on(app, "click", ".lz-page [data-scene]", (e, b) => { b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); setScene(b.dataset.scene); if (scenes) { scenes.dim(1); setTimeout(() => S.tab !== "resumen" && scenes.dim(.38), 1900); } setField({ scene: b.dataset.scene }); });
+  on(app, "click", ".lz-page [data-scene]", (e, b) => { b.closest(".lz-pick").querySelectorAll("[data-scene]").forEach(x => x.setAttribute("aria-checked", String(x === b))); setScene(b.dataset.scene); if (scenes) { scenes.dim(1); setTimeout(() => S.tab !== "resumen" && scenes.dim(.38), 1900); } setField({ scene: b.dataset.scene }); });
+  /* Al guardar la escena la página se vuelve a pintar: que no se pliegue sola */
+  app.addEventListener("toggle", e => { if (e.target.matches(".lz-page .lz-mas")) S.more = e.target.open; }, true);
   on(app, "click", ".lz-page [data-emblem]", (e, b) => setField({ emblem: b.dataset.emblem }));
   app.addEventListener("change", e => { const t = e.target, f = t.dataset && t.dataset.field; if (f) setField({ [f]: t.type !== "checkbox" ? t.value : t.dataset.on ? (t.checked ? t.dataset.on : "") : t.checked }); });
   app.addEventListener("submit", e => { if (!e.target.matches(".lz-login")) return; e.preventDefault(); doLogin($("#pin", app).value.trim()); });

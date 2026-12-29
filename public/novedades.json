@@ -2,6 +2,200 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.45.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Planos listos en dos pasos", "en": "Maps ready in two steps" },
+      "resumen": { "es": "Al cargar un plano, Mesa acierta mucho mejor la cuadrícula, los muros y las puertas, sin que tengas que enseñarle nada. Y el objetivo de los ataques se marca con un doble clic.", "en": "When you load a map, Mesa is much better at getting the grid, walls and doors right, with nothing to teach it. And attack targets are set with a double click." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "Los muros, las puertas y las ventanas de un plano se buscan de otra manera: también en cuevas, torres redondas, casas giradas y planos sin cuadrícula. Puedes corregirlos pulsando encima antes de ponerlos.", "en": "Walls, doors and windows are found in a new way: also in caves, round towers, rotated houses and maps with no grid. You can click to correct them before placing them." },
+        { "tipo": "nuevo", "es": "La cuadrícula sale de las líneas del plano, de sus muros o del nombre del archivo («taberna 22x30»). Cuando tiene pocas pistas, te avisa. Si no cuadra: otra medida de un toque, − y +, o marcar una casilla.", "en": "The grid comes from the map's own lines, its walls or the file name (“tavern 22x30”). When there are few clues, it tells you. If it's off: one-tap alternatives, − and +, or mark one cell." },
+        { "tipo": "mejora", "es": "La barra del mapa se ordena por uso: Jugar tiene lo de la partida en marcha y Editar lo de preparar el mapa. Los interruptores que estaban en Ajustes del mapa pasan a la barra.", "en": "The map toolbar is arranged by use: Play has what you need mid-game and Edit what prepares the map. The switches that were in Map settings are now on the toolbar." },
+        { "tipo": "mejora", "es": "Desaparece «Enseñar con este plano»: ya no hace falta.", "en": "“Teach from this map” is gone: it's no longer needed." },
+        { "tipo": "nuevo", "es": "Doble clic (o doble toque) sobre un personaje o una criatura, en su tarjeta o en su ficha del mapa, y queda apuntado para los ataques. Otro doble clic lo suelta.", "en": "Double-click (or double-tap) a character or creature, on its card or its map token, to target it with attacks. Double-click again to let go." },
+        { "tipo": "mejora", "es": "La tarjeta del objetivo se distingue por su borde rojo.", "en": "The target's card stands out with a red border." },
+        { "tipo": "arreglo", "es": "Si el objetivo marcado era quien ataca, o alguien caído, la ventana de ataque enseñaba un nombre y tiraba sin él. Ahora elige a un rival válido.", "en": "If the marked target was the attacker, or someone down, the attack window showed one name but rolled without it. It now picks a valid foe." }
+      ],
+      "datos": { "estado": "igual", "es": "Nada que hacer: tus mapas siguen como los dejaste. El archivo wallmodel.json de versiones anteriores ya no se usa; no se borra.", "en": "Nothing to do: your maps stay as you left them. The wallmodel.json file from earlier versions is no longer used; it isn't deleted." }
+    },
+    {
+      "version": "2.44.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Cada cual en su silla", "en": "Everyone in their seat" },
+      "resumen": { "es": "La mesa del DM se abre en Vista de mesa, y los jugadores se ordenan arrastrando su tarjeta.", "en": "The DM's table opens in Table view, and players are reordered by dragging their card." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "El DM cambia el orden de los jugadores arrastrando su tarjeta a otro sitio, en la Vista de mesa y en la de tarjetas. En táctil, mantén el dedo un momento antes de moverla. Esc lo cancela y Ctrl+Z lo deshace.", "en": "The DM changes the order of the players by dragging a card to another spot, in Table view and in Card view. On a touch screen, hold for a moment before moving it. Esc cancels and Ctrl+Z undoes it." },
+        { "tipo": "mejora", "es": "La mesa del DM se abre en Vista de mesa. Si prefieres la cuadrícula, pulsa Vista de tarjetas una vez y Mesa lo recuerda.", "en": "The DM's table opens in Table view. If you prefer the grid, press Card view once and Mesa remembers it." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.43.1",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Todo carga, también a la segunda", "en": "Everything loads, second time included" },
+      "resumen": { "es": "Repaso general de la aplicación: imágenes que no salían al reabrir, cargas que fallaban una vez y no se repetían, y textos sin traducir.", "en": "A full pass over the app: images missing on reopening, loads that failed once and never retried, and untranslated text." },
+      "cambios": [
+        { "tipo": "arreglo", "es": "Creador de personaje: las imágenes de clases, especies y trasfondos salen siempre, también al cerrarlo y volver a abrirlo.", "en": "Character builder: class, species and background images always show, also after closing and reopening it." },
+        { "tipo": "arreglo", "es": "Con el mapa a pantalla completa, elegir una pestaña de la forja de mapas ya no cambia la vista del DM, y abrir el tutorial ya no deja la pantalla en negro.", "en": "With the map in full screen, choosing a tab in the map forge no longer switches the DM's view, and opening the tutorial no longer leaves a black screen." },
+        { "tipo": "arreglo", "es": "Un corte de red pasajero ya no deja nada roto hasta recargar: retratos, planos, libros, PDF y sonidos se vuelven a pedir solos o al abrirlos otra vez. Si Mesa no termina de cargar, lo dice y prueba de nuevo.", "en": "A brief network drop no longer leaves things broken until you reload: portraits, maps, books, PDFs and sounds are requested again, on their own or when you reopen them. If Mesa doesn't finish loading, it says so and tries again." },
+        { "tipo": "arreglo", "es": "Con una ventana abierta, los atajos del DM (Ctrl+N, Ctrl+B, Ctrl+K y Ctrl+Z) ya no abren otra encima ni deshacen algo que no se ve.", "en": "With a window open, the DM's shortcuts (Ctrl+N, Ctrl+B, Ctrl+K and Ctrl+Z) no longer open another on top or undo something out of sight." },
+        { "tipo": "arreglo", "es": "En inglés, traducidos los avisos y confirmaciones que seguían en español, sobre todo en el mapa, la cuadrícula y los muros.", "en": "In English, the notices and confirmations that were still in Spanish are now translated, mostly for the map, grid and walls." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.43.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Nueve escenas vivas", "en": "Nine living scenes" },
+      "resumen": { "es": "Los fondos animados del launcher se han rehecho de cero en 3D, y hay tres nuevos.", "en": "The launcher's animated backgrounds have been remade from scratch in 3D, and there are three new ones." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "Tres escenas nuevas, cada una con su sonido: la taberna, la fragua enana y el templo de la cascada.", "en": "Three new scenes, each with its own sound: the tavern, the dwarven forge and the waterfall temple." },
+        { "tipo": "mejora", "es": "Castillo, ojo del dragón, bosque, faro, cripta y portal, rehechos: el fuego ilumina la piedra cuando tiembla, el agua refleja de verdad, la niebla pasa entre las columnas y nada se repite.", "en": "Castle, dragon's eye, forest, lighthouse, crypt and portal, remade: fire lights the stone as it flickers, water truly reflects, mist drifts between the columns and nothing loops." },
+        { "tipo": "mejora", "es": "Los fondos se ajustan a cada equipo: Mesa mide su gráfica, también la integrada de un portátil, y elige la resolución que mueve con holgura. Si no llega, deja la foto fija.", "en": "Backgrounds adapt to each device: Mesa measures its graphics, including a laptop's integrated ones, and picks the resolution it can run comfortably. If it can't keep up, the still picture stays." },
+        { "tipo": "mejora", "es": "Al elegir escena se ven primero las nueve animadas; los paisajes pintados están en «Ver más escenas».", "en": "When choosing a scene you see the nine animated ones first; the painted landscapes are under \"More scenes\"." }
+      ],
+      "datos": { "estado": "igual", "es": "Tus campañas conservan la escena que tenían.", "en": "Your campaigns keep the scene they had." }
+    },
+    {
+      "version": "2.42.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Desinstalar sin dejar rastro", "en": "A clean uninstall" },
+      "resumen": {
+        "es": "Mesa se puede desinstalar desde el launcher, y tú decides si tus partidas se quedan.",
+        "en": "Mesa can be uninstalled from the launcher, and you decide whether your games stay."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "En Windows, botón de la rueda, Desinstalar Mesa: quita el programa, sus iconos y sus ajustes. Pregunta si conservas campañas, mapas y personajes, y pide confirmarlo.",
+          "en": "On Windows, gear button, Uninstall Mesa: removes the program, its icons and its settings. It asks whether to keep campaigns, maps and characters, and to confirm." },
+        { "tipo": "mejora",
+          "es": "El launcher lleva arriba el logo de Mesa, un d20, en lugar del escudo.",
+          "en": "The launcher now shows Mesa's logo, a d20, at the top instead of the shield." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.41.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Las reglas, repasadas", "en": "Rules, double-checked" },
+      "resumen": {
+        "es": "Clases, especies, conjuros, estados y bestiario contrastados con el SRD 5.2.1: el creador añade todo lo que toca a cada nivel y los conjuros llevan su nombre oficial.",
+        "en": "Classes, species, spells, conditions and bestiary checked against SRD 5.2.1: the builder adds everything each level grants, and the official Spanish spell names are in."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "El creador pide lo que faltaba: linaje de la especie, estilo de combate, órdenes, invocaciones, metamagia, pericia, equipo, las mejoras del trasfondo y los conjuros de Iniciado en la magia.",
+          "en": "The builder asks for what was missing: species lineage, fighting style, orders, invocations, metamagic, expertise, equipment, background boosts and the Magic Initiate spells." },
+        { "tipo": "arreglo",
+          "es": "Los rasgos de las doce clases y las once especies son los de 2024, cada uno en su nivel, con sus usos y los conjuros que se tienen siempre preparados.",
+          "en": "The traits of all twelve classes and eleven species are the 2024 ones, each at its level, with their uses and always-prepared spells." },
+        { "tipo": "nuevo",
+          "es": "Pericia en la hoja: el rombo de cada habilidad suma la competencia dos veces. Y las casillas sin marcar vuelven a verse.",
+          "en": "Expertise on the sheet: the diamond next to each skill doubles its proficiency. And unticked boxes can be seen again." },
+        { "tipo": "mejora",
+          "es": "85 conjuros y 15 criaturas toman su nombre oficial en castellano. Los de antes siguen sirviendo para buscar.",
+          "en": "85 spells and 15 creatures take their official Spanish name. The old ones still work when searching." },
+        { "tipo": "arreglo",
+          "es": "Efectos corregidos: Hoja de fuego suma tu modificador, Muro de hielo sube 2d6 por nivel, y Mano arcana, Conjurar elemental, Guardián de la fe y otros se resuelven solos.",
+          "en": "Effects fixed: Flame Blade adds your modifier, Wall of Ice scales by 2d6 per level, and Arcane Hand, Conjure Elemental, Guardian of Faith and others now resolve on their own." },
+        { "tipo": "nuevo",
+          "es": "Todos los conjuros que hacen daño llevan una etiqueta roja que lo dice, con su tipo: en la ficha, la biblioteca, el creador, la ventana de lanzar y el compendio.",
+          "en": "Every spell that deals damage carries a red tag saying so, with its type: on the sheet, in the library, the builder, the casting window and the compendium." },
+        { "tipo": "arreglo",
+          "es": "Bestiario: se suma la mosca gigante y se corrigen los PX del archimago, el mordisco del chacal y algunos textos a medio traducir.",
+          "en": "Bestiary: the giant fly joins in, and the archmage's XP, the jackal's bite and a few half-translated texts are fixed." },
+        { "tipo": "arreglo",
+          "es": "Reglas: críticos, maestrías con armas, petrificado y ritmo de viaje dicen lo que marca 2024.",
+          "en": "Rules book (in Spanish): criticals, weapon masteries, petrified and travel pace now say what 2024 says." }
+      ],
+      "datos": { "estado": "convierte",
+        "es": "Los conjuros que no habías retocado se ponen al día solos; los retocados y los personajes ya creados se quedan como están.",
+        "en": "Spells you never edited update themselves; edited ones and characters already created stay as they are." }
+    },
+    {
+      "version": "2.40.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "La conexión vuelve sola", "en": "The connection comes back by itself" },
+      "resumen": { "es": "Si se corta la red, Mesa se entera, lo dice claro y se vuelve a conectar sin cerrar nada.", "en": "If the network drops, Mesa notices, says so clearly and reconnects without closing anything." },
+      "cambios": [
+        { "tipo": "arreglo", "es": "Tras un corte, a veces Mesa se quedaba «reintentando» para siempre y había que cerrarla. Ya no: ninguna espera es infinita, y al volver la red o desbloquear el móvil se conecta al momento.", "en": "After a drop, Mesa could keep \"retrying\" forever and had to be closed. Not any more: no wait is endless, and it reconnects at once when the network returns or the phone is unlocked." },
+        { "tipo": "arreglo", "es": "Una conexión que moría en silencio no se notaba: la partida parecía congelada y sin aviso. Ahora se nota en medio minuto, más o menos.", "en": "A connection that died silently went unnoticed: the game looked frozen with no warning. It's now noticed in about half a minute." },
+        { "tipo": "arreglo", "es": "Los cambios hechos durante un corte se guardan al volver, sin repetirse. Los golpes, las tiradas y los turnos no se apuntan: se avisa para que los repitas.", "en": "Changes made during a drop are saved when it comes back, never twice. Hits, rolls and turns aren't queued: you're told to repeat them." },
+        { "tipo": "mejora", "es": "El aviso de sin conexión sale por encima de cualquier ventana y explica qué pasa y qué hacer, en lugar de «Failed to fetch».", "en": "The offline notice shows above any window and explains what's wrong and what to do, instead of \"Failed to fetch\"." },
+        { "tipo": "mejora", "es": "Con la partida en directo, el ordenador del DM no se duerme mientras Mesa está a la vista, y si la abriste con su icono y el servidor se cae, vuelve a arrancar solo.", "en": "With a live game, the DM's computer stays awake while Mesa is on screen, and if you opened it from its icon and the server crashes, it restarts by itself." },
+        { "tipo": "mejora", "es": "Si un corte largo cambia la dirección de internet, el DM ve la nueva al momento para pasársela al grupo.", "en": "If a long drop changes the internet address, the DM sees the new one straight away to share with the group." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.39.1",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "El creador, bien encuadrado", "en": "The builder, properly framed" },
+      "resumen": {
+        "es": "Repaso a todas las imágenes del creador de personajes: las figuras salen de su carta, las especies llenan su tarjeta y ya no falta ninguna.",
+        "en": "A pass over every image in the character builder: figures step out of their card, species fill theirs, and none is missing."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "Semielfo y semiorco ya tienen imagen, con retratos de licencia libre de Battle for Wesnoth.",
+          "en": "Half-elf and half-orc now have an image, with freely licensed portraits from Battle for Wesnoth." },
+        { "tipo": "arreglo",
+          "es": "Clases: el marco dorado coincide con el borde de la tarjeta y las armas y brazos que se salen del dibujo ya no se cortan.",
+          "en": "Classes: the golden frame matches the edge of the card, and weapons and arms that reach outside the picture are no longer cut off." },
+        { "tipo": "arreglo",
+          "es": "Especies: sin manchas blancas ni bordes rotos, sobre un paisaje y a tarjeta completa.",
+          "en": "Species: no white patches or ragged edges, set on a landscape and filling the whole card." },
+        { "tipo": "mejora",
+          "es": "En la portada del creador, la clase y la especie elegidas llenan su hueco igual que el trasfondo.",
+          "en": "On the builder's front page, the chosen class and species fill their slot just like the background." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.39.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Muros con buen pulso", "en": "Steady-handed walls" },
+      "resumen": {
+        "es": "Trazar muros, puertas y ventanas ya no deja paredes sueltas a los lados, y el muro libre se convierte en la forma que dibujas.",
+        "en": "Drawing walls, doors and windows no longer leaves stray walls on the sides, and freehand walls become the shape you draw."
+      },
+      "cambios": [
+        { "tipo": "arreglo",
+          "es": "Al arrastrar un muro, una ventana o una puerta, la línea sale recta aunque te tiemble el pulso. Se ve antes de soltar, Esc la deja y Deshacer la quita entera.",
+          "en": "When you drag a wall, window or door, the line stays straight even if your hand shakes. You see it before releasing, Esc drops it and Undo removes it whole." },
+        { "tipo": "mejora",
+          "es": "Dobla con decisión y el muro hace esquina: una sala entera sale de un solo trazo. En diagonal, a 45°, empieces donde empieces.",
+          "en": "Turn decisively and the wall makes a corner: a whole room in a single stroke. Diagonally, at 45°, wherever you start." },
+        { "tipo": "nuevo",
+          "es": "Muro libre: deja quieto el puntero sin soltar y el trazo se convierte en recta, arco, círculo, óvalo, triángulo, rectángulo o polígono. Muévelo después para ajustar el tamaño.",
+          "en": "Freehand wall: hold the pointer still without releasing and the stroke becomes a line, arc, circle, oval, triangle, rectangle or polygon. Move it afterwards to adjust the size." },
+        { "tipo": "nuevo",
+          "es": "La forja tiene también Muro libre (tecla M), y sus muros sueltos y puertas se pueden trazar arrastrando.",
+          "en": "The forge has a freehand wall too (M key), and its loose walls and doors can be drawn by dragging." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.38.1",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Iconos más limpios", "en": "Cleaner icons" },
+      "resumen": {
+        "es": "Un repaso a los iconos de toda la aplicación para que se entiendan de un vistazo, también en pequeño.",
+        "en": "A pass over the icons across the whole app so they read at a glance, even when small."
+      },
+      "cambios": [
+        { "tipo": "mejora",
+          "es": "37 iconos redibujados: espadas, varita, engranaje, dado, regla, muro, pergamino, calavera, bota, cueva, llave…",
+          "en": "37 icons redrawn: swords, wand, gear, die, ruler, wall, scroll, skull, boot, cave, key…" },
+        { "tipo": "arreglo",
+          "es": "En las espadas cruzadas, cada hoja vuelve a coincidir con su empuñadura, y la varita ya no se confunde con sus estrellas.",
+          "en": "On the crossed swords each blade lines up with its hilt again, and the wand no longer blends into its stars." },
+        { "tipo": "arreglo",
+          "es": "Idioma e internet ya no comparten el mismo dibujo.",
+          "en": "Language and internet no longer share the same drawing." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.38.0",
       "fecha": "2026-12-24",
       "titulo": { "es": "La forja, en fotografía", "en": "The forge goes photographic" },

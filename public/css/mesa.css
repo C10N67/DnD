@@ -364,7 +364,23 @@ legend { padding: 0 6px; color: var(--dim); font-size: 12px; }
 .toast.out { opacity: 0; transition: opacity .3s; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
 
-.banner { padding: 8px 16px; background: var(--danger-wash); border-bottom: 1px solid var(--danger-line); color: var(--danger-text); font-size: 13px; text-align: center; }
+/* Sin conexión: por encima de las ventanas (60 a 75), los avisos (80) y el tutorial (90) */
+.net-lost { position: fixed; z-index: 95; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: min(600px, calc(100vw - 20px)); display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center;
+  padding: 12px 16px; border: 1px solid var(--danger-line); border-radius: 10px; box-shadow: var(--shadow);
+  background: linear-gradient(var(--danger-wash), var(--danger-wash)), var(--stone-3); animation: fadeIn .2s ease; }
+.net-lost > svg { color: var(--danger-text); }
+.net-lost b { color: var(--danger-text); font-size: 15px; }
+.net-lost p { margin: 2px 0 4px; font-size: 14px; }
+.net-lost small { color: var(--dim); font-size: 12.5px; }
+.is-lost .modal-back { padding-top: 130px; }
+.is-lost .modal { max-height: calc(100vh - 150px); }
+@media (max-width: 560px) {
+  .net-lost { grid-template-columns: auto 1fr; padding: 10px 12px; }
+  .net-lost .btn { grid-column: 2; justify-self: start; }
+  .is-lost .modal-back { padding-top: 222px; }
+  .is-lost .modal { max-height: calc(100vh - 240px); }
+}
 
 /* ---------- Entrada a la partida ---------- */
 .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
@@ -618,7 +634,7 @@ button .ico { pointer-events: none; }
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
     gap: 10px;
   }
-  .modal footer .btn { flex: 1 1 0; justify-content: center; padding: 12px 10px; font-size: 15px; }
+  .modal footer .btn { flex: 1 1 0; justify-content: center; padding: 12px 10px; font-size: 15px; white-space: normal; }
 
   /* Dedos, no ratón: todo lo pulsable, más grande */
   .btn, .icon-btn, .die, .chip, .tool-set button { min-height: 40px; }
@@ -678,6 +694,7 @@ button .ico { pointer-events: none; }
 .pick-row input { width: auto; }
 .pick-row span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .pick-row small { color: var(--dim); font-size: 11px; }
+.pick-row.init small { margin-left: 8px; }
 .pick-row:has(input:checked) { border-color: var(--accent); }
 
 .atk .slots-left { font-size: 11px; color: var(--arcane); margin-top: 2px; }
@@ -1466,19 +1483,26 @@ ul.plain b { color: var(--vellum); }
 .gridfit-status.good { border-color: var(--heal-line); background: var(--heal-wash); color: var(--heal-text); }
 .gridfit-status.warn { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-soft); }
 .gridfit-status.bad { border-color: var(--danger-line); background: var(--danger-wash); color: var(--danger-text); }
-.gridfit-view { max-height: 52vh; overflow: auto; border: 1px solid var(--edge); border-radius: 10px;
-  background: var(--well); margin-bottom: 10px; }
-.gridfit-view canvas { display: block; cursor: move; touch-action: none; }
-.gridfit-tools { margin-bottom: 8px; }
-.gridfit-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; }
+.gridfit-view { max-height: 58vh; overflow: auto; border: 1px solid var(--edge); border-radius: 10px; background: var(--well); margin-bottom: 10px; }
+.gridfit-view canvas { display: block; margin: 0 auto; cursor: move; touch-action: none; }
+.gridfit-view.marking canvas { cursor: crosshair; }
+.gridfit-view.walls canvas { cursor: pointer; touch-action: pan-x pan-y; }
+.gridfit-size { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gridfit-size .icon-btn { border: 1px solid var(--edge); font-size: 20px; }
+.gridfit-size output { min-width: 128px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gridfit-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.gridfit-options:not([hidden]) + button { margin-left: auto; }
+.gridfit details { margin-top: 8px; }
+.gridfit summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+.gridfit-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; margin-top: 8px; }
 .gridfit-legend { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
-.gridfit-legend i { display: inline-block; width: 18px; height: 4px; border-radius: 3px; margin-left: 8px; }
-.gridfit-legend i.wall { background: #ff3b3b; }
-.gridfit-legend i.diag { background: #ffa31a; }
-.gridfit-legend i.door { background: #3fd2ff; height: 6px; }
-.gridfit-range-row { display: flex; align-items: center; gap: 10px; }
-.gridfit-range-row input { flex: 1; }
-.gridfit-range-row small { color: var(--dim); white-space: nowrap; }
+.gridfit-legend i { display: inline-block; width: 18px; height: 5px; border-radius: 3px; margin-left: 8px; }
+.gridfit-legend i.wall { background: #ff3b3b; margin-left: 0; }
+.gridfit-legend i.door { background: #3fd2ff; }
+.gridfit-legend i.window { background: #6be675; }
+.gridfit-range { display: flex; flex: 1 1 180px; align-items: center; gap: 10px; max-width: 340px; margin-left: auto; }
+.gridfit-range input { flex: 1; min-width: 0; padding: 0; accent-color: var(--accent); }
+.gridfit-range small { color: var(--dim); }
 
 /* ============================================================
    Mesa 2.8 · piel al estilo de D&D Beyond
@@ -2138,7 +2162,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .bd-step.now { color: var(--vellum); background: var(--stone-2); }
 .bd-step.now i { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .bd-step:disabled { opacity: .45; cursor: default; }
-.bd-body { overflow-y: auto; padding: 18px; min-height: 0; }
+.bd-body { overflow: hidden auto; padding: 18px; min-height: 0; }   /* a los lados, nada: las cartas de clase se salen un poco de su columna */
 .bd-foot {
   display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--edge); background: #0b0d0f;
 }
@@ -2213,6 +2237,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .bd-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .bd-facts div { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--well); min-width: 0; }
 .bd-facts dt { font: 700 10px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+.bd-size { text-transform: capitalize; }
 .bd-facts dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .bd-traits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .bd-traits li { display: grid; gap: 2px; font-size: 13px; }
@@ -2223,6 +2248,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   padding: 6px 11px; border-radius: 999px; border: 1px solid var(--edge-2); background: var(--well);
   font-size: 13px; color: var(--vellum);
 }
+.bd-chip::first-letter, .bd-traits b::first-letter { text-transform: uppercase; }
 .bd-chip:not(.static):not(:disabled):hover { border-color: var(--accent); }
 .bd-chip.on { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-soft); }
 .bd-chip:disabled:not(.on) { opacity: .4; cursor: not-allowed; }
@@ -2474,10 +2500,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   width: 100%; height: 100%; border: 0; border-radius: 0;
 }
 .board > .fs-notice { position: absolute; z-index: 5; }
-.board > #offline.fs-notice {
-  top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
-  max-width: calc(100% - 24px); border: 1px solid var(--danger-line); border-radius: 10px;
-}
 .board > .fs-notices {
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: calc(10px + env(safe-area-inset-left, 0px));
@@ -2498,9 +2520,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 }
 @media (orientation: portrait) {
   .board > .fs-notices { width: calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
-  .board:has(> #offline.fs-notice:not(.hidden)) > .fs-notices {
-    top: calc(64px + env(safe-area-inset-top, 0px));
-  }
   .board > #handoutBtn.fs-notice { top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
   .board > .voice { top: auto; bottom: calc(106px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -2757,6 +2776,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .spell-card dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .spell-classes { display: flex; flex-wrap: wrap; gap: 4px; }
 .spell-classes span { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(110, 75, 30, .4); color: var(--ink-soft); }
+.spell-classes .harmful { color: #8e2a1c; border-color: currentColor; font-weight: 700; }
 .spell-classes .castable { background: var(--c, #6b3a2a); color: #f4e2b6; border-color: transparent; }
 .tome .rollf { color: #7a2a0c; background: rgba(160, 60, 10, .08); border-bottom-color: rgba(122, 42, 12, .45); }
 .tome .rollf:hover { background: #7a2a0c; color: #f4e2b6; }
@@ -2906,7 +2926,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 
 /* La invitación de la primera vez, abajo para no tapar botones */
 .tour-invite {
-  position: fixed; z-index: 85; width: min(320px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 10px;
+  position: fixed; z-index: 59; width: min(320px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 10px;
   background: var(--stone); border: 1px solid var(--accent-line); box-shadow: var(--shadow); animation: modalIn .25s ease;
 }
 .tour-invite > b { display: flex; align-items: center; gap: 6px; color: var(--accent-soft); font-size: 14px; }
@@ -3158,7 +3178,7 @@ button.ac-shield:hover::before { background: var(--stone-2); }
 
 /* ---------- Indicadores de ataques y conjuros (chips.js) ----------
    Una familia, un color: alcance en piedra, área en ámbar, tirada en dorado,
-   cura en verde, estado en arcano, invocación en turquesa y concentración en
+   daño en rojo, cura en verde, estado en arcano, invocación en turquesa y concentración en
    azul. El icono dice qué es; el texto, cuánto. */
 .fx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; }
 .fx-chips.reach { justify-content: center; margin-top: 0; }
@@ -3175,6 +3195,7 @@ button.ac-shield:hover::before { background: var(--stone-2); }
 .fx-reach { --fx: #a9b7c2; }
 .fx-area { --fx: var(--amber); }
 .fx-roll { --fx: var(--accent); }
+.fx-dmg { --fx: #e2665a; }
 .fx-heal { --fx: var(--moss); }
 .fx-cond { --fx: var(--arcane); }
 .fx-summon { --fx: #3fb8a6; }
@@ -3421,12 +3442,12 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .hj-dia:disabled { cursor: default; opacity: .9; }
 [data-dia="deathFail"].on { background: var(--blood); border-color: var(--blood); }
 [data-dia="deathOk"].on { background: var(--moss); border-color: var(--moss); }
-.hj-prof {
+.hoja .hj-prof {
   -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin: 0; flex: none;
   border: 1.5px solid var(--hj-line); border-radius: 50%; background: transparent; cursor: pointer;
   transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease;
 }
-.hj-prof:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--hj-bg); border-color: var(--accent); }
+.hoja .hj-prof:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--hj-bg); border-color: var(--accent); }
 
 .hj-banner { display: flex; align-items: center; gap: 14px; color: var(--accent-soft); }
 .hj-banner::before, .hj-banner::after { content: ""; flex: 1; height: 7px; border-top: 1px solid var(--hj-line); border-bottom: 1px solid var(--hj-faint); }
@@ -3456,6 +3477,10 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .hj-abil li { border-top: 1px solid var(--hj-faint); }
 .hj-abil li label { display: grid; grid-template-columns: 12px 28px 1fr; align-items: center; gap: 6px; padding: 4px 2px; cursor: pointer; font-size: 12px; }
 .hj-abil li b { text-align: right; font-size: 12px; border-bottom: 1px solid var(--hj-faint); }
+.hj-abil li.hj-skill { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; }
+.hoja .hj-exp { position: relative; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); opacity: .45; }
+.hj-exp::after { content: ""; position: absolute; inset: -9px; }
+.hj-exp:checked, .hj-exp:hover, .hj-exp:focus-visible { opacity: 1; }
 .hj-abil li.hj-save span { font-weight: 700; }
 .hj-abil li label:hover { background: var(--accent-wash); border-radius: 4px; }
 
@@ -3596,7 +3621,8 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .bd-asi-row { display: grid; grid-template-columns: 76px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
 .bd-feat-text { grid-column: 2 / -1; font-size: 12px; line-height: 1.45; color: var(--dim); }
 .bd-asi-row b { font-size: 13px; }
-@media (max-width: 520px) { .bd-asi-row { grid-template-columns: 1fr 1fr; } .bd-asi-row b, .bd-asi-row [data-asi-kind], .bd-feat-text { grid-column: 1 / -1; } }
+.bd-boost { grid-template-columns: repeat(4, minmax(0, 200px)); }
+@media (max-width: 520px) { .bd-asi-row, .bd-boost { grid-template-columns: 1fr 1fr; } .bd-asi-row b, .bd-asi-row [data-asi-kind], .bd-feat-text { grid-column: 1 / -1; } }
 
 /* ---------- Dados en 3D (dice3d.js) ----------
    El lienzo cubre la pantalla por encima de todo, sin quitar los clics; la
@@ -3705,7 +3731,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-slot-text { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .bd-slot-text b { font-size: 17px; }
 .bd-slot-text small { color: var(--dim); font-size: 13px; line-height: 1.4; }
-.bd-slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, var(--edge)); background: var(--stone); grid-template-rows: 1fr; }
+.bd-slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, var(--edge)); background: var(--stone); grid-template-rows: 1fr; padding: 0; }
 .bd-slot.filled .bd-art { position: absolute; inset: 0; height: auto; }
 .bd-slot.filled .bd-glyph { width: 40%; height: 40%; margin-top: -18%; }
 .bd-slot.filled .bd-art-icon { margin-top: -18%; }
@@ -3852,12 +3878,22 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-detail-art .bd-photo.cut.tilt .bd-foil { opacity: 1; }
 .bd-detail-art .bd-photo.cut .bd-foil { opacity: .35; }
 
-/* En la portada: la carta elegida, entera, encima del nombre */
-.bd-slot.filled .bd-photo.cut img, .bd-slot.filled .bd-photo.cut .bd-foil { top: 5%; left: 8%; width: 84%; height: calc(95% - 86px); }
+/* En la portada, la carta llena el hueco a lo ancho, con su marco en el borde.
+   Una figura recortada sin marco va entera, encima del nombre. */
+.bd-slot.filled .bd-photo.cut:not(.framed) img, .bd-slot.filled .bd-photo.cut:not(.framed) .bd-foil { top: 5%; left: 8%; width: 84%; height: calc(95% - 86px); }
+.bd-slot.filled .bd-photo.framed img { filter: none; }
+@media (min-width: 761px) {   /* y la figura se sale, como en la rejilla */
+  .bd-slot.filled:has(.framed) { overflow: visible; z-index: 1; background: #0a0d0f; }
+  .bd-slot.filled .bd-photo.framed {
+    --air: .2; inset: -1px -20%; background: none; pointer-events: none;
+    -webkit-mask: linear-gradient(#000 48%, transparent 84%); mask: linear-gradient(#000 48%, transparent 84%);
+  }
+  .bd-slot.filled:has(.framed) .bd-slot-text { background: none; }
+}
 
 @media (max-width: 760px) {
   .bd-detail-art .bd-photo.cut { aspect-ratio: auto; height: min(56vh, 440px); }
-  .bd-slot.filled .bd-photo.cut img, .bd-slot.filled .bd-photo.cut .bd-foil { top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+  .bd-slot.filled .bd-photo.cut:not(.framed) img, .bd-slot.filled .bd-photo.cut:not(.framed) .bd-foil { top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
   .bd-pick-card .bd-card-text b { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3866,22 +3902,38 @@ body.screen .dice3d-result small { font-size: 16px; }
 }
 
 /* ---------- Creador: las clases, a sangre ----------
-   Como la carta grande del launcher: la ilustración llena la tarjeta (el
-   marco de la carta queda fuera) y se funde en negro bajo el texto. */
-.builder .bd-cards[data-kind=class] .bd-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1 / 2; padding: 0; overflow: hidden; background: #0a0d0f; }
-.builder .bd-cards[data-kind=class] .bd-art { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; border: 0; border-radius: 0; }
-.builder .bd-cards[data-kind=class] .bd-photo.has-img img { top: -4%; left: -11%; width: 122%; max-width: none; height: auto; aspect-ratio: 366 / 538; object-fit: cover; object-position: 50% 12%; filter: none; }
+   Como la carta grande del launcher: la ilustración llena la tarjeta y se funde
+   en negro bajo el texto. El marco dorado de la carta cae justo en el borde de
+   la tarjeta (--fl y --fw, de creador-arte.js), así que lo que en el dibujo se
+   sale del marco (un hacha, un arco, una mano) se sale también de la tarjeta.
+   Para eso la caja de la imagen es más ancha que la tarjeta, --air por lado. */
+.builder .bd-cards[data-kind=class] { column-gap: 26px; padding-inline: 14px; }
+.builder .bd-cards[data-kind=class] .bd-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1 / 2; padding: 0; overflow: visible; background: #0a0d0f; }
+.builder .bd-cards[data-kind=class] .bd-card:is(:hover, :focus-visible) { z-index: 1; }
+.builder .bd-cards[data-kind=class] .bd-art { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; border: 0; border-radius: inherit; }
+:is(.bd-card, .bd-slot) .bd-photo.framed { --air: 0; }
+:is(.bd-card, .bd-slot) .bd-photo.framed img {
+  top: -3%; left: calc((var(--air) - var(--fl) / var(--fw)) / (1 + 2 * var(--air)) * 100%); width: calc(100% / var(--fw) / (1 + 2 * var(--air)));
+  height: auto; max-width: none; pointer-events: none;
+  aspect-ratio: auto 2 / 3;   /* antes de cargar ya ocupa sitio: con altura cero quedaría fuera de la vista y la carga diferida no la pediría nunca */
+}
+.builder .bd-cards[data-kind=class] .bd-photo.framed {
+  --air: .2; inset: -1px -20%; border-radius: 0; background: none; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 44%, transparent 74%); mask: linear-gradient(#000 44%, transparent 74%);
+}
+.builder .bd-cards[data-kind=class] .bd-photo.framed img { filter: none; }
 .builder .bd-cards[data-kind=class] .bd-photo.has-img::before { display: none; }
-.builder .bd-cards[data-kind=class] .bd-photo.has-img::after {
+.builder .bd-cards[data-kind=class] .bd-photo.has-img:not(.framed)::after {
   content: ""; display: block; position: absolute; inset: 38% 0 0; z-index: 2; opacity: 1; animation: none; transform: none; pointer-events: none;
   background: linear-gradient(0deg, #0a0d0f 36%, rgba(10, 13, 15, .86) 58%, transparent);
 }
 .builder .bd-cards[data-kind=class] .bd-foil { inset: 0; width: auto; height: auto; -webkit-mask: none; mask: none; }
+.builder .bd-cards[data-kind=class] .bd-photo.framed .bd-foil { inset: 0 calc(100% / 7); }
 .builder .bd-cards[data-kind=class] .bd-card-text { position: relative; z-index: 3; justify-items: start; text-align: left; gap: 3px; padding: 14px; }
 .builder .bd-cards[data-kind=class] .bd-card-text b { font: 700 25px/1 var(--display); }
 .builder .bd-cards[data-kind=class] .bd-card-text b::after { display: none; }
 .builder .bd-cards[data-kind=class] .bd-card-text small { color: #c9cfd4; }
-.builder .bd-cards[data-kind=class] .bd-card:is(:hover, :focus-visible) .bd-photo img { filter: brightness(1.12); }
+.builder .bd-cards[data-kind=class] .bd-card:is(:hover, :focus-visible) .bd-photo.has-img img { filter: brightness(1.12); }
 
 /* «Elige una clase»: las doce a la vez, en dos filas que se reparten el alto
    del recuadro. En ventanas muy pequeñas se vuelve al scroll. */
@@ -3948,6 +4000,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-detail-page.wide .bd-detail-art .bd-photo.has-img:not(.cut)::before { inset: 25% 0 0; background: linear-gradient(180deg, transparent, rgba(12, 14, 17, .94)); }
 .bd-detail-page.wide:has(.bd-photo.has-img:not(.cut)) .bd-detail-text { margin-top: -92px; position: relative; z-index: 3; padding: 0 22px; }
 .bd-detail-page.wide .bd-detail-art .bd-photo.cut { max-height: 360px; }
+.bd-detail-page.wide[data-kind=species] .bd-detail-art .bd-photo.has-img:not(.cut) img { animation: none; object-position: 50% 20%; }   /* un grupo: el barrido dejaría fuera las caras */
 @keyframes bd-pan { from { object-position: 50% 22%; } to { object-position: 50% 78%; } }
 @media (prefers-reduced-motion: reduce) { .bd-detail-page.wide .bd-detail-art .bd-photo img { animation: none; } }
 
@@ -3978,6 +4031,8 @@ body.screen .dice3d-result small { font-size: 16px; }
 .card.st { border-color: color-mix(in srgb, var(--st-a) 36%, var(--edge)); border-top: 2px solid var(--st-a); position: relative;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .3), 0 10px 26px -14px var(--st-glow); }
 .card.st > .head { background: var(--st-head); border-bottom: 1px solid color-mix(in srgb, var(--st-a) 30%, transparent); --st-cx: 34px; --st-cy: 34px; }
+.card.aimed { border-color: var(--blood); box-shadow: 0 0 0 1px var(--blood), 0 0 22px -8px var(--blood); }
+.card.aimed .avatar { outline: 2px solid var(--blood); outline-offset: 2px; }
 .card.st::before, .card.st::after { content: ""; position: absolute; width: 12px; height: 12px; z-index: 2; pointer-events: none; }
 .card.st::before { top: 5px; left: 5px; border-top: 1px solid var(--st-a); border-left: 1px solid var(--st-a); opacity: .8; }
 .card.st::after { bottom: 5px; right: 5px; border-bottom: 1px solid var(--st-a); border-right: 1px solid var(--st-a); opacity: .6; }
@@ -4684,7 +4739,8 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .builder .bd-split > .bd-cards[data-kind=class] .bd-source { display: none; }
   .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text { padding: 8px 10px; }
   .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text b { font-size: 21px; }
-  .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text small { -webkit-line-clamp: 2; }
+  .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .builder .bd-split > .bd-cards[data-kind=class] .bd-photo.framed { -webkit-mask: linear-gradient(#000 34%, transparent 70%); mask: linear-gradient(#000 34%, transparent 70%); }
   .builder .bd-split > .bd-cards[data-kind=bg] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; grid-template-rows: repeat(4, minmax(100px, 1fr)); }
   .builder .bd-split > .bd-cards:is([data-kind=species], [data-kind=bg]) .bd-card-text { padding: 7px 9px 8px; }
   .builder .bd-split > .bd-cards[data-kind=bg] .bd-card-text small { display: none; }   /* lo cuenta la ficha de al lado */
@@ -4703,8 +4759,8 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .bd-detail-page:not(.wide) .bd-detail-art .bd-art { max-height: calc(100dvh - 330px); }
 
   /* Trasfondo paso a paso: las tarjetas arriba y lo que da, debajo */
-  .bd-step-body:has(> .bd-col > .bd-cards) { height: 100%; }
-  .bd-col:has(> .bd-cards) { height: 100%; max-width: none; gap: 9px; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; align-content: stretch; }
+  .bd-step-body:has(> .bd-col > .bd-cards) { min-height: 100%; display: grid; }
+  .bd-col:has(> .bd-cards) { max-width: none; gap: 9px; grid-template-rows: minmax(auto, 1fr); grid-auto-rows: auto; align-content: stretch; }
   .builder .bd-col > .bd-cards { min-height: 0; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; grid-template-rows: repeat(3, minmax(84px, 1fr)); }
   .builder .bd-col > .bd-cards .bd-card-text { padding: 5px 8px 7px; text-align: center; }
   .builder .bd-col > .bd-cards .bd-card-text b { font-size: 13px; }
@@ -4722,6 +4778,9 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .bd-detail-page.wide .bd-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bd-detail-page.wide .bd-traits { grid-template-columns: 1fr 1fr; gap: 8px 22px; }
   .bd-detail-page.wide .bd-detail-go { margin-top: 0; }
+}
+@media (min-width: 1000px) and (min-height: 600px) and (max-height: 800px) {
+  .builder .bd-split > .bd-cards[data-kind=class] .bd-card-text small { -webkit-line-clamp: 2; }
 }
 .bd-card { padding: 0; }   /* la imagen llega a los bordes de la tarjeta */
 
@@ -4798,6 +4857,13 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   box-shadow: inset 0 0 14px #000, 0 -1px 0 1px rgba(255, 196, 120, .28), 0 10px 24px rgba(0, 0, 0, .6);
 }
 .seat > .card { box-shadow: 0 16px 26px -8px rgba(0, 0, 0, .85), 0 3px 6px rgba(0, 0, 0, .5); }
+/* Los personajes se reordenan arrastrando su tarjeta (orden-tarjetas.js) */
+.card.sortable { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.card.sortable .detail { cursor: auto; user-select: text; -webkit-user-select: text; }
+.sorting, .sorting * { cursor: grabbing !important; }
+.sorting .card.sortable { transition: transform .2s var(--out); }
+.sorting .card.sortable.lifted { position: relative; z-index: 6; transition: none; box-shadow: 0 26px 40px -6px rgba(0, 0, 0, .9), 0 0 0 1px var(--accent); }
+@media (prefers-reduced-motion: reduce) { .sorting .card.sortable { transition: none; } }
 .far-side > .empty { place-self: center; background: rgba(12, 14, 16, .8); border-color: rgba(214, 170, 90, .4); margin-top: 40px; }
 
 /* La pantalla por dentro: cuatro hojas de cuero; las de los lados se te acercan */
@@ -4899,7 +4965,6 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 
 /* Las cartas del conjunto alternativo llevan aire a los lados para lo que se
    sale del marco: manda el alto, y ese aire puede pasar de la columna */
-.bd-cards .bd-photo.cut.alt img, .bd-cards .bd-photo.cut.alt .bd-foil { left: -12%; width: 124%; max-width: none; pointer-events: none; }
 .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: -30%; width: 160%; max-width: none; pointer-events: none; }
 @media (max-width: 760px) { .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt img, .bd-detail-page:not(.wide) .bd-detail-art .bd-photo.cut.alt .bd-foil { left: 0; width: 100%; } }
 
@@ -4921,10 +4986,11 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 .rb-tabs [role=tab][aria-selected=true] { color: var(--gold-soft); border-bottom-color: var(--accent); }
 .rb-fold .ico { transition: transform .18s ease; }
 .rb-folded .rb-fold .ico { transform: rotate(180deg); }
-.rb { grid-area: rb; container-type: inline-size; min-width: 0; overflow-x: auto; border: 1px solid var(--edge); border-radius: 8px; background: var(--stone); }
+.rb { grid-area: rb; display: flex; container-type: inline-size; min-width: 0; overflow-x: auto; border: 1px solid var(--edge); border-radius: 8px; background: var(--stone); }
 .rb-folded > .rb { display: none; }
-.rb-page { display: flex; width: max-content; height: 84px; padding: 6px 4px 4px; }
+.rb-page { display: flex; flex: 0 0 auto; width: max-content; height: 84px; padding: 6px 4px 4px; }
 .rb-page[hidden] { display: none; }
+.rb > .rb-pin { position: sticky; left: 0; z-index: 1; background: var(--stone); border-right: 1px solid var(--edge); }
 .rb-group { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; padding: 0 9px; border-right: 1px solid var(--edge); }
 .rb-group:last-child { border-right: 0; }
 .rb-group > small { text-align: center; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
@@ -4933,6 +4999,8 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 .rb .tool-set button:hover { background: var(--stone-3); }
 .rb .tool-set button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 .rb .tool-set button .ico { width: 20px; height: 20px; }
+/* Un interruptor encendido no es la herramienta elegida: raya y tono, no relleno */
+.rb .tool-set [data-flip][aria-pressed=true] { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--gold-soft); box-shadow: inset 0 -3px 0 var(--accent); }
 /* Las formas son muchas: en dos filas, con el icono al lado */
 .rb #shapes { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; }
 .rb #shapes button { flex-direction: row; justify-content: flex-start; min-width: 0; min-height: 26px; padding: 2px 8px; gap: 6px; }

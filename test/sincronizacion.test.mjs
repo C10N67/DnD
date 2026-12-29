@@ -675,3 +675,40 @@ test("reconectar sin anunciar versiones suelta lo explorado que ya no existe", a
   assert.deepEqual([...mergeSync(merged.cache, back).doc.maps[0].explored].sort(),
     [...merged.doc.maps[0].explored].sort());
 });
+
+test("mergeSync conserva la misma lista de explorado cuando no cambia ningun bloque", async () => {
+  const eng = engineWith(campaign());
+  eng.advance();
+  const first = eng.syncFor(player, {});
+  const m1 = mergeSync(null, first);
+  await eng.run(player, [{ type: "chat", text: "Hola" }]);
+  eng.advance();
+  const next = eng.syncFor(player, first.allSlowVersions);
+  const m2 = mergeSync(m1.cache, next);
+  assert.equal(m2.doc.maps[0].explored, m1.doc.maps[0].explored, "sin cambios en explorado se conserva la referencia para las caches del mapa");
+});
+
+test("deshacer tras dos operaciones sin advance no olvida lo explorado donde esta el personaje", async () => {
+  const doc = emptyDoc(), map = doc.maps[0];
+  Object.assign(map, { cols: 30, rows: 20, radius: 4, remember: true, explored: [] });
+  doc.session.showMapToParty = true;
+  doc.chars = [normalizeChar({ id: "pc1", kind: "pc", name: "Ana", mapId: map.id, mx: 2, my: 2 })];
+  const eng = engineWith(doc);
+  eng.advance();
+  assert.ok(!eng.doc.maps[0].explored.includes("20,10"), "la zona nueva empieza sin explorar");
+
+  /* Dos operaciones seguidas antes de advance(): la segunda guarda en el historial
+     al personaje ya en la zona nueva, pero con el explorado de antes */
+  await eng.run(dm, [{ type: "token.move", id: "pc1", x: 20, y: 10 }]);
+  await eng.run(dm, [{ type: "map.cells", mapId: map.id, patch: { "0,0": "wall" } }]);
+  eng.advance();
+  assert.ok(eng.doc.maps[0].explored.includes("20,10"));
+
+  await eng.run(dm, [{ type: "undo" }]);
+  eng.advance();
+  assert.ok(eng.doc.maps[0].explored.includes("20,10"), "al deshacer sigue explorada la casilla del personaje");
+
+  await eng.run(dm, [{ type: "token.move", id: "pc1", x: 2, y: 2 }]);
+  eng.advance();
+  assert.ok(eng.doc.maps[0].explored.includes("20,10"), "y al marcharse la party la sigue recordando");
+});

@@ -76,6 +76,20 @@ test("el jugador deja listo su personaje antes de la sesión, y nada más", asyn
   t.retire();
 });
 
+test("un lote repetido tras un corte no se aplica dos veces", async () => {
+  const t = await table();
+  const { id } = await t.command(t.key, { type: "create", fields: { title: "Una" } });
+  const dm = await t.join({ role: "dm", name: "DM", campaign: id, dmKey: t.key });
+  const add = [{ type: "char.add", char: { kind: "pc", name: "Aria" } }];
+  const many = () => t.games.get(id).engine.doc.chars.length;
+  await t.run(dm.token, add, "uno");
+  assert.equal((await t.run(dm.token, add, "uno")).error, undefined);
+  assert.equal(many(), 1);
+  await t.run(dm.token, add, "dos");
+  assert.equal(many(), 2);
+  t.retire();
+});
+
 test("exportar e importar: la campaña vuelve igual, con sus imágenes", async () => {
   const doc = emptyDoc();
   doc.session.title = "Ida y vuelta";

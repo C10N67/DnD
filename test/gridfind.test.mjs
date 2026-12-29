@@ -1,97 +1,62 @@
-/* Pruebas del buscador de cuadrícula con planos sintéticos: textura al azar,
-   cuadrícula fina con tamaño de casilla no entero, muros gruesos cada varias
-   casillas (que despistan hacia un múltiplo), juntas de baldosa más claras a
-   media casilla (que despistan hacia la mitad) y bloques de JPEG.
+/* Pruebas de la cuadrícula de un plano, con el modelo de verdad y planos
+   dibujados aquí: suelo de color, muros en las líneas y, según el caso,
+   cuadrícula pintada.
 
    npm test (desde la raíz del repositorio) */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectGrid } from "../public/js/gridfind.js";
+import { readFileSync } from "node:fs";
+import { readModel } from "../public/js/mapnet.js";
+import { findGrid, gridFromBox, fitCount, namedSize } from "../public/js/gridfind.js";
 
-function rng(seed) {
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
+const file = readFileSync(new URL("../public/modelos/muros.bin", import.meta.url));
+const model = readModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
 
-function synth({ w, h, cell, ox = 0, oy = 0, grid = 28, tiles = 0, walls = 3, blocks = true, seed = 1 }) {
-  const rand = rng(seed);
-  const g = new Float32Array(w * h);
-  for (let i = 0; i < g.length; i++) g[i] = 150 + (rand() - 0.5) * 50;
-  /* Posiciones de las líneas (con decimales) y cuánto oscurecen */
-  const lines = (start, len) => {
-    const out = [];
-    for (let p = start - Math.ceil(start / cell) * cell; p < len; p += cell) {
-      if (grid && p >= 0) out.push([p, grid]);
-      if (tiles && p + cell / 2 >= 0 && p + cell / 2 < len) out.push([p + cell / 2, tiles]);
-    }
-    return out;
-  };
-  /* Una línea de 1 px en una posición con decimales se reparte entre dos píxeles */
-  for (const [x, a] of lines(ox, w)) {
-    const i = Math.floor(x), f = x - i;
-    for (let y = 0; y < h; y++) {
-      g[y * w + i] -= a * (1 - f);
-      if (i + 1 < w) g[y * w + i + 1] -= a * f;
-    }
+/* Salas y pasillos de una casilla en un tablero de cols × rows; ox, oy: dónde
+   cae la primera línea en la imagen */
+function plan({ W, H, cell, ox = 0, oy = 0, grid = true, seed = 7 }) {
+  let r = seed;
+  const rand = () => (r = (r * 16807) % 2147483647) / 2147483647, data = new Uint8ClampedArray(W * H * 3);
+  const floor = (x, y) => (x >= 2 && x < 9 && y >= 2 && y < 7) || (x >= 14 && x < 21 && y >= 3 && y < 12) || (x >= 3 && x < 8 && y >= 10 && y < 15)
+    || (y === 4 && x >= 9 && x < 14) || (x === 5 && y >= 7 && y < 10) || (y === 11 && x >= 8 && x < 14);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x + 0.5 - ox) / cell, v = (y + 0.5 - oy) / cell, cx = Math.floor(u), cy = Math.floor(v), fu = (u - cx) * cell, fv = (v - cy) * cell, on = floor(cx, cy);
+    const wall = [[-3, 0], [3, 0], [0, -3], [0, 3]].some(([a, b]) => floor(Math.floor(u + a / cell), Math.floor(v + b / cell)) !== on);
+    const c = wall ? 20 : on ? (grid && (fu < 1 || fv < 1) ? 170 : 225) : 95, i = (y * W + x) * 3, n = (rand() - 0.5) * 14;
+    data[i] = c + n; data[i + 1] = c * 0.97 + n; data[i + 2] = c * 0.88 + n;
   }
-  for (const [y, a] of lines(oy, h)) {
-    const i = Math.floor(y), f = y - i;
-    for (let x = 0; x < w; x++) {
-      g[i * w + x] -= a * (1 - f);
-      if (i + 1 < h) g[(i + 1) * w + x] -= a * f;
-    }
-  }
-  /* Salas: marcos oscuros y gruesos alineados con la cuadrícula, de `walls` casillas */
-  if (walls) {
-    const span = cell * walls;
-    for (let r = 0; r < 14; r++) {
-      const cx = ox + Math.floor(rand() * (w / span)) * span, cy = oy + Math.floor(rand() * (h / span)) * span;
-      for (let y = Math.max(0, Math.round(cy)); y < Math.min(h, cy + span); y++)
-        for (let x = Math.max(0, Math.round(cx)); x < Math.min(w, cx + span); x++)
-          if (y - cy < 4 || cy + span - y < 4 || x - cx < 4 || cx + span - x < 4) g[y * w + x] = 40;
-    }
-  }
-  if (blocks) for (let y = 0; y < h; y++) for (let x = 7; x < w; x += 8) g[y * w + x] += 4;
-  return g;
+  return data;
 }
+const off = (a, b, cell) => Math.abs((((a - b) % cell) + cell * 1.5) % cell - cell / 2);
 
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const offBy = (got, want, cell) => {
-  const d = (((got - want) % cell) + cell) % cell;
-  return Math.min(d, cell - d);
-};
-
-for (const [cell, ox, oy] of [[11.15, 3.2, 7.9], [17.4, 0.6, 1.7], [30.08, 12.3, 0], [52.5, 20, 40]]) {
-  test(`casilla de ${cell} px`, () => {
-    const w = 900, h = 700;
-    const r = detectGrid(synth({ w, h, cell, ox, oy, seed: Math.round(cell * 10) }), w, h);
-    assert.ok(near(r.cellW, cell, cell * 0.005), `ancho ${r.cellW}`);
-    assert.ok(near(r.cellH, cell, cell * 0.005), `alto ${r.cellH}`);
-    assert.ok(offBy(r.x, ox, cell) < 1, `x ${r.x}`);
-    assert.ok(offBy(r.y, oy, cell) < 1, `y ${r.y}`);
-    assert.ok(r.confidence >= 0.6, `confianza ${r.confidence}`);
-  });
-}
-
-test("las juntas de baldosa a media casilla no la parten en dos", () => {
-  const w = 1000, h = 1000, cell = 39.4;
-  const r = detectGrid(synth({ w, h, cell, ox: 5, oy: 9, grid: 30, tiles: 7, seed: 5 }), w, h);
-  assert.ok(near(r.cellW, cell, 0.3), `ancho ${r.cellW}`);
-  assert.ok(near(r.cellH, cell, 0.3), `alto ${r.cellH}`);
+test("con la cuadrícula pintada y márgenes cortados, clava tamaño y posición", () => {
+  const cell = 41.3, ox = 17, oy = 9, data = plan({ W: 980, H: 700, cell, ox, oy });
+  const { options: [g], sure } = findGrid(model, data, 980, 700, 3);
+  assert.equal(sure, "lines");
+  assert.ok(Math.abs(g.w / cell - 1) < 0.005 && Math.abs(g.h / cell - 1) < 0.005, `casilla de ${g.w} × ${g.h}`);
+  assert.ok(off(g.x, ox, cell) < 2 && off(g.y, oy, cell) < 2, `empieza en ${g.x}, ${g.y}`);
 });
 
-test("cuenta columnas y filas con trozos de casilla en el borde", () => {
-  const w = 1000, h = 640, cell = 40;
-  /* Primera línea en x=30 (queda un trozo de 30 px: cuenta) e y=5 (trozo de 5: no) */
-  const r = detectGrid(synth({ w, h, cell, ox: 30, oy: 5, seed: 9 }), w, h);
-  assert.ok(near(r.x, -10, 1), `x ${r.x}`);
-  assert.ok(near(r.y, 5, 1), `y ${r.y}`);
-  assert.equal(r.cols, 25);
-  assert.equal(r.rows, 16);
+test("sin cuadrícula pintada, los pasillos de una casilla salen de una casilla", () => {
+  const { options } = findGrid(model, plan({ W: 1200, H: 850, cell: 50, grid: false }), 1200, 850, 3);
+  assert.ok(options[0].w > 35 && options[0].w < 70, `casilla de ${options[0].w}`);
 });
 
-test("sin cuadrícula, poca confianza", () => {
-  const w = 800, h = 600;
-  const r = detectGrid(synth({ w, h, cell: 20, grid: 0, walls: 0, seed: 3 }), w, h);
-  assert.ok(r.confidence < 0.4, `confianza ${r.confidence}`);
+test("la casilla que marca el DM se ajusta a las líneas que tenga cerca", () => {
+  const g = gridFromBox(plan({ W: 980, H: 700, cell: 41.3, ox: 17, oy: 9 }), 980, 700, { x: 17 + 41.3 * 5 - 2, y: 9 + 41.3 * 3 + 2, size: 43 }, 3);
+  assert.ok(Math.abs(g.w / 41.3 - 1) < 0.005 && off(g.x, 17, 41.3) < 2 && off(g.y, 9, 41.3) < 2);
+});
+
+test("un trozo de casilla en el borde cuenta si es al menos media", () => {
+  assert.deepEqual(fitCount(1000, 100, 60), { origin: -40, count: 10 });
+  assert.deepEqual(fitCount(1000, 100, 30), { origin: 30, count: 10 });
+});
+
+test("el tamaño que dice el nombre manda si cuadra con la imagen, y si no se ignora", () => {
+  assert.deepEqual(namedSize("Taberna_30x22 (sin rejilla).jpg", 1100, 1500), { cols: 22, rows: 30 });
+  assert.equal(namedSize("mapa 1920x1080.png", 1920, 1080), null);
+  assert.equal(namedSize("cueva 20x20.png", 1500, 1000), null);
+  const blank = new Uint8ClampedArray(900 * 600 * 3).fill(120), { options: [g], sure } = findGrid(model, blank, 900, 600, 3, { name: "claro 18x12.png", w: 900, h: 600 });
+  assert.deepEqual([g.cols, g.rows, sure], [18, 12, "name"]);
 });

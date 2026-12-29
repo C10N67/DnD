@@ -7,7 +7,7 @@
 
 import { cellKey, edgeKey, clamp, footprint, conditionName } from "./schema.js";
 import { visibleCells, reachableCells, shapeCells, shapeOutline, gridDistance, occupied, fits, nextRoomId } from "./los.js";
-import { initials, imgURL, pct, hpTone, reducedMotion } from "./util.js";
+import { initials, imgURL, pct, hpTone, reducedMotion, doubleTap } from "./util.js";
 import { drawFx, drawCellMist, splitFx, STILL_FX } from "./mapfx.js";
 import { getAtmos } from "./atmos.js";
 import { getMotion } from "./mapmotion.js";
@@ -15,6 +15,7 @@ import { isPlain, atmosParams } from "./atmos-core.js";
 import { drawGlyph } from "./icons.js";
 import { translateLine } from "./i18n.js";
 import { auraBack, auraFront } from "./auras.js";
+import { gridPath, pathEdges, segDist, simplify, FreeStroke } from "./trazos.js";
 import { startFx, impactOf, lungeOf, drawCombat, waitsForDice, whenDown } from "./combatefx.js";
 
 const COLORS = {
@@ -37,7 +38,7 @@ const COLORS = {
   target: "#d24040"
 };
 
-const images = new Map();
+const images = new Map(), failed = new Map();
 function image(id) {
   if (!id) return null;
   const url = imgURL(id);                  // la misma cara puede tener otra imagen en otra campaña
@@ -45,9 +46,21 @@ function image(id) {
   const img = new Image();
   img.src = url;
   images.set(url, img);
-  img.onload = () => document.dispatchEvent(new CustomEvent("mesa:image"));
+  img.onload = () => { failed.delete(url); document.dispatchEvent(new CustomEvent("mesa:image")); };
+  /* Un fallo suelto no deja el plano en negro: se pide otra vez, cada vez más espaciado */
+  img.onerror = () => {
+    const n = failed.get(url) || 0;
+    failed.set(url, n + 1);
+    setTimeout(() => { if (images.get(url) === img) { images.delete(url); document.dispatchEvent(new CustomEvent("mesa:image")); } }, Math.min(60000, 1500 * 2 ** n));
+  };
   return img;
 }
+
+/* Un plano pedido sin red se quedaría en negro para siempre */
+if (typeof document !== "undefined") document.addEventListener("mesa:online", () => {
+  for (const [url, img] of images) if (!img.naturalWidth) images.delete(url);
+  document.dispatchEvent(new CustomEvent("mesa:image"));
+});
 
 /* ---------- Ir fluido en una tableta ----------
    Un iPad tiene pantalla de portátil y mucho menos con qué pintarla. Aquí van
@@ -98,29 +111,32 @@ export function cellRuns(keys) {
   }
   return out;
 }
+/* Manchas suaves reutilizadas (antorchas y destellos de golpe/cura): evita
+   crear degradados radiales por ficha en cada fotograma. */
+const glowSprites = new Map();
+function glowSprite(rgb, inner = 0) {
+  const key = rgb + "|" + inner;
+  let cv = glowSprites.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const c = cv.getContext("2d"), g = c.createRadialGradient(32, 32, inner * 32, 32, 32, 32);
+  g.addColorStop(0, `rgba(${rgb},1)`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  glowSprites.set(key, cv);
+  return cv;
+}
+const gridSig = ig => ig ? `${ig.x},${ig.y},${ig.w},${ig.h}` : "";
+const sameJsonList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b)
+  && a.length === b.length && (!a.length || JSON.stringify(a) === JSON.stringify(b)));
 const sameList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 const memoOne = fn => { let args = null, out; return (...now) => { if (!args || now.length !== args.length || now.some((v, i) => v !== args[i])) { out = fn(...now); args = now; } return out; }; };
 
-/* Distancia de un punto a un segmento */
-function segDist(px, py, a, b) {
-  const vx = b[0] - a[0], vy = b[1] - a[1];
-  const len = vx * vx + vy * vy;
-  const t = len ? Math.max(0, Math.min(1, ((px - a[0]) * vx + (py - a[1]) * vy) / len)) : 0;
-  return Math.hypot(px - (a[0] + vx * t), py - (a[1] + vy * t));
-}
-
-/* Ramer-Douglas-Peucker: un trazo de 300 puntos se queda en 30 sin cambiar
-   de forma, que es lo que viaja por la red y se guarda */
-function simplify(points, eps) {
-  if (points.length < 3) return points;
-  let idx = 0, max = 0;
-  const a = points[0], b = points[points.length - 1];
-  for (let i = 1; i < points.length - 1; i++) {
-    const d = segDist(points[i][0], points[i][1], a, b);
-    if (d > max) { max = d; idx = i; }
-  }
-  if (max <= eps) return [a, b];
-  return [...simplify(points.slice(0, idx + 1), eps).slice(0, -1), ...simplify(points.slice(idx), eps)];
+/* Los dos extremos de un borde o diagonal de casilla, por su clave */
+function edgeEnds(key) {
+  const [a, b, dir] = key.split(","), x = +a, y = +b;
+  return dir === "v" ? [[x, y], [x, y + 1]] : dir === "h" ? [[x, y], [x + 1, y]] : dir === "d" ? [[x, y], [x + 1, y + 1]] : [[x + 1, y], [x, y + 1]];
 }
 
 export function zoomCrop(cols, rows, cropW, aspect) {
@@ -197,6 +213,7 @@ export class MapView {
     this.ctx = canvas.getContext("2d");
     this.mode = opts.mode || "party";        // "dm" | "party"
     this.opts = opts;
+    this.tappedTwice = doubleTap();
     this.zoom = 1;
     this.manualZoom = false;
     this._zoomFloor = 1;
@@ -233,6 +250,10 @@ export class MapView {
     this._dprCap = 2;                         // nitidez máxima; baja sola si el aparato no llega
     this._lag = 1;
     this._runsOf = new Map();                 // tiras de casillas ya calculadas, por lista
+    this._textW = new Map();                  // anchos de nombres ya medidos
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => this._textW.clear());
+    }
     this._known = memoOne(list => new Set(list || []));
 
     const redraw = () => this.draw();
@@ -290,7 +311,7 @@ export class MapView {
        de antes y con ella todo lo que ya estaba pintado */
     if (map && before && map !== before && map.id === before.id) {
       for (const k of ["visible", "fringe"]) if (sameList(map[k], before[k])) map[k] = before[k];
-      for (const k of ["hints", "shapes", "drawings", "portals", "pins", "sounds"]) if (map[k] !== before[k] && JSON.stringify(map[k]) === JSON.stringify(before[k])) map[k] = before[k];
+      for (const k of ["hints", "shapes", "drawings", "portals", "pins", "sounds"]) if (sameJsonList(map[k], before[k])) map[k] = before[k];
     }
     if (map && before && map.id !== before.id) {
       this.center = null;
@@ -353,7 +374,8 @@ export class MapView {
      Lo que ya estaba al entrar, o lo que llega con la pestaña escondida, no. */
   noticeCombat(t) {
     const log = this.data.log;
-    if (!log) return;
+    if (!log || log === this._lastLog) return;
+    this._lastLog = log;
     const fresh = this._told ? log.filter(e => e && e.fx && !this._told.has(e.id)) : [];
     this._told = new Set(log.filter(e => e && e.fx).map(e => e.id));
     const map = this.data.map;
@@ -637,13 +659,20 @@ export class MapView {
     });
   }
 
+  pressToken(id, e) {
+    const twice = this.tappedTwice(id);
+    if (this.opts.onToken) this.opts.onToken(id, e, twice);
+  }
+
   canDrag(c) { return this.mode === "dm" || c.id === this.data.you; }
 
   /* ---------- Interacción ---------- */
   bind() {
     const cv = this.canvas;
-    /* El polígono de una plantilla se cierra con Intro y se deja con Esc */
+    /* El polígono de una plantilla se cierra con Intro y se deja con Esc, que
+       también suelta un muro a medio trazar */
     this._listen(document, "keydown", e => {
+      if (cv.isConnected && e.key === "Escape" && (this.edgeStroke || this.wallStroke)) { this.cancelGesture(); return this.draw(); }
       if (!cv.isConnected || !this.pending || this.pending.kind !== "poly") return;
       if (e.key === "Enter") { e.preventDefault(); this.finishPoly(); }
       if (e.key === "Escape") { this.pending = null; this.draw(); }
@@ -728,20 +757,11 @@ export class MapView {
         cv.setPointerCapture(e.pointerId);
         return;
       }
-      /* Muro: cerca de un borde, recto; desde el centro de una casilla, en
-         diagonal. La herramienta «diag» de antes sigue valiendo. */
-      if (this.mode === "dm" && (this.tool === "diag" || (this.tool === "wall" && this.nearCenter(p.fx, p.fy)))) {
-        /* La dirección se elige en la primera casilla y se mantiene durante
-           el trazo: así una pared larga sale recta */
-        this.painting = "diag";
-        this.diag = { sx: p.x, sy: p.y, dir: null, done: new Set(), fx: p.fx, fy: p.fy };
-        cv.setPointerCapture(e.pointerId);
-        return;
-      }
-      /* Muro libre: se traza como un dibujo. Con Mayúsculas, en línea recta
+      /* Muro libre: se traza como un dibujo y, si se deja quieto el puntero,
+         toma la forma que se estaba dibujando. Con Mayúsculas, en línea recta
          desde donde se empezó. */
       if (this.mode === "dm" && this.tool === "freewall") {
-        this.wallStroke = { points: [[p.fx, p.fy]], straight: e.shiftKey };
+        this.wallStroke = new FreeStroke([p.fx, p.fy], [e.clientX, e.clientY], { straight: e.shiftKey, onShape: () => this.draw() });
         cv.setPointerCapture(e.pointerId);
         return this.draw();
       }
@@ -754,12 +774,20 @@ export class MapView {
         cv.setPointerCapture(e.pointerId);
         return;
       }
-      if (this.mode === "dm" && (this.tool === "wall" || opening || this.tool === "erase")) {
+      if (this.mode === "dm" && this.tool === "erase") {
         this.painting = this.tool;
-        /* Puerta y ventana valen también en diagonal; la goma quita lo que haya */
-        this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, opening ? "any" : this.tool === "erase" ? "existing" : false), this.tool);
+        this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, "existing")], this.tool);
         cv.setPointerCapture(e.pointerId);
         return;
+      }
+      /* Jugando, la puerta solo se abre o se cierra: no se traza nada */
+      if (this.mode === "dm" && this.tool === "door" && this.playing) return this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, "any")], this.tool);
+      /* Muro, puerta y ventana se deciden con el trazo entero y se ponen al
+         soltar; mientras, se ve por dónde van */
+      if (this.mode === "dm" && (this.tool === "wall" || opening)) {
+        this.edgeStroke = { tool: this.tool, points: [[p.fx, p.fy]] };
+        cv.setPointerCapture(e.pointerId);
+        return this.draw();
       }
       /* Dibujo a mano alzada: lo pueden usar el DM y los jugadores */
       if (this.tool === "draw") {
@@ -797,7 +825,7 @@ export class MapView {
       /* En el DM responde al momento. En lo demás se espera a soltar: el dedo
          puede haber empezado encima de una ficha para arrastrar el mapa */
       if (token && !this.canDrag(token) && this.mode === "dm") {
-        this.opts.onToken && this.opts.onToken(token.id, e);
+        this.pressToken(token.id, e);
         return;
       }
 
@@ -849,19 +877,17 @@ export class MapView {
         this.measure.to = { x: p.x, y: p.y };
         return this.redraw();
       }
-      if (this.painting === "diag") { this.diagonalTo(p); return; }
       if (this.painting === "eraseFree" || (this.painting === "erase" && this.freeWallAt(p.fx, p.fy))) {
         if (this.freeWallAt(p.fx, p.fy) && this.opts.onWallCut) this.opts.onWallCut(p.fx, p.fy);
-        if (this.painting === "eraseFree") this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, true), "erase");
+        if (this.painting === "eraseFree") this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, true)], "erase");
         return;
       }
       if (this.wallStroke) {
-        const ws = this.wallStroke;
-        if (ws.straight || e.shiftKey) { ws.straight = true; ws.points = [ws.points[0], [p.fx, p.fy]]; }
-        else {
-          const last = ws.points[ws.points.length - 1];
-          if (Math.hypot(p.fx - last[0], p.fy - last[1]) > 0.05) ws.points.push([p.fx, p.fy]);
-        }
+        this.wallStroke.move([p.fx, p.fy], [e.clientX, e.clientY], e.shiftKey);
+        return this.redraw();
+      }
+      if (this.edgeStroke) {
+        this.edgeStroke.points.push([p.fx, p.fy]);
         return this.redraw();
       }
       if (this.painting === "cell" || this.painting === "layer") {
@@ -869,7 +895,7 @@ export class MapView {
         return;
       }
       if (this.painting) {
-        if (this.painting !== "door") this.opts.onEdge && this.opts.onEdge(this.edgeAt(p.fx, p.fy, this.painting === "erase" ? "existing" : false), this.painting);
+        this.opts.onEdge && this.opts.onEdge([this.edgeAt(p.fx, p.fy, "existing")], this.painting);
         return;
       }
       if (this.stroke) {
@@ -949,19 +975,17 @@ export class MapView {
         setTimeout(() => { if (this.measure && this.measure.done) { this.measure = null; this.draw(); } }, 1600);
         return;
       }
-      if (this.painting === "diag" && this.diag && !this.diag.dir) {
-        /* un clic sin arrastrar: la diagonal que pase más cerca del puntero */
-        const d = this.diag;
-        this.opts.onEdge && this.opts.onEdge(edgeKey(d.sx, d.sy, this.diagonalAt(d.fx, d.fy)), "wall");
+      if (this.painting) { this.painting = null; this.lastPaint = null; return; }
+      if (this.edgeStroke) {
+        const { tool } = this.edgeStroke, keys = this.strokeEdges();
+        this.edgeStroke = null;
+        if (keys.length && this.opts.onEdge) this.opts.onEdge(keys, tool);
+        return this.draw();
       }
-      if (this.painting) { this.painting = null; this.lastPaint = null; this.diag = null; return; }
       if (this.wallStroke) {
-        /* Se simplifica casi como un dibujo: sigue la forma que se traza, sin
-           cientos de puntos que no aportan nada */
-        const pts = simplify(this.wallStroke.points, 0.05).slice(0, 400);
+        const pts = this.wallStroke.end();
         this.wallStroke = null;
-        if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) + pts.length > 2.3
-          && this.opts.onWall) this.opts.onWall(pts);
+        if (pts && this.opts.onWall) this.opts.onWall(pts);
         return this.draw();
       }
       if (this.stroke) {
@@ -976,7 +1000,7 @@ export class MapView {
         this.tap = null;
         if (!t.moved) {
           if (this.pinging && this.opts.onPing) this.opts.onPing(t.cell.x, t.cell.y);
-          else if (t.token) this.opts.onToken && this.opts.onToken(t.token, e);
+          else if (t.token) this.pressToken(t.token, e);
           else if (this.mode === "dm") this.opts.onCell && this.opts.onCell(t.cell.x, t.cell.y, e);
           else if (this.data.you && this.opts.onMove) {
             const me = this.data.chars.find(c => c.id === this.data.you);
@@ -1012,7 +1036,7 @@ export class MapView {
           setTimeout(() => this.draw(), 1550);
           if (group.length > 1) this.opts.onMoveMany(group.map(g => ({ id: g.id, x: from.x + g.dx + dx, y: from.y + g.dy + dy })));
           else this.opts.onMove(id, at.x, at.y);
-        } else if (!moved && this.opts.onToken) this.opts.onToken(id, e);
+        } else if (!moved) this.pressToken(id, e);
         this.draw();
       }
     };
@@ -1057,33 +1081,18 @@ export class MapView {
     this.lastPaint = key;
     if (this.painting === "cell") this.opts.onPaintCell && this.opts.onPaintCell(p.x, p.y, this.brush);
     else if (this.painting === "layer") this.opts.onPaintLayer && this.opts.onPaintLayer(p.x, p.y, this.layer, this.layer === "rooms" && this.layerValue ? this.roomId : this.layerValue);
-    else if (this.painting === "diag") this.opts.onEdge && this.opts.onEdge(edgeKey(p.x, p.y, this.diagDir), "wall");
   }
 
-  /* Muro diagonal arrastrando: la dirección la marca el propio arrastre (hacia
-     arriba a la derecha es «/», hacia abajo a la derecha «\») y el trazo se
-     ajusta a una línea de 45° desde la primera casilla, rellenando las de en
-     medio aunque el ratón vaya deprisa. */
-  diagonalTo(p) {
-    const d = this.diag;
-    if (!d) return;
-    const dx = p.x - d.sx, dy = p.y - d.sy;
-    if (!d.dir) {
-      if (!dx || !dy) return;                 // todavía no se sabe hacia dónde
-      d.dir = dx * dy < 0 ? "a" : "d";
-      d.sgn = Math.sign(dx);
-    }
-    const k = Math.max(0, Math.round((Math.abs(dx) + Math.abs(dy)) / 2) * Math.sign(dx * d.sgn || 1));
-    const map = this.data.map;
-    for (let i = 0; i <= Math.abs(k); i++) {
-      const step = i * d.sgn * Math.sign(k || 1);
-      const x = d.sx + step, y = d.dir === "d" ? d.sy + step : d.sy - step;
-      if (!map || x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
-      const key = edgeKey(x, y, d.dir);
-      if (d.done.has(key)) continue;
-      d.done.add(key);
-      this.opts.onEdge && this.opts.onEdge(key, "wall");
-    }
+  /* Los bordes que va a poner el trazo en curso. Sin arrastrar, el que se ha
+     pulsado; en el centro de una casilla, su diagonal. Con el mapa lejos se
+     pide más recorrido: ahí un temblor ya son varias casillas. */
+  strokeEdges() {
+    const { tool, points } = this.edgeStroke, map = this.data.map, [fx, fy] = points[0];
+    const cell = (this._geom && this._geom.cell) || 40;
+    const path = gridPath(points, { click: Math.max(0.4, 9 / cell), turn: Math.max(1, 26 / cell) });
+    if (path) return pathEdges(path, map.cols, map.rows);
+    if (tool === "wall" && this.nearCenter(fx, fy)) return [edgeKey(Math.floor(fx), Math.floor(fy), this.diagonalAt(fx, fy))];
+    return [this.edgeAt(fx, fy, tool === "wall" ? false : "any")];
   }
 
   /* El muro libre más cercano al puntero, a menos de un tercio de casilla */
@@ -1199,10 +1208,10 @@ export class MapView {
   cancelGesture() {
     if (this.band && this.band.prev) this.selection = new Set(this.band.prev);
     this.pan = this.painting = this.drag = this.band = this.measure = null;
-    this.tap = this.stroke = this.wallStroke = null;
+    if (this.wallStroke) this.wallStroke.cancel();
+    this.tap = this.stroke = this.wallStroke = this.edgeStroke = null;
     this.placing = false;
     this.lastPaint = null;
-    this.diag = null;
   }
 
   resetPointers() {
@@ -1326,8 +1335,7 @@ export class MapView {
     const ctx = this.ctx;
     const { map, chars, session } = this.data;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!g || !map) return;
+    if (!g || !map) { ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); return; }
     const X = c => g.originX + c * g.cell;
     const Y = c => g.originY + c * g.cell;
     const dm = this.mode === "dm";
@@ -1452,14 +1460,15 @@ export class MapView {
     }
     for (const s of this.localShapes) this.shape(ctx, g, s, X, Y);
     if (this.pending) this.shape(ctx, g, this.pending, X, Y, true);
-    if (this.wallStroke) {
+    if (this.wallStroke || this.edgeStroke) {
+      const lines = this.wallStroke ? [this.wallStroke.path] : this.strokeEdges().map(edgeEnds);
       ctx.save();
       ctx.lineCap = ctx.lineJoin = "round";
       ctx.lineWidth = Math.max(2, g.cell * 0.12);
-      ctx.strokeStyle = COLORS.wall;
-      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = this.wallStroke ? (this.wallStroke.shape ? COLORS.measure : COLORS.wall) : COLORS[this.edgeStroke.tool];
+      ctx.globalAlpha = this.wallStroke && this.wallStroke.shape ? 1 : 0.75;
       ctx.beginPath();
-      this.wallStroke.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
+      for (const pts of lines) pts.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
       ctx.stroke();
       ctx.restore();
     }
@@ -1508,11 +1517,18 @@ export class MapView {
         const half = (footprint(o) - footprint(c)) / 2, dx = o.mx + half - pos.x, dy = o.my + half - pos.y, d = Math.hypot(dx, dy) || 1, far = Math.min(.55, d * .45) * l.k;
         pos = { x: pos.x + dx / d * far, y: pos.y + dy / d * far };
       }
+      const span = g.cell * footprint(c);
+      const px0 = X(pos.x), py0 = Y(pos.y), pad = Math.max(span * 1.6, c.light && map.dark ? c.light * g.cell : 0);
+      const inView = px0 + span + pad >= 0 && py0 + span + pad >= 0 && px0 - pad <= g.W && py0 - pad <= g.H;
+      if (!c.memory) {
+        drawn.set(c.id, { cx: px0 + span / 2, cy: py0 + span / 2, r: span * 0.4, color: c.color });
+      }
+      if (!inView) continue;
       const born = this._born.get(c.id);
       const grow = born === undefined ? 1 : Math.min(1, (t - born) / 380);
       if (grow < 1) {
         /* Crece desde el centro de su casilla con un pequeño rebote */
-        const span = g.cell * footprint(c), ox = X(pos.x) + span / 2, oy = Y(pos.y) + span / 2;
+        const ox = px0 + span / 2, oy = py0 + span / 2;
         const k = grow - 1, s = 1 + 2.2 * k * k * k + 1.2 * k * k;
         ctx.save();
         ctx.globalAlpha = Math.min(1, grow * 1.6);
@@ -1524,10 +1540,6 @@ export class MapView {
         mark: this._marks.get(c.id), pulse: this._pulse && this._pulse.id === c.id ? this._pulse : null, t
       });
       if (grow < 1) ctx.restore();
-      if (!c.memory) {
-        const span = g.cell * footprint(c);
-        drawn.set(c.id, { cx: X(pos.x) + span / 2, cy: Y(pos.y) + span / 2, r: span * 0.4, color: c.color });
-      }
     }
     this.aims(ctx, g, drawn, t);
     this.combatFx(ctx, g, drawn, t, X, Y);
@@ -1631,20 +1643,24 @@ export class MapView {
     }
 
     /* Terreno pintado: niebla, oscuridad y luces fijas */
-    const shown = (x, y) => !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)));
+    const onScreen = (x, y, pad = 1) => X(x + pad) >= 0 && Y(y + pad) >= 0 && X(x - pad + 1) <= g.W && Y(y - pad + 1) <= g.H;
+    const shown = (x, y) => onScreen(x, y) && !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)));
     const land = this.cellsOf(map.cells || {});
     ctx.fillStyle = fxOn ? "rgba(168,178,196,.2)" : "rgba(168,178,196,.30)";
     for (const [x, y] of land.fog) if (shown(x, y)) ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
     ctx.fillStyle = dm ? "rgba(4,5,9,.62)" : "rgba(4,5,9,.9)";
     for (const [x, y] of land.dark) if (shown(x, y)) ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
-    for (const [x, y] of land.lit) {
-      if (!shown(x, y)) continue;
-      const px = X(x), py = Y(y), cx = px + g.cell / 2, cy = py + g.cell / 2;
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, g.cell * 1.1);
-      grad.addColorStop(0, "rgba(255,206,130,.35)");
-      grad.addColorStop(1, "rgba(255,206,130,0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(px - g.cell, py - g.cell, g.cell * 3, g.cell * 3);
+    if (land.lit.length) {
+      const litImg = glowSprite("255,206,130", 0);
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      const rad = g.cell * 1.1;
+      for (const [x, y] of land.lit) {
+        if (!onScreen(x, y, 2) || (asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y)))) continue;
+        const cx = X(x) + g.cell / 2, cy = Y(y) + g.cell / 2;
+        ctx.drawImage(litImg, cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+      ctx.restore();
     }
 
     /* Terreno difícil: rayado en diagonal, que se lee sin tapar el plano */
@@ -1756,6 +1772,7 @@ export class MapView {
        emoji translúcido que casi no se veía sobre un plano oscuro. */
     for (const pin of map.pins || []) {
       if (asParty && !pin.party) continue;
+      if (!onScreen(pin.x, pin.y)) continue;
       this.pinBadge(ctx, g, pin, X, Y);
     }
     if (dm && !preview) for (const s of map.sounds || []) this.soundBadge(ctx, g, s, X, Y, this.tool === "sound");
@@ -1809,7 +1826,7 @@ export class MapView {
      encuadre se mueve */
   smallPlan(map, img) {
     const ig = map.imgGrid;
-    const key = [map.imageId, map.cols, map.rows, JSON.stringify(ig || null)].join("|");
+    const key = `${map.imageId}|${map.cols}|${map.rows}|${gridSig(ig)}`;
     if (this._plan && this._plan.key === key) return this._plan;
     const k = Math.min(2048 / Math.max(map.cols, map.rows), Math.sqrt(3e6 / (map.cols * map.rows)), Math.max(8, (ig ? ig.w : img.naturalWidth / map.cols)));
     const cv = (this._plan && this._plan.cv) || document.createElement("canvas");
@@ -1855,8 +1872,7 @@ export class MapView {
     const img = image(map.imageId);
     const ready = !!(img && img.complete && img.naturalWidth);
     if (ready) this.smallPlan(map, img);      // preparado de antemano: el primer arrastre ya va suave
-    const key = [this.canvas.width, this.canvas.height, g.dpr, g.cell, g.originX, g.originY,
-      map.imageId, ready, map.grid, map.cols, map.rows, JSON.stringify(map.imgGrid || null)].join("|");
+    const key = `${this.canvas.width}|${this.canvas.height}|${g.dpr}|${g.cell}|${g.originX}|${g.originY}|${map.imageId}|${ready}|${map.grid}|${map.cols}|${map.rows}|${gridSig(map.imgGrid)}`;
     if (this._base && this._base.key === key) return this._base.canvas;
     const off = (this._base && this._base.canvas) || document.createElement("canvas");
     if (off.width !== this.canvas.width || off.height !== this.canvas.height) { off.width = this.canvas.width; off.height = this.canvas.height; }
@@ -1907,8 +1923,9 @@ export class MapView {
     ctx.lineWidth = Math.max(1, g.cell * 0.04);
     for (const k of keys) {
       if (seen && !seen.has(k) && !known.has(k)) continue;
-      const [x, y] = k.split(",").map(Number);
+      const cut = k.indexOf(","), x = +k.slice(0, cut), y = +k.slice(cut + 1);
       const px = X(x), py = Y(y), c = g.cell;
+      if (px + c < 0 || py + c < 0 || px > g.W || py > g.H) continue;
       ctx.save();
       ctx.beginPath(); ctx.rect(px, py, c, c); ctx.clip();
       ctx.beginPath();
@@ -2412,11 +2429,10 @@ export class MapView {
         if (hurt && k < 0.45) cx += Math.sin(k * 70) * (1 - k / 0.45) * Math.max(2, g.cell * 0.07);
         ctx.save();
         const tone = hurt ? "184,56,59" : "79,157,93";
-        const grad = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * (1.5 + k * 0.6));
-        grad.addColorStop(0, `rgba(${tone},${0.55 * (1 - k)})`);
-        grad.addColorStop(1, `rgba(${tone},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(cx, cy, r * (1.5 + k * 0.6), 0, Math.PI * 2); ctx.fill();
+        const mr = r * (1.5 + k * 0.6);
+        ctx.globalAlpha = 0.55 * (1 - k);
+        ctx.drawImage(glowSprite(tone, 0.35), cx - mr, cy - mr, mr * 2, mr * 2);
+        ctx.globalAlpha = 1;
         if (mark.kind === "heal") {
           for (let i = 0; i < 8; i++) {
             const q = (k * 1.3 - i * 0.07);
@@ -2466,11 +2482,10 @@ export class MapView {
     /* Luz que lleva encima */
     if (c.light && this.data.map.dark) {
       const rad = c.light * g.cell;
-      const grad = ctx.createRadialGradient(cx, cy, r, cx, cy, rad);
-      grad.addColorStop(0, "rgba(255,206,130,.16)");
-      grad.addColorStop(1, "rgba(255,206,130,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.drawImage(glowSprite("255,206,130", 0.2), cx - rad, cy - rad, rad * 2, rad * 2);
+      ctx.restore();
     }
 
     if (now) {
@@ -2621,10 +2636,18 @@ export class MapView {
          los nombres de los personajes no se tocan */
       const name = c.kind === "monster" ? translateLine(c.name) : c.name;
       const label = name.length > 14 ? name.slice(0, 13) + "…" : name;
-      ctx.font = `600 ${Math.max(9, Math.round(g.cell * 0.2))}px Roboto, system-ui, sans-serif`;
+      const px = Math.max(9, Math.round(g.cell * 0.2));
+      ctx.font = `600 ${px}px Roboto, system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      const w = ctx.measureText(label).width + 8;
+      const tk = px + "|" + label;
+      let tw = this._textW.get(tk);
+      if (tw === undefined) {
+        tw = ctx.measureText(label).width;
+        if (this._textW.size > 240) this._textW.clear();
+        this._textW.set(tk, tw);
+      }
+      const w = tw + 8;
       ctx.fillStyle = "rgba(7,8,12,.72)";
       ctx.fillRect(cx - w / 2, cy + r + 2, w, g.cell * 0.24);
       ctx.fillStyle = "#f2f3f4";

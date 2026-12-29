@@ -18,6 +18,7 @@
 
 import { el, esc, toast, modal, imgURL, confirmBox, overlayHost } from "./util.js";
 import { store, op, uploadImage, DEMO } from "./net.js";
+import { request } from "./conexion.js";
 import { CATALOG_BY_ID } from "./catalog.js";
 import { bestiaryOf, faceWanted } from "./schema.js";
 import { icon } from "./icons.js";
@@ -70,15 +71,15 @@ function cropToBlob(img, frame) {
 async function fetchRemote(address) {
   const url = String(address || "").trim();
   if (!/^https?:\/\//i.test(url)) throw new Error("La dirección tiene que empezar por http:// o https://");
-  let res;
+  let blob;
   if (DEMO) {
-    try { res = await fetch(url, { mode: "cors" }); }
+    try { blob = await (await fetch(url, { mode: "cors" })).blob(); }
     catch { throw new Error("Esa web no deja copiar la imagen desde aquí: guárdala y súbela, o cópiala y pégala con Ctrl+V"); }
   } else {
-    res = await fetch(`api/fetch-image?token=${encodeURIComponent(store.session.token)}&url=${encodeURIComponent(url)}`);
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "No se pudo descargar la imagen");
+    const { ok, data } = await request(`api/fetch-image?token=${encodeURIComponent(store.session.token)}&url=${encodeURIComponent(url)}`, { blob: true, limit: 60000, what: "No se ha descargado la imagen." });
+    if (!ok) throw new Error(data.error || "No se pudo descargar la imagen");
+    blob = data;
   }
-  const blob = await res.blob();
   if (!blob.type.startsWith("image/")) throw new Error("Esa dirección no es una imagen: copia la dirección de la imagen, no la de la página");
   return blob;
 }

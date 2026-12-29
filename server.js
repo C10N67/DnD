@@ -43,6 +43,7 @@ import { folderId } from "./servidor/ventana.js";
 import { fixedReady, KEY_REFUSED, keyRefused, LOCAL_PORT, mergeFixed, readFixed, refusedTwice, whyNot, writeFixed } from "./servidor/direccion.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
 import { clientKey, loopback } from "./servidor/quien.js";
+import { launch, plan } from "./servidor/desinstalar.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, "public");
@@ -60,7 +61,6 @@ const STATE_FILE = path.join(DATA, "mesa.json");             // la partida únic
 const INDEX_FILE = path.join(DATA, "campanas.json");         // qué campañas hay, cuál está en directo y el código del DM
 const GAMES = path.join(DATA, "campanas");                   // una carpeta por campaña
 const TRASH = path.join(DATA, "papelera");
-const WALL_MODEL_FILE = path.join(DATA, "wallmodel.json");   // lo aprendido de planos corregidos
 const CERT = process.env.MESA_CERT || arg("cert", "");
 const KEY = process.env.MESA_KEY || arg("key", "");
 /* La aplicación de escritorio arranca este servidor como hijo suyo y le habla
@@ -78,16 +78,23 @@ const APP_VERSION = JSON.parse(readFileSync(path.join(HERE, "package.json"), "ut
 const FOTOS = path.resolve(HERE, process.env.MESA_FOTOS || arg("fotos", "fotos"));
 const FACE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 
-/* Qué foto lleva cada criatura. Se mira de nuevo cada vez que un navegador
-   entra, así que basta con soltar fotos en la carpeta y recargar. */
-let faces = { fotos: {}, sinCriatura: [] };
+/* Qué foto lleva cada criatura. Se mira de nuevo solo si ha cambiado la
+   carpeta, así que basta con soltar fotos y recargar sin reindexar en cada
+   petición. */
+const catalogIndex = nameIndex(CATALOG);
+let faces = { fotos: {}, sinCriatura: [] }, facesMtime = -1;
 function scanFaces() {
+  let mtime = -2;
+  try { mtime = statSync(FOTOS).mtimeMs; } catch { /* sin carpeta: iconos */ }
+  if (mtime === facesMtime) return faces;
+  facesMtime = mtime;
   const fotos = {}, sinCriatura = [];
   let files = [];
-  try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta: iconos */ }
-  const index = nameIndex(CATALOG);
+  if (mtime >= 0) {
+    try { files = readdirSync(FOTOS).filter(f => FACE_EXT.test(f) && !f.startsWith(".")); } catch { /* sin carpeta */ }
+  }
   for (const f of files.sort()) {
-    const b = matchName(f, index);
+    const b = matchName(f, catalogIndex);
     if (b && !fotos[b.id]) fotos[b.id] = f; else if (!b) sinCriatura.push(f);
   }
   faces = { fotos, sinCriatura };
@@ -186,6 +193,9 @@ function push(game) {
     }
   }, 50);
 }
+/* Un evento y no un comentario: el navegador esconde los comentarios, y sin
+   ellos una página no sabe que su conexión ha muerto (public/js/conexion.js) */
+const beat = res => setInterval(() => { try { res.write("event: latido\ndata: {}\n\n"); } catch {} }, 10000);
 function send(client, event, payload) {
   if (!client.res || client.res.writableEnded) return;
   try {
@@ -193,8 +203,11 @@ function send(client, event, payload) {
   } catch { /* se limpia al cerrarse */ }
 }
 function broadcastPresence(game) {
-  const roster = game.engine.presence();
-  for (const c of game.engine.clients.values()) send(c, "presence", roster);
+  const msg = `event: presence\ndata: ${JSON.stringify(game.engine.presence())}\n\n`;
+  for (const c of game.engine.clients.values()) {
+    if (!c.res || c.res.writableEnded) continue;
+    try { c.res.write(msg); } catch { /* se limpia al cerrarse */ }
+  }
 }
 
 /* ---------- El launcher en directo ----------
@@ -224,7 +237,7 @@ function lobbyTo(w) {
 /* Y dentro de cada partida, el DM sabe si está en directo o preparando */
 function tellGames() {
   for (const game of table.games.values()) {
-    const info = JSON.stringify({ id: game.meta.id, live: table.isLive(game) });
+    const info = JSON.stringify({ id: game.meta.id, live: table.isLive(game), web: publicUrl });
     for (const c of game.engine.clients.values()) {
       if (c.role !== "dm" || !c.res || c.gameInfo === info) continue;
       c.gameInfo = info;
@@ -336,8 +349,11 @@ function serveStatic(req, res, file) {
   }
   res.writeHead(200, { ...headers, "Content-Length": st.size });
   if (req.method === "HEAD") return res.end();
-  createReadStream(file).pipe(res);
+  sendFile(res, file);
 }
+/* Un archivo que no se puede leer (borrado, o cogido por el antivirus) corta
+   esa descarga, no Mesa entera */
+const sendFile = (res, file) => createReadStream(file).on("error", () => res.destroy()).pipe(res);
 
 /* La sesión de un testigo, esté en la campaña que esté */
 const clientOf = token => (table.find(token) || {}).client;
@@ -406,7 +422,7 @@ const handler = async (req, res) => {
       if (mine && mine.client.role === "player") table.setWaiting(mine.client, true);
       lobbyTo(w);
       if (table.isDM(w.key)) updater.check().catch(() => {});
-      const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 20000);
+      const ping = beat(res);
       req.on("close", () => {
         clearInterval(ping);
         watchers.delete(w);
@@ -491,6 +507,25 @@ const handler = async (req, res) => {
       else if (body.action === "cancel") updater.cancel();
       else if (body.action === "seen") await updater.seen();
       return json(res, 200, { update: updater.view() });
+    }
+
+    /* Quitar Mesa de este ordenador. Sin «go» solo cuenta qué pasaría; las
+       partidas se borran únicamente si se dice con todas las letras */
+    if (p === "/api/launcher/uninstall" && req.method === "POST") {
+      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
+      if (!fromHere(req) || !IN_APP) return json(res, 403, { error: "Mesa se desinstala desde el ordenador donde está instalada" });
+      if (process.platform !== "win32") return json(res, 400, { error: "Aquí Mesa es solo una carpeta: ciérrala y bórrala." });
+      if (["downloading", "verifying", "installing", "restarting"].includes(updater.view().state)) return json(res, 409, { error: "Mesa se está actualizando. Espera a que termine." });
+      const what = plan({ here: HERE, data: DATA, fotos: FOTOS, keep: body.games !== "borrar", program: process.versions.electron ? process.execPath : "" });
+      if (what.error) return json(res, 409, { error: what.error });
+      if (body.go) {
+        await table.command(body.key, { type: "stop" });
+        await table.saveAll();
+        await launch(what);
+        windowQuit = true;
+      }
+      return json(res, 200, { ok: true, folder: DATA, foreign: what.foreign });
     }
 
     /* Abrir o cerrar la dirección de internet sin reiniciar Mesa */
@@ -618,7 +653,7 @@ const handler = async (req, res) => {
       send(client, "version", { version: APP_VERSION });
       broadcastPresence(game);
       lobbySoon();
-      const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 20000);
+      const ping = beat(res);
       req.on("close", () => {
         clearInterval(ping);
         /* Al reconectar, la conexión vieja puede cerrarse después de abrirse
@@ -637,7 +672,7 @@ const handler = async (req, res) => {
     if (p === "/api/op" && req.method === "POST") {
       const body = JSON.parse((await readBody(req, 8 * 1024 * 1024)).toString() || "{}");
       const ops = Array.isArray(body.ops) ? body.ops : [body.op];
-      const out = await table.run(body.token || "", ops);
+      const out = await table.run(body.token || "", ops, typeof body.batch === "string" ? body.batch.slice(0, 40) : "");
       if (out.applied) push(out.game);
       if (out.error) return json(res, out.status || 400, { error: out.error });
       return json(res, 200, { ok: true, charId: out.client.charId });
@@ -655,38 +690,6 @@ const handler = async (req, res) => {
       if (!client.voice || !target || !target.voice) return json(res, 409, { error: "Esa persona no está en la voz" });
       send(target, "rtc", { from: client.id, data: body.data });
       return json(res, 200, { ok: true });
-    }
-
-    /* Lo que la propuesta de muros ha aprendido: el modelo y los planos con
-       los que se enseñó (para volver a aprender si cambia la versión, o
-       llevárselo a otra instalación). Vale para todas las partidas de este
-       servidor; solo el DM. */
-    if (p === "/api/wallmodel") {
-      const token = req.method === "GET" ? url.searchParams.get("token") : null;
-      const body = req.method === "POST" ? JSON.parse((await readBody(req, 16 * 1024 * 1024)).toString() || "{}") : {};
-      const client = clientOf(token || body.token || "");
-      if (!client || client.role !== "dm") return json(res, 403, { error: "Solo el DM" });
-      let saved = existsSync(WALL_MODEL_FILE) ? JSON.parse(await readFile(WALL_MODEL_FILE, "utf8")) : null;
-      if (saved && Array.isArray(saved.w)) saved = { model: saved, lessons: [] };   // formato de la primera versión
-      saved = saved || { model: null, lessons: [] };
-      if (req.method === "GET") return json(res, 200, saved);
-      if (req.method === "POST") {
-        const nums = a => Array.isArray(a) && a.every(v => Number.isFinite(v));
-        if ("model" in body) {
-          const m = body.model;
-          if (m !== null && (!m || !nums(m.w) || !Number.isFinite(m.bias) || !Array.isArray(m.H) || m.H.length !== m.w.length + 1
-            || !m.H.every(nums) || !Array.isArray(m.names))) return json(res, 400, { error: "Modelo no válido" });
-          saved.model = m;
-        }
-        if ("lessons" in body) {
-          const l = body.lessons;
-          if (!Array.isArray(l) || l.length > 1000 || !l.every(x => x && typeof x === "object" && typeof x.imageId === "string"))
-            return json(res, 400, { error: "Planos enseñados no válidos" });
-          saved.lessons = l;
-        }
-        await writeSafe(WALL_MODEL_FILE, JSON.stringify(saved));
-        return json(res, 200, { ok: true });
-      }
     }
 
     if (p === "/api/image" && req.method === "POST") {
@@ -738,7 +741,7 @@ const handler = async (req, res) => {
         "Content-Length": statSync(file).size,
         ...FRESH
       });
-      return createReadStream(file).pipe(res);
+      return sendFile(res, file);
     }
 
     if (p.startsWith("/img/")) {
@@ -750,7 +753,7 @@ const handler = async (req, res) => {
         "Content-Length": statSync(file).size,
         "Cache-Control": "public, max-age=31536000, immutable"
       });
-      return createReadStream(file).pipe(res);
+      return sendFile(res, file);
     }
 
     /* Estático */
@@ -887,6 +890,9 @@ function openTunnel(attempt = 1) {
     const text = String(chunk);
     for (const line of text.split(/\r?\n/)) if (line.trim()) { log.push(line.trim()); if (log.length > 40) log.shift(); }
     if (/registered tunnel connection|connection [0-9a-f-]+ registered/i.test(text)) joined = true;
+    /* Tras un corte largo Cloudflare olvida los túneles rápidos: cloudflared lo
+       intentaría sin fin con una dirección muerta. Al cerrarse se pide otra. */
+    if (!own && publicUrl && refusedTwice(log)) return void child.kill();
     if (own) return void (!joined && refusedTwice(log) && giveUp(KEY_REFUSED));
     const m = text.match(QUICK_URL);
     if (m && !address) {
@@ -1056,6 +1062,9 @@ async function handOver(undo) {
 await boot();
 setInterval(() => { for (const g of table.games.values()) g.engine.purge(); }, 3600 * 1000).unref();
 server.listen(PORT, "0.0.0.0", () => {
+  /* Ya en marcha, un fallo suelto se apunta pero no deja a todos sin partida.
+     Antes no: si el puerto está ocupado hay que terminar. */
+  for (const ev of ["uncaughtException", "unhandledRejection"]) process.on(ev, e => console.error("Fallo inesperado:", (e && e.stack) || e));
   relay.ready();
   const ip = lanIP();
   const scheme = secure ? "https" : "http";

@@ -3,7 +3,6 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { styleOf, styleLabel, classIdOf, speciesIdOf, subclassOf, styleSheet, fxHTML, sigilHTML,
   CLASS_STYLES, SPECIES_STYLES, SUBCLASS_STYLES, CLASS_IDS, SPECIES_IDS } from "../public/js/estilos.js";
 import { CLASSES, SPECIES } from "../public/js/creador-datos.js";
@@ -39,16 +38,8 @@ test("la especie se reconoce, también semielfo antes que elfo", () => {
 });
 
 test("todas las subclases del manual tienen su variante, en español y en inglés", () => {
-  const src = readFileSync(new URL("../public/js/libros/jugador.js", import.meta.url), "utf8");
-  /* Cada bloque «sub: { name: … }» va seguido de sus «others: [[…]]» */
-  const blocks = [...src.matchAll(/sub: \{ name: "([^"]+)"[\s\S]*?others: \[(.*?)\]\],/g)]
-    .map(m => ({ sub: m[1], others: [...m[2].matchAll(/\["([^"]+)"/g)].map(x => x[1]) }));
-  const ids = Object.keys(CLASS_PROGRESSION);
-  assert.equal(blocks.length, ids.length);
-  ids.forEach(id => {
-    const block = blocks.find(b => b.sub === CLASS_PROGRESSION[id].sub.name);
-    assert.ok(block, id);
-    for (const name of [block.sub, ...block.others]) {
+  Object.entries(CLASS_PROGRESSION).forEach(([id, { sub, others }]) => {
+    for (const name of [sub.name, ...others.map(o => o[0])]) {
       const v = subclassOf(id, name);
       assert.ok(v && !v.spare, `${id}: «${name}» no tiene variante`);
     }

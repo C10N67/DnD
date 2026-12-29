@@ -7,12 +7,13 @@ globalThis.localStorage = { getItem: () => "en", setItem() {} };
 globalThis.document = { documentElement: {}, body: null };
 const { BACKGROUNDS, SPECIES, ORIGIN_FEATS, buildCharacter, randomChoice, randomName } = await import("../public/js/creador-datos.js");
 const { SKILLS } = await import("../public/js/schema.js");
-const { translateLine: tr } = await import("../public/js/i18n.js");
+const { translateLine: tr, loadSpellTexts } = await import("../public/js/i18n.js");
+await loadSpellTexts();
 const SKILL_IDS = new Set(SKILLS.map(s => s[0]));
 const base = { str: 15, dex: 14, con: 14, int: 12, wis: 10, cha: 8 };
 
 test("Los 16 trasfondos de 2024 traen dos habilidades válidas, su dote y su herramienta", () => {
-  const real = BACKGROUNDS.filter(b => !b.free);
+  const real = BACKGROUNDS.filter(b => b.id !== "propio");
   assert.equal(real.length, 16);
   assert.equal(new Set(BACKGROUNDS.map(b => b.id)).size, BACKGROUNDS.length);
   for (const b of real) {
@@ -37,7 +38,7 @@ test("Goliat y orco: velocidad, visión, rasgos y nombres propios", () => {
   assert.equal(g.speed, 35); assert.equal(g.race, "Goliat");
   const o = buildCharacter({ name: "X", classId: "barbaro", speciesId: "orco", bgId: "guardia", base });
   assert.equal(o.vision, 24);   /* 120 pies */
-  assert.ok(o.features.some(f => f.name === "Subidón de adrenalina"));
+  assert.ok(o.features.some(f => f.name === "Descarga de adrenalina"));
   let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   assert.ok(randomName("goliat", R).length > 2 && randomName("orco", R).length > 2);
   for (const sp of SPECIES) for (const bg of BACKGROUNDS) {

@@ -66,8 +66,8 @@ export const CONDITIONS = [
   { id: "incapacitado", name: "Incapacitado", hint: "Sin acciones, acciones adicionales ni reacciones. No se concentra ni habla. Iniciativa con desventaja." },
   { id: "invisible", name: "Invisible", hint: "Ventaja en la iniciativa. Sus ataques con ventaja y los que recibe con desventaja, salvo que le vean." },
   { id: "paralizado", name: "Paralizado", hint: "Incapacitado y velocidad 0. Falla las salvaciones de FUE y DES. Ataques con ventaja; a 5 pies, críticos." },
-  { id: "petrificado", name: "Petrificado", hint: "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune al veneno." },
-  { id: "inconsciente", name: "Inconsciente", hint: "Incapacitado y derribado; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos." },
+  { id: "petrificado", name: "Petrificado", hint: "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune a envenenado. Ataques con ventaja." },
+  { id: "inconsciente", name: "Inconsciente", hint: "Incapacitado, derribado y velocidad 0; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos." },
   { id: "agotamiento", name: "Agotamiento", hint: "Acumulativo: −2 a las pruebas de d20 y −5 pies de velocidad por nivel. Con 6, muere. El descanso largo quita uno." },
   { id: "concentrado", name: "Concentrado", hint: "Al recibir daño, salvación de CON: CD 10 o la mitad del daño (hasta 30). Se pierde si queda incapacitado." }
 ];
@@ -92,7 +92,7 @@ const CHAR_DEFAULTS = {
   color: "#c89b4a", avatarId: "",
   hp: 10, maxHp: 10, tempHp: 0, ac: 10, tempAc: 0, initiative: 0, speed: 30, proficiency: 2,
   str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
-  saves: [], skills: [], passivePerception: 0,
+  saves: [], skills: [], expertise: [], passivePerception: 0,
   conditions: [], exhaustion: 0, concentration: "", inspiration: false,
   hitDice: "", hitDiceUsed: 0, deathOk: 0, deathFail: 0,
   slots: [0, 0, 0, 0, 0, 0, 0, 0, 0], slotsUsed: [0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -116,7 +116,7 @@ const CHAR_DEFAULTS = {
   condInfo: {},         // estado -> quién lo puso, cuándo se cuenta y qué lo corta
   used: { action: false, bonus: false, reaction: false, move: 0 },
   reach: 1,             // alcance cuerpo a cuerpo, en casillas
-  buffs: [],            // efectos que se suman a las tiradas: Bendecir, Furia…
+  buffs: [],            // efectos que se suman a las tiradas: Bendición, Furia…
   /* Conjuros */
   spellbook: [],        // conjuros que conoce, ya listos para lanzar
   castAbility: "",      // característica de lanzamiento (int, wis, cha)
@@ -134,6 +134,9 @@ const CHAR_DEFAULTS = {
 export const ARMOR_TRAINING = [["light", "Ligeras"], ["medium", "Medias"], ["heavy", "Pesadas"], ["shields", "Escudos"]];
 export const COINS = [["cp", "PC", "cobre"], ["sp", "PP", "plata"], ["ep", "PE", "electro"], ["gp", "PO", "oro"], ["pp", "PPT", "platino"]];
 /* Competencia por nivel (2024): +2 hasta el 4, +3 hasta el 8… */
+/* Lo que se suma a una prueba de habilidad: la competencia, doble con Pericia */
+export const skillMod = (c, id) => modOf(c[SKILLS.find(s => s[0] === id)[2]])
+  + (c.skills.includes(id) ? c.proficiency * ((c.expertise || []).includes(id) ? 2 : 1) : 0);
 export const profForLevel = lv => 2 + Math.floor((clamp(Math.trunc(+lv || 1), 1, 20) - 1) / 4);
 
 /* Cuántas casillas ocupa cada tamaño, como en el manual: lo diminuto y lo
@@ -174,6 +177,14 @@ export function acParts(c) {
   return { total: base + extra, base, extra, title: extra ? `Clase de armadura: ${base} de base ${extra > 0 ? "+" : "−"} ${Math.abs(extra)} temporal` : "Clase de armadura" };
 }
 
+/* Reparte los personajes de la lista por los sitios que ya ocupan entre
+   ellos: quien no va en la lista (un monstruo, uno recién llegado) no se mueve. */
+export function reorderChars(chars, ids) {
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const moved = chars.filter(c => rank.has(c.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id));
+  return chars.map(c => rank.has(c.id) ? moved.shift() : c);
+}
+
 export function normalizeChar(raw = {}) {
   const c = { ...CHAR_DEFAULTS, ...raw };
   c.id = safeId(raw.id);
@@ -197,6 +208,7 @@ export function normalizeChar(raw = {}) {
   c.saves = Array.isArray(c.saves) ? c.saves.filter(k => ABILITY_KEYS.includes(k)) : [];
   c.init = c.init === null || c.init === "" || c.init === undefined || !Number.isFinite(+c.init) ? null : clamp(Math.trunc(+c.init), -10, 30);
   c.skills = Array.isArray(c.skills) ? c.skills : [];
+  c.expertise = Array.isArray(c.expertise) ? c.expertise.filter(k => c.skills.includes(k)) : [];
   c.resources = Array.isArray(c.resources)
     ? c.resources.map(r => ({ name: String(r.name || ""), uses: num(r.uses), max: num(r.max) })).filter(r => r.name)
     : [];
@@ -232,7 +244,7 @@ export function normalizeChar(raw = {}) {
 }
 
 /* ---------- Efectos activos ----------
-   Lo que se suma solo a las tiradas mientras dura, como en Beyond20: Bendecir
+   Lo que se suma solo a las tiradas mientras dura, como en Beyond20: Bendición
    pone 1d4 al ataque y a las salvaciones, Furia +2 al daño. Cada efecto tiene
    una fórmula por tipo de tirada; vacía, no la toca. Se encienden y apagan
    desde la ficha sin borrarlos. */
@@ -249,7 +261,7 @@ export function normalizeBuff(raw = {}) {
 }
 /* Los habituales del SRD, para no tener que escribirlos */
 export const BUFF_PRESETS = [
-  { name: "Bendecir", attack: "1d4", save: "1d4" },
+  { name: "Bendición", attack: "1d4", save: "1d4" },
   { name: "Perdición", attack: "-1d4", save: "-1d4" },
   { name: "Guía", check: "1d4" },
   { name: "Resistencia", save: "1d4" },
@@ -282,9 +294,9 @@ const hasFeature = (c, re) => re.test(c.className || "") || (c.features || []).s
 export const canSneak = c => hasFeature(c, /p[ií]car|rogue|ataque furtivo|sneak attack/i);
 export const canSmite = c => hasFeature(c, /palad[ií]n|paladin|castigo divino|divine smite/i);
 export const sneakDice = c => `${Math.ceil(clamp(c.level || 1, 1, 20) / 2)}d6`;
-/* 2d8 con un espacio de nivel 1, uno más por nivel por encima, hasta 5d8; y
-   uno más contra muertos vivientes e infernales */
-export const smiteDice = (slot, foe = false) => `${Math.min(5, 1 + clamp(slot, 1, 9)) + (foe ? 1 : 0)}d8`;
+/* 2d8 con un espacio de nivel 1, uno más por nivel por encima (en 2024, sin
+   tope); y uno más contra muertos vivientes e infernales */
+export const smiteDice = (slot, foe = false) => `${1 + clamp(slot, 1, 9) + (foe ? 1 : 0)}d8`;
 export const smiteFoe = t => !!t && /muerto viviente|infernal|undead|fiend/i.test(`${t.sizeType || ""} ${t.type || ""}`);
 
 /* ---------- Listas de la ficha ----------
@@ -334,7 +346,8 @@ function itemFromLine(line) {
 /* La biblioteca de conjuros vive en spells.js, que a su vez usa este módulo:
    se apunta aquí cuando carga, en vez de importarla y crear un ciclo. */
 const SPELL_LIB = [];
-export function registerSpellLibrary(list) { SPELL_LIB.push(...list); }
+let SPELL_WAS = {};
+export function registerSpellLibrary(list, oldNames = {}) { SPELL_LIB.push(...list); SPELL_WAS = oldNames; }
 /* spells.js apunta aquí cómo pasar una copia de 2014 a la de 2024 */
 let upgradeSpell = sp => sp;
 export function registerSpellUpgrade(fn) { upgradeSpell = fn; }
@@ -359,7 +372,7 @@ function fromText(c) {
     for (const line of textLines(c.spells)) {
       const [name, rest] = splitName(line);
       if (have.has(fold(name))) continue;
-      const lib = SPELL_LIB.find(sp => fold(sp.name) === fold(name));
+      const lib = SPELL_LIB.find(sp => [sp.name, SPELL_WAS[sp.name]].some(n => n && fold(n) === fold(name)));
       c.spellbook.push(lib ? normalizeSpell({ ...lib, id: uid() }) : normalizeSpell({ name, desc: rest }));
       have.add(fold(name));
     }
@@ -475,7 +488,7 @@ export function normalizeSpell(raw = {}) {
     id: safeId(raw.id),
     name: str(raw.name, 48) || "Conjuro",
     level: clamp(Math.trunc(num(raw.level)), 0, 9),
-    school: str(raw.school, 24), time: str(raw.time, 40), range: str(raw.range, 40),
+    school: str(raw.school, 24), time: str(raw.time, 80), range: str(raw.range, 40),
     duration: str(raw.duration, 48), conc: !!raw.conc, desc: str(raw.desc, 900),
     components: str(raw.components, 100),
     mode: SPELL_MODES.includes(raw.mode) ? raw.mode : "none",
@@ -558,8 +571,10 @@ const BASE = CATALOG.map(normalizeBeast);
    navegador la pide al entrar; sin carpeta, todas llevan su icono. Valen para
    todas las partidas y no viajan con ninguna. */
 let FACES = {};
+let bestiaryCache = null;
 export function setBaseFaces(map) {
   FACES = {};
+  bestiaryCache = null;
   for (const [id, file] of Object.entries(map || {})) {
     if (typeof id === "string" && typeof file === "string" && /^[^/\\]{1,120}\.(png|jpe?g|webp|gif)$/i.test(file)) FACES[id] = file;
   }
@@ -579,13 +594,21 @@ export function normalizeFaceChoice(raw) {
 export const faceWanted = (doc, id) => ((doc && doc.faceChoice) || {})[id] || (doc && doc.faceMode === "icon" ? "icon" : "photo");
 
 export function bestiaryOf(doc) {
-  const own = new Map((doc && doc.bestiary || []).map(b => [b.id, b]));
+  const bestiary = doc && doc.bestiary;
+  const portraits = doc && doc.portraits;
+  const faceMode = doc && doc.faceMode;
+  const faceChoice = doc && doc.faceChoice;
+  if (bestiaryCache && bestiaryCache.bestiary === bestiary && bestiaryCache.portraits === portraits
+    && bestiaryCache.faceMode === faceMode && bestiaryCache.faceChoice === faceChoice) {
+    return bestiaryCache.list;
+  }
+  const own = new Map((bestiary || []).map(b => [b.id, b]));
   const list = [...BASE.map(b => own.get(b.id) || b), ...[...own.values()].filter(b => !CATALOG_BY_ID.has(b.id))];
   /* Las fotos que pone el DM en la partida mandan; si no, la de la carpeta
      local y luego la de serie (no una imagen que el DM haya puesto al editar
      la ficha). «hasPhoto» dice si hay foto aunque se enseñe el icono. */
-  const photos = (doc && doc.portraits) || {};
-  return list.map(b => {
+  const photos = portraits || {};
+  const out = list.map(b => {
     const base = CATALOG_BY_ID.get(b.id);
     const face = baseFace(b.id);
     const stock = isStockAvatar(b.avatarId);
@@ -597,6 +620,8 @@ export function bestiaryOf(doc) {
     }
     return { ...shown, hasPhoto };
   });
+  bestiaryCache = { bestiary, portraits, faceMode, faceChoice, list: out };
+  return out;
 }
 
 /* Fotos de las criaturas: id de la criatura -> imagen subida. Viven en la

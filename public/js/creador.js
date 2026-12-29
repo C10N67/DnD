@@ -1,20 +1,22 @@
 /* Creador de personajes paso a paso, como el de D&D Beyond: clase, especie,
-   características, trasfondo, conjuros, equipo y ficha. Cada paso explica qué
+   trasfondo, características, conjuros, equipo y ficha. Cada paso explica qué
    falta antes de dejar seguir, y al final la ficha sale completa: vida, CA,
-   ataques, equipo, rasgos y conjuros de nivel 1. Las reglas y las cuentas
+   ataques, equipo, rasgos y conjuros de su nivel. Las reglas y las cuentas
    viven en creador-datos.js; aquí solo se elige. */
 
 import { esc, toast, shrinkImage, imgURL, initials, confirmBox, el, overlayHost, trapFocus } from "./util.js";
 import { SKILLS, normalizeChar, modOf, uid } from "./schema.js";
+import { SPELL_LIBRARY } from "./spells.js";
 import { op, uploadImage, store } from "./net.js";
 import { reachableCells, fits } from "./los.js";
 import { icon, withIcon } from "./icons.js";
 import { spellChips, chipsHTML } from "./chips.js";
-import { loadCreatorArt, artSrc, uploadedArt, isCutout, probeCutout } from "./creador-arte.js";
+import { loadCreatorArt, artSrc, uploadedArt, isCutout, cardFrame, probeCutout } from "./creador-arte.js";
 import { translateLine } from "./i18n.js";
-import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS, ARMOR, WEAPONS,
-  ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName,
-  MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, spellPicks, spellOptions, maxSpellLevel, featsAtLevel, featOf } from "./creador-datos.js";
+import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS,
+  ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName, bestBoost, kitOf,
+  MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, speciesTraits, classOptions, pickedOptions, skillPicks, expertiseOf,
+  speciesFeat, originFeatsOf, featSpells, featSpellOptions, speciesSkillPicks, fixedSpells, fillSpells, spellFits, spellPicks, spellOptions, featsAtLevel, featOf } from "./creador-datos.js";
 
 const ABIL = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
 const ABBR = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -39,6 +41,8 @@ const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"
 const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
+/* El marco de la carta, para que coincida con el borde de la tarjeta (mesa.css) */
+const frameVars = ([left, width]) => `--fl:${left.toFixed(4)};--fw:${width.toFixed(4)}`;
 /* La imagen de una tarjeta: la foto si la hay; debajo, siempre, la
    ilustración de serie (sale si no hay foto o si no carga) */
 const photo = (kind, x, extra = "") => {
@@ -48,7 +52,8 @@ const photo = (kind, x, extra = "") => {
   /* El brillo va recortado con la propia imagen: en una figura sin fondo,
      solo reluce la figura. La ruta, absoluta (va dentro de una variable CSS) */
   const abs = new URL(src, location.href).href.replace(/['"()\\\s]/g, encodeURIComponent);
-  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${src.includes("/conjuntos/") ? "alt" : ""} ${extra}" style="--tone:${toneOf(kind, x)}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
+  const frame = cardFrame(src);
+  return `<span class="bd-art bd-photo has-img ${isCutout(src) ? "cut" : ""} ${frame ? "framed" : ""} ${src.includes("/conjuntos/") ? "alt" : ""} ${extra}" style="--tone:${toneOf(kind, x)}${frame ? ";" + frameVars(frame) : ""}">${art}<img src="${esc(src)}" alt="" loading="lazy" decoding="async"><span class="bd-foil" style="--src:url('${abs}')"></span></span>`;
 };
 const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -78,14 +83,20 @@ export function quickRandom({ place = false } = {}) {
 }
 
 export function openBuilder({ onManual, onCreate, place = false } = {}) {
+  if (document.querySelector(".builder-back")) return;   // ya hay uno abierto
   const st = {
     step: "inicio", seen: new Set(["inicio", "clase"]), pick: null, suggest: [],
-    classId: "", classSkills: [], speciesId: "", free: [], extraSkills: [],
+    classId: "", classSkills: [], speciesId: "", extraSkills: [], feat: "", magic: {},
+    /* Lo elegido a mano; vacío, lo recomendado: opts (orden divina, linaje,
+       invocaciones…), boost (mejoras del trasfondo), expertise y kit */
+    opts: {}, boost: null, expertise: null, kit: "",
     method: "estandar", assign: {}, points: Object.fromEntries(ABIL_KEYS.map(k => [k, 8])), rolls: [], manual: Object.fromEntries(ABIL_KEYS.map(k => [k, 10])),
     bgId: "", bgSkills: [], spells: [], spellsFor: "",
     level: 1, asi: [], subclass: "",
     name: "", alignment: "", color: "", avatarId: "", player: ""
   };
+  /* Al hacerlo al azar, lo que no decide el azar vuelve a lo recomendado */
+  const UNSET = { asi: [], subclass: "", boost: null, expertise: null, kit: "", feat: "", magic: {} };
   const cls = () => CLASSES.find(c => c.id === st.classId);
   const sp = () => SPECIES.find(s => s.id === st.speciesId);
   const bg = () => BACKGROUNDS.find(b => b.id === st.bgId);
@@ -97,7 +108,10 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     return [...spSkills.filter(k => st.classSkills.includes(k)), ...(b ? b.skills.filter(k => owned().includes(k)) : [])];
   };
   const bgPicks = () => { const b = bg(); return b ? (b.free || 0) + repeated().length : 0; };
-  const steps = () => ["inicio", "clase", "especie", "caracteristicas", "trasfondo", ...(cls() && cls().caster ? ["conjuros"] : []), "equipo", "ficha"];
+  const classPicks = () => skillPicks(cls(), st.level, st.subclass);
+  const extraPicks = () => speciesSkillPicks(sp(), st.feat);
+  const mySkills = () => [...new Set([...owned(), ...st.bgSkills, ...(bg() ? bg().skills : [])])];
+  const steps = () => ["inicio", "clase", "especie", "trasfondo", "caracteristicas", ...(cls() && cls().caster ? ["conjuros"] : []), "equipo", "ficha"];
 
   /* Puntuaciones base según el método elegido */
   const base = () => {
@@ -107,19 +121,30 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     return Object.fromEntries(ABIL_KEYS.map(k => [k, st.assign[k] !== undefined ? pool[st.assign[k]] : undefined]));
   };
   const spent = () => ABIL_KEYS.reduce((s, k) => s + POINT_COST[st.points[k]], 0);
-  const choice = () => ({ name: st.name, classId: st.classId, speciesId: st.speciesId, bgId: st.bgId, base: base(), free: st.free,
+  const boost = () => st.boost || (bg() ? bestBoost(cls(), bg()) : []);
+  const choice = () => ({ name: st.name, classId: st.classId, speciesId: st.speciesId, bgId: st.bgId, base: base(), boost: st.boost || undefined,
     skills: [...st.classSkills, ...st.bgSkills, ...st.extraSkills], spells: st.spells, alignment: st.alignment,
-    color: st.color, avatarId: st.avatarId, player: st.player, level: st.level, asi: asiPairs(), subclass: st.subclass });
+    color: st.color, avatarId: st.avatarId, player: st.player, level: st.level, asi: asiPairs(), subclass: st.subclass,
+    opts: st.opts, expertise: st.expertise || undefined, kit: st.kit, feat: st.feat, magic: st.magic });
   /* Una mejora por cada nivel que la da: por defecto, a lo que más pide la clase */
   const asiPairs = () => { const c = cls(); return c ? asiLevels(c, st.level).map((_, i) => st.asi[i] || [c.primary[0], c.primary[0]]) : []; };
-  const picks = () => { const c = cls(); return c ? spellPicks(c, st.level) : 0; };
-  const options = () => { const c = cls(); return c ? spellOptions(c, st.level) : []; };
-  /* Al cambiar de clase o de nivel, los conjuros elegidos que ya no caben se quitan */
+  const picks = () => { const c = cls(); return c ? spellPicks(c, st.level, st.opts) : 0; };
+  const options = () => { const c = cls(); return c ? spellOptions(c, st.level, st.opts) : []; };
+  const fixed = () => { const c = cls(); return c ? fixedSpells(c, sp(), st.level, { ...st, feats: originFeatsOf(sp(), bg(), st.feat) }) : []; };
+  /* Al cambiar de clase, de nivel o de elecciones, los conjuros que ya no caben
+     se quitan, y el que pasa a tenerse siempre deja su hueco a otro; con
+     «fresh», se empieza de cero con los recomendados */
   const fitSpells = (fresh = false) => {
     const c = cls();
     if (!c || !c.caster) { st.spells = []; return; }
-    const ok = new Set(options().map(s => s.id));
-    st.spells = (fresh ? [...(c.spells || []), ...options().map(s => s.id)] : st.spells).filter((id, i, a) => ok.has(id) && a.indexOf(id) === i).slice(0, fresh ? Math.min(picks(), (c.spells || []).length + (st.level > 1 ? picks() : 0)) : picks());
+    const given = fixed(), full = fillSpells(c, st.level, { opts: st.opts, fixed: given, keep: fresh ? [] : st.spells });
+    st.spells = fresh || st.spells.some(id => given.includes(id)) ? full : full.filter(id => st.spells.includes(id));
+  };
+  /* Tras tocar algo de lo que dependen otras elecciones */
+  const refit = () => {
+    if (cls()) st.classSkills = st.classSkills.slice(0, classPicks());
+    if (sp()) st.extraSkills = st.extraSkills.slice(0, extraPicks());
+    fitSpells(st.spells.length === 0);
   };
 
   /* Qué falta en cada paso (vacío: se puede seguir) */
@@ -127,12 +152,13 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     const c = cls(), s = sp();
     if (step === "clase") {
       if (!c) return "Elige una clase";
-      if (st.classSkills.length < c.choose) return `Elige ${c.choose - st.classSkills.length} habilidad${c.choose - st.classSkills.length > 1 ? "es" : ""} más de tu clase`;
+      const n = classPicks() - st.classSkills.length;
+      if (n > 0) return `Elige ${n} habilidad${n > 1 ? "es" : ""} más de tu clase`;
     }
     if (step === "especie") {
       if (!s) return "Elige una especie";
-      if (s.freeBonus && st.free.length < s.freeBonus) return `Elige ${s.freeBonus - st.free.length} característica${s.freeBonus - st.free.length > 1 ? "s" : ""} más para subir +1`;
-      if (s.extraSkills && st.extraSkills.length < s.extraSkills) return `Elige ${s.extraSkills - st.extraSkills.length} habilidad${s.extraSkills - st.extraSkills.length > 1 ? "es" : ""} más de tu especie`;
+      const n = extraPicks() - st.extraSkills.length;
+      if (n > 0) return `Elige ${n} habilidad${n > 1 ? "es" : ""} más de tu especie`;
     }
     if (step === "caracteristicas") {
       const b = base();
@@ -157,6 +183,16 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     return `<button type="button" class="bd-chip ${on || lock ? "on" : ""}" data-${attr}="${id}" aria-pressed="${on || lock}" ${lock || (!on && chosen.length >= max) ? "disabled" : ""}
       title="${lock ? "Ya la tienes por otro lado" : ""}">${esc(skillName(id))}</button>`;
   }).join("")}</div>`;
+
+  /* Una elección de la clase o de la especie: chips. Lo que hace cada una sale
+     debajo, entre los rasgos */
+  const optionBlock = o => `<h4 class="bd-sub"><span>${esc(o.feature)}</span>${o.multi ? ` <span class="bd-count">${o.picks.length}/${o.n}</span>` : ""}</h4>
+    <div class="bd-chips">${o.list.map(([id, name, text]) => {
+      const on = o.picks.some(p => p[0] === id);
+      return `<button type="button" class="bd-chip ${on ? "on" : ""}" data-opt="${o.id}" data-v="${id}" aria-pressed="${on}" title="${esc(text)}"
+        ${!on && o.n > 1 && o.picks.length >= o.n ? "disabled" : ""}>${esc(name)}</button>`;
+    }).join("")}</div>`;
+  const optionBlocks = list => list.filter(o => o.list.length > 1).map(optionBlock).join("");
 
   const cards = (list, picked, attr) => `<div class="bd-cards" data-kind="${attr}">${list.map(x => `
     <button type="button" class="bd-card" data-${attr}="${x.id}" aria-pressed="${x.id === picked}" style="--tone:${toneOf(attr, x)}">
@@ -220,9 +256,8 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     class: c => [["Dado de golpe", "d" + c.die], ["Característica principal", c.primary.map(k => `<span>${ABIL[k]}</span>`).join(" <span>o</span> ")],
       ["Salvaciones", c.saves.map(k => `<span>${ABIL[k]}</span>`).join(" <span>y</span> ")], ["Armaduras", esc(c.armor)],
       ["Habilidades", `Elige ${c.choose}: ${c.from.map(k => `<span>${esc(skillName(k))}</span>`).join(", ")}`]],
-    species: s => [["Mejora de características", Object.entries(s.bonus).map(([k, v]) => `<span>${ABBR[k]} +${v}</span>`).join(", ") + (s.freeBonus ? ` <span>y +1 a otras ${s.freeBonus}</span>` : "")],
-      ["Velocidad", s.speed + " pies"], ["Tamaño", esc(s.size)], ["Visión en la oscuridad", s.vision ? `${s.vision * 5} pies` : "No"]],
-    bg: b => [["Habilidades", b.skills.length ? b.skills.map(k => `<span>${esc(skillName(k))}</span>`).join(" <span>y</span> ") : `Eliges ${b.free}`],
+    species: s => [["Velocidad", s.speed + " pies"], ["Tamaño", `<span class="bd-size">${esc(s.size.toLowerCase())}</span>`], ["Visión en la oscuridad", s.vision ? `${s.vision * 5} pies` : "No"]],
+    bg: b => [["Mejora de características", b.abil.map(k => `<span>${ABIL[k]}</span>`).join(", ")], ["Habilidades", b.skills.length ? b.skills.map(k => `<span>${esc(skillName(k))}</span>`).join(" <span>y</span> ") : `Eliges ${b.free}`],
       ...(b.feat ? [["Dote de origen", `<span>${esc(b.feat)}</span>`]] : []), ...(b.tool ? [["Herramienta", `<span>${esc(b.tool)}</span>`]] : [])]
   };
   const NOUN = { class: ["clase", "Elige una clase", "Buscar clase"], species: ["especie", "Elige una especie", "Buscar especie"], bg: ["trasfondo", "Elige un trasfondo", "Buscar trasfondo"] };
@@ -238,8 +273,9 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   };
   const detail = (kind, x) => {
     const isDM = store.session && store.session.role === "dm";
-    const list = kind === "class" ? x.features : kind === "species" ? x.traits : x.feat ? [[x.feat, ORIGIN_FEATS[x.feat] || ""]] : [];
-    return `<div class="bd-detail-page${kind === "class" ? "" : " wide"}" style="--tone:${toneOf(kind, x)}">
+    const rows = l => l.map(f => [f.name, f.text]);
+    const list = kind === "class" ? rows(classFeaturesUpTo(x, 1)) : kind === "species" ? rows(speciesTraits(x)) : x.feat ? [[x.feat, ORIGIN_FEATS[x.feat] || ""]] : [];
+    return `<div class="bd-detail-page${kind === "class" ? "" : " wide"}" data-kind="${kind}" style="--tone:${toneOf(kind, x)}">
       <div class="bd-detail-art">${photo(kind, x, "big")}
         ${isDM ? `<div class="bd-art-tools"><button type="button" class="btn sm" data-art>${withIcon("image", "Cambiar la imagen", 14)}</button>
           ${uploadedArt(KIND[kind], x.id) ? `<button type="button" class="btn sm ghost" data-art-clear>Quitar</button>` : ""}
@@ -270,12 +306,25 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   /* Elegir desde la portada hace lo mismo que en el paso a paso */
   const choose = (kind, id) => {
     if (kind === "class" && id !== st.classId) {
-      st.classId = id; st.classSkills = []; st.asi = []; st.subclass = "";
+      Object.assign(st, { classId: id, classSkills: [], asi: [], subclass: "", boost: null, expertise: null, kit: "", bgSkills: [] });
       if (st.spellsFor !== id) { fitSpells(true); st.spellsFor = id; }
     }
-    if (kind === "species" && id !== st.speciesId) { st.speciesId = id; st.free = []; st.extraSkills = []; st.bgSkills = []; }
-    if (kind === "bg" && id !== st.bgId) { st.bgId = id; st.bgSkills = []; }
-    if (!st.color && kind === "class") st.color = "";
+    if (kind === "species" && id !== st.speciesId) { Object.assign(st, { speciesId: id, extraSkills: [], bgSkills: [], feat: "" }); fitSpells(); }
+    if (kind === "bg" && id !== st.bgId) { Object.assign(st, { bgId: id, bgSkills: [], boost: null }); fitSpells(); }
+  };
+  /* Los dos trucos y el conjuro de Iniciado en la magia */
+  const magicSelects = feat => {
+    const now = featSpells(feat, st.magic);
+    return now.length ? `<div class="bd-asi-row bd-boost">${now.map((id, i) => `<select data-magic="${i}" data-from="${esc(feat)}" aria-label="${i < 2 ? "Truco" : "Conjuro"} de la dote">${
+      featSpellOptions(feat, i).filter(s => s.id === id || !now.includes(s.id)).map(s => `<option value="${s.id}" ${s.id === id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`).join("")}</div>` : "";
+  };
+  /* +2 y +1, o +1 a tres: el primer selector dice cómo se reparte */
+  const boostSelects = b => {
+    const now = boost(), split = now[0] === now[1];
+    const slots = split ? [["+2", now[0]], ["+1", now[2]]] : now.map(k => ["+1", k]);
+    return `<select data-boost-mode aria-label="Cómo se reparten"><option value="2">+2 y +1</option><option value="3" ${split ? "" : "selected"}>+1, +1 y +1</option></select>
+      ${slots.map(([n, k], i) => `<select data-boost="${i}" aria-label="Mejora del trasfondo">${b.abil.map(x =>
+        `<option value="${x}" ${x === k ? "selected" : ""}>${ABIL[x]} ${n}</option>`).join("")}</select>`).join("")}`;
   };
   const facts = rows => `<dl class="bd-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
   const traitList = list => `<ul class="bd-traits">${list.map(([n, t]) => `<li><b>${esc(n)}</b><span>${esc(t)}</span></li>`).join("")}</ul>`;
@@ -295,46 +344,48 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
             <div class="bd-stepper"><button type="button" data-lv="-1" aria-label="Bajar de nivel" ${st.level <= 1 ? "disabled" : ""}>−</button>
               <b class="tnum">${st.level}</b><button type="button" data-lv="1" aria-label="Subir de nivel" ${st.level >= MAX_LEVEL ? "disabled" : ""}>+</button></div>
           </div>
-          <h4 class="bd-sub">Rasgos de nivel 1</h4>${traitList(c.features)}
+          ${optionBlocks(classOptions(c, st.level, st))}
+          <h4 class="bd-sub">Rasgos de nivel 1</h4>${traitList(classFeaturesUpTo(c, 1, st).map(f => [f.name, f.text]))}
           ${st.level > 1 ? (() => {
-            const gained = classFeaturesUpTo(c, st.level, { subclass: !st.subclass || st.subclass === subclassOf(c).name });
+            const gained = classFeaturesUpTo(c, st.level, st).filter(f => f.level > 1);
             const sub = subclassOf(c), asis = asiLevels(c, st.level);
             return `${sub && st.level >= sub.level ? `<label class="field bd-subclass"><span>Subclase (llega a nivel ${sub.level})</span>
                 <input data-sub value="${esc(st.subclass || sub.name)}" maxlength="60">
                 <small>La del SRD trae sus rasgos; si escribes otra, la llevas sin rasgos automáticos y los apuntas en la ficha.</small></label>` : ""}
               <h4 class="bd-sub">Lo que gana hasta el nivel ${st.level}</h4>
               <ul class="bd-traits bd-gains">${gained.map(f => `<li><b><i class="tnum">${f.level}</i> ${esc(f.name)}</b><span>${esc(f.text)}</span></li>`).join("")}
-                ${asis.map(L => `<li><b><i class="tnum">${L}</i> Mejora de característica</b><span>La repartes en el paso de características.</span></li>`).join("")}</ul>`;
+                ${asis.map(L => `<li><b><i class="tnum">${L}</i> ${L === 19 ? "Don épico" : "Mejora de característica"}</b><span>La repartes en el paso de características.</span></li>`).join("")}</ul>`;
           })() : ""}
-          <h4 class="bd-sub">Habilidades · elige ${c.choose} <span class="bd-count">${st.classSkills.length}/${c.choose}</span></h4>
-          ${skillChips(c.from, st.classSkills, c.choose, "cskill")}`
+          <h4 class="bd-sub">Habilidades · elige ${classPicks()} <span class="bd-count">${st.classSkills.length}/${classPicks()}</span></h4>
+          ${skillChips(c.from, st.classSkills, classPicks(), "cskill")}`
           : `<div class="bd-empty">${icon("user", 28)}<p>Elige una clase para ver qué la hace especial.</p></div>`}
         </aside></div>`;
     },
     especie() {
       const s = sp();
-      const bonus = s ? Object.entries(s.bonus).map(([k, v]) => `<span>${ABBR[k]} +${v}</span>`).join(", ") + (s.freeBonus ? ` <span>y +1 a otras ${s.freeBonus}</span>` : "") : "";
+      const n = s ? extraPicks() : 0;
       return `<div class="bd-split">
         ${cards(SPECIES, st.speciesId, "species")}
         <aside class="bd-detail">${s ? `
           ${hero("species", s)}
-          ${facts([["Mejora de características", bonus], ["Velocidad", s.speed + " pies"], ["Tamaño", s.size], ["Visión en la oscuridad", s.vision ? `${s.vision * 5} pies` : "No"]])}
-          <h4 class="bd-sub">Rasgos</h4>${traitList(s.traits)}
-          ${s.freeBonus ? `<h4 class="bd-sub">+1 a dos características <span class="bd-count">${st.free.length}/${s.freeBonus}</span></h4>
-            <div class="bd-chips">${ABIL_KEYS.filter(k => !s.bonus[k]).map(k => `<button type="button" class="bd-chip ${st.free.includes(k) ? "on" : ""}" data-free="${k}"
-              aria-pressed="${st.free.includes(k)}" ${!st.free.includes(k) && st.free.length >= s.freeBonus ? "disabled" : ""}>${ABIL[k]}</button>`).join("")}</div>` : ""}
-          ${s.extraSkills ? `<h4 class="bd-sub">Dos habilidades más <span class="bd-count">${st.extraSkills.length}/${s.extraSkills}</span></h4>
-            ${skillChips(SKILLS.map(x => x[0]), st.extraSkills, s.extraSkills, "xskill", st.classSkills)}` : ""}`
+          ${facts(FACTS.species(s))}
+          ${optionBlocks(pickedOptions(s, st.level, st.opts))}
+          ${s.extraFeat ? `<label class="field bd-subclass"><span>Dote de origen</span><select data-feat>${Object.keys(ORIGIN_FEATS).map(k =>
+            `<option value="${esc(k)}" ${k === speciesFeat(s, st.feat) ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
+            <small>${esc(ORIGIN_FEATS[speciesFeat(s, st.feat)])}</small></label>${magicSelects(speciesFeat(s, st.feat))}` : ""}
+          ${n ? `<h4 class="bd-sub">Habilidades de tu especie <span class="bd-count">${st.extraSkills.length}/${n}</span></h4>
+            ${skillChips(s.skillFrom || SKILLS.map(x => x[0]), st.extraSkills, n, "xskill", st.classSkills)}` : ""}
+          <h4 class="bd-sub">Rasgos</h4>${traitList(speciesTraits(s, st.level, st.opts).map(f => [f.name, f.text]))}`
           : `<div class="bd-empty">${icon("users", 28)}<p>Elige una especie para ver sus rasgos.</p></div>`}
         </aside></div>`;
     },
     caracteristicas() {
-      const b = base(), fin = finalScores(choice()), s = sp(), c = cls();
+      const b = base(), fin = finalScores(choice()), c = cls();
       const asiBonus = k => asiPairs().flat().filter(x => x === k).length;
       const pool = st.method === "dados" ? st.rolls : STANDARD_ARRAY;
       const used = Object.values(st.assign);
       const box = k => {
-        const bonus = ((s && s.bonus[k]) || 0) + (st.free.includes(k) ? 1 : 0);
+        const bonus = boost().filter(x => x === k).length;
         let input = "";
         if (st.method === "estandar" || st.method === "dados") {
           input = `<select data-assign="${k}" aria-label="${ABIL[k]}"><option value="">—</option>${pool.map((v, i) =>
@@ -349,7 +400,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
         return `<div class="bd-abil ${c && c.primary.includes(k) ? "primary" : ""}">
           <span class="bd-abil-name">${ABIL[k]}</span>
           ${input}
-          <span class="bd-abil-bonus">${bonus ? `${ABBR[k]} +${bonus} por especie` : "Sin bonificador"}${asiBonus(k) ? ` · +${asiBonus(k)} por mejoras` : ""}</span>
+          <span class="bd-abil-bonus">${bonus ? `${ABBR[k]} +${bonus} por trasfondo` : "Sin bonificador"}${asiBonus(k) ? ` · +${asiBonus(k)} por mejoras` : ""}</span>
           <span class="bd-abil-total"><b class="tnum">${ready ? fin[k] : "—"}</b><small class="tnum">${ready ? sign(modOf(fin[k])) : ""}</small></span>
         </div>`;
       };
@@ -388,29 +439,37 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     trasfondo() {
       const b = bg(), mine = owned(), picks = bgPicks();
       const dup = repeated();
-      const all = [...new Set([...mine, ...(b ? b.skills : []), ...st.bgSkills])];
+      const all = mySkills(), x = cls() && expertiseOf(cls(), st.level, all, st.expertise);
       return `<div class="bd-col">
         ${cards(BACKGROUNDS, st.bgId, "bg")}
         ${b && b.feat ? `<div class="bd-bg-gift" style="--tone:${toneOf("bg", b)}">
           <p><span class="bd-kicker">Dote de origen</span><b>${esc(b.feat)}</b><span>${esc(ORIGIN_FEATS[b.feat] || "")}</span></p>
-          ${b.tool ? `<p><span class="bd-kicker">Herramienta</span><b>${esc(b.tool)}</b></p>` : ""}</div>` : ""}
+          ${b.tool ? `<p><span class="bd-kicker">Herramienta</span><b>${esc(b.tool)}</b></p>` : ""}</div>${magicSelects(b.feat)}` : ""}
+        ${b ? `<h4 class="bd-sub">Mejora de características</h4>
+          <p class="bd-note"><span>+2 a una y +1 a otra, o +1 a tres distintas, de las que da tu trasfondo. Ninguna pasa de 20.</span></p>
+          <div class="bd-asi-row bd-boost">${boostSelects(b)}</div>` : ""}
         ${dup.length ? `<p class="bd-note">${icon("info", 14)} ${listJoin(dup.map(k => `<b>${esc(skillName(k))}</b>`))}
           <span>${dup.length > 1 ? "ya las tenías: elige otras a cambio." : "ya la tenías: elige otra a cambio."}</span></p>` : ""}
         ${picks ? `<h4 class="bd-sub">${b.free ? "Habilidades de tu trasfondo" : "Habilidades a cambio"} <span class="bd-count">${st.bgSkills.length}/${picks}</span></h4>
           ${skillChips(SKILLS.map(x => x[0]), st.bgSkills, picks, "bskill", [...mine, ...b.skills])}` : ""}
+        ${x && x.n ? `<h4 class="bd-sub"><span>Pericia: doble competencia</span> <span class="bd-count">${x.picks.length}/${x.n}</span></h4>
+          <div class="bd-chips">${x.can.map(k => { const on = x.picks.includes(k); return `<button type="button" class="bd-chip ${on ? "on" : ""}" data-expert="${k}" aria-pressed="${on}"
+            ${!on && x.picks.length >= x.n ? "disabled" : ""}>${esc(skillName(k))}</button>`; }).join("")}</div>` : ""}
         <h4 class="bd-sub">Tus habilidades</h4>
         <div class="bd-chips">${all.length ? all.map(k => `<span class="bd-chip on static">${esc(skillName(k))}</span>`).join("") : '<span class="bd-note">Todavía ninguna.</span>'}</div>
       </div>`;
     },
     conjuros() {
       const c = cls();
-      const list = options(), max = picks();
+      const given = fixed(), max = picks();
+      const list = options().filter(s => !given.includes(s.id));
       return `<div class="bd-col">
-        <p class="bd-note"><span>Elige hasta</span> <b>${max}</b> <span>trucos y conjuros preparados${st.level > 1 ? ` de nivel ${st.level}, hasta conjuros de nivel ${maxSpellLevel(c, st.level)}` : ""}. Luego puedes cambiarlos desde «Conjuros» en la ficha.</span>
+        <p class="bd-note"><span>Elige hasta</span> <b>${max}</b> <span>trucos y conjuros preparados. Luego puedes cambiarlos desde «Conjuros» en la ficha.</span>
           <span class="bd-count">${st.spells.length}/${max}</span></p>
+        ${given.length ? `<p class="bd-note"><span>Además, siempre preparados:</span> ${given.map(id => `<b>${esc(SPELL_LIBRARY.find(x => x.id === id).name)}</b>`).join(", ")}</p>` : ""}
         <div class="bd-spells">${list.map(s => {
           const on = st.spells.includes(s.id);
-          return `<button type="button" class="bd-spell ${on ? "on" : ""}" data-spell="${s.id}" aria-pressed="${on}" ${!on && st.spells.length >= max ? "disabled" : ""}>
+          return `<button type="button" class="bd-spell ${on ? "on" : ""}" data-spell="${s.id}" aria-pressed="${on}" ${!on && !spellFits(c, st.level, st.spells, s, st.opts) ? "disabled" : ""}>
             <span class="bd-spell-lv">${s.level ? s.level + "º" : "T"}</span>
             <span class="bd-spell-text"><b>${esc(s.name)}</b>${spellChips(s).length ? chipsHTML(spellChips(s)) : `<small>${esc(s.desc)}</small>`}</span>
             <span class="bd-check">${on ? icon("check", 16) : ""}</span></button>`;
@@ -418,25 +477,20 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       </div>`;
     },
     equipo() {
-      const c = cls(), sc = finalScores(choice()), ch = buildCharacter(choice());
-      const armor = ARMOR[c.kit.armor];
-      const shield = c.kit.items.some(([n, , , eq]) => eq && /escudo/i.test(n));
-      const parts = c.kit.armor === "ninguna"
-        ? (c.unarmored === "con" ? ["Sin armadura", "10 + DES + CON"] : c.unarmored === "wis" ? ["Sin armadura", "10 + DES + SAB"]
-          : c.unarmored === "draconic" ? ["Linaje dracónico", "13 + DES"] : ["Sin armadura", "10 + DES"])
-        : [armor.name, String(armor.base), ...(armor.dex === 0 ? [] : [armor.dex ? "+ DES (máx. 2)" : "+ DES"]), ...(c.acBonus ? ["+ 1 por Defensa"] : [])];
-      if (shield) parts.push("+ 2 del escudo");
+      const c = cls(), ch = buildCharacter(choice()), { ac, parts } = armorClass(choice());
       return `<div class="bd-col">
         <div class="bd-statline">
-          <span class="bd-stat"><small>Clase de armadura</small><b class="tnum">${armorClass(c, sc)}</b></span>
+          <span class="bd-stat"><small>Clase de armadura</small><b class="tnum">${ac}</b></span>
           <span class="bd-stat"><small>Puntos de golpe</small><b class="tnum">${ch.hp}</b></span>
           <span class="bd-stat"><small>Velocidad</small><b class="tnum">${ch.speed}</b></span>
         </div>
         <p class="bd-note bd-ac">${parts.map(x => `<span>${esc(x)}</span>`).join(" ")}</p>
+        ${c.kits ? `<h4 class="bd-sub">Equipo inicial</h4><div class="bd-chips">${c.kits.map(k => { const on = kitOf(c, choice()).id === k.id;
+          return `<button type="button" class="bd-chip ${on ? "on" : ""}" data-kit="${k.id}" aria-pressed="${on}">${esc(k.name)}</button>`; }).join("")}</div>` : ""}
         <h4 class="bd-sub">Ataques</h4>
         <div class="bd-table">${ch.attacks.map(a => `<div><b>${esc(a.name)}</b><span>${esc(a.range)}</span><span class="tnum">${sign(a.atk)}</span><span class="tnum">${esc(a.damage)} ${esc(a.type)}</span></div>`).join("")}</div>
         <h4 class="bd-sub">Equipo</h4>
-        <div class="bd-chips">${ch.items.map(i => `<span class="bd-chip static ${i.equipped ? "on" : ""}">${i.qty > 1 ? `<span class="tnum">${i.qty} ×</span> ` : ""}<span>${esc(i.name)}</span></span>`).join("")}</div>
+        <div class="bd-chips">${ch.items.map(i => `<span class="bd-chip static ${i.equipped ? "on" : ""}">${i.qty > 1 ? `<span class="tnum">${i.qty} ×</span> ` : ""}<span>${esc(i.name)}</span></span>`).join("")}<span class="bd-chip static tnum">${ch.coins.gp} po</span></div>
       </div>`;
     },
     ficha() {
@@ -546,9 +600,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     if ("close" in d) return askClose();
     if ("random" in d) {
       /* Todo elegido de golpe; se va al resumen, que se puede retocar paso a paso */
-      const keep = { avatarId: st.avatarId, player: st.player, level: st.level };
-      Object.assign(st, randomChoice().state, keep, { asi: [], subclass: "" });
-      if (st.level > 1) { const pool = options().map(s => s.id).sort(() => Math.random() - .5); st.spells = pool.slice(0, picks()); }
+      Object.assign(st, randomChoice(Math.random, { level: st.level }).state, UNSET);
       for (const k of steps()) st.seen.add(k);
       return go("ficha");
     }
@@ -563,9 +615,8 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     if ("quick" in d) {
       /* Lo que falte, con lo más sensato para lo elegido; si aun así queda
          algo por decidir, se va a ese paso */
-      const keep = { name: st.name, avatarId: st.avatarId, player: st.player, level: st.level, color: st.color, alignment: st.alignment };
-      Object.assign(st, randomChoice(Math.random, { classId: st.classId, speciesId: st.speciesId, bgId: st.bgId }).state, keep, { asi: [], subclass: "" });
-      if (st.level > 1) { const pool = options().map(x => x.id).sort(() => Math.random() - .5); st.spells = pool.slice(0, picks()); }
+      const keep = { name: st.name, color: st.color, alignment: st.alignment };
+      Object.assign(st, randomChoice(Math.random, { classId: st.classId, speciesId: st.speciesId, bgId: st.bgId, level: st.level }).state, keep, UNSET);
       for (const k of steps()) st.seen.add(k);
       const left = steps().find(k => missing(k));
       return left ? go(left) : create();
@@ -586,21 +637,17 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       return create();
     }
     if (d.class) {
-      if (d.class !== st.classId) {
-        st.classId = d.class; st.classSkills = []; st.asi = []; st.subclass = "";
-        if (st.spellsFor !== d.class) { fitSpells(true); st.spellsFor = d.class; }
-      }
+      choose("class", d.class);
       return paint(true);
     }
     if (d.lv) {
       st.level = Math.max(1, Math.min(MAX_LEVEL, st.level + Number(d.lv)));
-      fitSpells(st.spells.length === 0);
+      refit();
       return paint(true);
     }
-    if (d.cskill) { st.classSkills = toggle(st.classSkills, d.cskill, cls().choose); st.bgSkills = []; return paint(true); }
-    if (d.species) { if (d.species !== st.speciesId) { st.speciesId = d.species; st.free = []; st.extraSkills = []; } return paint(true); }
-    if (d.free) { st.free = toggle(st.free, d.free, sp().freeBonus); return paint(true); }
-    if (d.xskill) { st.extraSkills = toggle(st.extraSkills, d.xskill, sp().extraSkills); st.bgSkills = []; return paint(true); }
+    if (d.cskill) { st.classSkills = toggle(st.classSkills, d.cskill, classPicks()); st.bgSkills = []; return paint(true); }
+    if (d.species) { choose("species", d.species); return paint(true); }
+    if (d.xskill) { st.extraSkills = toggle(st.extraSkills, d.xskill, extraPicks()); st.bgSkills = []; return paint(true); }
     if (d.method) { st.method = d.method; st.assign = {}; return paint(true); }
     if (d.pt) {
       const k = d.pt, next = Math.max(8, Math.min(15, st.points[k] + Number(d.d)));
@@ -615,7 +662,16 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       st.assign = {};
       return paint(true);
     }
-    if (d.bg) { if (d.bg !== st.bgId) { st.bgId = d.bg; st.bgSkills = []; } return paint(true); }
+    if (d.bg) { choose("bg", d.bg); return paint(true); }
+    if (d.opt) {
+      const o = [...classOptions(cls(), st.level, st), ...pickedOptions(sp(), st.level, st.opts)].find(x => x.id === d.opt);
+      const now = o.picks.map(p => p[0]);
+      st.opts = { ...st.opts, [d.opt]: o.n === 1 ? [d.v] : toggle(now, d.v, o.n) };
+      refit();
+      return paint(true);
+    }
+    if (d.expert) { const x = expertiseOf(cls(), st.level, mySkills(), st.expertise); st.expertise = toggle(x.picks, d.expert, x.n); return paint(true); }
+    if (d.kit) { st.kit = d.kit; return paint(true); }
     if (d.bskill) { st.bgSkills = toggle(st.bgSkills, d.bskill, bgPicks()); return paint(true); }
     if (d.spell) { st.spells = toggle(st.spells, d.spell, picks()); return paint(true); }
     if ("portrait" in d) return back.querySelector("[data-portrait-file]").click();
@@ -643,6 +699,27 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       st.asi = pairs;
       return paint(true);
     }
+    if ("feat" in d) { st.feat = t.value; refit(); return paint(true); }
+    if (d.magic !== undefined) {
+      const now = featSpells(d.from, st.magic);
+      now[+d.magic] = t.value;
+      st.magic = { ...st.magic, [d.from]: now };
+      fitSpells();
+      return paint(true);
+    }
+    if ("boostMode" in d || d.boost !== undefined) {
+      const all = [...new Set([...boost(), ...bg().abil])];
+      if ("boostMode" in d) st.boost = t.value === "2" ? [all[0], all[0], all[1]] : all.slice(0, 3);
+      else {
+        /* Si se elige una que ya estaba en otro hueco, se intercambian */
+        const now = boost(), split = now[0] === now[1], list = split ? [now[0], now[2]] : now.slice();
+        const i = Number(d.boost), j = list.indexOf(t.value);
+        if (j >= 0) list[j] = list[i];
+        list[i] = t.value;
+        st.boost = split ? [list[0], list[0], list[1]] : list;
+      }
+      return paint(true);
+    }
     if (d.f === "alignment" || d.f === "color") { st[d.f] = t.value; return paint(true); }
     if ("artFile" in d && t.files[0] && st.pick) {
       try {
@@ -666,7 +743,17 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   /* Al cargar una foto, mirar si es una figura recortada (fondo transparente) */
   back.addEventListener("load", e => {
     const img = e.target, box = img && img.parentElement;
-    if (img.tagName === "IMG" && box && box.classList.contains("bd-photo") && probeCutout(img)) box.classList.add("cut");
+    if (img.tagName !== "IMG" || !box || !box.classList.contains("bd-photo")) return;
+    box.classList.add("has-img");
+    if (!probeCutout(img)) return;
+    box.classList.add("cut");
+    const frame = cardFrame(img.getAttribute("src"));
+    if (frame) { box.classList.add("framed"); box.style.cssText += ";" + frameVars(frame); }
+  }, true);
+  /* Si no llega, la ilustración de serie, que está debajo */
+  back.addEventListener("error", e => {
+    const box = e.target.tagName === "IMG" && e.target.closest(".bd-photo");
+    if (box) box.classList.remove("has-img", "cut", "framed");
   }, true);
   /* En la ficha de detalle, la carta recortada se inclina hacia el puntero */
   const calm = matchMedia("(prefers-reduced-motion: reduce)");

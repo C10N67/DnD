@@ -7,11 +7,11 @@ enseña el tablero y los turnos.
 
 Sin cuentas, sin suscripciones y sin internet: basta el ordenador del DM y el mismo wifi.
 
-**[Descargar Mesa para Windows](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-Instalador.exe)** (solo la necesita el DM)
+**[Instalar Mesa en Windows](#en-windows-con-un-comando)** (solo la necesita el DM)
 
-**[▶ Probarla ahora en el navegador](https://aleexnager.github.io/DnD/)** — sin instalar nada, con una partida de ejemplo.
+**[Probarla ahora en el navegador](https://aleexnager.github.io/DnD/)**, sin instalar nada y con una partida de ejemplo.
 
-![El mapa del DM: una costa hecha con la forja de mapas](docs/img/mapa-dm.webp)
+![El mapa del DM en pleno combate, sobre un acantilado con faro de la forja de mapas](docs/img/mapa-dm.webp)
 
 ---
 
@@ -41,9 +41,36 @@ Mesa tiene tres vistas de la misma partida:
 | **Jugador** | Cada jugador, en su móvil | Su ficha, sus dados y lo que su personaje ve en el mapa |
 | **Pantalla** | La tele o el proyector | El tablero con la niebla de guerra, los turnos y las tiradas |
 
-![El launcher: campañas a la izquierda, personajes a la derecha](docs/img/entrada.webp)
+Lo que ve un jugador en su móvil, su ficha y el mapa:
+
+![La ficha y el mapa en el móvil de un jugador](docs/img/jugador.webp)
+
+Y lo que enseña la tele, con la niebla de guerra tapando lo que nadie ha visto:
+
+![La tele durante un combate: turnos, party, enemigos y mapa](docs/img/tele.webp)
 
 ## Empezar en dos minutos
+
+### En Windows, con un comando
+
+Es la forma recomendada: solo ejecuta programas ya firmados por sus autores
+(los de Windows, Node, tu navegador y cloudflared), así que vale también con el
+**Control inteligente de aplicaciones** (Smart App Control) activado.
+
+1. Abre el menú Inicio, escribe `cmd` y pulsa Intro.
+2. Pega esto y pulsa Intro:
+
+   ```bat
+   cmd /c "cd /d %USERPROFILE% && if exist MesaDnD\Mesa\server.js (echo Mesa ya esta instalada en MesaDnD) else (mkdir MesaDnD 2>nul & cd MesaDnD && %SystemRoot%\System32\curl.exe -fL -o mesa.zip https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip && %SystemRoot%\System32\tar.exe -xf mesa.zip && del mesa.zip && cd Mesa && node\node.exe servidor\acceso.js)"
+   ```
+
+3. Mesa se abre sola y deja su icono en el escritorio y en el menú Inicio. Desde entonces, ábrela con él.
+
+El comando se usa una sola vez: las versiones nuevas llegan desde el launcher.
+Si Mesa ya está en la carpeta `MesaDnD` de tu usuario, se detiene sin tocar nada.
+Las partidas quedan en `MesaDnD\Mesa\data`: si la desinstalaste conservándolas, el
+mismo comando la pone otra vez con ellas. Si Windows pregunta por la red,
+permítela en redes privadas: es por donde entran tus jugadores.
 
 ### En Windows, con el programa
 
@@ -53,18 +80,22 @@ Mesa tiene tres vistas de la misma partida:
 
 La primera vez Windows avisa de que no reconoce el programa, porque no lleva
 una firma de pago: **Más información** y **Ejecutar de todas formas**. Si pregunta
-por la red, permítela en redes privadas: es por donde entran tus jugadores.
+por la red, permítela en redes privadas: es por donde entran tus jugadores. Con el
+Control inteligente de aplicaciones activado no se abre: usa el comando de arriba.
 
 ### En Windows, sin instalador
 
-Para los ordenadores donde sale **Smart App Control** (Control inteligente de
-aplicaciones), que no dejan abrir programas sin firma. Lleva todo dentro.
+Lo mismo que instala el comando, sin usar la terminal. También vale con el Control
+inteligente de aplicaciones activado.
 
 1. Descarga **[Mesa-sin-instalador.zip](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip)**.
 2. **Antes de extraerlo**, clic derecho, **Propiedades**, marca **Desbloquear** y acepta.
 3. Extráelo donde quieras dejarlo (Documentos, por ejemplo) y abre **Crear icono de Mesa (Windows)**.
 
 Desde entonces, ábrela con el icono del escritorio.
+
+Para quitarla, en el launcher: botón de la rueda, **Desinstalar Mesa**. Te pregunta
+si quieres conservar tus campañas, mapas y personajes.
 
 ### En Mac, en Linux o con Node.js
 
@@ -92,9 +123,12 @@ es lo mismo con `npm start`.
 
 ## El launcher y las campañas
 
-- **Campañas a la izquierda, personajes a la derecha.** Cada campaña tiene sus fichas, sus mapas, su escena animada y su emblema.
+![El launcher: campañas a la izquierda, personajes a la derecha](docs/img/entrada.webp)
+
+- **Campañas a la izquierda, personajes a la derecha.** Cada campaña tiene sus fichas, sus mapas, su emblema y su escena: nueve animadas y once pintadas, estas con música clásica.
 - **Varias a la vez.** Prepara las que quieras, cada una en su pestaña si te viene bien, e inicia la que toque. Las demás no las ve nadie.
 - **Personajes antes de la sesión.** Los jugadores crean o eligen el suyo días antes, sin esperar al DM.
+- **Invitar con un QR.** El botón **Invitar** del DM lo enseña junto a la dirección, y también se puede poner en la tele.
 - **Llevar y traer.** La campaña entera, solo los personajes o solo los mapas, en un archivo con sus imágenes dentro.
 
 ## Actualizar
@@ -131,7 +165,7 @@ sin VPN ni tocar el router.
 Mesa se instala como aplicación (icono propio, sin barra del navegador):
 
 - **Ordenador del DM con Windows**: el [programa](#en-windows-con-el-programa). En Mac y Linux (Chrome o Edge), botón *Instalar Mesa como aplicación* en la entrada.
-- **Android**: menú ⋮ → *Instalar aplicación*.
+- **Android**: menú de los tres puntos → *Instalar aplicación*.
 - **iPhone y iPad**: *Compartir* → *Añadir a pantalla de inicio*.
 
 En los móviles hace falta **HTTPS**. Jugando por internet ya lo tienes; en
@@ -140,9 +174,10 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 ## Qué trae
 
 **Mapa y exploración**
-- Niebla de guerra con visión real: muros, puertas, luz, oscuridad y visión en la oscuridad.
-- Planos propios: la cuadrícula y los muros se detectan solos en la imagen, y la propuesta aprende de tus correcciones.
-- Muros a mano alzada, salas que se revelan al entrar, sonido ambiente y accesos entre mapas.
+- Dos modos, **Jugar** y **Editar**, con las herramientas en una cinta encima del tablero.
+- Niebla de guerra con visión real: muros, puertas, ventanas, luz, oscuridad y visión en la oscuridad.
+- Planos propios: Mesa propone la cuadrícula, los muros, las puertas y las ventanas de cualquier imagen; tú los confirmas.
+- Muros a mano alzada, salas que la cámara de la tele encuadra, sonido ambiente y accesos entre mapas.
 
 **Forja de mapas**
 - 52 escenarios fotográficos con sus muros, puertas y luces: del arrecife al desierto helado, de la plaza del pueblo a la guarida del dragón. El agua, el follaje y el fuego se mueven.
@@ -157,10 +192,11 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 - Combate con iniciativa, ataques que se leen solos y respetan su alcance, estados animados en el mapa (en llamas, envenenado, encantado…) que se quitan solos cuando toca, y concentración.
 - Los jugadores apuntan a su objetivo en su turno tocándolo en el mapa.
 - Los golpes y conjuros se ven en el tablero: cada tipo de daño tiene su efecto, y los críticos y los fallos, el suyo.
-- Bestiario con 396 criaturas del SRD, fotos propias y homebrew.
-- Conjuros (391), plantillas de área, dados 3D, charla y susurros.
+- Bestiario con 397 criaturas, con su retrato. Puedes poner tus fotos y crear las tuyas.
+- Conjuros (391) con sus nombres oficiales, plantillas de área, dados 3D, charla y susurros.
 
 **Para la mesa**
+- **Arte nuevo**: un interruptor por campaña que cambia las imágenes de 84 criaturas, 9 clases y 8 trasfondos.
 - Biblioteca del DM con las reglas, los objetos mágicos y las dotes del SRD, libros en PDF y notas.
 - Voz entre aparatos, tutorial guiado y versión en español e inglés.
 
@@ -170,7 +206,7 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 
 ```
 ├── server.js              servidor: red, disco y reparto a cada aparato
-├── servidor/              actualizador, comprobación de datos y relevo al reiniciar
+├── servidor/              actualizador, internet, ventana propia de Windows y relevo al reiniciar
 ├── public/                la aplicación (también es la versión de prueba)
 │   ├── index.html
 │   ├── js/                la interfaz, las reglas y el motor del mapa
@@ -180,11 +216,11 @@ Todo explicado en el [manual completo](docs/MANUAL.md).
 │   ├── escenas/           escenarios de la forja: foto, máscara de movimiento y muros (CC0)
 │   ├── bestiario/ caras/  retratos y fotos de las criaturas
 │   ├── sonidos/           sonido ambiente y música
-│   └── vendor/            librerías de terceros (pdf.js)
+│   └── vendor/            librerías de terceros (pdf.js y three.js)
 ├── Crear icono de Mesa (…) icono en el escritorio y ventana propia, en Windows
 ├── escritorio/            el programa de Windows y su instalador (Electron)
 ├── test/                  pruebas automáticas
-├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos, texturas y objetos de la forja)
+├── tools/                 guiones para regenerar datos (bestiario, objetos mágicos, sonidos, retratos, texturas y objetos de la forja, y los modelos que leen los planos)
 ├── docs/                  manual completo e imágenes del README
 ├── Abrir Mesa (…)         arrancar en casa (Windows / Mac y Linux)
 ├── Jugar por internet (…) arrancar para jugar a distancia
@@ -219,18 +255,21 @@ GitHub Pages ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)).
 
 El [manual](docs/MANUAL.md) lo explica todo con detalle. Atajos a lo más consultado:
 
-- [Las tres vistas](docs/MANUAL.md#las-tres-vistas), [El launcher](docs/MANUAL.md#el-launcher) · [La mesa](docs/MANUAL.md#la-mesa) · [Crear un personaje](docs/MANUAL.md#crear-un-personaje)
-- [Combate](docs/MANUAL.md#combate) · [Bestiario](docs/MANUAL.md#bestiario) · [Conjuros](docs/MANUAL.md#conjuros)
-- [Mapa](docs/MANUAL.md#mapa) · [Forja de mapas](docs/MANUAL.md#forja-de-mapas) · [Lo que se ve en la tele](docs/MANUAL.md#lo-que-se-ve-en-la-tele)
-- [Dónde viven los datos](docs/MANUAL.md#dónde-viven-los-datos) · [Atajos del DM](docs/MANUAL.md#atajos-del-dm) · [Seguridad](docs/MANUAL.md#seguridad-con-nombre-y-apellidos)
+- [Las tres vistas](docs/MANUAL.md#las-tres-vistas), [El launcher](docs/MANUAL.md#el-launcher), [La mesa](docs/MANUAL.md#la-mesa), [Crear un personaje](docs/MANUAL.md#crear-un-personaje)
+- [Combate](docs/MANUAL.md#combate), [Bestiario](docs/MANUAL.md#bestiario), [Conjuros](docs/MANUAL.md#conjuros)
+- [Mapa](docs/MANUAL.md#mapa), [Forja de mapas](docs/MANUAL.md#forja-de-mapas), [Lo que se ve en la tele](docs/MANUAL.md#lo-que-se-ve-en-la-tele)
+- [Dónde viven los datos](docs/MANUAL.md#dónde-viven-los-datos), [Atajos del DM](docs/MANUAL.md#atajos-del-dm), [Seguridad](docs/MANUAL.md#seguridad-con-nombre-y-apellidos)
 
 ## Licencia y créditos
 
-Código bajo licencia [MIT](LICENSE).
+Código bajo licencia [MIT](LICENSE). Las imágenes y la música conservan la suya:
 
-- Reglas, conjuros y criaturas: *System Reference Document* 5.1 y 5.2 de Wizards of the Coast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). No incluye texto ni ilustraciones de los manuales oficiales.
-- Retratos del bestiario: [game-icons.net](https://game-icons.net), CC BY 3.0.
+- Reglas, conjuros y criaturas: *System Reference Document* 5.1 y 5.2 de Wizards of the Coast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). No incluye texto de los manuales oficiales.
+- **Fotos de criaturas (`public/caras/`), clases, especies y trasfondos (`public/art/creador/fotos/`)**: son de terceros y la MIT no las cubre: no las reutilices. Semielfo y semiorco son la excepción: retratos de Battle for Wesnoth, GPL v2+ ([autoría](public/art/creador/fotos/LEEME.txt)).
+- Arte nuevo: retratos de [Battle for Wesnoth](https://www.wesnoth.org) (GPL v2+, CC BY-SA 4.0 y CC0) e imágenes generadas con IA ([detalle](public/art/conjuntos/oleo/LICENCIA.txt)).
+- Escenas pintadas del launcher: generadas con IA ([detalle](public/art/LICENCIA.txt)). Su música: grabaciones de [Musopen](https://musopen.org), en dominio público ([obras](public/sonidos/LICENCIA-CLASICA.txt)).
+- Iconos del bestiario y del creador: [game-icons.net](https://game-icons.net), CC BY 3.0.
 - Texturas y modelos de la forja: [Poly Haven](https://polyhaven.com), CC0 (ver [`public/tex/LEEME.txt`](public/tex/LEEME.txt)).
-- Lector de PDF: [pdf.js](https://mozilla.github.io/pdf.js/) de Mozilla, Apache 2.0.
+- Lector de PDF: [pdf.js](https://mozilla.github.io/pdf.js/) de Mozilla, Apache 2.0. Dados 3D: [three.js](https://threejs.org), MIT.
 
 Más detalle en los [créditos del bestiario](docs/MANUAL.md#créditos-del-bestiario) y los [créditos de los libros](docs/MANUAL.md#créditos-de-los-libros).

@@ -28,8 +28,8 @@ test("los patrones del registro y del creador traducen en inglés", () => {
 
 test("cada conjuro de la biblioteca tiene nombre y descripción en inglés", () => {
   const dict = { ...CONJUROS_EN };
-  /* Geas y Tsunami se llaman igual en los dos idiomas */
-  const en = s => t(s) !== s || dict[s] || ["Geas", "Tsunami"].includes(s);
+  /* Estos se llaman igual en los dos idiomas */
+  const en = s => t(s) !== s || dict[s] || ["Geas", "Tsunami", "Shillelagh"].includes(s);
   /* El alcance «60 pies» lo resuelve un patrón («60 ft.»), no el diccionario */
   const missing = SPELL_LIBRARY.filter(sp => !en(sp.name) || !en(sp.desc) || !en(sp.duration) || (tr(sp.range) === sp.range && !en(sp.range))).map(sp => sp.name);
   assert.deepEqual(missing, []);
@@ -71,4 +71,13 @@ test("alcance y efectos se leen en inglés, y no estropean lo de antes", () => {
     "Le queda: 9 turnos.": /^Time left: 9 turns\.$/
   };
   for (const [es, en] of Object.entries(cases)) assert.match(tr(es), en, es);
+});
+
+test("los avisos con nombre van antes que los patrones genéricos que los pisaban", () => {
+  assert.equal(tr("Ficha de Aria guardada en tus descargas"), "Aria's sheet saved to your downloads");
+  assert.equal(tr("Prueba de Fuerza"), "Strength check");
+  assert.equal(tr("Prueba de Aria"), "Aria's ability check");
+  assert.equal(tr("Aria recupera 5 de vida (dado de golpe)"), "Aria regains 5 hit points (Hit Die)");
+  /* Acaba en número, como «Goblin 2», pero es una lista de efectos */
+  assert.equal(tr("Guía, Agotamiento 6"), "Guidance, Exhaustion 6");
 });

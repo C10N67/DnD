@@ -113,7 +113,8 @@ export function openAttacks(attacker, { targets = [], preselect = null, secret =
   }
   /* Sin objetivo elegido, el que el combate le ha puesto solo: su enemigo más cercano */
   const auto = ((store.doc && store.doc.session.aims) || []).find(a => a.src === "auto" && a.from === attacker.id);
-  let targetId = preselect || (auto && targets.some(t => t.id === auto.to) ? auto.to : "") || (targets[0] && targets[0].id) || "";
+  const listed = id => targets.some(t => t.id === id);
+  let targetId = (listed(preselect) && preselect) || (auto && listed(auto.to) ? auto.to : "") || (targets[0] && targets[0].id) || "";
   let mode = "normal";
   /* Lo que se suma al daño si entra. El castigo ofrece los niveles de los
      que le quedan espacios; sin ninguno, la casilla no sale. */

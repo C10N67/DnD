@@ -117,8 +117,78 @@ function isDirty(dirty, key) {
   return cut > 0 && (dirty.has(key.slice(0, cut + 1) + "*") || dirty.has(key.slice(0, cut)));
 }
 
+function splitSnapshotFast(doc, cached, dirty) {
+  const hasCache = !!(cached && cached.sections && cached.versions);
+  const slow = {};
+  for (const k of SLOW_KEYS) {
+    if (k in doc) slow[k] = hasCache && !isDirty(dirty, k) && k in cached.versions ? cached.sections[k] : doc[k];
+  }
+
+  const chars = (doc.chars || []).map(c => {
+    const sk = "sheet:" + c.id;
+    if (hasCache && !isDirty(dirty, sk) && sk in cached.versions) {
+      slow[sk] = cached.sections[sk];
+      const hot = {};
+      for (const k of HOT_CHAR) if (k in c) hot[k] = c[k];
+      return hot;
+    }
+    const [hot, sheet] = splitChar(c);
+    /* Aunque quede vacía: si no viaja, el aparato conserva la copia vieja. */
+    slow[sk] = sheet;
+    return hot;
+  });
+
+  const activeId = doc.session && doc.session.activeMapId;
+  const maps = doc.maps || [];
+  const activeMap = maps.find(m => m.id === activeId) || null;
+  const active = [];
+  for (const k of MAP_SLOW_SECTIONS) slow[k] = null;
+  if (activeMap) {
+    const hotMap = {};
+    const fields = { mapGeo: {} };
+    for (const [k] of MAP_SECTIONS) fields[k] = {};
+    for (const [k, v] of Object.entries(activeMap)) {
+      if (k === "explored") continue;
+      if (HOT_MAP.has(k)) { hotMap[k] = v; continue; }
+      const section = MAP_SECTIONS.find(([, keys]) => keys.has(k));
+      fields[section ? section[0] : "mapGeo"][k] = v;
+    }
+    active.push(hotMap);
+    for (const k of MAP_SLOW_SECTIONS) {
+      slow[k] = hasCache && !isDirty(dirty, k) && k in cached.versions
+        ? cached.sections[k]
+        : { id: activeMap.id, fields: fields[k] };
+    }
+    if (hasCache && !isDirty(dirty, "mapExplored:*") && cached.activeMapId === activeMap.id) {
+      for (const k of Object.keys(cached.sections)) {
+        if (k.startsWith("mapExplored:")) slow[k] = cached.sections[k];
+      }
+    } else {
+      Object.assign(slow, exploredSections(activeMap));
+    }
+  }
+  slow.inactiveMaps = hasCache && !isDirty(dirty, "inactiveMaps") && "inactiveMaps" in cached.versions
+    ? cached.sections.inactiveMaps
+    : maps.filter(m => m.id !== activeId);
+
+  const session = { ...(doc.session || {}) };
+  const sessionSlow = {};
+  for (const k of ["notes", "creatorArt"]) {
+    if (k in session) { sessionSlow[k] = session[k]; delete session[k]; }
+  }
+  slow.sessionSlow = hasCache && !isDirty(dirty, "sessionSlow") && "sessionSlow" in cached.versions
+    ? cached.sections.sessionSlow
+    : sessionSlow;
+
+  const hot = { ...doc, chars, maps: active, mapOrder: maps.map(m => m.id), session };
+  for (const k of SLOW_KEYS) delete hot[k];
+  return { hot, slow };
+}
+
 export function syncPayload(doc, known = {}, cached = null, dirty = null) {
-  const { hot, slow } = splitSnapshot(doc);
+  const { hot, slow } = cached && cached.sections && cached.versions
+    ? splitSnapshotFast(doc, cached, dirty)
+    : splitSnapshot(doc);
   let sections, versions;
   if (cached && cached.sections && cached.versions) {
     sections = {};
@@ -154,12 +224,23 @@ export function applyVersionDelta(prev, payload) {
   return out;
 }
 
+const exploredMemo = new WeakMap();
+
 export function mergeSync(cache, payload) {
   const slow = { ...(payload.slowReset ? {} : cache || {}) };
-  for (const k of payload.slowRemoved || []) delete slow[k];
-  for (const [k, entry] of Object.entries(payload.slow || {})) slow[k] = entry.data;
+  let exploredChanged = !!payload.slowReset || !cache;
+  for (const k of payload.slowRemoved || []) {
+    delete slow[k];
+    if (k.startsWith("mapExplored:")) exploredChanged = true;
+  }
+  for (const [k, entry] of Object.entries(payload.slow || {})) {
+    slow[k] = entry.data;
+    if (k.startsWith("mapExplored:")) exploredChanged = true;
+  }
   const alive = new Set((payload.doc.chars || []).map(c => "sheet:" + c.id));
   for (const k of Object.keys(slow)) if (k.startsWith("sheet:") && !alive.has(k)) delete slow[k];
+  const prevExplored = !exploredChanged && cache ? exploredMemo.get(cache) : null;
+  const nextExplored = new Map();
   const hot = payload.doc;
   const chars = (hot.chars || []).map(c => ({ ...(slow["sheet:" + c.id] || {}), ...c }));
   const activeMaps = (hot.maps || []).map(m => {
@@ -168,15 +249,21 @@ export function mergeSync(cache, payload) {
       if (slow[k] && slow[k].id === m.id) Object.assign(fields, slow[k].fields);
     }
     /* Lo caliente manda sobre lo explorado juntado (servidor anterior). */
-    const blocks = Object.keys(slow)
-      .filter(k => k.startsWith("mapExplored:") && slow[k] && slow[k].id === m.id)
-      .sort((a, b) => {
-        const pa = a.slice(12).split(",").map(Number), pb = b.slice(12).split(",").map(Number);
-        return (pa[1] - pb[1]) || (pa[0] - pb[0]);
-      });
-    fields.explored = blocks.flatMap(k => slow[k].cells || []);
+    let explored = prevExplored && prevExplored.get(m.id);
+    if (!explored) {
+      const blocks = Object.keys(slow)
+        .filter(k => k.startsWith("mapExplored:") && slow[k] && slow[k].id === m.id)
+        .sort((a, b) => {
+          const pa = a.slice(12).split(",").map(Number), pb = b.slice(12).split(",").map(Number);
+          return (pa[1] - pb[1]) || (pa[0] - pb[0]);
+        });
+      explored = blocks.flatMap(k => slow[k].cells || []);
+    }
+    nextExplored.set(m.id, explored);
+    fields.explored = explored;
     return { ...fields, ...m };
   });
+  exploredMemo.set(slow, nextExplored);
   const byId = new Map([...activeMaps, ...(slow.inactiveMaps || [])].map(m => [m.id, m]));
   const maps = (hot.mapOrder || []).map(id => byId.get(id)).filter(Boolean);
   for (const m of byId.values()) if (!maps.includes(m)) maps.push(m);

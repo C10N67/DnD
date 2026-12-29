@@ -2,6 +2,7 @@
    seas, así que la vista solo tiene que pintar lo que le llega. */
 
 import { toast } from "./util.js";
+import { request, listen, onWake } from "./conexion.js";
 import { mergeSync, applyVersionDelta, mergeLog } from "./sync.js";
 
 /* Una sesión por papel, no una sola para todo el navegador. Si no, al abrir la
@@ -110,116 +111,98 @@ export const DEMO = (() => {
   } catch { return location.hostname.endsWith(".github.io"); }
 })();
 
+const post = (url, body, extra) => request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...extra });
+const must = ({ ok, status, data }, otherwise = "No se pudo completar") => {
+  if (!ok) throw Object.assign(new Error(data.error || otherwise), { status });
+  return data;
+};
+const call = async (url, body, extra) => must(await (body ? post(url, body, extra) : request(url, { cache: "no-store", ...extra })));
 const http = {
-  async hello() { return (await fetch("api/hello")).json(); },
-  async join(body) {
-    const res = await fetch("api/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "No se pudo entrar");
-    return data;
-  },
+  hello: () => call("api/hello"),
+  join: async body => must(await post("api/join", body, { what: "No se ha podido entrar en la partida." }), "No se pudo entrar"),
   /* { ok, playable, campaign }, o null si el servidor no contesta. «ok» a
      false: ya no conoce esa sesión. «playable» a false: su campaña no está en
      directo. */
-  async ping(token) {
-    try { return await (await fetch("api/ping?token=" + encodeURIComponent(token))).json(); } catch { return null; }
+  ping(token) {
+    const ask = () => request("api/ping?token=" + encodeURIComponent(token), { cache: "no-store", limit: 6000 })
+      .then(({ data }) => data && typeof data.ok === "boolean" ? data : null, () => null);
+    /* Tras un corte el navegador reutiliza conexiones que ya están muertas, y
+       cada una se come la espera entera: se insiste sin aguardar a la anterior */
+    return new Promise(done => {
+      let going = 0, tries = 0, timer = null;
+      const one = () => {
+        going++;
+        if (++tries < 4) timer = setTimeout(one, 1500);
+        ask().then(a => { going--; if (a || !going) { clearTimeout(timer); done(a); } });
+      };
+      one();
+    });
   },
   stream(token, on, slow) {
     /* Por POST, no en la URL: cientos de versiones reventaban el límite de cabeceras. */
-    let es = null, closed = false;
+    let shut = null, closed = false;
     /* hs ata el anuncio a esta conexión, no a otra pestaña de la sesión. */
     const hs = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const { error, ...events } = on;
     const open = knownInUrl => {
       if (closed) return;
-      es = new EventSource("api/stream?token=" + encodeURIComponent(token) + "&sync=2&log=1&hs=" + hs + (knownInUrl ? "&slow=" + encodeURIComponent(knownInUrl) : ""));
-      es.addEventListener("state", e => on.state(JSON.parse(e.data)));
-      es.addEventListener("presence", e => on.presence(JSON.parse(e.data)));
-      es.addEventListener("rtc", e => on.rtc && on.rtc(JSON.parse(e.data)));
-      for (const k of ["closed", "game", "version"]) es.addEventListener(k, e => on[k] && on[k](JSON.parse(e.data)));
-      es.onerror = () => { es.close(); if (!closed) on.error(); };
+      shut = listen("api/stream?token=" + encodeURIComponent(token) + "&sync=2&log=1&hs=" + hs + (knownInUrl ? "&slow=" + encodeURIComponent(knownInUrl) : ""),
+        events, () => { if (!closed) error(); });
     };
     const entries = Object.entries(slow || {});
     if (!entries.length) open("");
-    else {
-      const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = ctl ? setTimeout(() => ctl.abort(), 5000) : null;
-      fetch("api/sync-known", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, slow, hs }), signal: ctl ? ctl.signal : undefined })
-        .then(res => {
-          if (timer) clearTimeout(timer);
-          if (res.ok) return open("");
-          const known = entries.map(([k, v]) => encodeURIComponent(k) + ":" + encodeURIComponent(v)).join(",");
-          open(known.length <= 6000 ? known : "");
-        })
-        .catch(() => { if (timer) clearTimeout(timer); open(""); });
-    }
-    return () => { closed = true; if (es) es.close(); };
+    else post("api/sync-known", { token, slow, hs }, { limit: 5000 }).then(({ ok }) => {
+      if (ok) return open("");
+      const known = entries.map(([k, v]) => encodeURIComponent(k) + ":" + encodeURIComponent(v)).join(",");
+      open(known.length <= 6000 ? known : "");
+    }, () => open(""));
+    const close = () => { closed = true; if (shut) shut(); };
+    close.stale = () => !!shut && shut.stale();
+    return close;
   },
-  async ops(token, ops) {
-    const res = await fetch("api/op", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ops }) });
-    return { status: res.status, data: await res.json() };
-  },
+  ops: (token, ops, batch) => post("api/op", { token, ops, batch }, { limit: 8000 + JSON.stringify(ops).length / 25 }),
   async image(token, blob) {
-    const res = await fetch("api/image?token=" + encodeURIComponent(token), {
-      method: "POST", headers: { "Content-Type": blob.type || "image/webp" }, body: blob
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "No se pudo subir la imagen");
-    return data.imageId;
+    const what = /^image/.test(blob.type || "image") ? "No se ha subido la imagen." : "No se ha subido el archivo.";
+    const sent = await request("api/image?token=" + encodeURIComponent(token), { method: "POST", headers: { "Content-Type": blob.type || "image/webp" }, body: blob, what });
+    return must(sent, "No se pudo subir la imagen").imageId;
   },
-  async wallData(token) {
-    const res = await fetch("api/wallmodel?token=" + encodeURIComponent(token));
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "No se pudo leer lo aprendido");
-    return data;
-  },
-  async saveWallData(token, fields) {
-    const res = await fetch("api/wallmodel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...fields }) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "No se pudo guardar lo aprendido");
-    return true;
-  },
-  async rtc(token, to, data) {
-    const res = await fetch("api/rtc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, to, data }) });
-    return res.ok;
-  },
+  rtc: async (token, to, data) => (await post("api/rtc", { token, to, data })).ok,
   leave() {},
   /* ---------- Launcher ---------- */
   launcher: key => call("api/launcher?key=" + encodeURIComponent(key || "")),
   launcherStream({ key, token }, on) {
-    let es = null, closed = false, timer = null;
+    let shut = null, closed = false, timer = null, up = false;
     const open = () => {
-      es = new EventSource(`api/launcher/stream?key=${encodeURIComponent(key || "")}&token=${encodeURIComponent(token || "")}`);
-      es.addEventListener("lobby", e => on.lobby(JSON.parse(e.data)));
-      es.addEventListener("relevo", () => on.relay && on.relay());
-      es.onerror = () => { es.close(); if (closed) return; on.lost && on.lost(); timer = setTimeout(open, 1500); };
+      clearTimeout(timer);
+      timer = null;
+      shut = listen(`api/launcher/stream?key=${encodeURIComponent(key || "")}&token=${encodeURIComponent(token || "")}`,
+        { lobby: info => { up = true; on.lobby(info); }, relevo: () => on.relay && on.relay() },
+        () => {
+          if (closed) return;
+          up = false;
+          timer = setTimeout(open, 1500);
+          /* El flujo no dice por qué se ha cortado; una petición suelta, sí */
+          http.ping("").then(() => { if (!closed && !up && on.lost) on.lost(); });
+        });
     };
     open();
-    return () => { closed = true; clearTimeout(timer); if (es) es.close(); };
+    const unwake = onWake(() => { if (timer || shut.stale()) { shut(); open(); } });
+    return () => { closed = true; unwake(); clearTimeout(timer); shut(); };
   },
   dmLogin: pin => call("api/launcher/dm", { pin }),
   dmLogout: key => call("api/launcher/dm", { key, leave: true }),
   command: (key, body) => call("api/launcher/op", { ...body, key }),
   update: (key, body) => call("api/launcher/update", { ...body, key }),
   tunnel: (key, action, extra) => call("api/launcher/tunnel", { ...extra, key, action }),
-  exportGame: (key, { id, what = "todo", map = "" }) => call(`api/launcher/export?key=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&what=${what}&map=${encodeURIComponent(map)}`),
-  async importGame(key, text, into = "") {
-    const res = await fetch(`api/launcher/import?key=${encodeURIComponent(key)}&into=${encodeURIComponent(into)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: text });
-    return answer(res);
-  },
+  uninstall: (key, body) => call("api/launcher/uninstall", { ...body, key }, null, { what: "Mesa no se ha desinstalado." }),
+  /* Una campaña entera puede pesar cientos de megas: sin límite de tiempo */
+  exportGame: (key, { id, what = "todo", map = "" }) => call(`api/launcher/export?key=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&what=${what}&map=${encodeURIComponent(map)}`, null, { limit: 0 }),
+  importGame: async (key, text, into = "") => must(await request(`api/launcher/import?key=${encodeURIComponent(key)}&into=${encodeURIComponent(into)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: text, limit: 0 })),
   release: token => call("api/leave", { token })
 };
-async function answer(res) {
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || "No se pudo completar"), { status: res.status });
-  return data;
-}
-async function call(url, body) {
-  return answer(await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }));
-}
 
 let transportP = null;
-const transport = () => transportP || (transportP = DEMO ? import("./local.js").then(m => m.localTransport()) : Promise.resolve(http));
+const transport = () => transportP || (transportP = DEMO ? import("./local.js").then(m => m.localTransport()).catch(e => { transportP = null; throw e; }) : Promise.resolve(http));
 
 /* Entrar en una campaña. Con «lobby», solo en su antesala: el personaje queda
    elegido y el launcher espera a que el DM empiece. No cambia de sesión. */
@@ -249,6 +232,7 @@ export const launcher = {
   /* «open» o «close»: la dirección para jugar desde cualquier sitio. «save» y
      «forget»: la dirección fija, con dominio propio */
   tunnel: async (action, extra = {}) => (await transport()).tunnel(dmKey(), action, extra),
+  uninstall: async (body = {}) => (await transport()).uninstall(dmKey(), body),
   exportGame: async opts => (await transport()).exportGame(dmKey(), opts),
   importGame: async (text, into) => (await transport()).importGame(dmKey(), text, into),
   release: async token => (await transport()).release(token),
@@ -262,6 +246,9 @@ export const launcher = {
 /* ---------- Flujo de estado ---------- */
 let closeStream = null;
 let retry = 0;
+let again = null;          // el próximo intento de volver
+let asking = false;
+let waking = null;
 let slowCache = null;
 let slowVersions = {};
 let slowToken = null;
@@ -271,13 +258,15 @@ let serverVersion = "";
 
 export async function connect() {
   if (!store.session) return;
+  waking = waking || onWake(awaken);
   const t = await transport();
   if (closeStream) closeStream();
   if (slowToken !== store.session.token) { slowToken = store.session.token; slowCache = null; slowVersions = {}; }
   closeStream = t.stream(store.session.token, {
     state(payload) {
       retry = 0;
-      if (!store.online) { store.online = true; emit("status", true); }
+      const back = !store.online;
+      store.online = true;
       logCache = mergeLog(logCache, payload);
       if (payload.slowVersions) {
         const merged = mergeSync(slowCache, payload);
@@ -292,6 +281,7 @@ export async function connect() {
          o lo recuperas desde otro aparato, esta pestaña se queda sin él. */
       if (store.session.role === "player") store.session.charId = payload.doc.you || null;
       emit("state", store.doc);
+      if (back) { emit("status", true); kick(); }
     },
     rtc(msg) { emit("rtc", msg); },
     presence(list) {
@@ -305,27 +295,50 @@ export async function connect() {
     },
     game(info) { store.game = info; emit("game", info); },
     /* Mesa se ha actualizado con la partida abierta: se carga el código nuevo */
-    version({ version }) {
-      if (serverVersion && serverVersion !== version) { location.reload(); return; }
+    async version({ version }) {
+      if (serverVersion && serverVersion !== version) {
+        /* Antes, lo que se quedó sin mandar mientras se reiniciaba */
+        for (let i = 0; i < 50 && (batch || queue.length); i++) await new Promise(r => setTimeout(r, 100));
+        location.reload();
+        return;
+      }
       serverVersion = version;
     },
-    error() {
-      if (store.online) { store.online = false; emit("status", false); }
-      retry = Math.min(retry + 1, 8);
-      if (retry >= 3) { slowVersions = {}; slowCache = null; }
-      setTimeout(async () => {
-        // Si el servidor se reinició, el testigo ya no vale y hay que volver a entrar
-        const alive = await t.ping(store.session.token);
-        if (alive && !alive.ok) {
-          forgetSession();
-          return goHome("Tu sesión ha terminado: el DM te ha sacado de la mesa o la partida ha empezado de cero.");
-        }
-        if (alive && !alive.playable) return goHome(store.session.role === "screen" ? "" : "El DM ha terminado la sesión.");
-        connect();
-      }, Math.min(4000, 400 * retry));
-    }
+    error: dropped
   }, slowVersions);
 }
+
+/* Se ha perdido el flujo: se avisa y se vuelve a intentar, cada vez más
+   espaciado, hasta que se consiga */
+function dropped() {
+  store.online = false;
+  aimed.clear();
+  retry = Math.min(retry + 1, 8);
+  if (retry >= 3) { slowVersions = {}; slowCache = null; }
+  clearTimeout(again);
+  again = setTimeout(reconnect, Math.min(4000, 400 * retry));
+  emit("status", false);
+}
+export async function reconnect() {
+  if (asking || !store.session) return;
+  clearTimeout(again);
+  again = null;
+  asking = true;
+  const alive = await (await transport()).ping(store.session.token);
+  asking = false;
+  if (!store.session) return;
+  if (!alive) { if (closeStream) closeStream(); return dropped(); }
+  // Si el servidor se reinició, el testigo ya no vale y hay que volver a entrar
+  if (!alive.ok) {
+    forgetSession();
+    return goHome("Tu sesión ha terminado: el DM te ha sacado de la mesa o la partida ha empezado de cero.");
+  }
+  if (!alive.playable) return goHome(store.session.role === "screen" ? "" : "El DM ha terminado la sesión.");
+  connect();
+}
+/* Al volver no se espera al siguiente intento, ni se da por buena una
+   conexión que lleva callada demasiado */
+const awaken = () => { if (again || (closeStream && closeStream.stale && closeStream.stale())) reconnect(); };
 
 let queue = [];
 let flushing = false;
@@ -340,19 +353,44 @@ export function setOpGuard(fn) { guard = fn || null; }
 
 /* Un lote detrás de otro: dos peticiones a la vez pueden llegar al revés
    (un muro puesto y quitado que acaba puesto). Lo que se pide mientras un
-   lote va de camino espera y sale junto en el siguiente. Si uno se atasca
-   (un móvil que pierde la red), a los pocos segundos se deja de esperarle. */
-let inFlight = 0;
-const busy = () => inFlight && Date.now() - inFlight < 5000;
+   lote va de camino espera y sale junto en el siguiente. Si no se sabe si ha
+   llegado, se repite con el mismo número: el servidor no lo aplica dos veces. */
+let batch = null;          // { id, ops, at, tries }
+let sending = false;
+const kick = () => {
+  if (flushing || sending || !(batch || queue.length)) return;
+  flushing = true;
+  queueMicrotask(flush);
+};
+
+/* Lo que pone un valor o lleva trabajo (una ficha, un plano, unos muros) se
+   guarda para la vuelta. Lo demás no: quien ve que no pasa nada pulsa cinco
+   veces, y al volver serían cinco golpes o cinco turnos. */
+const LATE_OK = new Set(["char.patch", "session.patch", "map.patch", "token.move", "token.moveMany", "portrait.set", "face.set",
+  "library.set", "library.remove", "spellLib.set", "spellLib.remove", "bestiary.set", "sound.set", "pin.set", "portal.set", "request.set",
+  "char.add", "map.add", "map.cells", "map.edges", "map.layer", "wall.add", "wall.cut", "wall.remove", "wall.door",
+  "drawing.add", "drawing.remove", "shape.add", "shape.remove", "chat"]);
+const QUIET = new Set(["aim.set", "ping", "voice.set"]);
+const LATE = 60000;
+let told = 0;
+function tellOnce(text) {
+  if (Date.now() - told < 4000) return;
+  told = Date.now();
+  toast(text, "bad");
+}
 
 export function op(type, extra = {}) {
   let o = { type, ...extra };
   if (guard) { o = guard(o); if (!o) return false; }
-  queue.push(o);
-  if (!flushing && !busy()) {
-    flushing = true;
-    queueMicrotask(flush);
+  if (!store.online && store.doc) {
+    if (!LATE_OK.has(o.type)) {
+      if (!QUIET.has(o.type)) tellOnce("Sin conexión: eso no se ha hecho. Repítelo cuando vuelva.");
+      return false;
+    }
+    tellOnce("Sin conexión: el cambio se guardará cuando vuelva. No cierres Mesa.");
   }
+  queue.push(o);
+  kick();
   return true;
 }
 
@@ -371,21 +409,35 @@ export function aimAt(from, to, { secret = false, src = "win" } = {}) {
 }
 
 async function flush() {
-  const ops = queue;
-  queue = [];
   flushing = false;
-  if (!ops.length || !store.session) return;
-  const mine = inFlight = Date.now();
+  if (sending || !store.session || (!store.online && store.doc)) return;
+  if (batch && Date.now() - batch.at > LATE) {
+    const kept = batch.ops.filter(o => LATE_OK.has(o.type));
+    if (kept.length < batch.ops.length && batch.ops.some(o => !QUIET.has(o.type))) toast("Lo último que hiciste antes del corte no llegó a guardarse.", "bad");
+    batch = kept.length ? { ...batch, ops: kept, at: Date.now() } : null;
+  }
+  if (!batch) {
+    if (!queue.length) return;
+    batch = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), ops: queue, at: Date.now(), tries: 0 };
+    queue = [];
+  }
+  sending = true;
   try {
-    const { status, data } = await (await transport()).ops(store.session.token, ops);
+    const { status, data } = await (await transport()).ops(store.session.token, batch.ops, batch.id);
+    batch = null;
     if (status === 401) { forgetSession(); goHome(""); return; }
     if (status >= 400) toast(data.error || "No se pudo aplicar el cambio", "bad");
-  } catch {
-    toast("Sin conexión con la partida", "bad");
-  } finally {
-    if (inFlight === mine) inFlight = 0;
-    if (queue.length && !flushing && !busy()) { flushing = true; queueMicrotask(flush); }
-  }
+  } catch (err) {
+    if (err.lost && ++batch.tries < 6) {
+      /* Si de verdad no hay conexión, se nota ya; si la hay, se repite */
+      await reconnect();
+      setTimeout(kick, 1500);
+      return;
+    }
+    batch = null;
+    toast(err.message, "bad");
+  } finally { sending = false; }
+  kick();
 }
 
 /* Mensajes de arranque de la voz, directos a otra sesión */
@@ -393,15 +445,6 @@ export async function sendRtc(to, data) {
   const t = await transport();
   if (!t.rtc || !store.session) return false;
   try { return await t.rtc(store.session.token, to, data); } catch { return false; }
-}
-
-/* Lo aprendido por la propuesta de muros: { model, lessons } */
-export async function getWallData() {
-  return (await transport()).wallData(store.session.token);
-}
-/* Guarda los campos que se pasen: { model }, { lessons } o los dos */
-export async function saveWallData(fields) {
-  return (await transport()).saveWallData(store.session.token, fields);
 }
 
 export async function uploadImage(blob) {

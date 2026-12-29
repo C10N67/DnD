@@ -142,7 +142,7 @@ export function speciesIdOf(text) {
 const V = (key, name, words, b, more = {}) => ({ key, name, words, b, ...more });
 export const SUBCLASS_STYLES = {
   paladin: [
-    V("devocion", ["Devoción", "Devotion"], /devoci|devotion/, "#fff4cf"),
+    V("devocion", ["Devoción", "Devotion"], /devoci|entrega|devotion/, "#fff4cf"),
     V("antiguos", ["Los antiguos", "The ancients"], /antiguo|ancient/, "#c5e89a", { glow: "rgba(170, 230, 120, .45)" }),
     V("venganza", ["Venganza", "Vengeance"], /venganz|vengeance/, "#e0384e", { light: false, glow: "rgba(200, 30, 50, .5)", fx: ["smoke", "embers"], head: "radial-gradient(120% 150% at 10% 50%, #3a0d16 0%, #1a0b10 60%, #0f080b 100%)", a: "#d8b46a" }),
     V("gloria", ["Gloria", "Glory"], /glori|glory/, "#ffd94d", { glow: "rgba(255, 210, 80, .6)" }),
@@ -230,7 +230,7 @@ export const SUBCLASS_STYLES = {
     V("insondable", ["El Insondable", "The Fathomless"], /insondable|fathomless/, "#3aa8e0", { fx: ["ripple", "smoke"] })
   ],
   mago: [
-    V("evocacion", ["Evocación", "Evocation"], /evoca/, "#ff8f45", { fx: ["spin", "sparks"] }),
+    V("evocacion", ["Evocación", "Evocation"], /evoca|evoker/, "#ff8f45", { fx: ["spin", "sparks"] }),
     V("abjuracion", ["Abjuración", "Abjuration"], /abjura/, "#8fdcff"),
     V("adivinacion", ["Adivinación", "Divination"], /adivina|divination/, "#e8d88a"),
     V("conjuracion", ["Conjuración", "Conjuration"], /conjura/, "#d4a8ff"),

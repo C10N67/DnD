@@ -49,11 +49,29 @@ ordenador sigue siendo el servidor y los jugadores entran desde el navegador.
   puede salir un instalador nuevo del propio programa: te avisa, y se instala
   encima sin tocar nada.
 - **Dónde está todo**: `%APPDATA%\Mesa`. Dentro, `partidas` (lo que en la otra
-  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalar el programa
-  no borra esa carpeta. Si el puerto 8080 está ocupado, usa el siguiente libre.
+  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalarlo desde
+  Windows no borra esa carpeta; desde el launcher, tú eliges. Si el puerto 8080 está ocupado, usa el siguiente libre.
 
 Si no arranca, el botón **Reparar** vuelve a poner los archivos del juego sin
 tocar las partidas.
+
+### Desinstalar Mesa
+
+En el launcher, botón de la rueda, **Desinstalar Mesa**. Vale para el programa y
+para Mesa sin instalador. Pregunta qué hacer con tus campañas, mapas y personajes:
+
+- **Conservarlos.** Se quita todo lo demás y ellos se quedan en su carpeta, con las
+  fotos y las copias de seguridad. La ventana te dice cuál es. Si vuelves a
+  instalar Mesa en el mismo sitio, ahí estarán.
+- **Borrarlo todo.** No queda nada y no se puede recuperar. Si dudas, exporta antes
+  lo que quieras guardar.
+
+En los dos casos se van el programa, los iconos, los ajustes, el registro y la
+clave de tu dirección fija. Lo que hayas metido tú en la carpeta de Mesa no se
+toca. Mesa no puede quitar el permiso que diste en el cortafuegos, porque Windows
+pide ser administrador: ya no abre nada, y se borra en **Permitir una aplicación a
+través de Firewall de Windows**. Tampoco borra el instalador o el ZIP que
+descargaste. Si abres Mesa con Node.js, sin icono, basta con borrar su carpeta.
 
 ### Si Windows no deja abrir el instalador
 
@@ -61,7 +79,7 @@ Algunos Windows 11 llevan activado el **Control inteligente de aplicaciones**
 (*Smart App Control*), que bloquea los programas sin firma y no admite
 excepciones. No hace falta desactivarlo: usa
 **[Mesa-sin-instalador.zip](https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip)**.
-Solo ejecuta programas firmados por sus autores: Node, Edge y cloudflared.
+Solo ejecuta programas firmados por sus autores: Node, tu navegador y cloudflared.
 
 1. Descárgalo. **Antes de extraerlo**, clic derecho, **Propiedades**, marca
    **Desbloquear** y acepta.
@@ -80,7 +98,8 @@ Lo que conviene saber:
   ella. **Cerrar Mesa**, en el botón de la rueda, la para en el momento.
 - **Las partidas** están en la carpeta `data`, junto a lo demás. Si mueves la
   carpeta de Mesa, vuelve a crear el icono.
-- Se abre en Edge o, si no está, en Chrome, con un perfil aparte.
+- Se abre en Edge o, si no está, en Chrome, con un perfil aparte. Sin ninguno de
+  los dos, en una pestaña de tu navegador predeterminado (Opera, Firefox...).
 
 ## Arrancarla sin instalar
 
@@ -245,8 +264,9 @@ empezar sale una cuenta atrás y entras solo.
 
 **Si eres el DM**, el código se pide una vez en cada aparato. Después:
 
-- **Nueva** crea una campaña con su nombre, su frase, una de las diecisiete escenas
-  animadas y un emblema, o la trae de un archivo. Caben 24.
+- **Nueva** crea una campaña con su nombre, su frase, una de las veinte escenas
+  (nueve animadas a la vista y, en **Ver más escenas**, once paisajes pintados) y un
+  emblema, o la trae de un archivo. Caben 24.
 - **Empezar partida** la pone en directo. Solo hay una en directo: si había otra,
   sus jugadores vuelven al launcher y su partida queda guardada.
 - **Preparar sin abrirla** (en la flecha junto al botón) entra a trabajar en ella
@@ -367,6 +387,13 @@ dirección de la wifi no funciona: hace falta la de internet.
 - **Bloquear el móvil no te echa.** La sesión se queda guardada aunque se
   corte la conexión; al volver, sigues en tu ficha sin pasar por la entrada.
   Y como se guarda en disco, **reiniciar el servidor tampoco echa a nadie**.
+- **Si se corta la conexión**, sale un aviso rojo que explica qué pasa y Mesa
+  se vuelve a conectar sola: no hace falta cerrarla. Lo que edites mientras
+  tanto se guarda al volver (sin cerrar la página); los golpes, las tiradas y
+  los turnos no, y se avisa para repetirlos.
+- **El ordenador del DM tiene que seguir despierto.** Con la partida en directo
+  y Mesa a la vista en ese ordenador, no se duerme solo. Con la ventana
+  minimizada o la tapa cerrada, sí puede dormirse, y se quedan todos fuera.
 - **Cambiar de móvil.** Si tu sesión está desconectada (el móvil viejo sin
   batería), entras desde otro aparato con tu personaje y el viejo lo pierde.
   Si sigue conectado, sal allí primero o pide al DM que lo libere.
@@ -416,7 +443,7 @@ herramientas, los diecisiete estados con su explicación, las dieciocho
 habilidades, lo que escribe el programa en el registro y **el bestiario que
 viene de fábrica** (también las criaturas ya puestas en el mapa con su número,
 «Hongo chillón 2» sale «Shrieker Fungus 2», en el rótulo del mapa, el globo,
-las tarjetas y el registro), con sus 396 criaturas, sus fichas técnicas, sus rasgos y
+las tarjetas y el registro), con sus 397 criaturas, sus fichas técnicas, sus rasgos y
 sus ataques ("Cimitarra — +4 al ataque — 1d6+2 cortante" sale como "Scimitar —
 +4 to hit — 1d6+2 slashing"). También **los 391 conjuros** (nombre, tiempo,
 alcance, componentes, duración y descripción, en la ficha, la biblioteca, la
@@ -472,7 +499,7 @@ probar.
 Para que se entienda aunque la partida esté vacía, el tutorial del DM trae
 **ejemplos**: pone en tu mesa a Brisa, una clériga de ejemplo con vida
 temporal, un veneno de dos rondas, concentración, espacios de conjuro gastados
-y Bendecir encendido, y a un goblin herido; con ellos explica cada parte de la
+y Bendición encendido, y a un goblin herido; con ellos explica cada parte de la
 tarjeta y de la ficha, la ventana de estados, la de ataque y la de conjuros,
 y enseña un **combate de ejemplo** en el que se ve pasar el turno. En el mapa,
 un paso te enseña el plano **tal como lo ve la party**. Los ejemplos solo
@@ -554,10 +581,16 @@ proyección compartida.
 
 ## La mesa
 
-**Vista de mesa**, arriba a la derecha, la enseña **como una mesa de verdad**: los
-personajes enfrente, sentados, y los enemigos a tu lado de la pantalla. Es solo tu
-vista: los jugadores no la ven. **Vista de tarjetas** vuelve a la cuadrícula, y Mesa
-recuerda la que elijas.
+Se abre **como una mesa de verdad**: los personajes enfrente, sentados, y los
+enemigos a tu lado de la pantalla. Es solo tu vista: los jugadores no la ven.
+**Vista de tarjetas**, arriba a la derecha, la cambia por una cuadrícula y **Vista
+de mesa** vuelve; Mesa recuerda la que elijas.
+
+Para **cambiar el orden de los jugadores**, arrastra su tarjeta al sitio que quieras,
+en cualquiera de las dos vistas: las demás se corren para hacerle hueco. En una
+pantalla táctil, mantén el dedo un momento antes de moverla. `Esc` lo cancela a
+medias y `Ctrl + Z` lo deshace. El orden se guarda con la partida y es el mismo que
+ven los jugadores en su pestaña Party.
 
 En la vista de mesa, **cuando la party ve a un enemigo, su tarjeta sale de detrás de la pantalla** y se
 pone en el centro de la mesa; en cuanto lo pierden de vista, vuelve. Es la misma
@@ -672,12 +705,15 @@ con lo ya elegido.
 imágenes que aportó el dueño del repositorio (en `public/art/creador/fotos/`);
 son arte de terceros con derechos de autor, aceptable en este repositorio
 privado y de uso personal, pero hay que quitarlas antes de publicarlo o
-repartir la aplicación. El semielfo, el semiorco y «A tu medida» llevan la
-ilustración de Mesa.
+repartir la aplicación. El semielfo y el semiorco son la excepción: van con
+retratos de Battle for Wesnoth, de licencia libre (GPL v2+; la autoría, en el
+`LEEME.txt` de esa carpeta). «A tu medida» lleva la ilustración de Mesa.
 
-- **Clases:** cartas verticales con la figura saliéndose del marco.
-- **Especies:** viñetas de grupo; se les quitó el fondo blanco, así que van
-  recortadas sobre su aura, en tarjetas apaisadas.
+- **Clases:** cartas verticales con la figura saliéndose del marco. Mesa
+  encuentra el marco dorado y lo hace coincidir con el borde de la tarjeta: lo
+  que en el dibujo se sale (un hacha, un arco) se sale también de la tarjeta.
+- **Especies:** viñetas de grupo sobre un paisaje desenfocado, que llenan su
+  tarjeta apaisada.
 - **Trasfondos:** paisajes panorámicos en tarjetas anchas; al pasar el ratón
   el paisaje se recorre de lado, y en su ficha hacen de cabecera con el nombre
   encima.
@@ -688,12 +724,13 @@ Granjero, Guardia, Guía de caminos, Ermitaño, Mercader, Noble, Sabio,
 Marinero, Escriba, Soldado y Vagabundo), cada uno con sus dos habilidades, su
 **dote de origen** (que se anota en la ficha con su explicación; la de Duro ya
 suma su vida) y su **herramienta** (en «Competencias con herramientas»).
-Entre las especies se suman el **goliat** y el **orco**.
+Las especies son las nueve del SRD 5.2.1, más el semielfo y el semiorco del
+5.1; no dan mejoras de característica, que vienen del trasfondo.
 
 Las imágenes **recortadas** (PNG o WebP con el fondo transparente, como esas
 cartas con la figura saliéndose del marco) se enseñan como **cartas de
-héroe**: enteras, sobre un aura del color de la clase y con su sombra; al
-pasar el ratón brilla un reflejo holográfico que sigue la silueta, y en la
+héroe**: en la ficha de detalle, enteras, sobre un aura del color de la clase
+y con su sombra; al pasar el ratón brilla un reflejo holográfico que sigue la silueta, y en la
 ficha de detalle la carta se inclina hacia el puntero. Una foto normal
 (rectangular) llena la tarjeta como siempre. Mesa lo distingue sola.
 
@@ -708,17 +745,33 @@ Hay dos maneras de poner imágenes:
   carpeta). Mejor en vertical, unos 600×750. Lo subido desde la aplicación
   manda sobre la carpeta.
 
-El creador paso a paso hace personajes de **cualquier nivel, del 1 al 20**: en el paso de clase se elige el nivel inicial
+El creador paso a paso va en el orden de las reglas de 2024: clase, especie,
+trasfondo, características, conjuros y equipo. Hace personajes de **cualquier
+nivel, del 1 al 20**: en el paso de clase se elige el nivel inicial
 y Mesa calcula la vida (el dado entero a nivel 1 y la media en cada nivel
 siguiente, más la Constitución), la competencia, los dados de golpe, los
 **rasgos de clase** de cada nivel con su explicación, la **subclase** del SRD
-con sus rasgos (o una tuya, sin rasgos automáticos), las **mejoras de
+con sus rasgos y sus conjuros siempre preparados (o una tuya, sin rasgos automáticos), las **mejoras de
 característica** de los niveles que tocan (+1 a dos o +2 a una, sin pasar de
 20; el guerrero y el pícaro tienen las suyas de más), los **espacios de
 conjuro** de 2024 (lanzador completo, medio lanzador o pacto del brujo), cuántos
 trucos y conjuros preparados elige y de qué nivel, y los recursos que crecen
 (Furia, Imposición de manos, Canalizar divinidad, Forma salvaje…). Como en
 2024, el paladín y el explorador lanzan conjuros desde el nivel 1.
+
+Cada paso pide solo lo que toca a ese nivel:
+
+- **Clase:** las opciones que da (orden divina o primigenia, estilo de combate,
+  invocaciones sobrenaturales, metamagia…) y las habilidades con **pericia**,
+  que suman la competencia dos veces. En la hoja, la pericia es la segunda
+  casilla de cada habilidad.
+- **Especie:** el linaje (dragón del dracónido, linaje élfico o gnómico, don del
+  gigante, legado infernal), con su resistencia, su velocidad y los conjuros que
+  se ganan a los niveles 3 y 5. El humano elige además una dote de origen y una
+  habilidad.
+- **Trasfondo:** el +2 y +1, o +1 a las tres, entre sus tres características, y
+  los dos trucos y el conjuro de **Iniciado en la magia** si la da.
+- **Equipo:** el paquete de la clase o su oro.
 
 **Al azar** (junto a «Añadir personaje», arriba a la derecha en La mesa y en el Mapa, en Jugar) crea un personaje entero de
 nivel 1 con un clic y lo sienta directamente en la mesa y en el mapa, en la
@@ -788,6 +841,7 @@ dicen de un vistazo lo que hace, con la explicación entera al pasar el ratón:
 | mano · «Toque», silueta · «Personal» | hay que tocar / sale de quien lo lanza |
 | esfera, cono, línea, cubo · «20 pies» | de área, con su tamaño (ámbar) |
 | dado · «Ataque», escudo · «DES ½» | tirada de ataque / salvación y si es a mitad |
+| gota · «Daño: fuego» | hace daño y de qué tipo (rojo); al pasar el ratón, cuánto. Sin tipo, lo cuenta la descripción |
 | corazón · «Cura», rayo · «Impacta» | cura / impacta siempre |
 | espiral · «Paralizado» | el estado que puede poner (violeta) |
 | figura en un círculo · «Invoca» | crea o invoca algo que se queda en el tablero |
@@ -857,7 +911,7 @@ monstruo de la mesa, **Abrir ficha** enseña su ficha completa, la misma del
 bestiario, y debajo, en «Ajustar en la mesa», su vida, armadura, iniciativa y
 tus notas. Solo la ves tú.
 
-Trae **396 criaturas listas**: **todas las del SRD 5.2.1** (las reglas de
+Trae **397 criaturas listas**: **todas las del SRD 5.2.1** (las reglas de
 2024), cuatro de 2014 y 62 de la casa (ver «Criaturas de la casa» más
 abajo), de VD 0 a 30. Del
 plebeyo, el gato o la rata a la tarasca, pasando por los diez dragones
@@ -875,11 +929,14 @@ vulnerabilidades, resistencias, inmunidades, sentidos, idiomas, rasgos,
 acciones, **acciones adicionales, reacciones y acciones legendarias**, y sus
 ataques listos para tirar de un clic, alientos y conjuros con salvación
 incluidos. Llevan los nombres de la traducción oficial de 2024 (Guerrero goblin,
-Mimeto, Gul, Pendenciero, Batidor, Broza movediza, Aparición…); el nombre que
+Mimeto, Gul, Pendenciero, Batidor, Broza movediza, Saga cetrina…); el nombre que
 tenían antes en Mesa sigue sirviendo para buscarlas, así que «mímico» encuentra
 al mimeto. Cuatro no están en el SRD de
 2024 (orco, drow, hombre lagarto y banshee) y conservan su ficha de 2014: lo
-dice una etiqueta en su ficha («Ficha 2014»). Al sacarlas a la mesa, la
+dice una etiqueta en su ficha («Ficha 2014»). Las criaturas que solo existen
+mientras dura un conjuro o un objeto, y cuyos números dependen de quien las
+llama (objeto animado, corcel sobrenatural, insecto gigante, espíritu
+dracónico y avatar de la muerte), no están en el bestiario. Al sacarlas a la mesa, la
 iniciativa se tira con su bonificador de 2024 y sus salvaciones usan su
 competencia.
 
@@ -1046,23 +1103,44 @@ ordenador.
 
 Cada mapa tiene su imagen de fondo, su cuadrícula, sus muros y su niebla.
 
-Al **cargar un plano**, Mesa busca sola la cuadrícula que trae dibujada
-(tamaño de casilla, dónde empieza, columnas y filas) y la enseña encima de la
-imagen para confirmarla o corregirla: se puede arrastrar, cambiar de tamaño o
-probar «casilla al doble» y «a la mitad». Después **propone los muros y las
-puertas** sobre el plano, con un control de sensibilidad, para revisarlos
-antes de ponerlos. Es una propuesta: se corrige con las herramientas de
-siempre. Las dos ventanas están también en los ajustes del mapa.
+Al **cargar un plano**, Mesa propone primero la cuadrícula y después los muros;
+tú confirmas o corriges.
+
+- **La cuadrícula.** Si el plano la trae dibujada, la sigue; si no, busca la
+  casilla en la que mejor encajan sus muros. También lee el tamaño en el nombre
+  del archivo («taberna 22x30.jpg»). En exteriores sin cuadrícula ni muros solo
+  puede suponer la escala, y lo avisa: compruébala. Un círculo del tamaño de una
+  ficha sirve para comprobarlo de un vistazo. Si no cuadra: pulsa otra de las
+  medidas propuestas, usa **−** y **+** (una columna menos o más), arrastra el
+  plano, o **Marcar una casilla** y dibuja un recuadro sobre una. Los píxeles
+  exactos están en **Ajuste fino**.
+- **Los muros.** Propone muros, puertas y ventanas, también en cuevas, torres
+  redondas y casas giradas. El control **Menos / Más** cambia cuántos salen.
+  En la misma ventana, pulsar un muro lo vuelve puerta y otra vez lo quita;
+  pulsar un borde vacío pone un muro. No hay que enseñarle nada, y el plano no
+  sale de tu ordenador. Es una propuesta: suele fallar con planos muy oscuros
+  y con lo que tapan los árboles o los tejados.
+
+Las dos ventanas están también en **Editar**: **Encajar cuadrícula** (Plano) y
+**Detectar en el plano** (Muros).
 
 El mapa del DM tiene **dos partes**, y se cambia con los botones de arriba a la
 izquierda. Se abre siempre en Jugar.
 
-- **Jugar**: lo de la partida. **Inicio** (mover, regla, puertas y añadir gente),
-  **Plantillas** (áreas de conjuros, con sus medidas), **Dibujo** y **Ambiente**
-  (hora, tiempo y sonido). Aquí **Puertas** solo abre y cierra las que ya están.
-- **Editar**: lo de preparar el mapa. **Inicio** (mover, muros, puertas, ventanas y
-  terreno), **Insertar** (bestiario, notas, accesos y sonido), **Visión** (salas, zonas y
-  encuadrar salas) y **Mapa** (forja y ajustes).
+- **Jugar**: lo que se usa con la partida en marcha. **Inicio** (regla, abrir
+  puertas, niebla y añadir gente), **Party** (qué ve la party, qué pueden hacer
+  los jugadores y su cámara), **Plantillas** (áreas de conjuros, con sus
+  medidas), **Dibujo** y **Ambiente** (hora, tiempo y sonido). Aquí **Abrir
+  puertas** solo abre y cierra las que ya están.
+- **Editar**: preparar el mapa, en el orden en que se hace. **Plano** (mapa nuevo,
+  ajustes, forja, imagen y cuadrícula), **Muros** (dibujarlos, detectarlos en el
+  plano, cerrar el contorno o vaciarlos), **Terreno y visión** (casillas, salas,
+  zonas y mapa a oscuras) e **Insertar** (criaturas, notas, accesos y sonido).
+
+**Mover** está siempre a la izquierda. Los interruptores (qué ve la party, qué
+puede hacer, a oscuras…) se aplican al momento y, encendidos, llevan una raya
+debajo. **Revelar mapa**, **Vaciar muros** y **Vaciar terreno** preguntan antes;
+lo demás se arregla con **Deshacer**.
 
 En las dos, las herramientas van en una **cinta** encima del tablero, con pestañas
 y grupos. La flecha, o un doble clic en una pestaña, la pliega, y cada navegador
@@ -1096,11 +1174,13 @@ lo cancela. Al estar todos puestos, la lista desaparece.
 un conjuro y elige objetivo, los tres mapas (el del DM, el de los jugadores y
 la tele) dibujan una **flecha a rayas que avanza**, del color de quien ataca,
 y una **mira roja** que gira alrededor del objetivo; cambia al cambiar de
-objetivo y se quita al cerrar la ventana. El objetivo que el DM deja marcado
-desde el globo (o con [[Ctrl]]+clic) sale apuntado por quien tiene el turno y
-pasa al siguiente al avanzar la iniciativa. **El DM lo ve siempre**; para la
-party y la tele está encendido de serie y se apaga en **Ajustes del mapa →
-Enseñar a la party a quién se apunta**. Lo que se tira en secreto, y las
+objetivo y se quita al cerrar la ventana. El DM marca un objetivo con **doble
+clic** (o doble toque) sobre alguien, en su tarjeta de **La mesa** o en su ficha
+del mapa; otro doble clic lo suelta. También desde el globo, con el botón de la
+mira o con [[Ctrl]]+clic. Su tarjeta queda con el borde rojo, sale ya elegido en
+los ataques y lo apunta quien tiene el turno, hasta que avanza la iniciativa. **El DM lo ve siempre**; para la
+party y la tele está encendido de serie y se apaga con
+**Apuntado** (Jugar, pestaña Party). Lo que se tira en secreto, y las
 criaturas que la party no ve, no se enseñan.
 
 **Los jugadores apuntan en su turno.** Cuando le toca, el jugador pulsa en su
@@ -1109,29 +1189,6 @@ quién apunta, a cuántos pies está y un botón **Atacar** que abre sus ataques
 dirigidos a ella. Pulsándola otra vez, o con la cruz, la suelta; al acabar el
 turno se suelta sola. Solo puede apuntar a lo que ve. Fuera de combate se puede
 apuntar en cualquier momento.
-
-### La propuesta de muros aprende de tus planos
-
-Cuando los muros de un plano estén bien puestos (corregidos o a mano), en
-**Ajustes del mapa → Enseñar con este plano** la propuesta aprende de ellos
-para los planos siguientes. Se nota sobre todo con planos del mismo estilo o
-del mismo dibujante. Lo aprendido vale para todas las partidas de ese
-ordenador (en la versión de prueba, para ese navegador).
-
-Mesa guarda los **planos enseñados** (imagen, cuadrícula, muros y puertas),
-así que no hay que volver a enseñarlos nunca:
-
-- **Al actualizar Mesa** a una versión nueva, conserva la carpeta `data/`
-  (ahí está `wallmodel.json`). Si la versión nueva cambia la forma de
-  proponer muros, vuelve a aprender sola de todos los planos enseñados la
-  primera vez que propone muros.
-- **Para llevártelo a otro ordenador**, o si vas a empezar con una carpeta
-  `data/` vacía: **Exportar** da un archivo
-  `mesa-planos-ensenados-AAAA-MM-DD.json` con todos los planos enseñados
-  (imágenes incluidas); en el otro Mesa, **Importar** ese archivo y aprende de
-  todos de una vez. Importar dos veces el mismo archivo no duplica nada.
-- **Olvidar lo aprendido** vuelve a la propuesta de serie y borra los planos
-  enseñados: exporta antes si quieres conservarlos.
 
 - **Fichas** arrastra por las casillas. Al arrastrar se pinta **hasta dónde
   llega** con la velocidad que le quede, rodeando muros, y un contador dice
@@ -1148,18 +1205,22 @@ así que no hay que volver a enseñarlos nunca:
   **color** y si **la ve la party**. Los cambios se aplican a la plantilla
   que llevas pegada al cursor. Un clic la deja fija; si arrastras antes de
   soltar, la giras. Dice a quién coge y se quitan todas con **Quitar**.
-- **Niebla**, **Oscuridad** y **Luz** son pinceles de casilla. Ver más abajo.
-- **Muro**, recto o en diagonal con la misma herramienta. **Junto a un
-  borde** de casilla pinta una pared recta y se puede arrastrar para trazar un
-  tramo. **Empezando en el centro** de una casilla pone un muro a 45 grados,
-  de esquina a esquina, para salas en diagonal, torres redondas o cuevas: la
-  dirección del arrastre decide si es `\` o `/`, y el trazo se ajusta solo a
-  la diagonal aunque el pulso no sea perfecto. Cortan la visión y el paso
-  igual que un muro normal, y **la casilla que atraviesa un muro diagonal no
-  se puede pisar** (es medio muro: así nadie se cuela por la rendija).
+- **Bruma**, **Oscuridad** y **Luz** son pinceles de casilla. Ver más abajo.
+- **Muro**, recto, en esquina o en diagonal con la misma herramienta.
+  Arrastra y la pared sigue la línea en la que empezaste **aunque el pulso no
+  sea perfecto**: desviarse un poco no pone muros a los lados. Para hacer
+  **esquina**, dobla con decisión (algo más de una casilla); así una sala
+  entera sale de un trazo. En **diagonal** sale a 45 grados, de esquina a
+  esquina, para torres redondas o cuevas. Mientras arrastras se ve por dónde
+  va; se pone al soltar, `Esc` lo deja y **Deshacer** quita el trazo entero.
+  Un clic pone un solo trozo: el borde más cercano o, en el centro de una
+  casilla, su diagonal. Cortan la visión y el paso igual que un muro normal,
+  y **la casilla que atraviesa un muro diagonal no se puede pisar** (es medio
+  muro: así nadie se cuela por la rendija).
 - **Puerta**, también recta o en diagonal: pulsa **junto a un borde** para una
   puerta recta o **en el centro de una casilla** para una en diagonal (no hace
-  falta muro debajo; si lo hay, se convierte en puerta). Cada pulsación la
+  falta muro debajo; si lo hay, se convierte en puerta). Arrastrando se ponen
+  varias en línea, con la misma ayuda que el muro. Cada pulsación la
   **abre o la cierra**; para quitarla se usa **Borrar**. Cerrada corta la
   visión y es pared; abierta deja ver y pasar, también por su casilla si es
   diagonal. En el plano se ven como un bloque: macizo si está cerrada y hueco
@@ -1169,7 +1230,11 @@ así que no hay que volver a enseñarlos nunca:
   azul y se quita con **Borrar**.
 - **Muro libre**, a mano alzada como **Dibujar**, para paredes redondas,
   cuevas o edificios girados que no siguen la cuadrícula (con `Mayús`, en
-  línea recta). Es un muro como los demás: corta la visión y el paso, separa
+  línea recta). Si acabas el trazo y dejas el puntero **quieto un momento sin
+  soltar**, se convierte en la forma que dibujabas: recta, arco, línea con
+  esquinas, círculo, óvalo, triángulo, cuadrado, rectángulo (también girado) o
+  polígono. Sin soltar, muévelo para ajustar el tamaño. Una pared irregular
+  se queda como la dibujas. Es un muro como los demás: corta la visión y el paso, separa
   salas, **Puerta** convierte en puerta el trozo de una casilla que pulses (y
   luego la abre y la cierra) y **Borrar** quita solo el trozo por el que
   pasas. A los jugadores solo les llega lo que ya han visto.
@@ -1207,7 +1272,8 @@ así que no hay que volver a enseñarlos nunca:
   solo puede usarlo con su personaje encima, y solo se lleva a personajes, no a
   monstruos; el DM puede llevarse a cualquiera.
 - Pulsa una casilla vacía para **colocar** ahí a quien todavía no esté en el
-  tablero; pulsa una ficha para su menú (apuntar, atacar, estados, sacarla).
+  tablero; pulsa una ficha para su menú (apuntar, atacar, estados, sacarla) y haz
+  doble clic en ella para apuntarle.
 - `Alt` + clic **señala** un punto: sale un círculo animado en la pantalla de
   todos. Los jugadores tienen su propio botón «Señalar».
 - Botón derecho (o `Mayús` + arrastrar) mueve la vista; `Ctrl` + rueda hace
@@ -1243,8 +1309,8 @@ tiene delante dejan de estar en su lista. Las que están a la vista no cambian.
 
 Lo que **no** saben nunca, salvo que tú lo abras, es cuánta vida le queda a un
 enemigo: ni el aro del mapa, ni la etiqueta de herida, ni el daño acumulado.
-El dato ni siquiera viaja a su navegador. Está en los ajustes del mapa y en el
-panel de la pantalla, por si en tu mesa preferís jugar con las cifras a la
+El dato ni siquiera viaja a su navegador. Se abre con **Vida enemiga** (Jugar,
+pestaña Party) o en el panel de la pantalla, por si en tu mesa preferís jugar con las cifras a la
 vista.
 
 Una criatura **no existe para la party hasta que alguien la ve**. Sacarla del
@@ -1271,7 +1337,7 @@ sea. Ni la niebla ni la oscuridad tapan la visión verdadera; los muros, sí.
   nada más, y desde fuera no se ve al otro lado, solo el borde de la nube. Humo
   denso, una zarza cerrada, un conjuro de oscuridad. La visión en la oscuridad
   y la antorcha sí la atraviesan, hasta donde lleguen.
-- **Niebla**: se ve algo más, y con un degradado. Hasta dos casillas se ve
+- **Bruma**: se ve algo más, y con un degradado. Hasta dos casillas se ve
   todo; de ahí en adelante cada casilla puede verse o no, con menos
   probabilidad cuanto más lejos, hasta que a siete ya no se ve ninguna. El
   efecto es el de mirar dentro de un banco de niebla: cerca se distingue todo,
@@ -1297,14 +1363,16 @@ mapa, si se queda a caballo de un muro o si hay otra debajo. Mientras arrastras,
 la casilla de destino se marca en rojo cuando no cabe. Un ogro de 2×2 no pasa
 por una puerta de una casilla, que es justo lo que se quiere que se note.
 
-En **Ajustes del mapa** decides si la party ve el mapa, si se revela entero, si
+En **Jugar → Party** decides si la party ve el mapa, si
 cada jugador puede mover su ficha desde el móvil, si los jugadores pueden
 **dibujar** en el mapa (quitado, desaparece su botón y el servidor rechaza
 cualquier trazo; tú sigues dibujando), si la party ve **los muros y las
 puertas** dibujados (quitado, no les llega ni el trazo: siguen cortando la
 vista y el paso igual, solo deja de verse la línea), si puede acercarse y alejarse,
-si se pinta el alcance al arrastrar, cuántos pies mide una casilla, cómo cuentan
-las diagonales y si la cámara enseña todo el plano o sigue al personaje.
+si se pinta el alcance al arrastrar y si la cámara enseña todo el plano o sigue
+al personaje. En **Ajustes del mapa** (Editar, pestaña Plano) queda lo que se
+fija una vez: el nombre, las casillas, cuántos pies mide cada una, cómo cuentan
+las diagonales, el radio de visión y si se recuerda lo explorado.
 
 En una **partida o un mapa nuevos**, de serie: los jugadores **no mueven** sus
 fichas, **no dibujan** y **no ven muros ni puertas**; la cámara de la party
@@ -1325,7 +1393,7 @@ acción y todavía no hay a quién seguir, encuadra a la party.
 
 ### Forja de mapas
 
-**Mapa → Forja de mapas** (también en los ajustes del mapa) abre un editor de
+**Plano → Forja de mapas** (en Editar) abre un editor de
 mapas a pantalla completa. Se elige un escenario fotográfico, se decora encima
 y se usa en la partida con los muros ya puestos.
 
@@ -1415,8 +1483,10 @@ Encima del escenario, o en un terreno liso, también se dibuja:
   sola planta y la pared sale sola alrededor; **Recortar** (`X`) quita suelo
   con la misma forma. Las paredes salen rectas y con las esquinas exactas.
 - **Agua**, **caminos y ríos** (rectos, con curvas o a trazos), **muros
-  sueltos** (tabiques, columnas) y **puertas**: normal, abierta, doble,
-  secreta, rastrillo, arco o ventana. La puerta corta la pared sola.
+  sueltos** (tabiques, columnas; arrastrando o punto a punto), **muro libre**
+  a mano, con las mismas formas que en el mapa, y **puertas**: normal,
+  abierta, doble, secreta, rastrillo, arco o ventana, de una en una o varias
+  arrastrando. La puerta corta la pared sola.
 - **Textos** con letra, tamaño, negrita, giro y sombra, y **luces** con radio,
   color y efecto.
 - **Elegir** para mover, girar (`Q`/`W`), copiar y pegar, duplicar, hacer
@@ -1453,7 +1523,7 @@ alumbran a su alrededor. El DM, de noche, ve el plano algo más claro que la
 party, para poder llevar la partida. Es **solo visual**: no cambia lo que ve cada ficha ni por dónde pasa.
 Si se quiere que la niebla o el humo de la forja además estorben la vista, al
 usar el plano se marca «que estorben la vista» y pasan a ser casillas de
-niebla. La niebla que el DM pinta casilla a casilla también se mece. Se apaga
+bruma. La niebla que el DM pinta casilla a casilla también se mece. Se apaga
 para todos en **Ajustes del mapa → Animar el plano**; se para sola si el
 aparato pide menos movimiento o la pestaña no está a la vista, y va a unos
 24 fotogramas por segundo para no cargar la tele ni el móvil.
@@ -1486,7 +1556,7 @@ recibe dónde están):
   criaturas que estén ahí viajan a sus aparatos.
 - La goma de ese grupo quita salas y zonas.
 
-Si en los ajustes del mapa está «revelar entero», manda eso: se ve todo,
+Si está encendido **Revelar mapa**, manda eso: se ve todo,
 también lo ocultado.
 
 ### Sonido ambiente y música
@@ -1618,15 +1688,20 @@ y la lista completa de 2024 conjuro a conjuro (nivel, escuela, clases,
 tiempo, alcance, componentes y duración); de ahí salieron 12 componentes que
 estaban mal en el compendio y se han corregido.
 
+Los nombres son los de la traducción oficial del SRD 5.2.1 (Bendición,
+Contrahechizo, Descarga de fuego, Revivir…). El que tenían antes en Mesa sigue
+sirviendo para buscarlos, y las fichas que ya los llevaban se ponen al día
+solas. La única excepción es Apertura («Abrir» en el SRD).
+
 Al **añadir de la biblioteca** se busca por nombre (también **en inglés**) o
 escuela y se filtra por **nivel** (trucos, 1 a 9), **categoría** (daño,
 curación, estados, control del campo, defensa y mejoras, invocación,
 movimiento, información y utilidad; un conjuro puede estar en varias) y
-**clase**, con el recuento de lo que queda a la vista. **156 se resuelven
+**clase**, con el recuento de lo que queda a la vista. **166 se resuelven
 solos** en Mesa (ataque, salvación, daño directo, cura o vida temporal, con su
 daño, estado y área); el resto entran como «solo efecto»: gastan el espacio y
 el registro cuenta lo que hacen. Los de siempre llevan su versión de 2024 (Curar heridas 2d8,
-Palabra curativa 2d4, Dormir con salvación de Sabiduría, Arma espiritual con
+Palabra de curación 2d4, Dormir con salvación de Sabiduría, Arma espiritual con
 concentración, Toque helado cuerpo a cuerpo…), y las copias que ya estaban en
 las fichas sin retocar se ponen al día solas; las retocadas se respetan. La
 característica de lanzamiento se adivina por la clase y se puede
@@ -1647,7 +1722,7 @@ directamente a quien quede dentro. Después **el servidor lo resuelve todo**:
 - **Curas**: suman la característica de lanzamiento y levantan a quien
   estaba en el suelo.
 - **Daño directo**: los castigos y golpes que se lanzan tras impactar
-  (Castigo divino, Castigo atronador, Golpe atrapador…) meten su daño sin
+  (Castigo divino, Castigo atronador, Golpe apresador…) meten su daño sin
   tirar para impactar y, si piden salvación, solo quien la falla se queda con
   el estado.
 - **Vida temporal**: Falsa vida, Armadura de Agathys… dan sus puntos de golpe
@@ -1751,7 +1826,7 @@ Y con el teclado, cualquier tirada se modifica al pulsar: **Mayús** tira con
 ventaja, **Ctrl** (o **Cmd**) con desventaja y **Alt** en secreto; un jugador,
 con Alt, tira **solo para el DM** (lo ven el DM y él, nadie más).
 
-Cada ficha tiene **Efectos** en su pestaña de Acciones: Bendecir, Perdición,
+Cada ficha tiene **Efectos** en su pestaña de Acciones: Bendición, Perdición,
 Guía, Furia, Marca del cazador, Maleficio… o uno a medida. Mientras estén
 encendidos se suman solos al ataque, al daño, a las salvaciones o a las
 pruebas, también en las tiradas que hace el servidor y en las salvaciones de
@@ -1870,8 +1945,7 @@ enseñaría por dónde ha venido.
 En la carpeta `data/` junto al programa (con el instalador de Windows,
 `%APPDATA%\Mesa\partidas`): `campanas.json` con la lista de
 campañas, `campanas/` con un archivo por cada una, `images/` con los planos y los
-retratos, `copias/` con las copias de antes de actualizar, y `wallmodel.json` con lo que ha aprendido la
-propuesta de muros y los planos con los que se enseñó. Se guarda solo, unas décimas después de cada
+retratos, y `copias/` con las copias de antes de actualizar. Se guarda solo, unas décimas después de cada
 cambio, y sobrevive a que cierres la ventana.
 
 Desde **⋯ → Copias de la partida → Guardar copia** te llevas un `.json` con todo, y
@@ -1907,6 +1981,7 @@ servidor/
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
   ventana.js           lo que abre el icono: el servidor sin consola y su ventana
   acceso.js            crea el icono de Windows
+  desinstalar.js       quita Mesa del ordenador, con o sin las partidas
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
   direccion.js         la dirección fija con dominio propio: la clave y por qué no funciona
@@ -1930,13 +2005,16 @@ public/
   js/
     main.js            arranque y reparto de vistas
     launcher.js        el launcher: campañas, personajes, notas del parche y actualizar
-    escenas.js         las seis escenas animadas del launcher (WebGL)
+    escenas.js         las nueve escenas animadas del launcher (WebGL): carga y composición
+    escenas-tinta.js   lo que se mueve en cada una (fuego, agua, niebla, luz)
+    escenas-datos.js   cámara y luces de cada una; lo escribe tools/escenas
     campanas.js        varias campañas a la vez (lo usan el servidor y la versión de prueba)
     paquete.js         exportar, importar y comparar qué se queda por el camino
     combatefx.js       cómo se dibuja cada golpe y cada conjuro en el mapa
     efectos.js         chispas, rótulos, derribos, turno y subida de nivel
     i18n-launcher.js   el inglés del launcher
-    net.js             conexión, reconexión y envío de operaciones
+    net.js             sesiones, estado de la partida y envío de operaciones
+    conexion.js        peticiones con límite de espera, latido y aviso de sin conexión
     engine.js          las reglas de la partida (lo usan el servidor y la versión de prueba)
     local.js           versión de prueba: habla con la partida que corre en el navegador
     local-host.js      versión de prueba: el «servidor» dentro del navegador
@@ -1949,7 +2027,7 @@ public/
     dice3d.js          dados en 3D: la escena, las caras y quién los ve
     dice3d-core.js     dados en 3D: forma de cada dado, física y numeración
     chips.js           indicadores con icono de ataques y conjuros (alcance, área, estado…)
-    bestiario-datos.js las 334 fichas del SRD del bestiario (reglas de 2024), con su inglés
+    bestiario-datos.js las 335 fichas del SRD del bestiario (reglas de 2024), con su inglés
     bestiario-homebrew.js las 22 criaturas de la casa del folclore de la península
     bestiario-mundo.js las 40 criaturas de la casa del folclore del mundo
     retratos.js        fotos de las criaturas: encuadre, carga en bloque, pegar y traer de internet
@@ -1978,6 +2056,11 @@ public/
     attacks-core.js    el trozo de los ataques que también usa el servidor
     ataques-core.js    alcance y efectos: leerlos, cuánto duran y qué los quita
     map.js             el tablero en canvas
+    gridfit.js         los diálogos de un plano cargado: su cuadrícula y sus muros
+    gridfind.js        cuánto mide una casilla del plano y dónde empieza
+    wallfind.js        qué muros, puertas y ventanas proponer
+    mapnet.js          la red que mira el plano (modelos en public/modelos/, hechos con tools/planos)
+    plan-worker.js     esas cuentas, aparte para no parar la página
     auras.js           la animación de cada estado alrededor de su ficha (fuego, calaveras, corazones…)
     dm.js              vista del DM
     player.js          vista del jugador
@@ -2036,20 +2119,21 @@ data/                  la partida y las imágenes (se crea al arrancar)
 - Un PDF escaneado (páginas que son fotos) no tiene texto que buscar: se lee
   con «Ver original», pero el buscador no lo encuentra.
 - Las imágenes del creador (clases, especies y trasfondos) son arte de
-  terceros aportado por el dueño del repositorio: valen mientras sea privado
+  terceros aportado por el dueño del repositorio (salvo el semielfo y el
+  semiorco, de licencia libre): valen mientras sea privado
   y de uso personal; antes de publicarlo, hay que quitar
   `public/art/creador/fotos/clase/`, `.../especie/` y `.../trasfondo/`.
-- Las especies siguen el reparto de características de 2014 (la mejora va
-  con la especie, no con el trasfondo como en 2024); falta el aasimar. De las
-  dotes de origen se anota el texto, pero solo Duro se aplica sola (los
-  trucos de Iniciado en la magia, por ejemplo, se añaden a mano).
+- Falta el aasimar, que no está en el SRD. De las
+  dotes de origen se aplican solas Duro, Alerta, Habilidoso e Iniciado en la
+  magia; de las demás se anota el texto (las herramientas de Artesano, por
+  ejemplo, se escriben a mano).
 
 - Los dados en 3D se ven en la tele y en la pantalla del DM, no en el móvil
   de los jugadores (en el suyo se lee la tirada en el registro).
 - La biblioteca trae los 391 conjuros del Manual del Jugador de 2024; los de
   suplementos (Forgotten Realms, Eberron, Arcana Unleashed y las entregas de
   D&D Beyond) no están. De los 391, los que no hacen daño, curan, dan vida
-  temporal ni ponen un estado (Escudo de fe, Bendecir, Revivificar…) se anotan
+  temporal ni ponen un estado (Escudo de fe, Bendición, Revivir…) se anotan
   en el registro y el efecto lo aplicas tú; los que reparten una cantidad
   entre varios (Palabra de poder: fortalecer, Curar en masa) también.
 - En inglés, los conjuros del SRD muy largos (Deseo, Polimorfar…) llevan su

@@ -489,7 +489,7 @@
 ],
 "helm-of-comprehending-languages": [
 "Yelmo de comprensión idiomática",
-"Lanzas Comprensión idiomática a voluntad."
+"Lanzas Entender idiomas a voluntad."
 ],
 "helm-of-telepathy": [
 "Yelmo de telepatía",
@@ -677,7 +677,7 @@
 ],
 "necklace-of-prayer-beads": [
 "Collar de cuentas de oración",
-"Cuentas mágicas que lanzan conjuros de clérigo, druida o paladín: Bendecir, Curar heridas, Restablecimiento mayor, Invocar celestial…"
+"Cuentas mágicas que lanzan conjuros de clérigo, druida o paladín: Bendición, Curar heridas, Restablecimiento mayor, Invocar celestial…"
 ],
 "nine-lives-stealer": [
 "Ladrona de nueve vidas",
@@ -689,7 +689,7 @@
 ],
 "oil-of-etherealness": [
 "Aceite de eterealidad",
-"Untado, pasas al plano Etéreo durante 1 hora, como el conjuro Forma etérea."
+"Untado, pasas al plano Etéreo durante 1 hora, como el conjuro Excursión etérea."
 ],
 "oil-of-sharpness": [
 "Aceite afilado",
@@ -737,7 +737,7 @@
 ],
 "potion-of-animal-friendship": [
 "Poción de amistad con los animales",
-"Lanzas Amistad con los animales de nivel 3 (CD 13)."
+"Lanzas Encantar animal de nivel 3 (CD 13)."
 ],
 "potion-of-clairvoyance": [
 "Poción de clarividencia",
@@ -805,7 +805,7 @@
 ],
 "potion-of-heroism": [
 "Poción de heroísmo",
-"10 puntos de golpe temporales y el efecto de Bendecir durante 1 hora."
+"10 puntos de golpe temporales y el efecto de Bendición durante 1 hora."
 ],
 "potion-of-invisibility": [
 "Poción de invisibilidad",
@@ -849,7 +849,7 @@
 ],
 "ring-of-animal-influence": [
 "Anillo de influencia animal",
-"Tres cargas para lanzar Amistad con los animales, Miedo (solo a bestias) o Hablar con los animales."
+"Tres cargas para lanzar Encantar animal, Miedo (solo a bestias) o Hablar con los animales."
 ],
 "ring-of-djinni-summoning": [
 "Anillo de invocar djinn",
@@ -1081,7 +1081,7 @@
 ],
 "staff-of-charming": [
 "Bastón de encantamiento",
-"Diez cargas para lanzar Hechizar persona, Mandato o Comprensión idiomática; además, puede reflejar encantamientos."
+"Diez cargas para lanzar Hechizar persona, Mandato o Entender idiomas; además, puede reflejar encantamientos."
 ],
 "staff-of-fire": [
 "Bastón de fuego",

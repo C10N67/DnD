@@ -38,6 +38,7 @@ export function setLang(next) {
 export function applyLang(value) {
   lang = LANGS.some(([c]) => c === value) ? value : "es";
   document.documentElement.lang = lang;
+  if (lang !== "es") { ensureCatalogEN(); ensureObserver(); }
   sweep(document.body);
 }
 
@@ -64,8 +65,6 @@ const EN = {
   "Más opciones": "More options", "Añadir personaje": "Add character", "Salir": "Leave",
   "Mi ficha": "My sheet", "Party": "Party", "Dados y charla": "Dice and chat",
   "en la mesa": "at the table", "Nadie más conectado": "Nobody else connected",
-  "Se ha perdido la conexión con la partida. Reintentando…": "Lost connection to the game. Retrying…",
-  "Se ha perdido la conexión. Reintentando…": "Lost connection. Retrying…",
   "Sin conexión con la partida": "No connection to the game",
   "Conexión": "Connection", "Pantalla completa": "Full screen", "Salir de la pantalla": "Leave the screen",
   "Salir de pantalla completa": "Exit full screen",
@@ -81,7 +80,7 @@ const EN = {
   "Oculto para la party": "Hidden from the party", "Visible para la party": "Visible to the party",
   "Restar vida": "Take hit points", "Curar": "Heal", "Vida temporal": "Temporary hit points",
   "Restar vida (1 si no pones cantidad)": "Take hit points (1 if no amount)", "Curar (1 si no pones cantidad)": "Heal (1 if no amount)",
-  "Estados": "Conditions", "Atacar": "Attack", "Apuntar con los ataques": "Target with attacks", "Dejar de apuntarle": "Stop targeting",
+  "Estados": "Conditions", "Atacar": "Attack", "Apuntar con los ataques": "Target with attacks", "Dejar de apuntarle": "Stop targeting", "Sin objetivo": "No target",
   "Tirar un ataque": "Roll an attack", "Iniciativa": "Initiative", "Velocidad": "Speed",
   "Concentrado en": "Concentrating on", "Agotamiento": "Exhaustion", "Inspiración": "Inspiration",
   "En el mapa": "On the map", "Tirar la salvación de concentración": "Roll the concentration save",
@@ -135,37 +134,64 @@ const EN = {
   "Fichas": "Tokens", "Regla": "Ruler", "Muro": "Wall", "Puerta": "Door", "Borrar": "Erase",
   "Nota": "Note", "Acceso": "Passage", "Niebla": "Fog", "Oscuridad": "Darkness", "Luz": "Light",
   "Medir": "Measure", "Mover": "Move", "Señalar": "Ping", "Encajar": "Fit", "Todo el mapa": "Whole map",
+  "Mapa y cuadrícula": "Map and grid", "Visión y cámara": "Vision and camera",
+  "Lo que se usa con la partida en marcha": "What you use while the game is running",
+  "Preparar el mapa antes de jugar": "Prepare the map before playing",
+  "La party olvida lo explorado: solo queda a la vista lo que ven ahora": "The party forgets what it explored: only what they see now stays visible",
+  "Cámara de la party en este mapa": "Party camera on this map", "Crear otro mapa y abrir sus ajustes": "Create another map and open its settings",
+  "Nombre, tamaño, medidas y visión": "Name, size, measures and vision", "Cargar un plano en imagen": "Load a map image",
+  "Hacer coincidir la cuadrícula con la del plano": "Line the grid up with the map's",
+  "Buscar los muros y las puertas dibujados en el plano": "Find the walls and doors drawn on the map",
+  "Un muro alrededor de todo el mapa": "A wall around the whole map",
+  "Quitar todos los muros, puertas y ventanas de este mapa": "Remove every wall, door and window from this map",
+  "Bruma: ver a través cuesta el triple": "Mist: seeing through it costs triple",
+  "Quitar toda la bruma, la oscuridad, las luces y el terreno difícil pintados": "Remove all painted mist, darkness, lights and difficult terrain",
+  "Un sonido que sale de un punto: una hoguera, un río, la música de la taberna": "A sound coming from one spot: a campfire, a river, tavern music",
+  "Terreno y visión": "Terrain & vision", "Medir y puertas": "Measure and doors", "Abrir puertas": "Open doors", "Niebla y memoria": "Fog and memory",
+  "Revelar mapa": "Reveal map",
+  "La party ve el mapa entero, sin niebla ni muros que lo tapen": "The party sees the whole map, with no fog or walls hiding it",
+  "Añadir a la mesa": "Add to the table", "La party ve": "The party sees", "Vida enemiga": "Enemy health", "Apuntado": "Targeting",
+  "Los jugadores pueden": "Players can", "Mover ficha": "Move token", "Hacer zoom": "Zoom",
+  "Dejar que los jugadores se acerquen y alejen en este mapa": "Let players zoom in and out on this map", "Dibujo del plano": "Map artwork",
+  "Encajar cuadrícula": "Fit grid", "Detectar en el plano": "Detect on the map", "De una vez": "All at once", "Mapa entero": "Whole map",
+  "A oscuras": "In the dark", "Vaciar terreno": "Clear terrain", "Foco de sonido": "Sound source",
+  "Solo se ve con antorchas o visión en la oscuridad": "Only visible with torches or darkvision", "Criaturas": "Creatures",
+  "Niebla restablecida: la party vuelve a explorar": "Fog reset: the party explores again",
+  "¿Quitar todos los muros, puertas y ventanas de este mapa?": "Remove every wall, door and window from this map?",
+  "¿Quitar todo el terreno pintado de este mapa: bruma, oscuridad, luces y terreno difícil?": "Remove all painted terrain from this map: mist, darkness, lights and difficult terrain?",
+  "La party verá el mapa entero, también lo que no ha explorado. ¿Lo revelamos?": "The party will see the whole map, including what it hasn't explored. Reveal it?",
   "Ajustes del mapa": "Map settings", "Mapa activo": "Active map", "Mapa nuevo": "New map",
   "Mapa creado": "Map created", "Borrar este mapa": "Delete this map", "Imagen de fondo": "Background image",
-  "Plano cargado": "Floor plan loaded", "Cuadrar cuadrícula con la imagen": "Fit the grid to the image",
-  "Encajar cuadrícula con el plano": "Match the grid to the floor plan",
-  "Encajar la cuadrícula con el plano": "Match the grid to the floor plan",
-  "Buscando la cuadrícula del plano…": "Looking for the floor plan's grid…",
-  "Ver a tamaño real": "Actual size", "Casillas cuadradas": "Square cells",
+  "Plano cargado": "Floor plan loaded", 
+  "Cuadrícula del plano": "Floor plan grid", "Midiendo el plano…": "Measuring the floor plan…",
+  "Casillas más grandes": "Bigger cells", "Casillas más pequeñas": "Smaller cells", "Marcar una casilla": "Mark one cell", "Ver de cerca": "Zoom in", "Ajuste fino": "Fine tuning",
+  "El círculo es una ficha de una persona: ocupa una casilla. Arrastra el plano para mover la cuadrícula.": "The circle is a person's token: it fills one cell. Drag the plan to move the grid.",
+  "He encontrado la cuadrícula del plano. Si las líneas caen sobre las suyas, está lista.": "I found the plan's own grid. If the lines fall on top of it, you're done.",
+  "El plano no trae cuadrícula clara; esta es la que mejor encaja con sus muros.": "The map has no clear grid; this is the one that best fits its walls.",
+  "Este plano da pocas pistas de su escala. Compara la ficha con una puerta o un pasillo y ajusta con − y +.": "This plan gives few clues about its scale. Compare the token with a door or a corridor and adjust with − and +.",
+  "Dibuja un recuadro sobre una casilla del plano, o sobre el hueco de una puerta.": "Draw a box over one cell of the plan, or over a doorway.",
+  "Cuadrícula puesta a partir de la casilla marcada.": "Grid set from the cell you marked.",
+  "Usar y buscar los muros": "Use it and find the walls", "Usar esta cuadrícula": "Use this grid",
   "Casilla, ancho (px)": "Cell width (px)", "Casilla, alto (px)": "Cell height (px)",
   "Primera línea X (px)": "First line X (px)", "Primera línea Y (px)": "First line Y (px)",
-  "Casilla a la mitad": "Halve the cell", "Casilla al doble": "Double the cell", "Buscar otra vez": "Search again",
-  "Estirar sin encajar": "Stretch without matching",
   "Muros y puertas del plano": "Floor plan walls and doors",
-  "Buscando muros y puertas en el plano…": "Looking for walls and doors on the floor plan…",
-  "Sensibilidad": "Sensitivity", "Menos muros": "Fewer walls", "Más muros": "More walls",
-  "Muro en diagonal": "Diagonal wall", "Diagonal o muro libre": "Diagonal or freehand wall", "Enseñar con este plano": "Teach with this floor plan",
-  "Olvidar lo aprendido": "Forget what was learned", "Olvidar": "Forget",
-  "Lo aprendido para proponer muros": "What wall proposals have learned", "Exportar": "Export", "Importar": "Import", "Muro libre": "Freehand wall", "Muros libres": "Freehand walls",
-  "Traza la pared como un dibujo (con Mayúsculas, recta). Puerta y Borrar valen igual": "Draw the wall like a sketch (Shift for a straight line). Door and Erase work the same", "Ahora no": "Not now", "Poner muros y puertas": "Place walls and doors",
-  "Sustituirlos por los propuestos": "Replace them with the proposed ones",
-  "Añadir los propuestos y dejar los que hay": "Add the proposed ones and keep the current ones",
-  "Cuadrícula ajustada a la imagen": "Grid fitted to the image",
+  "Menos": "Fewer", "Más": "More", "Buscando muros, puertas y ventanas…": "Looking for walls, doors and windows…", "Cuántos muros proponer": "How many walls to suggest",
+  "Pulsa un muro para volverlo puerta y otra vez para quitarlo. Pulsa un borde vacío para poner un muro.": "Click a wall to turn it into a door, and again to remove it. Click an empty edge to add a wall.",
+  "No veo muros en este plano. Si es un exterior, está bien así; si no, prueba con «Más».": "I see no walls on this plan. If it's outdoors, that's fine; if not, try “More”.",
+  "Muros y puertas puestos": "Walls and doors placed",
+  "Muro en diagonal": "Diagonal wall", 
+  "Olvidar": "Forget",
+  "Exportar": "Export", "Importar": "Import", "Muro libre": "Freehand wall", "Muros libres": "Freehand walls",
+  "Traza la pared como un dibujo. Deja quieto el puntero sin soltar y se convierte en recta, círculo, rectángulo… (Mayúsculas: recta)": "Draw the wall like a sketch. Hold the pointer still without releasing and it becomes a line, circle, rectangle… (Shift: straight)", "Ahora no": "Not now", "Poner muros y puertas": "Place walls and doors",
   "Este mapa no tiene imagen de fondo": "This map has no background image",
   "Restablecer niebla": "Reset the fog", "Vaciar muros": "Clear walls", "Cerrar contorno": "Close the outline",
-  "Quitar niebla y oscuridad": "Clear fog and darkness", "Quitar el terreno pintado": "Clear painted terrain",
+  "Quitar el terreno pintado": "Clear painted terrain",
   "Radio de visión (casillas)": "Sight radius (squares)", "Columnas": "Columns", "Filas": "Rows",
   "Qué ve la party": "What the party sees",
   "Enseñar este mapa en la pantalla de la party": "Show this map on the party screen",
   "Revelar el mapa entero": "Reveal the whole map", "Recordar lo explorado": "Remember what was explored",
   "Dibujar la cuadrícula": "Draw the grid",
   "Dejar que cada jugador mueva su ficha": "Let each player move their own token",
-  "Dejar que los jugadores se acerquen y alejen": "Let players zoom in and out",
   "Pintar el alcance al arrastrar una ficha": "Show the reach when dragging a token",
   "Mapa a oscuras (solo se ve con antorchas o visión en la oscuridad)":
     "Map in darkness (only torches and darkvision see)",
@@ -178,7 +204,6 @@ const EN = {
   "Tamaño de la plantilla en pies": "Template size in feet",
   "Mover y seleccionar fichas": "Move and select tokens", "Medir distancias": "Measure distances",
   "Clavar una nota": "Pin a note", "Escalera o acceso a otro mapa": "Stairs or passage to another map",
-  "Niebla: ver a través cuesta el triple": "Fog: seeing through costs triple",
   "Oscuridad: no se ve a través": "Darkness: you cannot see through",
   "Luz fija: alumbra aunque el mapa esté a oscuras": "Fixed light: it shines even on a dark map",
   "Qué es": "What it is", "Peligro": "Danger", "Tesoro": "Treasure", "Algo raro": "Something odd",
@@ -315,9 +340,9 @@ const EN = {
   "Arrastra por los bordes de las casillas": "Drag along the edges of the squares",
   "Pulsa un borde: cerrada, abierta, sin puerta": "Tap an edge: closed, open, no door",
   "Pulsa un borde o un muro diagonal: cerrada, abierta, sin puerta": "Tap an edge or a diagonal wall: closed, open, no door",
-  "Muro: por los bordes, recto; desde el centro de una casilla, en diagonal": "Wall: along edges for straight, from a square's centre for diagonal",
+  "Muro: arrastra en recto, en esquina o en diagonal": "Wall: drag straight, around a corner or diagonally",
   "Puerta, recta o en diagonal: se abre y se cierra": "Door, straight or diagonal: opens and closes",
-  "Arrastra por los bordes para un muro recto, o empieza en el centro de una casilla para uno en diagonal": "Drag along edges for a straight wall, or start in a square's centre for a diagonal one",
+  "Arrastra para una línea recta; dobla con decisión para hacer esquina y ve en diagonal para un muro a 45°. Se pone al soltar; Esc lo deja": "Drag for a straight line; turn decisively to make a corner, or go diagonally for a 45° wall. It is placed on release; Esc drops it",
   "Pulsa un borde para una puerta recta, o el centro de una casilla para una en diagonal. Otra pulsación la abre o la cierra; para quitarla, Borrar": "Tap an edge for a straight door, or a square's centre for a diagonal one. Tap again to open or close it; to remove it, Erase",
   "Arrastra para quitar muros y puertas": "Drag to remove walls and doors",
   "Pulsa donde quieras clavar la nota": "Tap where you want to pin the note",
@@ -625,10 +650,10 @@ const EN = {
   "Grabaciones históricas de otros intérpretes, de dominio público. Los detalles están en LICENCIA-CLASICA.txt.": "Historical recordings by other performers, in the public domain. Details are in LICENCIA-CLASICA.txt.",
   "Sala: la cámara de la party la encuadra entera. No revela nada": "Room: the party camera frames all of it. It reveals nothing",
   "Ventana: deja ver a través, pero no se cruza. Recta, en diagonal o en un muro libre": "Window: see through it, but no walking through. Straight, diagonal or on a freehand wall",
-  "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Se ve a través; para quitarla, Borrar": "Click an edge (straight), a square's centre (diagonal) or a freehand wall. You can see through it; to remove it, use Erase",
+  "Pulsa un borde, el centro de una casilla (diagonal) o un muro libre; arrastra para poner varias en línea. Se ve a través; para quitarla, Borrar": "Click an edge, a square's centre (diagonal) or a freehand wall; drag to place several in a row. You can see through it; to remove it, use Erase",
   "Arrastra para quitar muros, puertas y ventanas, también trozos de muro libre": "Drag to remove walls, doors and windows, including bits of freehand wall",
   "Quitar muros, diagonales, muros libres, puertas y ventanas": "Remove walls, diagonals, freehand walls, doors and windows",
-  "Memoria": "Memory", "Olvidar criaturas": "Forget creatures",
+  "Olvidar criaturas": "Forget creatures",
   "La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí": "The party forgets where it saw each creature. Those in sight stay there",
   "La party olvida las criaturas que no tiene a la vista": "The party forgets the creatures it cannot see right now",
   "Ajustar en la mesa": "Adjust at the table",
@@ -671,20 +696,22 @@ const EN = {
   "agarrado": "grappled", "apresado": "restrained", "asustado": "frightened", "aturdido": "stunned", "cegado": "blinded",
   "derribado": "prone", "encantado": "charmed", "ensordecido": "deafened", "envenenado": "poisoned", "en llamas": "burning", "incapacitado": "incapacitated",
   "paralizado": "paralysed", "petrificado": "petrified", "inconsciente": "unconscious",
+  "Hace daño": "Deals damage", "Hace daño: cuánto y cómo, en su descripción": "Deals damage: how much and how, in its description",
+  "del tipo que elijas": "of the type you choose", "según el rayo": "depending on the ray",
   "contundente y frío": "bludgeoning and cold", "fuego y radiante": "fire and radiant",
   "Evocación": "Evocation", "Encantamiento": "Enchantment", "Nigromancia": "Necromancy", "Conjuración": "Conjuration",
   "Abjuración": "Abjuration", "Ilusión": "Illusion",
 
   /* Los conjuros de la biblioteca */
-  "Rayo de fuego": "Fire Bolt", "Rayo de escarcha": "Ray of Frost", "Llama sagrada": "Sacred Flame", "Burla dañina": "Vicious Mockery",
+  "Descarga de fuego": "Fire Bolt", "Rayo de escarcha": "Ray of Frost", "Llama sagrada": "Sacred Flame", "Burla dañina": "Vicious Mockery",
   "Toque helado": "Chill Touch", "Descarga sobrenatural": "Eldritch Blast", "Rociada venenosa": "Poison Spray", "Salpicadura ácida": "Acid Splash",
   "Proyectil mágico": "Magic Missile", "Manos ardientes": "Burning Hands", "Ola atronadora": "Thunderwave", "Curar heridas": "Cure Wounds",
-  "Palabra curativa": "Healing Word", "Saeta guía": "Guiding Bolt", "Infligir heridas": "Inflict Wounds", "Dormir": "Sleep",
-  "Hechizar persona": "Charm Person", "Orden imperiosa": "Command", "Enmarañar": "Entangle", "Bendecir": "Bless",
+  "Palabra de curación": "Healing Word", "Saeta guía": "Guiding Bolt", "Infligir heridas": "Inflict Wounds", "Dormir": "Sleep",
+  "Hechizar persona": "Charm Person", "Orden imperiosa": "Command", "Enmarañar": "Entangle", "Bendición": "Bless",
   "Escudo de fe": "Shield of Faith", "Inmovilizar persona": "Hold Person", "Rayo abrasador": "Scorching Ray", "Telaraña": "Web",
-  "Ceguera/sordera": "Blindness/Deafness", "Romper": "Shatter", "Arma espiritual": "Spiritual Weapon", "Bola de fuego": "Fireball",
-  "Relámpago": "Lightning Bolt", "Miedo": "Fear", "Espíritus guardianes": "Spirit Guardians", "Palabra curativa en masa": "Mass Healing Word",
-  "Revivificar": "Revivify", "Tormenta de hielo": "Ice Storm", "Destierro": "Banishment", "Cono de frío": "Cone of Cold",
+  "Sordera/ceguera": "Blindness/Deafness", "Hacer añicos": "Shatter", "Arma espiritual": "Spiritual Weapon", "Bola de fuego": "Fireball",
+  "Relámpago": "Lightning Bolt", "Terror": "Fear", "Espíritus guardianes": "Spirit Guardians", "Palabra de curación en masa": "Mass Healing Word",
+  "Revivir": "Revivify", "Tormenta de hielo": "Ice Storm", "Destierro": "Banishment", "Cono de frío": "Cone of Cold",
   "Golpe flamígero": "Flame Strike", "Curar heridas en masa": "Mass Cure Wounds", "Inmovilizar monstruo": "Hold Monster",
   "Ataque de conjuro a distancia. Un objeto inflamable que impacte arde.": "Ranged spell attack. A flammable object it hits ignites.",
   "Ataque de conjuro a distancia. Si impacta, su velocidad baja 10 pies hasta tu próximo turno.": "Ranged spell attack. On a hit, its speed drops by 10 feet until your next turn.",
@@ -807,8 +834,8 @@ const EN = {
   "Sin acciones, acciones adicionales ni reacciones. No se concentra ni habla. Iniciativa con desventaja.": "No actions, bonus actions or reactions. Can't concentrate or speak. Disadvantage on initiative.",
   "Ventaja en la iniciativa. Sus ataques con ventaja y los que recibe con desventaja, salvo que le vean.": "Advantage on initiative. Its attacks have advantage and attacks against it disadvantage, unless it can be seen.",
   "Incapacitado y velocidad 0. Falla las salvaciones de FUE y DES. Ataques con ventaja; a 5 pies, críticos.": "Incapacitated and speed 0. Fails STR and DEX saves. Attacks have advantage; within 5 feet, they crit.",
-  "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune al veneno.": "Turned to stone: incapacitated, speed 0, fails STR and DEX saves, resists all damage and is immune to poison.",
-  "Incapacitado y derribado; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos.": "Incapacitated and prone; drops what it holds. Fails STR and DEX saves. Attacks have advantage; within 5 feet, they crit.",
+  "Convertido en piedra: incapacitado, velocidad 0, falla FUE y DES, resiste todo el daño e inmune a envenenado. Ataques con ventaja.": "Turned to stone: incapacitated, speed 0, fails STR and DEX saves, resists all damage and is immune to poisoned. Attacks have advantage.",
+  "Incapacitado, derribado y velocidad 0; suelta lo que lleve. Falla FUE y DES. Ataques con ventaja; a 5 pies, críticos.": "Incapacitated, prone and speed 0; drops what it holds. Fails STR and DEX saves. Attacks have advantage; within 5 feet, they crit.",
   "Acumulativo: −2 a las pruebas de d20 y −5 pies de velocidad por nivel. Con 6, muere. El descanso largo quita uno.": "Cumulative: −2 to d20 tests and −5 feet of speed per level. At 6, it dies. A long rest removes one.",
   "Al recibir daño, salvación de CON: CD 10 o la mitad del daño (hasta 30). Se pierde si queda incapacitado.": "When it takes damage, CON save: DC 10 or half the damage (up to 30). Lost if incapacitated.",
 
@@ -937,7 +964,7 @@ const EN = {
   "Clásica": "Classical", "Caravana en la estepa (Borodín)": "Caravan on the steppe (Borodin)", "Sinfonía Escocesa (Mendelssohn)": "Scottish Symphony (Mendelssohn)", "El Moldava (Smetana)": "The Moldau (Smetana)", "Sinfonía Italiana (Mendelssohn)": "Italian Symphony (Mendelssohn)", "Nocturno (Borodín)": "Nocturne (Borodin)", "La alondra (Haydn)": "The Lark (Haydn)", "La mañana, Peer Gynt (Grieg)": "Morning, Peer Gynt (Grieg)", "Popurrí hawaiano (1916)": "Hawaiian medley (1916)", "Cuarteto Americano (Dvořák)": "American Quartet (Dvořák)", "Las Hébridas (Mendelssohn)": "The Hebrides (Mendelssohn)",
   "Energía arcana": "Arcane energy", "Giga de taberna": "Tavern jig", "Viaje y exploración": "Travel and exploration",
   "Descanso junto al fuego": "Rest by the fire", "Bosque feérico": "Fey forest", "Misterio": "Mystery", "Lamento": "Lament",
-  "Combate": "Combat", "Batalla épica": "Epic battle", "Terror": "Horror",
+  "Combate": "Combat", "Batalla épica": "Epic battle", 
   /* Creador de personajes */
   "Una furia primordial que convierte cada golpe en una avalancha.": "A primal fury that turns every blow into an avalanche.",
   "Magia tejida con palabras y música para inspirar o confundir.": "Magic woven from words and music to inspire or confound.",
@@ -971,65 +998,32 @@ const EN = {
   "Legal malvado": "Lawful evil", "Neutral malvado": "Neutral evil", "Caótico malvado": "Chaotic evil",
   /* Rasgos de clase y de especie */
   "Furia": "Rage",
-  "Dos veces por descanso largo: ventaja en pruebas y salvaciones de FUE, +2 al daño cuerpo a cuerpo y resistencia al daño contundente, cortante y perforante.":
-    "Twice per long rest: advantage on STR checks and saves, +2 melee damage and resistance to bludgeoning, slashing and piercing damage.",
   "Defensa sin armadura": "Unarmored Defense",
-  "Sin armadura, tu CA es 10 + DES + CON.": "Without armor, your AC is 10 + DEX + CON.",
-  "Sin armadura ni escudo, tu CA es 10 + DES + SAB.": "Without armor or shield, your AC is 10 + DEX + WIS.",
   "Lanzamiento de conjuros": "Spellcasting",
-  "Usas el Carisma para lanzar conjuros de bardo.": "You use Charisma to cast bard spells.",
-  "Usas la Sabiduría para lanzar conjuros de clérigo.": "You use Wisdom to cast cleric spells.",
-  "Usas la Sabiduría para lanzar conjuros de druida.": "You use Wisdom to cast druid spells.",
-  "Usas el Carisma para lanzar conjuros de hechicero.": "You use Charisma to cast sorcerer spells.",
-  "Usas la Inteligencia y tu libro de conjuros.": "You use Intelligence and your spellbook.",
   "Inspiración bárdica": "Bardic Inspiration",
-  "Como acción adicional, das a un aliado un d6 que puede sumar a una tirada. Tantas veces como tu modificador de CAR por descanso largo.":
-    "As a bonus action, you give an ally a d6 they can add to a roll. As many times as your CHA modifier per long rest.",
-  "Dominio de la vida": "Life Domain",
-  "Tus conjuros de curación curan 2 + el nivel del conjuro más.": "Your healing spells heal an extra 2 + the spell's level.",
-  "Druídico": "Druidic", "Conoces el idioma secreto de los druidas.": "You know the secret language of druids.",
-  "Artes marciales": "Martial Arts",
-  "Tus golpes sin armas hacen 1d4 y puedes dar uno más como acción adicional.": "Your unarmed strikes deal 1d4 and you can make one more as a bonus action.",
-  "Sentido divino": "Divine Sense", "Notas a celestiales, infernales y muertos vivientes cercanos.": "You sense nearby celestials, fiends and undead.",
-  "Imposición de manos": "Lay on Hands", "Una reserva de 5 puntos de vida por descanso largo para curar con el tacto.": "A pool of 5 hit points per long rest to heal by touch.",
-  "Enemigo predilecto": "Favored Enemy", "Ventaja para rastrear y recordar datos de un tipo de criatura.": "Advantage to track and recall lore about one type of creature.",
-  "Explorador nato": "Natural Explorer", "En tu terreno favorito el viaje es más rápido y no te pierdes.": "In your favored terrain you travel faster and never get lost.",
-  "Una vez por turno, 1d6 de daño extra si tienes ventaja o un aliado está junto al objetivo.": "Once per turn, 1d6 extra damage if you have advantage or an ally is next to the target.",
-  "Pericia": "Expertise", "Doble competencia en dos habilidades que elijas.": "Double proficiency in two skills of your choice.",
-  "Jerga de ladrones": "Thieves' Cant", "Un código secreto de gestos y palabras.": "A secret code of signs and words.",
-  "Linaje dracónico": "Draconic Bloodline", "+1 vida por nivel y, sin armadura, tu CA es 13 + DES.": "+1 hit point per level and, without armor, your AC is 13 + DEX.",
-  "Patrón infernal": "The Fiend", "Al derribar a un enemigo, ganas vida temporal.": "When you drop an enemy, you gain temporary hit points.",
-  "Magia del pacto": "Pact Magic", "Un espacio de conjuro que vuelve con cada descanso corto.": "A spell slot that comes back with every short rest.",
-  "En un descanso corto recuperas un espacio de conjuro de nivel 1.": "On a short rest you recover one level 1 spell slot.",
-  "Versátil": "Versatile", "+1 a todas las características.": "+1 to every ability score.",
-  "Ves en la penumbra a 60 pies.": "You see in dim light within 60 feet.",
-  "Trance": "Trance", "Cuatro horas de meditación te bastan.": "Four hours of meditation are enough for you.",
-  "Ventaja contra el veneno y resistencia a su daño.": "Advantage against poison and resistance to its damage.",
-  "Dureza enana": "Dwarven Toughness", "+1 a la vida máxima por nivel.": "+1 maximum hit point per level.",
-  "Afortunado": "Lucky", "Si sacas un 1 en el d20, repites la tirada.": "If you roll a 1 on the d20, you reroll it.",
-  "Ventaja contra quedar asustado.": "Advantage against being frightened.",
-  "Ventaja contra quedar encantado.": "Advantage against being charmed.",
-  "Agilidad de mediano": "Halfling Nimbleness", "Puedes atravesar el espacio de criaturas más grandes.": "You can move through the space of larger creatures.",
-  "Arma de aliento": "Breath Weapon",
-  "Exhalas fuego en un cono de 15 pies: 2d6 de daño, salvación de DES para la mitad.": "You exhale fire in a 15-foot cone: 2d6 damage, DEX save for half.",
-  "Resistencia al fuego": "Fire Resistance", "Resistencia al daño de fuego.": "Resistance to fire damage.",
-  "Astucia gnoma": "Gnome Cunning", "Ventaja en salvaciones de INT, SAB y CAR contra la magia.": "Advantage on INT, WIS and CHA saves against magic.",
-  "Versatilidad": "Versatility", "+1 a dos características y dos habilidades más a tu elección.": "+1 to two ability scores and two more skills of your choice.",
-  "Aguante implacable": "Relentless Endurance", "Una vez por descanso, si caes a 0 de vida, te quedas a 1.": "Once per rest, if you drop to 0 hit points, you stay at 1.",
-  "Ataques salvajes": "Savage Attacks", "En un crítico, un dado de daño más.": "On a critical hit, one more damage die.",
-  "Resistencia infernal": "Hellish Resistance",
+  "Sentido divino": "Divine Sense",
+  "Pericia": "Expertise",
+  "Afortunado": "Lucky",
   /* Equipo inicial */
-  "Gran hacha": "Greataxe", "Estoque": "Rapier", "Dardo": "Dart", "Dardos": "Darts", "Jabalinas": "Javelins",
+  "Gran hacha": "Greataxe", "Estoque": "Rapier", "Dardo": "Dart", "Dardos": "Darts",
   "Paquete de explorador": "Explorer's pack", "Paquete de artista": "Entertainer's pack", "Paquete de sacerdote": "Priest's pack",
   "Paquete de mazmorreo": "Dungeoneer's pack", "Paquete de ladrón": "Burglar's pack", "Paquete de erudito": "Scholar's pack",
-  "Laúd": "Lute", "Escudo de madera": "Wooden shield", "Foco druídico": "Druidic focus", "Foco arcano": "Arcane focus",
+  "Laúd": "Lute",
   /* Pasos y pantallas */
   "Resumen": "Summary", "Pasos": "Steps", "Siguiente": "Next", "Atrás": "Back", "Bajar": "Lower", "Subir": "Raise",
   "Fuerza": "Strength", "Destreza": "Dexterity", "Constitución": "Constitution",
   "Rasgos de nivel 1": "Level 1 features", "Dado de golpe": "Hit die", "Característica principal": "Primary ability",
   "Armaduras": "Armor", "Ligeras": "Light", "Ligeras, intermedias y escudos": "Light, medium and shields",
-  "Ligeras, intermedias y escudos (no de metal)": "Light, medium and shields (not metal)", "Todas y escudos": "All and shields", "Ninguna": "None",
-  "Mejora de características": "Ability score increase", "+1 a dos características": "+1 to two ability scores", "Dos habilidades más": "Two more skills",
+  "Todas y escudos": "All and shields", "Ninguna": "None",
+  "Mejora de características": "Ability score increase",
+  "+2 a una y +1 a otra, o +1 a tres distintas, de las que da tu trasfondo. Ninguna pasa de 20.": "+2 to one and +1 to another, or +1 to three different ones, from those your background gives. None goes over 20.",
+  "mediano": "medium", "pequeño": "small", "Habilidades de tu especie": "Your species skills",
+  "+2 y +1": "+2 and +1", "+1, +1 y +1": "+1, +1 and +1", "Mejora del trasfondo": "Background increase", "Dote de origen": "Origin feat",
+  "Pericia: doble competencia": "Expertise: double proficiency", "Además, siempre preparados:": "Also, always prepared:", "Sin repartir todavía.": "Not assigned yet.",
+  "Cota de malla y espadón": "Chain mail and greatsword", "Cuero tachonado y arco largo": "Studded leather and longbow",
+  "Camisa de malla": "Chain shirt", "Cuero tachonado": "Studded leather", "Hoz": "Sickle", "Mangual": "Flail", "Aljaba": "Quiver", "Túnica": "Robe",
+  "Canalizador druídico": "Druidic focus", "Canalizador arcano": "Arcane focus", "Libro de saber oculto": "Book of occult lore",
+  "Golpe sin armas": "Unarmed strike", "Puntos de concentración": "Focus points", "Puntos de hechicería": "Sorcery points", "Castigo divino gratis": "Free Divine Smite",
   "Serie estándar": "Standard array", "Compra de puntos": "Point buy", "Tirar dados": "Roll dice", "A mano": "Manual",
   "Sin bonificador": "No bonus", "Cómo se reparten": "How they're assigned",
   "Reparte 15, 14, 13, 12, 10 y 8 entre las seis características.": "Assign 15, 14, 13, 12, 10 and 8 among the six abilities.",
@@ -1049,7 +1043,7 @@ const EN = {
   "ya la tenías: elige otra a cambio.": "you already had it: choose another instead.",
   "Habilidades de tu trasfondo": "Background skills", "Habilidades a cambio": "Replacement skills", "Tus habilidades": "Your skills",
   "Sin armadura": "Unarmored", "+ DES (máx. 2)": "+ DEX (max 2)", "+ DES": "+ DEX", "+ 1 por Defensa": "+ 1 for Defense", "+ 2 del escudo": "+ 2 from the shield",
-  "10 + DES": "10 + DEX", "10 + DES + CON": "10 + DEX + CON", "10 + DES + SAB": "10 + DEX + WIS", "13 + DES": "13 + DEX",
+  "10 + DES": "10 + DEX", "10 + DES + CON": "10 + DEX + CON", "10 + DES + SAB": "10 + DEX + WIS",
   "Elige hasta": "Choose up to",
   "Nivel inicial": "Starting level", "Del 1 al 20: vida, competencia, rasgos, mejoras y conjuros se calculan para ese nivel.": "1 to 20: hit points, proficiency, features, improvements and spells are worked out for that level.",
   "Bajar de nivel": "Level down", "Subir de nivel": "Level up", "Mejora de característica": "Ability Score Improvement",
@@ -1077,15 +1071,6 @@ const EN = {
   "Ermitaño": "Hermit", "Mercader": "Merchant", "Noble": "Noble", "Marinero": "Sailor", "Escriba": "Scribe", "Vagabundo": "Wayfarer",
   "Hijos de los gigantes, hechos para las cumbres y las hazañas.": "Children of giants, made for peaks and great deeds.",
   "Incansables y feroces, con la fuerza de su dios Gruumsh.": "Tireless and fierce, with the strength of their god Gruumsh.",
-  "Resistencia de piedra": "Stone's Endurance",
-  "Con tu reacción, al recibir daño, tiras 1d12 + CON y lo restas. Tantas veces como tu competencia por descanso largo.": "With your reaction when you take damage, roll 1d12 + CON and subtract it. Proficiency bonus times per long rest.",
-  "Constitución poderosa": "Powerful Build",
-  "Cuentas como un tamaño mayor para cargar y empujar; ventaja para librarte de un agarre.": "You count as one size larger for carrying and pushing; advantage to escape a grapple.",
-  "Zancada": "Long Stride", "Tu velocidad es de 35 pies.": "Your speed is 35 feet.",
-  "Ves en la penumbra a 120 pies.": "You see in dim light within 120 feet.",
-  "Subidón de adrenalina": "Adrenaline Rush",
-  "Correr como acción adicional y ganas vida temporal igual a tu competencia. Tantas veces como tu competencia por descanso corto o largo.": "Dash as a bonus action and gain temporary hit points equal to your proficiency bonus. Proficiency bonus times per short or long rest.",
-  "Una vez por descanso largo, si caes a 0 de vida, te quedas a 1.": "Once per long rest, if you drop to 0 hit points, you stay at 1.",
   "Aprendiste un oficio en el taller de un maestro.": "You learned a trade in a master's workshop.",
   "Vivías de vender humo con una sonrisa.": "You lived by selling smoke with a smile.",
   "Te ganabas el pan sobre un escenario.": "You earned your bread on a stage.",
@@ -1121,7 +1106,6 @@ const EN = {
   "Rellenar la ficha a mano": "Fill in the sheet by hand",
   /* Sonido ambiente */
   "Sonido": "Sound", "Ambiente": "Ambience",
-  "Sonido ambiente: una hoguera, un río, la música de la taberna": "Ambient sound: a campfire, a river, the tavern music",
   "Pulsa donde suena: una casilla vacía pone un sonido nuevo; uno que ya esté, lo abre": "Tap where it sounds: an empty square adds a new sound; an existing one opens it",
   "Desde este punto": "From this spot", "En toda la sala": "Across the whole room", "En todo el mapa (música)": "Across the whole map (music)",
   "Hoguera, río, taberna…": "Campfire, river, tavern…", "Elegir audio": "Choose audio", "Sin audio todavía": "No audio yet",
@@ -1145,7 +1129,6 @@ const EN = {
   "La cámara de la party encuadrará cada sala al entrar": "The party camera will frame each room on entering",
   "Activado. Marca las salas con la herramienta «Sala» para que se encuadren": "On. Mark rooms with the “Room” tool so they get framed",
   "La cámara de la party ya no encuadra las salas": "The party camera no longer frames rooms",
-  "Encuadrar cada sala marcada cuando la party entre en ella (al salir, vuelve esta cámara)": "Frame each marked room when the party enters it (on leaving, this camera comes back)",
 
   /* Pestañas de la ficha */
   "Salvación de": "Save ability", "Cantidad de vida": "Amount of hit points", "Tu ficha": "Your sheet", "El DM te enseña algo": "The DM is showing you something",
@@ -1199,17 +1182,9 @@ const EN = {
   "+4 al ataque — 1d6+2 cortante": "+4 to hit — 1d6+2 slashing",
 
   /* Mapa: lo que faltaba */
-  "Muro a mano alzada, para paredes redondas o irregulares (con Mayúsculas, recto)": "Freehand wall, for round or irregular walls (straight with Shift)",
+  "Muro a mano alzada; si dejas quieto el puntero, se convierte en la forma que dibujas": "Freehand wall; hold the pointer still and it becomes the shape you are drawing",
   "Puerta, recta, en diagonal o en un muro libre: se abre y se cierra": "Door, straight, diagonal or on a freehand wall: opens and closes",
-  "Pulsa un borde (recta), el centro de una casilla (diagonal) o un muro libre. Otra pulsación la abre o la cierra; para quitarla, Borrar":
-    "Tap an edge (straight), the centre of a square (diagonal) or a freehand wall. Tap again to open or close it; to remove it, Erase",
-  "Todavía no se ha enseñado con ningún plano. Cuando los muros de un plano estén bien, «Enseñar con este plano».":
-    "Nothing has been taught from a map yet. When a map's walls are right, use “Teach from this map”.",
-  "Todavía no se ha enseñado con ningún plano": "Nothing has been taught from a map yet",
-  "Cuando los muros de este plano estén bien puestos, la propuesta aprende de ellos para los próximos planos":
-    "When this map's walls are right, the suggestion learns from them for future maps",
-  "Un archivo con los planos enseñados, para otra instalación o una versión nueva": "A file with the taught maps, for another install or a new version",
-  "Aprender de un archivo exportado desde Mesa": "Learn from a file exported from Mesa",
+  "Pulsa un borde, el centro de una casilla (diagonal) o un muro libre; arrastra para poner varias en línea. Otra pulsación la abre o la cierra; para quitarla, Borrar": "Click an edge, a square's centre (diagonal) or a freehand wall; drag to place several in a row. Another click opens or closes it; to remove it, use Erase",
 
   /* La partida de ejemplo */
   "Partida de prueba": "Test game", "Sala de la guardia": "Guard room",
@@ -1223,18 +1198,16 @@ const EN = {
   "Acción astuta": "Cunning Action", "Correr, Destrabarse o Esconderse como acción adicional.": "Dash, Disengage or Hide as a bonus action.",
   "Visión en la oscuridad": "Darkvision", "Ves en la penumbra a 60 pies como si hubiera luz.": "You see in dim light within 60 feet as if it were bright.",
   "Ascendencia feérica": "Fey Ancestry", "Ventaja contra quedar encantado; la magia no te duerme.": "Advantage against being charmed; magic can't put you to sleep.",
-  "Tomar aliento": "Second Wind", "Como acción adicional recuperas 1d10 + tu nivel de vida, una vez por descanso.":
-    "As a bonus action, regain 1d10 + your level in hit points, once per rest.",
-  "Oleada de acción": "Action Surge", "Una acción más en tu turno, una vez por descanso.": "One more action on your turn, once per rest.",
+  "Tomar aliento": "Second Wind", "Como acción adicional recuperas 1d10 + tu nivel de vida, dos veces; recuperas un uso con un descanso corto.":
+    "As a bonus action, regain 1d10 + your level in hit points, twice; a short rest restores one use.",
+  "Acción súbita": "Action Surge", "Una acción más en tu turno, una vez por descanso.": "One more action on your turn, once per rest.",
   "Estilo de combate: Defensa": "Fighting Style: Defense", "+1 a la CA mientras lleves armadura.": "+1 to AC while wearing armour.",
   "Resistencia enana": "Dwarven Resilience", "Ventaja en salvaciones contra veneno y resistencia a su daño.":
     "Advantage on saves against poison and resistance to poison damage.",
   "Recuperación arcana": "Arcane Recovery", "En un descanso corto recuperas espacios de conjuro que sumen hasta 2 niveles.":
     "On a short rest, recover spell slots totalling up to 2 levels.",
-  "Tradición arcana: Evocación": "Arcane Tradition: Evocation", "Tus conjuros de área pueden no afectar a tus aliados.":
-    "Your area spells can spare your allies.",
-  "Canalizar divinidad": "Channel Divinity", "Expulsar muertos vivientes, una vez por descanso.": "Turn Undead, once per rest.",
-  "Afortunada": "Lucky", "Si sacas un 1 en el d20, vuelves a tirar y te quedas con el nuevo.": "When you roll a 1 on the d20, reroll and use the new roll.",
+  "Canalizar divinidad": "Channel Divinity", "Chispa divina o Expulsar muertos vivientes, dos veces; recuperas un uso con un descanso corto.": "Divine Spark or Turn Undead, twice; a short rest restores one use.",
+  "Fortuna": "Luck", "Si sacas un 1 en el d20, vuelves a tirar y te quedas con el nuevo.": "When you roll a 1 on the d20, reroll and use the new roll.",
   "Valiente": "Brave", "Ventaja en salvaciones contra quedar asustada.": "Advantage on saves against being frightened.", "daño": "damage",
   "Volver a la ficha de serie": "Back to the stock stat block",
   "Humanoide": "Humanoid", "Bestia": "Beast", "Muerto viviente": "Undead", "Monstruosidad": "Monstrosity",
@@ -1312,20 +1285,17 @@ const EN = {
   "Insertar": "Insert",
   "Visión": "Vision",
   "Selección": "Selection",
-  "Plano": "Plan",
+  "Plano": "Map",
   "Qué quieres hacer con el mapa": "What you want to do with the map",
-  "Mover fichas, medir, plantillas y dibujo": "Move tokens, measure, templates and drawing",
-  "Muros, terreno, salas, notas y ajustes del mapa": "Walls, terrain, rooms, notes and map settings",
   "Abrir o cerrar una puerta que ya esté puesta": "Open or close an existing door",
   "Herramientas para editar el mapa": "Map editing tools",
   "Mover y seleccionar fichas, y abrir lo que ya está puesto": "Move and select tokens, and open what is already placed",
   "Dibujar el plano aquí mismo": "Draw the map right here",
-  "Imagen, cuadrícula, visión y cámara. También crear otro mapa": "Image, grid, vision and camera. Also create another map",
   "Enseñar la cinta": "Show the ribbon",
   "Plegar la cinta": "Fold the ribbon",
   "Pulsa una puerta para abrirla o cerrarla": "Click a door to open or close it",
   "Ahí no hay ninguna puerta. Para poner una, pasa a Editar": "There is no door there. To add one, switch to Edit",
-  "Herramientas del mapa": "Map tools", "Fichas y medidas": "Tokens and measuring", "Muros y puertas": "Walls and doors",
+  "Herramientas del mapa": "Map tools", "Muros y puertas": "Walls and doors",
   "Salas y zonas": "Rooms and zones", "Notas, sonido y accesos": "Notes, sound and passages", "Plantillas de área": "Area templates",
   "Forja de mapas": "Map forge", "Anillo": "Ring", "Rectángulo": "Rectangle", "Polígono": "Polygon", "rectángulo": "rectangle", "línea": "line",
   "Anillo (radio de fuera y de dentro): un muro de fuego redondo": "Ring (outer and inner radius): a round wall of fire",
@@ -1374,6 +1344,7 @@ const EN = {
   "Necesita concentración": "Needs concentration", "Suma la característica de lanzamiento a la cura": "Adds the spellcasting ability to the healing",
   "Truco que sube de daño con el nivel (5, 11 y 17)": "Cantrip that scales damage with level (5, 11 and 17)",
   "Truco que suma rayos con el nivel (como Descarga sobrenatural)": "Cantrip that adds beams with level (like Eldritch Blast)",
+  "Truco de la dote": "Feat cantrip", "Conjuro de la dote": "Feat spell",
   "Escuela": "School", "Tiempo": "Casting time", "Duración": "Duration", "Descripción": "Description", "Efecto": "Effect", "Truco": "Cantrip",
   "1 acción": "1 action", "Concentración, 1 minuto": "Concentration, 1 minute", "Esfera": "Sphere", "Ataque cuerpo a cuerpo": "Melee attack",
   "Tirar el ataque de conjuro": "Roll the spell attack", "Tirar la cura": "Roll the healing", "Golpe / CD": "Hit / DC", "Lanzar": "Cast",
@@ -1492,8 +1463,9 @@ const EN = {
   "Arrastra como con un pincel grueso: deja una cueva de bordes irregulares.": "Drag like a thick brush: it leaves a cave with rough edges.",
   "Pulsa donde va el texto y escríbelo a la derecha.": "Click where the text goes and type it on the right.",
   "Pulsa donde va la luz: una antorcha, un brasero, una ventana.": "Click where the light goes: a torch, a brazier, a window.",
-  "Pulsa junto a un borde para una puerta recta, o en el centro de una casilla para una en diagonal. Corta la pared sola.": "Click near an edge for a straight door, or in the middle of a square for a diagonal one. It cuts the wall by itself.",
-  "Pulsa los puntos de un muro suelto (un tabique, una columna). Doble clic o Intro para acabar.": "Click the points of a loose wall (a partition, a column). Double-click or Enter to finish.",
+  "Pulsa junto a un borde para una puerta recta, o en el centro de una casilla para una en diagonal. Arrastra para poner varias en línea. Corta la pared sola.": "Click near an edge for a straight door, or in the middle of a square for a diagonal one. Drag to place several in a row. It cuts the wall by itself.",
+  "Traza el muro como un dibujo. Deja quieto el puntero sin soltar y se convierte en recta, círculo, rectángulo… Mayús: recta.": "Draw the wall like a sketch. Hold the pointer still without releasing and it becomes a line, circle, rectangle… Shift: straight.",
+  "Arrastra para un muro recto o en esquina, o pulsa sus puntos uno a uno y acaba con doble clic o Intro.": "Drag for a straight or cornered wall, or click its points one by one and finish with a double-click or Enter.",
   "Lo nuevo va a la capa marcada. Las de abajo se pintan primero.": "New things go to the marked layer. The lower ones are painted first.",
   "Nueva capa": "New layer", "Nombre de la capa": "Layer name", "Quitar la capa": "Remove the layer", "Tiene que quedar una capa": "At least one layer must remain",
   "La capa está bloqueada": "The layer is locked", "La capa está oculta": "The layer is hidden", "Bloquear": "Lock", "Desbloquear": "Unlock",
@@ -1503,7 +1475,7 @@ const EN = {
   "Esquinas redondeadas": "Rounded corners", "Esquinas redondeadas (casillas)": "Rounded corners (squares)", "Rugosidad": "Roughness", "Semilla": "Seed",
   "Curvas suaves": "Smooth curves", "Curvas suaves entre los puntos": "Smooth curves between points", "Giro (°)": "Rotation (°)", "Grosor": "Thickness",
   "Grosor del pincel (casillas)": "Brush size (squares)", "Letra": "Font", "Negrita": "Bold", "Alineación": "Alignment", "Izquierda": "Left", "Centro": "Centre", "Derecha": "Right",
-  "Clásica": "Classic", "Moderna": "Modern", "Máquina": "Typewriter", "A mano": "Handwritten", "Modo": "Mode", "Vertical": "Vertical",
+  "Moderna": "Modern", "Máquina": "Typewriter", "Modo": "Mode", "Vertical": "Vertical",
   "Suelo": "Floor", "Paredes": "Walls", "Puertas": "Doors", "Objetos": "Objects", "Textos": "Texts", "Fondo": "Background", "Rayado": "Hatching",
   "Ancho del rayado": "Hatching width", "Rayado de roca alrededor": "Rock hatching around",
   "Grosor de las paredes": "Wall thickness", "Textura del suelo": "Floor texture", "Cuadrícula": "Grid", "Fuerza de la cuadrícula": "Grid strength",
@@ -1552,8 +1524,6 @@ const EN = {
   "Castillo": "Castle", 
   "Barco": "Ship", 
   "Costa": "Coast", 
-  
-  
   "Tablones": "Planks", "Cubierta de barco": "Ship deck", "Losas de piedra": "Flagstones", "Baldosas": "Tiles", "Adoquines": "Cobblestones",
   "Roca de cueva": "Cave rock", "Tierra": "Dirt", "Hierba": "Grass", "Sotobosque": "Forest floor", "Arena": "Sand", "Nieve": "Snow", "Barro": "Mud",
   "Agua (mar)": "Water (sea)", "Río (agua que corre)": "River (flowing water)", "Bruma": "Mist", "Humo": "Smoke",
@@ -1583,26 +1553,121 @@ const EN = {
   "Juncos": "Reeds", "Flores": "Flowers", "Tronco caído": "Fallen log", "Estalagmita": "Stalagmite", "Farol": "Lantern", "Barco y puerto": "Ship and harbour",
   "Enseres y almacén": "Goods and storage", "Taburete": "Stool", "Banco": "Bench", "Armario": "Cabinet", "Rueca": "Spinning wheel", "Cesta": "Basket", "Balde": "Bucket", "Olla": "Pot", "Libros": "Books",
   "Sacos": "Sacks", "Bala de heno": "Hay bale", "Carro": "Cart", "Busto": "Bust", "Candelabro": "Candelabra", "Helecho": "Fern", "Mata de hierba": "Grass tuft", "Setas": "Mushrooms", "Cabo enrollado": "Coiled rope",
+  /* Las dotes del creador */
+  "Aumenta en 2 una característica a tu elección, o en 1 dos características a tu elección. Ninguna puede pasar de 20. Se puede elegir más de una vez.": "Increase one ability score of your choice by 2, or two ability scores of your choice by 1. None can go above 20. You can take this feat more than once.",
+  "Competencia en iniciativa: al tirar la iniciativa, sumas tu bonificador por competencia. Intercambio de iniciativa: justo después de tirarla, puedes cambiar tu iniciativa por la de un aliado dispuesto del mismo combate, salvo que alguno de los dos esté incapacitado.": "Initiative Proficiency: when you roll initiative, you add your proficiency bonus. Initiative Swap: right after rolling it, you can swap your initiative with a willing ally in the same combat, unless either of you is incapacitated.",
+  "Dos trucos: aprendes dos trucos de la lista del clérigo, del druida o del mago; Inteligencia, Sabiduría o Carisma es tu característica para lanzarlos (la eliges al tomar la dote). Conjuro de nivel 1: eliges uno de la misma lista; lo tienes siempre preparado y puedes lanzarlo una vez sin gastar espacio (lo recuperas al terminar un descanso largo), además de con tus espacios. Cambio de conjuros: al subir de nivel puedes cambiar uno por otro del mismo nivel y la misma lista. Se puede elegir más de una vez, con una lista distinta cada vez.": "Two Cantrips: you learn two cantrips from the Cleric, Druid or Wizard list; Intelligence, Wisdom or Charisma is your spellcasting ability for them (you choose when you take the feat). Level 1 Spell: choose one from the same list; you always have it prepared and can cast it once without a slot (regained on a long rest), as well as with your slots. Spell Change: when you level up you can swap one for another of the same level and list. You can take this feat more than once, with a different list each time.",
+  "Una vez por turno, cuando impactas a un objetivo con un arma, puedes tirar dos veces los dados de daño del arma y quedarte con la tirada que prefieras.": "Once per turn, when you hit a target with a weapon, you can roll the weapon's damage dice twice and keep either roll.",
+  "Ganas competencia en cualquier combinación de tres habilidades o herramientas a tu elección. Se puede elegir más de una vez.": "You gain proficiency in any combination of three skills or tools of your choice. You can take this feat more than once.",
+  "Mejora de característica: +1 a Fuerza o Destreza, hasta 20. Golpear y agarrar: cuando impactas con un golpe sin armas como parte de la acción de Atacar en tu turno, puedes usar a la vez la opción de daño y la de agarrar, una vez por turno. Ventaja al atacar: tienes ventaja en las tiradas de ataque contra una criatura que tengas agarrada. Luchador rápido: no gastas movimiento adicional al arrastrar a una criatura agarrada de tu tamaño o menor.": "Ability Score Increase: +1 to Strength or Dexterity, up to 20. Punch and Grab: when you hit with an Unarmed Strike as part of the Attack action on your turn, you can use both the damage and the grapple options, once per turn. Attack Advantage: you have advantage on attack rolls against a creature you are grappling. Fast Wrestler: dragging a grappled creature your size or smaller costs you no extra movement.",
+  "+2 a las tiradas de ataque con armas a distancia.": "+2 to attack rolls with ranged weapons.",
+  "+1 a la clase de armadura mientras llevas armadura ligera, media o pesada.": "+1 to Armor Class while you wear light, medium or heavy armor.",
+  "Al tirar el daño de un ataque con un arma cuerpo a cuerpo que empuñas con las dos manos, cualquier 1 o 2 en un dado de daño cuenta como 3. El arma tiene que ser a dos manos o versátil.": "When you roll damage for an attack with a melee weapon you hold with two hands, any 1 or 2 on a damage die counts as a 3. The weapon must be two-handed or versatile.",
+  "Cuando haces el ataque adicional por usar un arma ligera, puedes sumar tu modificador de característica a su daño si no lo sumabas ya.": "When you make the extra attack from using a light weapon, you can add your ability modifier to its damage if you weren't already adding it.",
+  "Mejora de característica: +1 a una característica, hasta 30. Puntería sin igual: cuando fallas una tirada de ataque, puedes acertar en su lugar. No puedes volver a usarlo hasta el principio de tu siguiente turno.": "Ability Score Increase: +1 to one ability score, up to 30. Peerless Aim: when you miss an attack roll, you can hit instead. You can't use it again until the start of your next turn.",
+  "Mejora de característica: +1 a una característica, hasta 30. Pasos parpadeantes: justo después de hacer la acción de Atacar o la de Magia, puedes teletransportarte hasta 30 pies a un espacio libre que veas.": "Ability Score Increase: +1 to one ability score, up to 30. Blink Steps: right after you take the Attack or Magic action, you can teleport up to 30 feet to an unoccupied space you can see.",
+  "Mejora de característica: +1 a una característica, hasta 30. Mejorar el destino: cuando tú u otra criatura a 60 pies superáis o falláis una prueba de d20, puedes tirar 2d4 y sumar o restar el total a la tirada. No puedes volver a usarlo hasta que tires iniciativa o termines un descanso corto o largo.": "Ability Score Increase: +1 to one ability score, up to 30. Improve Fate: when you or another creature within 60 feet succeeds on or fails a d20 test, you can roll 2d4 and add the total to the roll or subtract it. You can't use it again until you roll initiative or finish a short or long rest.",
+  "Mejora de característica: +1 a Fuerza o Destreza, hasta 30. Superar defensas: el daño contundente, perforante y cortante que haces siempre ignora la resistencia. Golpe abrumador: cuando sacas un 20 en el d20 de una tirada de ataque, haces daño adicional igual a la puntuación de la característica que subió esta dote, del mismo tipo que el del ataque.": "Ability Score Increase: +1 to Strength or Dexterity, up to 30. Overcome Defenses: the bludgeoning, piercing and slashing damage you deal always ignores resistance. Overwhelming Strike: when you roll a 20 on the d20 for an attack roll, you deal extra damage equal to the score of the ability this feat increased, of the same type as the attack's.",
+  "Mejora de característica: +1 a Inteligencia, Sabiduría o Carisma, hasta 30. Lanzamiento libre: cuando lanzas un conjuro con un espacio de nivel 1 a 4, tira 1d4; si sale el mismo número que el nivel del espacio, no lo gastas.": "Ability Score Increase: +1 to Intelligence, Wisdom or Charisma, up to 30. Free Casting: when you cast a spell with a level 1 to 4 slot, roll 1d4; if the number matches the slot's level, the slot isn't spent.",
+  "Mejora de característica: +1 a una característica, hasta 30. Fundirse con las sombras: en penumbra u oscuridad, con una acción adicional te vuelves invisible; deja de serlo en cuanto haces una acción, una acción adicional o una reacción. Forma sombría: en penumbra u oscuridad tienes resistencia a todo el daño salvo el psíquico y el radiante.": "Ability Score Increase: +1 to one ability score, up to 30. Merge with Shadows: in dim light or darkness, you can become invisible as a bonus action; it ends as soon as you take an action, a bonus action or a reaction. Shadowy Form: in dim light or darkness you have resistance to all damage except psychic and radiant.",
+  "Mejora de característica: +1 a una característica, hasta 30. Visión verdadera: tienes visión verdadera de 60 pies.": "Ability Score Increase: +1 to one ability score, up to 30. Truesight: you have truesight with a range of 60 feet.",
+  "Iniciado en la magia": "Magic Initiate",
+  "Rasgo de lanzamiento de conjuros": "Spellcasting feature",
+  "Reacción (al ver lanzar un conjuro a 60 pies)": "Reaction (when you see a spell cast within 60 feet)",
+  "Acción adicional (tras impactar a distancia)": "Bonus Action (after a ranged hit)",
+  "Acción adicional (tras atacar a distancia)": "Bonus Action (after a ranged attack)",
+  /* Avisos, confirmaciones y asistentes de cuadrícula y muros */
+  "iniciativa": "initiative",
+  "dado de golpe": "Hit Die",
+  "salvación de muerte": "death save",
+  "cura": "healing",
+  "Sin objetivo": "No target",
+  "No se ha podido abrir la forja. Prueba otra vez.": "Couldn't open the forge. Try again.",
+  "Tu personaje no está en este mapa": "Your character isn't on this map",
+  "¿Retirar del encuentro a todos los monstruos?": "Remove every monster from the encounter?",
+  "Descanso corto: se recuperan los recursos de uso corto y cada personaje puede gastar dados de golpe desde su ficha.": "Short rest: short-rest resources come back and each character can spend Hit Dice from their sheet.",
+  "¿Borrar este mapa y todo lo que tiene dibujado?": "Delete this map and everything drawn on it?",
+  "Cargar esta copia reemplaza la partida actual. ¿Seguimos?": "Loading this backup replaces the current game. Continue?",
+  "La party también la ve.": "The party sees it too.",
+  "Esta nota solo la ves tú.": "Only you see this note.",
+  "Cuando un personaje pise esta casilla te saltará el aviso con la nota, la vea la party o no.": "When a character steps on this square you get an alert with the note, whether or not the party can see it.",
+  "Cuánto llueve, nieva, arde o se espesa la niebla": "How hard it rains, snows or burns, or how thick the fog gets",
+  "Vida: cada toque resta o suma 1. Por encima del máximo, el + da vida temporal; el − gasta antes la temporal": "Hit points: each tap adds or removes 1. Above the maximum, + gives temporary hit points; − spends temporary ones first",
+  "Todavía no ha aprendido de ningún plano": "It hasn't learned from any map yet",
+  "Abierta": "Open",
+  "Cerrada": "Closed",
+  "Esa casilla no es válida": "That square isn't valid",
+  "No cabe dentro del mapa": "It doesn't fit inside the map",
+  "Hay un muro por medio": "There's a wall in the way",
+  "No se encuentra el audio": "Audio not found",
+  "No se pudo entrar": "Couldn't join",
+  "No se pudo leer lo aprendido": "Couldn't read what it has learned",
+  "No se pudo guardar lo aprendido": "Couldn't save what it has learned",
+  "No se pudo leer la imagen": "Couldn't read the image",
+  "No se pudo procesar la imagen": "Couldn't process the image",
+  "No se pudo guardar la foto": "Couldn't save the photo",
+  "La dirección es demasiado larga para un QR": "The address is too long for a QR code",
+  "El navegador no ha dejado poner el mapa a pantalla completa. Si Mesa está dentro de otra página, puede que no tenga permiso.": "The browser didn't allow the map to go full screen. If Mesa is inside another page, it may not have permission.",
+  "Añadir un documento o un cuaderno": "Add a document or a notebook",
+  "Ver a través cuesta el triple": "Seeing through it costs triple",
+  "No se ve a través": "Can't be seen through",
+  "Alumbrada siempre": "Always lit",
+  "Don épico": "Epic Boon",
+  "Elige una especie para ver sus rasgos.": "Pick a species to see its traits.",
+  "Todavía ninguna.": "None yet.",
+  "Equipo inicial": "Starting equipment",
+  "Material necesario": "Material required",
+  "Solo desde la ventana de Mesa": "Only from the Mesa window",
+  "Modelo no válido": "Invalid model",
+  "Planos enseñados no válidos": "Invalid taught maps",
+  "No está aquí": "It isn't here",
+  "Petición no válida": "Invalid request",
+  "No hay": "None",
+  "Arrastra sobre la imagen para mover la cuadrícula. Si las líneas rosas caen una sí y una no sobre las del plano, prueba «al doble» o «a la mitad».": "Drag on the image to move the grid. If the pink lines land on every other line of the map, try “double” or “half”.",
+  "El plano se estira para llenar el tablero, como antes": "The map stretches to fill the board, as before",
+  "No se pudo cargar la imagen del plano.": "Couldn't load the map image.",
+  "Primero encaja la cuadrícula con el plano": "First align the grid with the map",
+  "Primero carga el plano y encaja su cuadrícula": "First load the map and align its grid",
+  "Es una propuesta: después se corrige con las herramientas Muro, Diagonal, Puerta y Borrar del mapa. Las puertas salen cerradas.": "It's a suggestion: fix it afterwards with the map's Wall, Diagonal, Door and Erase tools. Doors start closed.",
+  "No encuentro muros claros en este plano. Prueba a subir la sensibilidad o ponlos a mano.": "I can't find clear walls on this map. Try raising the sensitivity or add them by hand.",
+  "Este plano tiene muy pocos muros: ponlos o corrígelos antes de enseñar con él": "This map has very few walls: add or fix them before teaching with it",
+  "Ya se enseñó con este plano. Enseñar otra vez le da el doble de peso. ¿Seguir?": "This map has already been used for teaching. Teaching again gives it double weight. Continue?",
+  "Enseñar otra vez": "Teach again",
+  "Aprendiendo de este plano…": "Learning from this map…",
+  "La propuesta de muros vuelve a la de serie": "Wall suggestions are back to the built-in ones",
+  "Preparando el archivo…": "Preparing the file…",
+  "Esos planos ya estaban enseñados": "Those maps had already been taught",
+  "Hacen falta bordes con muro y sin muro": "It needs edges both with and without walls",
+  "no es un archivo de planos enseñados de Mesa": "it isn't a Mesa file of taught maps",
+  "Manuscrita": "Handwritten",
+  "Romana": "Serif",
+  "PV · CA": "HP · AC"
 };
 
 /* Las criaturas de serie traen su inglés en el catálogo: nombre, tipo, sentidos
    y cada línea de rasgos y acciones, con el nombre del ataque suelto para los
-   botones de «Atacar». Lo que ya esté a mano arriba manda. */
-for (const b of CATALOG) {
-  const pair = (es, en) => { if (es && en && !(es in EN)) EN[es] = en; };
-  pair(b.name, b.en.name);
-  for (const k of ["origin", "sizeType", "alignment", "senses", "languages", "resistances", "vulnerabilities", "immunities", "skills", "gear", "speedText"]) pair(b[k], b.en[k]);
-  /* «Feérico pequeño (goblinoide), caótico neutral» va en una sola línea */
-  if (b.sizeType && b.alignment && b.en.sizeType && b.en.alignment) pair(`${b.sizeType}, ${b.alignment}`, `${b.en.sizeType}, ${b.en.alignment}`);
-  for (const k of ["traits", "actions", "bonus", "reactions", "legendary"]) {
-    const es = String(b[k] || "").split("\n"), en = String(b.en[k] || "").split("\n");
-    es.forEach((line, i) => {
-      pair(line, en[i]);
-      pair(line.split(" — ")[0], (en[i] || "").split(" — ")[0]);
-      /* el resto del rasgo, que la ficha en pergamino pinta con mayúscula */
-      const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-      pair(cap(line.split(" — ").slice(1).join(" — ")), cap((en[i] || "").split(" — ").slice(1).join(" — ")));
-    });
+   botones de «Atacar». Lo que ya esté a mano arriba manda. Se rellena solo
+   cuando se usa el inglés para no cargar el arranque en español. */
+let catalogReady = false;
+function ensureCatalogEN() {
+  if (catalogReady) return;
+  catalogReady = true;
+  for (const b of CATALOG) {
+    const pair = (es, en) => { if (es && en && !(es in EN)) EN[es] = en; };
+    pair(b.name, b.en.name);
+    for (const k of ["origin", "sizeType", "alignment", "senses", "languages", "resistances", "vulnerabilities", "immunities", "skills", "gear", "speedText"]) pair(b[k], b.en[k]);
+    /* «Feérico pequeño (goblinoide), caótico neutral» va en una sola línea */
+    if (b.sizeType && b.alignment && b.en.sizeType && b.en.alignment) pair(`${b.sizeType}, ${b.alignment}`, `${b.en.sizeType}, ${b.en.alignment}`);
+    for (const k of ["traits", "actions", "bonus", "reactions", "legendary"]) {
+      const es = String(b[k] || "").split("\n"), en = String(b.en[k] || "").split("\n");
+      es.forEach((line, i) => {
+        pair(line, en[i]);
+        pair(line.split(" — ")[0], (en[i] || "").split(" — ")[0]);
+        /* el resto del rasgo, que la ficha en pergamino pinta con mayúscula */
+        const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+        pair(cap(line.split(" — ").slice(1).join(" — ")), cap((en[i] || "").split(" — ").slice(1).join(" — ")));
+      });
+    }
   }
 }
 
@@ -1659,9 +1724,56 @@ const nm = w => {
 };
 for (const [k, v] of Object.entries(LAUNCHER_EN)) if (!(k in EN)) EN[k] = v;
 for (const [k, v] of Object.entries(COMBAT_EN)) if (!(k in EN)) EN[k] = v;
+/* Un trozo dentro de otro texto: traducido si se sabe, tal cual si no */
+const nested = part => translateOne(part) || part;
+const gridSize = text => text.replace(/casillas? de/g, "squares of").replace(/casillas/g, "squares");
 const PATTERNS = [
+  /* Patrones calientes (bestiario y tarjetas): van primero para evitar probar
+     cientos de expresiones en cada criatura o personaje */
+  [/^VD (.+) · (\d+) PX$/, "CR $1 · $2 XP"],
+  [/^(.+) · CA (\d+) · (\d+) PV(?: \((.+)\))?$/,
+    (m, tipo, ac, hp, dados) => `${word(tipo)} · AC ${ac} · ${hp} HP${dados ? " (" + dados + ")" : ""}`],
+  [/^CA (\d+)$/, "AC $1"],
   ...LAUNCHER_PATTERNS,
   ...combatPatterns({ word, nm, one: s => translateOne(s) }),
+  /* Con nombres y números de por medio: van antes que los genéricos («Ficha de…») */
+  [/^Ficha de (.+) guardada en tus descargas$/, "$1's sheet saved to your downloads"],
+  [/^¿Quitar a (.+) de la mesa\? Su ficha se pierde\.$/, "Remove $1 from the table? Their sheet will be lost."],
+  [/^(\d+) de nivel (\d+) o más$/, "$1 of level $2 or higher"], [/^No te quedan espacios de nivel (\d+) o más$/, "You have no slots of level $1 or higher left"],
+  [/^Concentrado en (.+)$/, (m, a) => "Concentrating on " + nested(a)], [/^concentración CD (\d+)$/, "concentration DC $1"],
+  [/^(\d+) copiado$/, "$1 copied"],
+  [/^Apuntando a (.+)$/, (m, a) => "Targeting " + nested(a)], [/^(.+) sale del combate$/, (m, a) => nested(a) + " leaves combat"],
+  [/^Prueba de (.+)$/, (m, a) => EN[a] ? `${EN[a]} check` : `${nested(a)}'s ability check`], [/^La cámara sigue a (.+)$/, (m, a) => "The camera follows " + nested(a)],
+  [/^Atacar con (.+)$/, (m, a) => "Attack with " + nested(a)], [/^(.+) pisa: (.+)$/, "$1 steps on: $2"],
+  [/^Ahí está (.+)$/, (m, a) => nested(a) + " is there"], [/^después (.+)$/, (m, a) => "next " + nested(a)],
+  [/^(.+): no coge a nadie$/, (m, a) => nested(a) + ": catches nobody"], [/^(.+): coge a (.+)$/, (m, a, b) => `${nested(a)}: catches ${b.split(", ").map(nested).join(", ")}`],
+  [/^(.+): a ([\d.,]+) pies$/, (m, a, n) => `${nested(a)}: ${n} ft away`],
+  [/^Este conjuro llega a (\d+) objetivos?$/, "This spell reaches $1 target(s)"],
+  [/^Solo lo leerán (.+)…$/, "Only $1 will read it…"], [/^No se ha podido abrir el PDF: ([\s\S]*)$/, "Couldn't open the PDF: $1"],
+  [/^De área: (.+?) de ([\d.,]+) pies( de radio)?$/, (m, a, n, r) => `Area: ${n}-foot${r ? "-radius" : ""} ${nested(a).toLowerCase()}`],
+  [/^Al acabar su turno repite la salvación de (.+)\.$/, (m, a) => `At the end of its turn it repeats the ${nested(a)} save.`],
+  [/^Al empezar su turno recibe (.+)\.$/, (m, a) => `At the start of its turn it takes ${nested(a)}.`],
+  [/^Te has pasado: (\d+) de (\d+) puntos$/, "Over budget: $1 of $2 points"], [/^de (\d+) puntos\.$/, "of $1 points."], [/^Eliges (\d+)$/, "You choose $1"],
+  [/^(Truco|Conjuro) de la dote$/, (m, a) => (a === "Truco" ? "Cantrip" : "Spell") + " from the feat"], [/^elige (\d+)$/, "choose $1"], [/^Elige (\d+):$/, "Choose $1:"],
+  [/^(.+) \+(\d+) por trasfondo$/, (m, a, n) => `${nested(a)} +${n} from background`], [/^\+(\d+) por mejoras$/, "+$1 from improvements"],
+  [/^(Clase|Especie|Trasfondo): (.+)\. Cambiar$/, (m, a, b) => `${nested(a)}: ${nested(b)}. Change`],
+  [/^Cuadrícula encontrada: (.+)\. Comprueba que las líneas rosas pisan las del plano\.$/, (m, a) => `Grid found: ${gridSize(a)}. Check that the pink lines sit on the map's.`],
+  [/^Creo que es esta \((.+)\), pero no lo tengo claro\. Mírala de cerca antes de guardar\.$/, (m, a) => `I think it's this one (${gridSize(a)}), but I'm not sure. Look closely before saving.`],
+  [/^No veo una cuadrícula clara en este plano\. Te dejo la mejor apuesta \((.+)\): ajústala a mano o arrástrala sobre la imagen\.$/, (m, a) => `I can't see a clear grid on this map. Here's my best guess (${gridSize(a)}): adjust it by hand or drag it over the image.`],
+  [/^Cuadrícula guardada: casillas de (\S+) px, (\d+) × (\d+)\. «Buscar otra vez» la vuelve a calcular\.$/, "Saved grid: $1 px squares, $2 × $3. “Search again” recalculates it."],
+  [/^Cuadrícula encajada: (\d+) × (\d+)$/, "Grid aligned: $1 × $2"], [/^Mesa admite hasta (\d+) × (\d+) casillas: el tablero se queda en (\d+) × (\d+)$/, "Mesa supports up to $1 × $2 squares: the board stays at $3 × $4"],
+  [/^Este mapa ya tiene (\d+) muros, muros libres o puertas$/, "This map already has $1 walls, free walls or doors"],
+  [/^Propongo (\d+) muros?(?: \((.+?)\))? y (\d+) puertas?\. (Revísalos sobre el plano antes de ponerlos|En este plano no distingo el suelo de lo que no lo es, así que solo salen muros dibujados como líneas largas: seguramente falten algunos)\.(?: Uso lo aprendido de (\d+) planos? corregidos?\.)?$/, (m, w, odd, d, how, used) => {
+    const extra = odd ? ` (${odd.replace(/(\d+) en diagonal/, "$1 diagonal").replace(/(\d+) libres? en paredes curvas o giradas/, "$1 free on curved or rotated walls")})` : "";
+    return `I suggest ${w} ${w === "1" ? "wall" : "walls"}${extra} and ${d} ${d === "1" ? "door" : "doors"}. ${how[0] === "R" ? "Check them against the map before placing them." : "On this map I can't tell floor from non-floor, so only walls drawn as long lines come out: some are probably missing."}${used ? ` Using what I learned from ${used} corrected maps.` : ""}`; }],
+  [/^Puestos (\d+) muros y (\d+) puertas$/, "Placed $1 walls and $2 doors"], [/^Esta versión de Mesa vuelve a aprender de tus (\d+) planos enseñados…$/, "This version of Mesa is relearning from your $1 taught maps…"],
+  [/^Aprendido\. La propuesta de muros ya cuenta con (\d+) planos? corregidos?$/, "Learned. Wall suggestions now use $1 corrected maps"],
+  [/^No se pudo (aprender de este plano|importar|analizar la imagen|guardar): ([\s\S]*)$/, (m, a, b) => `Couldn't ${{ "aprender de este plano": "learn from this map", importar: "import", "analizar la imagen": "analyse the image", guardar: "save" }[a]}: ${nested(b)}`],
+  [/^Exportados (\d+) planos? enseñados?(?: \((\d+) sin imagen\))?$/, (m, n, k) => `Exported ${n} taught maps${k ? ` (${k} without an image)` : ""}`],
+  [/^Importando planos… (\d+) de (\d+)$/, "Importing maps… $1 of $2"], [/^Aprendiendo… plano (\d+) de (\d+)$/, "Learning… map $1 of $2"],
+  [/^Importados (\d+) planos\. La propuesta ya cuenta con (\d+) planos enseñados$/, "Imported $1 maps. Suggestions now use $2 taught maps"],
+  [/^Ha aprendido de (\d+) planos? enseñados?\. Exporta para llevártelo a otra instalación o a una versión nueva\.$/, "It has learned from $1 taught maps. Export to take it to another install or a newer version."],
+  [/^¿Olvidar lo aprendido de (\d+) planos?\? La propuesta de muros vuelve a la de serie\. Si quieres conservarlo, exporta antes\.$/, "Forget what it learned from $1 maps? Wall suggestions go back to the built-in ones. If you want to keep it, export first."],
   /* El rasgo del trasfondo en la ficha: «Creciste… Herramienta: Útiles de calígrafo.» */
   [/^(.+?) Herramienta: (.+)\.$/, (m, a, b) => `${EN[a] || a} Tool: ${EN[b] || b}.`],
   /* «Elegir Mago» en la ficha de detalle del creador */
@@ -1677,6 +1789,7 @@ const PATTERNS = [
   [/^Sin criatura \(cambia el nombre del archivo\): (.+)$/, "No creature (rename the file): $1"],
   [/^Poniendo fotos: (\d+) de (\d+)…$/, "Adding photos: $1 of $2…"],
   [/^(\d+) criaturas? tienen? cara( · (\d+) no se pudieron leer)?$/, (m, n, t, f) => `${n} ${n === "1" ? "creature has" : "creatures have"} a face${f ? ` · ${f} couldn't be read` : ""}`],
+  [/^(Eso no se ha podido hacer\.|No se ha (?:podido entrar en la partida|subido la imagen|subido el archivo|descargado la imagen)\.) (.+)$/, (m, what, why) => `${EN[what]} ${EN[why] || why}`],
   [/^La web contestó (\d+): no deja descargar esa imagen$/, "The website answered $1: it won't let that image be downloaded"],
   /* La ficha de criatura de 2024 */
   [/^(\S+) \(([\d.,]+) PX; BC ([+−-]\d+)\)$/, "$1 (XP $2; PB $3)"],
@@ -1694,12 +1807,14 @@ const PATTERNS = [
   [/^Tirada de ataque de conjuro (cuerpo a cuerpo|a distancia)(?:, (\d+) rayos)?$/, (m, k, n) => `${k === "a distancia" ? "Ranged" : "Melee"} spell attack roll${n ? `, ${n} rays` : ""}`],
   [/^Salvación de (Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma)(; si la supera, la mitad del daño)?$/, (m, ab, half) => `${EN[ab] || ab} saving throw${half ? "; half damage on a success" : ""}`],
   [/^Salvación de (Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma) CD (\d+)$/, (m, ab, dc) => `DC ${dc} ${EN[ab] || ab} saving throw`],
+  [/^Daño: (.+)$/, (m, ty) => "Damage:" + dmgTail(ty)],
+  [/^Hace daño: (\d\S*)( .+?)?( por dardo| por rayo)?$/, (m, d, ty, each) => `Deals damage: ${d}${dmgTail(ty)}${each ? (each === " por dardo" ? " per dart" : " per ray") : ""}`],
   [/^Impacta siempre(?:: (\d+) dardos)?$/, (m, n) => "Always hits" + (n ? `: ${n} darts` : "")],
   [/^Puede dejarlo (.+)$/, (m, c) => "Can leave it " + (EN[c] || c)],
   /* Ronda 6 */
   [/^Se descarga como PNG\. (\d+) × (\d+) casillas\.$/, "Downloads as PNG. $1 × $2 squares."],
   [/^(.+) \(([A-Z]|Supr)\)$/, (m, a, k) => EN[a] ? `${EN[a]} (${k === "Supr" ? "Del" : k})` : m],
-  [/^CA temporal de (.+)$/, "$1's temporary AC"], [/^Conjuro nuevo para (.+)$/, "New spell for $1"], [/^Ficha de (.+)$/, "$1's sheet"],
+  [/^CA temporal de (.+)$/, (m, who) => nested(who) + "'s temporary AC"], [/^Conjuro nuevo para (.+)$/, "New spell for $1"], [/^Ficha de (.+)$/, "$1's sheet"],
   [/^Ver la ficha de (.+)$/, "See $1's sheet"],
   [/^Clase de armadura: (\d+) de base ([+−]) (\d+) temporal( · pulsa para la CA temporal)?$/, (m, b, s, n, tail) => `Armour class: ${b} base ${s} ${n} temporary${tail ? " · click for the temporary AC" : ""}`],
   [/^Clase de armadura( · pulsa para la CA temporal)?$/, (m, tail) => "Armour class" + (tail ? " · click for the temporary AC" : "")],
@@ -1708,10 +1823,16 @@ const PATTERNS = [
   [/^¿Quitar «(.+)» de la biblioteca\? Las fichas que ya lo tienen lo conservan\.$/, "Remove “$1” from the library? Sheets that already have it keep it."],
   [/^«(.+)» guardado en la biblioteca$/, "“$1” saved in the library"],
   [/^¿Quitar la capa «(.*)» con sus (\d+) piezas\?$/, "Remove the layer “$1” with its $2 pieces?"],
+  [/^(\d+) × (\d+) casillas$/, "$1 × $2 cells"], [/^Cuadrícula encajada: (\d+) × (\d+)$/, "Grid fitted: $1 × $2"],
+  [/^Mesa admite hasta (\d+) × (\d+) casillas: el tablero se queda en (\d+) × (\d+)$/, "Mesa allows up to $1 × $2 cells: the board stays at $3 × $4"],
+  [/^El nombre del archivo dice (\d+) × (\d+), y así cuadra\.$/, "The file name says $1 × $2, and it fits."],
+  [/^Propuesta: (\d+) casillas de muro, puertas: (\d+), ventanas: (\d+)\. Corrige aquí lo que haga falta\.$/, "Suggested: $1 cells of wall, doors: $2, windows: $3. Correct whatever you need here."],
+  [/^Conservar también los (\d+) muros y puertas que ya tiene el mapa$/, "Also keep the $1 walls and doors already on the map"],
+  [/^No he podido medir el plano: (.+)$/, "I couldn't measure the plan: $1"],
   [/^El plano pasa a ser el fondo de este mapa, con la cuadrícula ya encajada \((\d+) × (\d+) casillas\), y sus paredes, puertas y ventanas sustituyen a los muros que tenga\.$/, "The plan becomes this map's background, with the grid already aligned ($1 × $2 squares), and its walls, doors and windows replace the map's walls."],
   [/^Plano listo: (\d+) tramos de pared y (\d+) puertas y ventanas$/, "Plan ready: $1 wall runs and $2 doors and windows"],
   [/^a (\d+) pies de (.+)$/, "$1 ft from $2"],
-  [/^(\d+) fichas guardadas en tus descargas$/, "$1 sheets saved to your downloads"], [/^Ficha de (.+) guardada en tus descargas$/, "$1's sheet saved to your downloads"],
+  [/^(\d+) fichas guardadas en tus descargas$/, "$1 sheets saved to your downloads"], 
   [/^(.+) ya está en la partida$/, "$1 is in the game now"], [/^(\d+) personajes importados$/, "$1 characters imported"],
   /* La biblioteca */
   [/^Desafío (\S+)$/, "Challenge $1"], [/^([\d.]+) PX$/, (m, n) => n.replace(/\./g, ",") + " XP"], [/^Desafío (\S+) a (\S+)$/, "Challenge $1 to $2"], [/^Desafío (\S+) o más$/, "Challenge $1 or higher"],
@@ -1740,23 +1861,21 @@ const PATTERNS = [
       .replace(/^.+$/, w => EN[w] || w)).join(", ")).join("")],
   /* Creador de personajes */
   [/^Elige (\d+) habilidad(?:es)? más de tu (clase|especie|trasfondo)$/, (m, n, w) => `Choose ${n} more ${n === "1" ? "skill" : "skills"} from your ${{ clase: "class", especie: "species", trasfondo: "background" }[w]}`],
-  [/^Elige (\d+) características? más para subir \+1$/, (m, n) => `Choose ${n} more ${n === "1" ? "ability" : "abilities"} to raise by +1`],
-  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por especie$/, (m, a, n) => `${SAVE_EN[a]} +${n} from species`],
+  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por trasfondo$/, (m, a, n) => `${SAVE_EN[a]} +${n} from background`],
   /* Creador de cualquier nivel */
-  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por especie · \+(\d+) por mejoras$/, (m, a, n, k) => `${SAVE_EN[a]} +${n} from species · +${k} from improvements`],
+  [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+) por trasfondo · \+(\d+) por mejoras$/, (m, a, n, k) => `${SAVE_EN[a]} +${n} from background · +${k} from improvements`],
   [/^Sin bonificador · \+(\d+) por mejoras$/, "No bonus · +$1 from improvements"],
   [/^Subclase \(llega a nivel (\d+)\)$/, "Subclass (arrives at level $1)"],
   [/^Lo que gana hasta el nivel (\d+)$/, "What it gains up to level $1"],
   [/^Mejora del nivel (\d+)$/, "Level $1 improvement"],
   [/^(Fuerza|Destreza|Constitución|Inteligencia|Sabiduría|Carisma) \+1$/, (m, a) => `${EN[a] || a} +1`],
-  [/^trucos y conjuros preparados de nivel (\d+), hasta conjuros de nivel (\d+)\. Luego puedes cambiarlos desde «Conjuros» en la ficha\.$/,
-    "cantrips and prepared spells for level $1, up to level $2 spells. You can change them later from “Spells” on the sheet."],
   [/^trucos y conjuros preparados\. Luego puedes cambiarlos desde «Conjuros» en la ficha\.$/, "cantrips and prepared spells. You can change them later from “Spells” on the sheet."],
-  [/^(\S+) · (\S+) · nivel (\d+)(?: · (.+))?$/, (m, c, s, n, sub) => `${EN[c] || c} · ${EN[s] || s} · level ${n}${sub ? " · " + sub : ""}`],
+  [/^(\S+) · (\S+) · nivel (\d+)(?: · (.+))?$/, (m, c, s, n, sub) => `${EN[c] || c} · ${EN[s] || s} · level ${n}${sub ? " · " + (EN[sub] || sub) : ""}`],
   [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+)$/, (m, a, n) => `${SAVE_EN[a]} +${n}`],
-  [/^y \+1 a otras (\d+)$/, "and +1 to $1 others"],
-  [/^elige (\d+)$/, "choose $1"],
   [/^(.+?) se sienta a la mesa$/, "$1 takes a seat at the table"],
+  [/^(\d+) po$/, "$1 gp"],
+  [/^Pericia en (.+)$/, (m, n) => `Expertise in ${EN[n] || n}`],
+  [/^Maestría: (Debilitar|Derribar|Empujar|Hender|Mellar|Molestar|Ralentizar|Rozar)$/, (m, n) => `Mastery: ${{ Debilitar: "Sap", Derribar: "Topple", Empujar: "Push", Hender: "Cleave", Mellar: "Nick", Molestar: "Vex", Ralentizar: "Slow", Rozar: "Graze" }[n]}`],
   [/^(\d+) criaturas$/, "$1 creatures"],
   [/^(\d+) pies$/, "$1 ft."],
   [/^vd (\S+)$/i, "CR $1"],
@@ -1786,7 +1905,7 @@ const PATTERNS = [
   [/^Rasgo de (\S+) de nivel (\d+)\.$/, (m, c, n) => `${word(c[0].toUpperCase() + c.slice(1))} feature at level ${n}.`],
   [/^([^(),]+) \((\d+) dados?\)$/, (m, f, n) => `${word(f)} (${n} ${n === "1" ? "die" : "dice"})`],
   [/^([^(),]+) \(VD ([\d/]+)\)$/, (m, f, n) => `${word(f)} (CR ${n})`],
-  [/^([^(),]+) \(nivel (\d)\)$/, (m, f, n) => `${word(f)} (level ${n})`],
+  [/^([^(),]+) \(nivel (\d+)\)$/, (m, f, n) => `${word(f)} (level ${n})`],
   [/^([^(),]+) \((d\d+|\d+|\d+d\d+)\)$/, (m, f, d) => EN[f.trim()] ? `${word(f)} (${d})` : m],
   /* Biblioteca de conjuros (filtros) y los modos de daño directo y vida temporal */
   [/^Nv (\d)$/, "Lv $1"],
@@ -1823,7 +1942,7 @@ const PATTERNS = [
   [/^(.+?) se duerme$/, (m, who) => `${nm(who)} falls asleep`],
   [/^(.+?) se concentra en (.+)$/, (m, who, sp) => `${nm(who)} concentrates on ${word(sp)}`],
   [/^(.+?) deja de concentrarse en (.+)$/, (m, who, sp) => `${nm(who)} stops concentrating on ${word(sp)}`],
-  [/^Concentrado en ([^·]+)$/, (m, sp) => `Concentrating on ${word(sp.trim())}`],
+  
   /* Voz */
   [/^(.+): conectando…$/, "$1: connecting…"],
   [/^(.+): no se ha podido conectar$/, "$1: couldn't connect"],
@@ -1837,10 +1956,9 @@ const PATTERNS = [
   [/^(.+?) nivel (\d+)$/i, (m, who, n) => `${who.split(" ").map(w => word(w)).join(" ")} level ${n}`],
   [/^Turno de ([^·]+)$/, (m, who) => `${nm(who)}'s turn`],
   [/^después ([^·]+)$/, "next $1"],
-  [/^Concentrado en ([^·]+)$/, "Concentrating on $1"],
   [/^le habéis hecho (\d+) de daño$/, "you've dealt $1 damage"],
   [/^Lo que le queda a (.+) en este turno$/, "What $1 has left this turn"],
-  [/^(.+) no tiene ningún ataque apuntado\. Añádelo en su ficha\.$/, "$1 has no attacks listed. Add one on their sheet."],
+  [/^(.+) no tiene ningún ataque apuntado\. Añádelo en su ficha\.$/, (m, who) => nested(who) + " has no attacks listed. Add one on their sheet."],
   [/^Ronda (\d+) · le toca a$/i, "Round $1 · up now"],
   [/^(\d+) en pie$/, "$1 standing"],
   [/^¿Expulsar a (.+)\? Su aparato vuelve a la entrada\.( Cierra la mesa si no quieres que vuelva a entrar\.)?$/,
@@ -1860,7 +1978,6 @@ const PATTERNS = [
   [/^CA (\d+)$/, "AC $1"],
   [/^(\d+)\/(\d+) pies$/, "$1/$2 ft."],
   [/^Salvación de (.+)$/, "Saving throw · $1"],
-  [/^Prueba de (.+)$/, "Ability check · $1"],
   [/^Iniciativa de (.+)$/, "Initiative · $1"],
   [/^(\S+) \((\d+) PX\)$/, "$1 ($2 XP)"],
   [/^(\d+) pies · (\d+) casillas?$/, "$1 feet · $2 squares"],
@@ -1869,12 +1986,12 @@ const PATTERNS = [
   [/^Ajustes de (.+)$/, (m, what) => `Settings · ${word(what)}`],
   [/^Ficha de (.+)$/, (m, who) => `Stat block: ${word(who)}`],
   [/^Editar (.+)$/, (m, who) => `Edit ${word(who)}`],
-  [/^Estados de (.+)$/, "$1 · conditions"],
-  [/^Ataques de (.+)$/, "$1 · attacks"],
+  [/^Estados de (.+)$/, (m, who) => nested(who) + " · conditions"],
+  [/^Ataques de (.+)$/, (m, who) => nested(who) + " · attacks"],
   [/^(.+) fichas elegidas$/, "$1 tokens selected"],
   [/^Colocar en (\d+), (\d+)$/, "Place at $1, $2"],
   [/^(\d+) × (.+) al encuentro\. Pulsa una casilla del mapa para colocarlos\.$/,
-    "$1 × $2 joined the fight. Tap a square on the map to place them."],
+    (m, n, who) => `${n} × ${nested(who)} joined the fight. Tap a square on the map to place them.`],
 
   /* Bestiario */
   [/^VD (.+) · (\d+) PX$/, "CR $1 · $2 XP"],
@@ -1892,12 +2009,8 @@ const PATTERNS = [
   [/^(\d+) enemigos?$/, (m, n) => `${n} ${n === "1" ? "enemy" : "enemies"}`],
 
   /* Menús y títulos con un nombre dentro */
-  [/^Atacar con (.+)$/, (m, who) => `Attack with ${translateOne(who) ?? who}`],
   [/^Ajustes de (.+)$/, "$1 · settings"],
-  [/^La cámara sigue a (.+)$/, "The camera follows $1"],
   [/^La cámara de la party sigue a (.+)$/, "The party camera now follows $1"],
-  [/^Apuntando a (.+)$/, "Targeting $1"],
-  [/^(.+) sale del combate$/, "$1 leaves the fight"],
   [/^iniciativa (-?\d+)$/, "initiative $1"],
   [/^(.+?) — \+(-?\d+) al ataque — (.+)$/,
     (m, arma, atk, resto) => `${word(arma)} — +${atk} to hit — ${resto.replace(/\b(cortante|perforante|contundente|fuego|frío|veneno|ácido|relámpago|necrótico|radiante|psíquico|trueno|fuerza)\b/g, w => word(w))}`],
@@ -1905,9 +2018,9 @@ const PATTERNS = [
 
   /* Lo que escribe el servidor en el registro */
   [/^(.+?) recibe (\d+) de daño(?: \((.+?)\))?( y cae| y vuelve en sí)?$/,
-    (m, who, n, note, tail) => `${nm(who)} takes ${n} damage${note ? " (" + note + ")" : ""}${tail === " y cae" ? " and goes down" : ""}`],
+    (m, who, n, note, tail) => `${nm(who)} takes ${n} damage${note ? " (" + nested(note) + ")" : ""}${tail === " y cae" ? " and goes down" : ""}`],
   [/^(.+?) recupera (\d+) de vida(?: \((.+?)\))?( y vuelve en sí)?$/,
-    (m, who, n, note, tail) => `${nm(who)} regains ${n} hit points${note ? " (" + note + ")" : ""}${tail ? " and comes round" : ""}`],
+    (m, who, n, note, tail) => `${nm(who)} regains ${n} hit points${note ? " (" + nested(note) + ")" : ""}${tail ? " and comes round" : ""}`],
   [/^(.+?) gana (\d+) de vida temporal$/, "$1 gains $2 temporary hit points"],
   [/^(.+?) tiene que superar una salvación de Constitución CD (\d+) o pierde la concentración en (.+)$/,
     "$1 must make a DC $2 Constitution save or lose concentration on $3"],
@@ -1924,7 +2037,7 @@ const PATTERNS = [
   [/^(.+?) encuentra algo: (.+)$/, "$1 finds something: $2"],
   [/^Empieza el combate$/, "Combat begins"],
   [/^Termina el combate$/, "Combat ends"],
-  [/^(.+?) retrasa su turno$/, "$1 delays their turn"],
+  [/^(.+?) retrasa su turno$/, (m, who) => nested(who) + " delays their turn"],
   [/^La party toma un descanso (corto|largo)$/, (m, k) => `The party takes a ${k === "corto" ? "short" : "long"} rest`],
   [/^(.+?) pierde la concentración$/, "$1 loses concentration"],
   [/^(.+?) (cae|encaja el golpe)$/, (m, who, v) => `${nm(who)} ${v === "cae" ? "goes down" : "takes the hit"}`],
@@ -1976,14 +2089,27 @@ function translate(text) {
 /* Los párrafos de las plantillas llegan partidos en varias líneas con su
    sangría: se comparan como una sola línea para no tener que repetir cada
    frase con sus espacios exactos. */
+const lineCache = new Map();
+const NO_LETTERS = /^[\d\s+\-−/.,:%°×·•—–()!?]+$/;
 function translateOne(raw) {
   if (EN[raw]) return EN[raw];
+  if (NO_LETTERS.test(raw)) return null;
+  if (lineCache.has(raw)) return lineCache.get(raw);
+  let res = null;
   const flat = raw.replace(/\s+/g, " ");
-  if (EN[flat]) return EN[flat];
-  for (const [re, out] of PATTERNS) {
-    if (re.test(raw)) return raw.replace(re, out);
+  if (EN[flat]) res = EN[flat];
+  else {
+    for (let i = 0; i < PATTERNS.length; i++) {
+      const [re, out] = PATTERNS[i];
+      if (!re.test(raw)) continue;
+      const said = raw.replace(re, out);
+      if (said !== raw) { res = said; break; }      // si no ha sabido, quizá sepa otro
+    }
+    if (res === null) res = creature(raw);
   }
-  return creature(raw);
+  if (lineCache.size >= 4000) lineCache.clear();
+  lineCache.set(raw, res);
+  return res;
 }
 
 /* Un pequeño selector de idioma, igual en todas las vistas. */
@@ -1997,29 +2123,64 @@ export function langPicker() {
   return null;
 }
 
+const ATTR_SEL = "[placeholder],[title],[aria-label]";
+const SKIP_TAGS = new Set(["SVG", "svg", "STYLE", "SCRIPT", "TEXTAREA"]);
+const KEEP_SEL = "[data-keep], textarea, .said";
+
+function sweepAttrs(el) {
+  for (let i = 0; i < ATTRS.length; i++) {
+    const a = ATTRS[i];
+    const v = el.getAttribute && el.getAttribute(a);
+    if (!v) continue;
+    const out = translate(v);
+    if (out !== null && out !== v) el.setAttribute(a, out);
+  }
+}
+
+function sweepNode(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    const p = root.parentElement;
+    if (p && p.closest && p.closest(KEEP_SEL)) return;
+    const out = translate(root.nodeValue);
+    if (out !== null && out !== root.nodeValue) root.nodeValue = out;
+    return;
+  }
+  if (root.nodeType !== 1 && root.nodeType !== 11 && root.nodeType !== 9) return;
+  const skipText = root.nodeType === 1 && (SKIP_TAGS.has(root.tagName) || root.hasAttribute("data-keep")
+    || (root.classList && root.classList.contains("said")) || (root.closest && root.closest(KEEP_SEL)));
+  if (!skipText) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (n.nodeType === 1) {
+          if (SKIP_TAGS.has(n.tagName) || n.hasAttribute("data-keep") || (n.classList && n.classList.contains("said")))
+            return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_SKIP;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const out = translate(n.nodeValue);
+      if (out !== null && out !== n.nodeValue) n.nodeValue = out;
+    }
+  }
+  if (root.nodeType === 1) sweepAttrs(root);
+  if (root.querySelectorAll) {
+    const els = root.querySelectorAll(ATTR_SEL);
+    for (let i = 0; i < els.length; i++) sweepAttrs(els[i]);
+  }
+}
+
 function sweep(root) {
   if (lang === "es" || !root) return;
   working = true;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const jobs = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.parentElement && n.parentElement.closest("[data-keep], textarea, .said")) continue;
-    const out = translate(n.nodeValue);
-    if (out !== null) jobs.push([n, out]);
+  try {
+    sweepNode(root);
+    if (observer) observer.takeRecords();
+  } finally {
+    working = false;
   }
-  jobs.forEach(([n, out]) => { n.nodeValue = out; });
-
-  const nodes = root.nodeType === 1 ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
-  for (const el of nodes) {
-    for (const a of ATTRS) {
-      const v = el.getAttribute && el.getAttribute(a);
-      if (!v) continue;
-      const out = translate(v);
-      if (out !== null) el.setAttribute(a, out);
-    }
-  }
-  if (observer) observer.takeRecords();
-  working = false;
 }
 
 /* Se vigila el documento entero: las ventanas y los avisos se cuelgan del
@@ -2028,37 +2189,73 @@ function sweep(root) {
 let spellsEn = null;
 export function loadSpellTexts() {
   if (lang !== "en") return Promise.resolve();
-  return spellsEn || (spellsEn = Promise.all([import("./libros/conjuros-en.js"), import("./libros/jugador-en.js")]).then(([c, j]) => {
+  return spellsEn || (spellsEn = Promise.all([import("./libros/conjuros-en.js"), import("./libros/jugador-en.js"), import("./libros/conjuros-lista.js")]).then(([c, j, l]) => {
     for (const list of [c.CONJUROS_EN, j.JUGADOR_EN]) for (const [k, v] of Object.entries(list)) if (!EN[k]) EN[k] = v;
+    /* Las fichas de antes guardan el conjuro con su nombre anterior */
+    for (const [now, was] of Object.entries(l.OLD_NAMES)) if (!EN[was]) EN[was] = EN[now];
+    lineCache.clear();
     sweep(document.body);
-  }).catch(() => {}));
+  }).catch(() => { spellsEn = null; setTimeout(loadSpellTexts, 15000); }));
 }
-export function startI18n() {
-  document.documentElement.lang = lang;
-  loadSpellTexts();
+function ensureObserver() {
+  if (observer || typeof MutationObserver === "undefined" || !document.body) return;
   observer = new MutationObserver(records => {
     if (working || lang === "es") return;
-    for (const r of records) {
-      /* Un título o un texto de ayuda que se cambia después de pintar */
-      if (r.type === "attributes") {
-        const v = r.target.getAttribute(r.attributeName);
-        const out = v && translate(v);
-        if (out !== null && out !== undefined && out !== v) { working = true; r.target.setAttribute(r.attributeName, out); working = false; }
-        continue;
+    working = true;
+    try {
+      const addedEls = [];
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        /* Un título o un texto de ayuda que se cambia después de pintar */
+        if (r.type === "attributes") {
+          const v = r.target.getAttribute(r.attributeName);
+          const out = v && translate(v);
+          if (out !== null && out !== undefined && out !== v) r.target.setAttribute(r.attributeName, out);
+          continue;
+        }
+        if (r.type === "characterData") {
+          const p = r.target.parentElement;
+          if (!p || !p.closest || !p.closest(KEEP_SEL)) {
+            const out = translate(r.target.nodeValue);
+            if (out !== null && out !== r.target.nodeValue) r.target.nodeValue = out;
+          }
+          continue;
+        }
+        for (const node of r.addedNodes) {
+          if (node.nodeType === 3) sweepNode(node);
+          else if (node.nodeType === 1) addedEls.push(node);
+        }
       }
-      if (r.type === "characterData") { const out = translate(r.target.nodeValue); if (out !== null && out !== r.target.nodeValue) { working = true; r.target.nodeValue = out; working = false; } }
-      for (const node of r.addedNodes) {
-        if (node.nodeType === 3) { const out = translate(node.nodeValue); if (out !== null && out !== node.nodeValue) { working = true; node.nodeValue = out; working = false; } }
-        else if (node.nodeType === 1) sweep(node);
+      if (addedEls.length === 1) {
+        sweepNode(addedEls[0]);
+      } else if (addedEls.length > 1) {
+        const set = new Set(addedEls);
+        for (const el of set) {
+          let dup = false;
+          for (let p = el.parentElement; p; p = p.parentElement) {
+            if (set.has(p)) { dup = true; break; }
+          }
+          if (!dup) sweepNode(el);
+        }
       }
+      if (observer) observer.takeRecords();
+    } finally {
+      working = false;
     }
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
+export function startI18n() {
+  document.documentElement.lang = lang;
+  if (lang === "es") return;
+  ensureCatalogEN();
+  loadSpellTexts();
+  ensureObserver();
   sweep(document.body);
 }
 
 /* Para los textos que se arman en JavaScript y no llegan al DOM (avisos, el
    lienzo del mapa). */
-export const t = s => (lang === "en" && EN[s]) || s;
+export const t = s => { if (lang !== "en") return s; ensureCatalogEN(); return EN[s] || s; };
 /* Una línea entera como la traduce el documento (diccionario y patrones): para las pruebas */
-export const translateLine = s => lang === "en" ? (translateOne(String(s)) ?? s) : s;
+export const translateLine = s => { if (lang !== "en") return s; ensureCatalogEN(); return translateOne(String(s)) ?? s; };

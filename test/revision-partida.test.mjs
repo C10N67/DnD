@@ -86,6 +86,17 @@ test("una operación mal formada da un error y lo anterior del lote se queda apl
   assert.match(bad.error, /no válida/);
 });
 
+test("ordenar a los jugadores solo mueve a los de la lista, y solo lo hace el DM", async () => {
+  const { eng, dm, ana } = table();
+  const ids = () => eng.doc.chars.map(c => c.id).join(" ");
+  eng.doc.chars.splice(1, 0, eng.doc.chars.pop());   // pc1 g1 pc2: la criatura, en medio
+  assert.match((await eng.run(ana, [{ type: "char.order", ids: ["pc2", "pc1"] }])).error, /Solo el DM/);
+  assert.equal((await eng.run(dm, [{ type: "char.order", ids: ["pc2", "ya-no-esta", "pc1"] }])).error, null);
+  assert.equal(ids(), "pc2 g1 pc1");
+  await eng.run(dm, [{ type: "undo" }]);
+  assert.equal(ids(), "pc1 g1 pc2");
+});
+
 test("la tele no dibuja áreas en el mapa", async () => {
   const { eng, tv } = table();
   const out = await eng.run(tv, [{ type: "shape.add", shape: { kind: "circle", x: 1, y: 1, r: 2 } }]);

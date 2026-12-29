@@ -48,6 +48,7 @@ const lastBars = new Map();
 export function tweenBars(root, scope = "", silent = false) {
   if (!root) return;
   const still = silent || reducedMotion();
+  const moved = [];
   root.querySelectorAll("[data-bar]").forEach(bar => {
     const key = scope + bar.dataset.bar;
     const to = Number(bar.dataset.p);
@@ -56,12 +57,18 @@ export function tweenBars(root, scope = "", silent = false) {
     if (still || from === undefined || from === to) return;
     bar.style.transition = "none";
     bar.style.width = from + "%";
-    void bar.offsetWidth;
-    bar.style.transition = "";
-    bar.style.width = to + "%";
-    const card = bar.closest("[data-flash]");
-    if (card) card.classList.add(to < from ? "hurt" : "healed");
+    moved.push([bar, from, to]);
   });
+  if (moved.length) {
+    /* Un solo reflujo para todas las barras en vez de uno por ficha */
+    void root.offsetWidth;
+    for (const [bar, from, to] of moved) {
+      bar.style.transition = "";
+      bar.style.width = to + "%";
+      const card = bar.closest("[data-flash]");
+      if (card) card.classList.add(to < from ? "hurt" : "healed");
+    }
+  }
   /* Los números de vida cuentan hasta el nuevo valor, y la diferencia salta
      por encima: «−7» en rojo, «+5» en verde. */
   root.querySelectorAll("[data-num]").forEach(node => {
@@ -112,12 +119,59 @@ export function el(html) {
   return t.content.firstElementChild;
 }
 
+/* Pintar solo si cambia: lo pintado se apunta en el propio nodo, no en un
+   atributo (duplicaría el HTML entero en el DOM). La clave dice qué vista es:
+   pintar otra cosa encima invalida lo anterior, así que al volver a una vista
+   con el mismo HTML de antes se repinta en vez de darla por puesta. Quien
+   pinte por su cuenta (un mapa, unos dados) lo olvida con forgetPaintedHTML,
+   y lo que se añade al final pasa por appendHTML para que lo apuntado siga
+   siendo lo que hay en pantalla. */
+export function paintHTML(host, html, key = "", before = null) {
+  if (host._paintedKey === key && host._paintedHTML === html) return false;
+  if (before) before();
+  host.innerHTML = html;
+  host._paintedKey = key;
+  host._paintedHTML = html;
+  return true;
+}
+export function appendHTML(host, html) {
+  host.insertAdjacentHTML("beforeend", html);
+  host._paintedHTML = (host._paintedHTML || "") + html;
+}
+export function forgetPaintedHTML(host) {
+  if (!host) return;
+  host._paintedKey = undefined;
+  host._paintedHTML = undefined;
+}
+export const paintedHTML = host => host._paintedHTML;
+
 /* Delegación de eventos: un solo escuchador por raíz. */
+/* Con el mapa a pantalla completa las ventanas cuelgan del tablero, y sus
+   clics subirían también a la vista de debajo: una pestaña de la forja
+   cambiaba la del DM. Lo que pasa en una ventana se queda en ella. */
+const WINDOWS = ".modal-back, .builder-back, .tome-back, .forja, .tour";
 export function on(root, event, selector, handler) {
   root.addEventListener(event, e => {
     const target = e.target.closest(selector);
-    if (target && root.contains(target)) handler(e, target);
+    if (!target || !root.contains(target)) return;
+    const win = target.closest(WINDOWS);
+    if (win && win !== root && root.contains(win)) return;
+    handler(e, target);
   });
+}
+
+/* Doble pulsación sobre lo mismo, con ratón o con el dedo. No se usa el
+   «dblclick» del navegador: en algunas tabletas no llega, y entre un toque y
+   otro la pantalla se ha podido repintar. */
+export const DOUBLE_TAP = 350;
+export function doubleTap(ms = DOUBLE_TAP) {
+  let last = null, at = -Infinity;
+  return (id, now = performance.now()) => {
+    const twice = id === last && now - at <= ms;
+    last = twice ? null : id;
+    at = now;
+    return twice;
+  };
 }
 
 /* ---------- Avisos ---------- */
@@ -132,7 +186,7 @@ export function overlayHost(doc = typeof document !== "undefined" ? document : n
 export const OVERLAY_SELECTOR = [
   ".modal-back", ".toasts", ".drawer", ".builder-back", ".tour", ".tour-invite",
   ".shelf", ".tome-back", ".forja", ".token-pop", ".vfx-layer", ".vfx-banner",
-  ".vfx-float", ".vfx-hero", ".vfx-ko", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
+  ".vfx-float", ".net-lost", ".vfx-hero", ".vfx-ko", ".dice3d", ".dice3d-result", ".fs-notice", ".voice"
 ].join(", ");
 const hasClass = (node, name) => !!(node && node.classList && node.classList.contains
   ? node.classList.contains(name)
@@ -253,7 +307,8 @@ export function toast(message, tone = "") {
   overlayHost().appendChild(toastHost);
   const node = el(`<div class="toast ${tone}">${esc(message)}</div>`);
   toastHost.appendChild(node);
-  setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, 3200);
+  /* Una explicación larga necesita más tiempo para leerse */
+  setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, Math.max(3200, String(message).length * 60));
 }
 
 /* ---------- Ventanas ---------- */
@@ -333,7 +388,7 @@ export function shrinkImage(file, maxSide) {
       const canvas = document.createElement("canvas");
       canvas.width = w; canvas.height = h;
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-      canvas.toBlob(blob => blob ? resolve({ blob, w, h }) : reject(new Error("No se pudo procesar la imagen")),
+      canvas.toBlob(blob => blob ? resolve({ blob, w, h, fullW: img.width, fullH: img.height }) : reject(new Error("No se pudo procesar la imagen")),
         "image/webp", 0.86);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la imagen")); };
