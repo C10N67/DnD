@@ -690,16 +690,16 @@ apilan en el mismo orden y las tablas pasan a tarjetas.
 ### Crear un personaje
 
 **Añadir personaje** abre el creador por una **portada** con el mismo esquema
-que el de D&D Beyond: tres huecos (**Clase**, **Especie** y **Trasfondo**),
-el retrato, el nombre (con **Nombres sugeridos** a juego con la especie) y el
-nivel inicial. Cada hueco abre una rejilla con una imagen por opción y un
+que el de D&D Beyond: arriba, el retrato, el nombre (con **Nombres sugeridos**
+a juego con la especie) y el nivel inicial; debajo, tres huecos (**Clase**,
+**Especie** y **Trasfondo**) con una silueta de muestra hasta que eliges. Cada hueco abre una rejilla con una imagen por opción y un
 buscador (en español y en inglés: «Wiz» encuentra al mago); al tocar una se ve
 su ficha (dado de golpe, característica principal, salvaciones, armaduras,
 habilidades y rasgos) y se elige con **Elegir**. Con los tres huecos y el
-nombre, **Crear personaje** completa el resto con lo más sensato
+nombre, **Crear personaje**, abajo a la derecha, completa el resto con lo más sensato
 (características según la clase, habilidades, conjuros y equipo) y lo sienta
 en la mesa; **Personalizar paso a paso** abre el creador entero, que empieza
-con lo ya elegido.
+con lo ya elegido y enseña arriba la barra de pasos (en la portada no sale).
 
 **Las imágenes.** Las clases, las especies y los trasfondos llevan las
 imágenes que aportó el dueño del repositorio (en `public/art/creador/fotos/`);

@@ -39,6 +39,12 @@ const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"
   marinero: ["#3a7aa0", "globe"], escriba: ["#8a6a4a", "note"], soldado: ["#a0563c", "swords"], vagabundo: ["#7a6a8a", "boot"], propio: ["#8a7a5a", "pencil"] };
 /* Especies sin silueta propia: la de una parecida, por si la foto no carga */
 const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
+/* Lo que enseña cada hueco de la portada mientras no se elige: siluetas de muestra */
+const SAMPLE = {
+  class: ["mago", "guerrero", "bardo"].map(glyph),
+  species: ["elfo", "draconido", "enano"].map(glyph),
+  bg: ["boot", "book", "crown"].map(n => `<span class="bd-art-icon">${icon(n, 56)}</span>`)
+};
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
 /* El marco de la carta, para que coincida con el borde de la tarjeta (mesa.css) */
@@ -204,11 +210,10 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       <div><h3>${esc(x.name)}</h3><p>${esc(x.pitch)}</p>${sub ? `<p class="bd-hero-sub">${sub}</p>` : ""}</div></div>`;
 
   /* ---------- La portada, como el creador rápido de D&D Beyond ----------
-     Tres huecos (clase, especie y trasfondo) que se eligen de una rejilla con
-     imágenes, el retrato y el nombre; «Crear personaje» completa el resto con
-     lo más sensato, y «Personalizar paso a paso» abre el creador entero. */
+     El retrato, el nombre y el nivel, y tres huecos (clase, especie y trasfondo)
+     que se eligen de una rejilla con imágenes. Abajo, «Crear personaje» completa
+     el resto con lo más sensato y «Personalizar paso a paso» abre el creador entero. */
   const chosen = kind => kind === "class" ? cls() : kind === "species" ? sp() : bg();
-  const ready = () => !!(cls() && sp() && bg() && st.name.trim());
   const hubWhy = () => !cls() ? "Elige una clase" : !sp() ? "Elige una especie" : !bg() ? "Elige un trasfondo" : !st.name.trim() ? "Ponle nombre a tu personaje" : "";
   const SLOT = {
     class: ["Clase", "Elegir clase", "¿Cuál es tu vocación? ¿Qué talentos tienes y cómo luchas?"],
@@ -220,7 +225,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     return x ? `<button type="button" class="bd-slot filled" data-pick="${kind}" style="--tone:${toneOf(kind, x)}" aria-label="${esc(label)}: ${esc(x.name)}. Cambiar">
         ${photo(kind, x)}<span class="bd-slot-text"><small>${label}</small><b>${esc(x.name)}</b><em class="bd-source">${SOURCE}</em></span>
         <span class="bd-slot-change">${icon("pencil", 14)}<span>Cambiar</span></span></button>`
-      : `<button type="button" class="bd-slot" data-pick="${kind}"><span class="bd-slot-plus">${icon("plus", 30)}</span>
+      : `<button type="button" class="bd-slot" data-pick="${kind}"><span class="bd-sample" aria-hidden="true">${SAMPLE[kind].join("")}</span><span class="bd-slot-plus">${icon("plus", 18)}</span>
         <span class="bd-slot-text"><b>${empty}</b><small>${q}</small></span></button>`;
   };
   const levelBox = () => `<div class="bd-level bd-hub-level">
@@ -229,11 +234,10 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
         <b class="tnum">${st.level}</b><button type="button" data-lv="1" aria-label="Subir de nivel" ${st.level >= MAX_LEVEL ? "disabled" : ""}>+</button></div></div>`;
   const hub = () => `<div class="bd-hub">
       <div class="bd-hub-head"><h3>Prepárate. Empieza tu historia.</h3><p>Tu personaje es una combinación de una clase, un trasfondo y una especie.</p></div>
-      <div class="bd-slots">${slot("class")}${slot("species")}${slot("bg")}</div>
       <div class="bd-hub-row">
         <div class="bd-hub-portrait">
           <button type="button" class="bd-portrait" data-portrait aria-label="${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}">
-            ${st.avatarId ? `<img src="${imgURL(st.avatarId)}" alt="">` : cls() && artSrc("clase", cls().id) ? `<img src="${esc(artSrc("clase", cls().id))}" alt="" class="from-class">` : `<span class="bd-portrait-empty">${icon("image", 28)}</span>`}
+            ${st.avatarId ? `<img src="${imgURL(st.avatarId)}" alt="">` : cls() && artSrc("clase", cls().id) ? `<img src="${esc(artSrc("clase", cls().id))}" alt="" class="from-class">` : `<span class="bd-portrait-empty" aria-hidden="true">${glyph("humano")}</span>`}
             <span>${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}</span></button>
           <input type="file" accept="image/*" hidden data-portrait-file>
         </div>
@@ -244,11 +248,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
           ${levelBox()}
         </div>
       </div>
-      <div class="bd-hub-go">
-        <button type="button" class="btn primary bd-create" data-quick ${ready() ? "" : "disabled"}>${withIcon("check", "Crear personaje", 16)}</button>
-        <button type="button" class="btn" data-go="clase">${withIcon("next", "Personalizar paso a paso", 15)}</button>
-        <span class="bd-hub-why" role="status">${esc(hubWhy())}</span>
-      </div>
+      <div class="bd-slots">${slot("class")}${slot("species")}${slot("bg")}</div>
     </div>`;
 
   /* El selector: la rejilla con buscador y, al tocar una, su ficha de detalle */
@@ -536,6 +536,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     <footer class="bd-foot"><button type="button" class="btn" data-prev>${withIcon("prev", "Atrás", 15)}</button>
       <span class="bd-why" role="status"></span>
       <button type="button" class="btn sm ghost bd-manual" data-manual>Rellenar la ficha a mano</button>
+      <button type="button" class="btn" data-go="clase" data-guided>${withIcon("next", "Personalizar paso a paso", 15)}</button>
       <button type="button" class="btn primary" data-next></button></footer>
   </div></div>`);
   overlayHost().appendChild(back);
@@ -545,6 +546,8 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     const list = steps();
     if (!list.includes(st.step)) st.step = list[list.length - 1];
     const at = list.indexOf(st.step);
+    /* La portada no es un paso más: la barra sale al personalizar paso a paso */
+    back.querySelector(".bd-steps").classList.toggle("hidden", st.step === "inicio");
     back.querySelector(".bd-steps").innerHTML = list.map((k, i) => {
       const done = i < at || (st.seen.has(k) && !missing(k) && k !== st.step);
       return `<button type="button" class="bd-step ${k === st.step ? "now" : ""} ${done ? "done" : ""}" data-go="${k}" ${st.seen.has(k) ? "" : "disabled"}
@@ -556,15 +559,16 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     body.dataset.step = st.step;
     body.innerHTML = `<div class="bd-step-body ${fresh ? "view-in" : ""}">${views[st.step]()}</div>`;
     if (keepScroll) body.scrollTop = y;
-    const why = missing(st.step);
+    const home = st.step === "inicio", why = home ? hubWhy() : missing(st.step);
     back.querySelector(".bd-why").textContent = why;
     const next = back.querySelector("[data-next]");
-    next.innerHTML = at === list.length - 1 ? withIcon("check", "Crear personaje", 16) : withIcon("next", "Siguiente", 16);
+    next.innerHTML = home || at === list.length - 1 ? withIcon("check", "Crear personaje", 16) : withIcon("next", "Siguiente", 16);
     next.disabled = !!why;
-    /* En la portada manda su propio botón de crear: el pie solo deja el paso a paso */
-    next.classList.toggle("hidden", st.step === "inicio");
-    back.querySelector(".bd-why").classList.toggle("hidden", st.step === "inicio");
-    back.querySelector("[data-prev]").disabled = at === 0;
+    /* En la portada no hay paso anterior: el pie crea o abre el paso a paso.
+       Mientras se elige de la rejilla, sobra */
+    back.querySelector("[data-prev]").classList.toggle("hidden", home);
+    back.querySelector("[data-guided]").classList.toggle("hidden", !home);
+    back.querySelector(".bd-foot").classList.toggle("hidden", home && !!st.pick);
     const nowStep = back.querySelector(".bd-step.now");
     if (nowStep && nowStep.scrollIntoView) nowStep.scrollIntoView({ block: "nearest", inline: "nearest" });
     back.querySelector("[data-manual]").classList.toggle("hidden", at !== 0 || !onManual);
@@ -612,7 +616,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     if ("choose" in d && st.pick) { choose(st.pick.kind, st.pick.id); st.pick = null; paint(); body.scrollTop = 0; return; }
     if ("suggest" in d) { st.suggest = Array.from({ length: 4 }, () => randomName(st.speciesId || (SPECIES[0] && SPECIES[0].id))); return paint(true); }
     if (d.name !== undefined && t.classList.contains("bd-chip")) { st.name = d.name; return paint(true); }
-    if ("quick" in d) {
+    if ("next" in d && st.step === "inicio") {
       /* Lo que falte, con lo más sensato para lo elegido; si aun así queda
          algo por decidir, se va a ese paso */
       const keep = { name: st.name, color: st.color, alignment: st.alignment };
@@ -778,14 +782,11 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     if ("sub" in d) { const sub = cls() && subclassOf(cls()); st.subclass = e.target.value.trim() === (sub && sub.name) ? "" : e.target.value.trim(); return; }
     if (d.f === "name" || d.f === "player") {
       st[d.f] = e.target.value;
-      const why = missing(st.step);
+      const why = st.step === "inicio" ? hubWhy() : missing(st.step);
       back.querySelector(".bd-why").textContent = why;
       back.querySelector("[data-next]").disabled = !!why;
       const sum = back.querySelector(".bd-sum-head b");
       if (sum && d.f === "name") sum.textContent = st.name || "Sin nombre";
-      /* En la portada, el botón de crear y lo que falta */
-      const quick = back.querySelector("[data-quick]");
-      if (quick) { quick.disabled = !ready(); back.querySelector(".bd-hub-why").textContent = hubWhy(); }
     }
   });
 
