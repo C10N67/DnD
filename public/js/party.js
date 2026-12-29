@@ -68,7 +68,7 @@ export function mountParty(pane, { doc, map, patchSession, patchMap, op, screen 
     </div>`;
 
   const stage = $(".pv-stage", pane);
-  let frame = null, ready = false, timer = null;
+  let frame = null, ready = false, timer = null, label = "Abrir";
 
   const fit = () => {
     const k = Math.min(stage.clientWidth / W, stage.clientHeight / H);
@@ -104,7 +104,7 @@ export function mountParty(pane, { doc, map, patchSession, patchMap, op, screen 
     const b = $('[data-party="open"]', pane);
     b.setAttribute("aria-pressed", String(is.open));
     const text = is.open && is.front ? "Traer al frente" : "Abrir";
-    if (b.lastElementChild.textContent !== text) b.lastElementChild.textContent = text;
+    if (label !== text) b.lastElementChild.textContent = label = text;   // no se lee del botón: puede estar traducido
     $('[data-party="close"]', pane).hidden = !(is.open && is.front);
   }
 
@@ -124,7 +124,7 @@ export function mountParty(pane, { doc, map, patchSession, patchMap, op, screen 
   on(pane, "click", "button[data-party]", async (e, b) => {
     const what = b.dataset.party;
     if (what === "more") return screen.more();
-    if (what === "fog") { patchMap(map().id, { explored: [] }); return toast("Niebla restablecida: la party solo ve lo que tiene delante"); }
+    if (what === "fog") { patchMap(map().id, { explored: [] }); return toast("Niebla restablecida: la party solo ve lo que tiene delante. Ctrl+Z lo deshace"); }
     if (what === "foes") { op("foes.forget"); return toast("La party olvida las criaturas que no tiene a la vista"); }
     b.disabled = true;
     try { await screen[what](); await paintScreen(); } catch (err) { toast(err.message, "bad"); } finally { b.disabled = false; }

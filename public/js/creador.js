@@ -4,7 +4,7 @@
    ataques, equipo, rasgos y conjuros de su nivel. Las reglas y las cuentas
    viven en creador-datos.js; aquí solo se elige. */
 
-import { esc, toast, shrinkImage, imgURL, initials, confirmBox, el, overlayHost, trapFocus } from "./util.js";
+import { esc, toast, shrinkImage, imgURL, sceneHTML, initials, confirmBox, el, overlayHost, trapFocus } from "./util.js";
 import { SKILLS, normalizeChar, modOf, uid } from "./schema.js";
 import { SPELL_LIBRARY } from "./spells.js";
 import { op, uploadImage, store } from "./net.js";
@@ -16,7 +16,7 @@ import { translateLine } from "./i18n.js";
 import { CLASSES, SPECIES, BACKGROUNDS, ORIGIN_FEATS, STANDARD_ARRAY, POINT_COST, POINTS, ALIGNMENTS,
   ABIL_KEYS, finalScores, armorClass, buildCharacter, randomChoice, randomName, bestBoost, kitOf,
   MAX_LEVEL, asiLevels, subclassOf, classFeaturesUpTo, speciesTraits, classOptions, pickedOptions, skillPicks, expertiseOf,
-  speciesFeat, originFeatsOf, featSpells, featSpellOptions, speciesSkillPicks, fixedSpells, fillSpells, spellFits, spellPicks, spellOptions, featsAtLevel, featOf } from "./creador-datos.js";
+  speciesFeat, originFeatsOf, featSpells, featSpellOptions, speciesSkillPicks, fixedSpells, fillSpells, relevelSpells, spellFits, spellPicks, spellOptions, featsAtLevel, featOf } from "./creador-datos.js";
 
 const ABIL = { str: "Fuerza", dex: "Destreza", con: "Constitución", int: "Inteligencia", wis: "Sabiduría", cha: "Carisma" };
 const ABBR = { str: "FUE", dex: "DES", con: "CON", int: "INT", wis: "SAB", cha: "CAR" };
@@ -41,7 +41,7 @@ const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"
 const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
 /* Lo que enseña cada hueco de la portada mientras no se elige: una escena en
    3D en bucle (tools/creador), o su foto si se prefiere sin movimiento */
-const sample = name => `<picture><source srcset="art/creador/muestras/${name}-fija.webp" media="(prefers-reduced-motion: reduce)"><img class="bd-sample" src="art/creador/muestras/${name}.webp" alt=""></picture>`;
+const sample = name => `<span class="bd-sample">${sceneHTML(name)}</span>`;
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
 /* El marco de la carta, para que coincida con el borde de la tarjeta (mesa.css) */
@@ -133,7 +133,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const asiPairs = () => { const c = cls(); return c ? asiLevels(c, st.level).map((_, i) => st.asi[i] || [c.primary[0], c.primary[0]]) : []; };
   const picks = () => { const c = cls(); return c ? spellPicks(c, st.level, st.opts) : 0; };
   const options = () => { const c = cls(); return c ? spellOptions(c, st.level, st.opts) : []; };
-  const fixed = () => { const c = cls(); return c ? fixedSpells(c, sp(), st.level, { ...st, feats: originFeatsOf(sp(), bg(), st.feat) }) : []; };
+  const fixed = (level = st.level) => { const c = cls(); return c ? fixedSpells(c, sp(), level, { ...st, feats: originFeatsOf(sp(), bg(), st.feat) }) : []; };
   /* Al cambiar de clase, de nivel o de elecciones, los conjuros que ya no caben
      se quitan, y el que pasa a tenerse siempre deja su hueco a otro; con
      «fresh», se empieza de cero con los recomendados */
@@ -142,6 +142,15 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     if (!c || !c.caster) { st.spells = []; return; }
     const given = fixed(), full = fillSpells(c, st.level, { opts: st.opts, fixed: given, keep: fresh ? [] : st.spells });
     st.spells = fresh || st.spells.some(id => given.includes(id)) ? full : full.filter(id => st.spells.includes(id));
+  };
+  /* Otro nivel: lo que estaba completo sigue completo, sin tocar lo elegido */
+  const setLevel = level => {
+    const c = cls(), from = st.level, whole = c && st.classSkills.length >= classPicks();
+    st.level = level;
+    if (!c) return;
+    st.classSkills = st.classSkills.slice(0, classPicks());
+    if (whole) st.classSkills = [...st.classSkills, ...c.from.filter(k => !mySkills().includes(k))].slice(0, classPicks());
+    st.spells = relevelSpells(c, st.spells, from, level, { opts: st.opts, fixed });
   };
   /* Tras tocar algo de lo que dependen otras elecciones */
   const refit = () => {
@@ -552,9 +561,14 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     /* Solo se anima al cambiar de paso: al elegir dentro del mismo, el
        contenido se queda quieto en vez de parpadear a cada clic */
     const y = body.scrollTop, fresh = body.dataset.step !== st.step;
+    /* Quien va con teclado sigue en el botón que ha pulsado, aunque se repinte */
+    const focused = body.contains(document.activeElement) && document.activeElement;
+    const same = focused && [...focused.attributes].filter(a => a.name.startsWith("data-")).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
     body.dataset.step = st.step;
     body.innerHTML = `<div class="bd-step-body ${fresh ? "view-in" : ""}">${views[st.step]()}</div>`;
     if (keepScroll) body.scrollTop = y;
+    const again = same && body.querySelector(focused.localName + same);
+    if (again) again.focus({ preventScroll: true });
     const home = st.step === "inicio", why = home ? hubWhy() : missing(st.step);
     back.querySelector(".bd-why").textContent = why;
     const next = back.querySelector("[data-next]");
@@ -643,8 +657,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       return paint(true);
     }
     if (d.lv) {
-      st.level = Math.max(1, Math.min(MAX_LEVEL, st.level + Number(d.lv)));
-      refit();
+      setLevel(Math.max(1, Math.min(MAX_LEVEL, st.level + Number(d.lv))));
       return paint(true);
     }
     if (d.cskill) { st.classSkills = toggle(st.classSkills, d.cskill, classPicks()); st.bgSkills = []; return paint(true); }

@@ -2,10 +2,10 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
-      "version": "2.44.6",
+      "version": "2.46.0",
       "fecha": "2026-12-29",
-      "titulo": { "es": "Creador más despejado", "en": "A tidier builder" },
-      "resumen": { "es": "La portada del creador de personajes, reordenada y con escenas de muestra en 3D.", "en": "The character builder's home page, rearranged and with 3D sample scenes." },
+      "titulo": { "es": "Lo que ve la party", "en": "What the party sees" },
+      "resumen": { "es": "Una pestaña para que el DM vea y ajuste la pantalla de la party, y la portada del creador más clara.", "en": "A tab for the DM to see and adjust the party's screen, and a clearer home page for the character builder." },
       "cambios": [
         { "tipo": "nuevo", "es": "Pestaña Party en la cabecera del DM: ves al momento lo que ve la party, abres su pantalla y cambias qué se enseña, la niebla, la luz y la cámara.", "en": "Party tab in the DM's header: see at once what the party sees, open their screen and change what is shown, the fog, the light and the camera." },
         { "tipo": "mejora", "es": "Creador de personaje: primero van el retrato, el nombre y el nivel, y debajo la clase, la especie y el trasfondo, con una escena en 3D que se mueve hasta que eliges.", "en": "Character builder: portrait, name and level come first, with class, species and background below, each with a moving 3D scene until you choose." },

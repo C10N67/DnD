@@ -498,6 +498,16 @@ export function fillSpells(cls, level, { opts = {}, keep = [], fixed = [], rest 
   return out;
 }
 
+/* Los conjuros elegidos, al pasar de un nivel a otro: los que ya no caben se
+   quitan, y si estaban todos elegidos, los huecos nuevos se llenan con los
+   recomendados. «fixed(nivel)»: los que se tienen siempre a ese nivel */
+export function relevelSpells(cls, spells, from, to, { opts = {}, fixed = () => [] } = {}) {
+  if (!cls.caster) return [];
+  const fill = level => fillSpells(cls, level, { opts, keep: spells, fixed: fixed(level) });
+  const full = spells.length > 0 && fill(from).length === spells.length;
+  return full ? fill(to) : fill(to).filter(id => spells.includes(id));
+}
+
 /* Habilidades de clase a elegir, y en cuáles tiene Pericia */
 export const skillPicks = (cls, level, subclass = "") =>
   cls.choose + (cls.moreSkills && level >= cls.moreSkills[0] && (!cls.moreSkills[2] || hasSub(cls, level, subclass)) ? cls.moreSkills[1] : 0);

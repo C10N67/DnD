@@ -408,6 +408,24 @@ const safeImgRef = v => {
   const ref = out.join("/");
   return ref.length <= MAX_REF ? ref : "";
 };
+/* Una escena en 3D para un hueco sin imagen (tools/creador). Sale quieta, que
+   pesa poco; la animada llega después, y solo en pantallas grandes, sin ahorro
+   de datos ni movimiento reducido. Si no carga, el hueco se queda limpio */
+const sceneURL = (name, still) => `art/creador/muestras/${name}${still ? "-fija" : ""}.webp`;
+const moving = new Set();   // las animadas que ya están aquí
+const wantsLoop = () => matchMedia("(min-width: 761px) and (min-height: 561px)").matches && !reducedMotion() && !(navigator.connection || {}).saveData;
+export const sceneHTML = name => `<img class="scene" data-scene="${name}" src="${sceneURL(name, !(moving.has(name) && wantsLoop()))}" alt="">`;
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("load", e => {
+    const name = e.target.dataset && e.target.dataset.scene;
+    if (!name || moving.has(name) || !wantsLoop()) return;
+    const loop = new Image();
+    loop.onload = () => { moving.add(name); document.querySelectorAll(`[data-scene="${name}"]`).forEach(i => { i.src = loop.src; }); };
+    loop.src = sceneURL(name);
+  }, true);
+  document.addEventListener("error", e => { if (e.target.dataset && e.target.dataset.scene) e.target.hidden = true; }, true);
+}
+
 export const imgURL = id => {
   if (!id) return "";
   const local = localImages.get(id);

@@ -72,7 +72,7 @@ test("los datos son coherentes con el resto de la aplicación", () => {
 });
 
 /* ---------- Personajes de nivel alto ---------- */
-import { slotsFor, spellPicks, spellOptions, spellFits, fillSpells, fixedSpells, asiLevels, subclassOf, classFeaturesUpTo, maxSpellLevel } from "../public/js/creador-datos.js";
+import { slotsFor, spellPicks, spellOptions, spellFits, fillSpells, relevelSpells, fixedSpells, asiLevels, subclassOf, classFeaturesUpTo, maxSpellLevel } from "../public/js/creador-datos.js";
 const base15 = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
 
 test("nivel alto: vida media por nivel, competencia, dados de golpe y espacios", () => {
@@ -171,4 +171,17 @@ test("los conjuros siempre preparados van aparte del cupo, y cada cupo se respet
   assert.deepEqual(levels.sort(), [6, 7, 8, 9]);
   const lv6 = spellOptions(C("brujo"), 17).filter(s => s.level === 6);
   assert.ok(!spellFits(C("brujo"), 17, [lv6[0].id], lv6[1]));
+});
+
+test("al subir de nivel, los conjuros que estaban completos siguen completos y se conserva lo elegido", () => {
+  for (const c of CLASSES.filter(x => x.caster)) {
+    const mine = fillSpells(c, 1, { rest: l => [...l].reverse() });
+    const up = relevelSpells(c, mine, 1, 5);
+    assert.equal(up.length, spellPicks(c, 5), c.id);
+    assert.ok(mine.every(id => up.includes(id)), c.id);
+    assert.equal(relevelSpells(c, up, 5, 1).length, spellPicks(c, 1), c.id);
+  }
+  /* A medio elegir no se añade nada */
+  const mago = CLASSES.find(c => c.id === "mago"), one = fillSpells(mago, 1).slice(0, 1);
+  assert.deepEqual(relevelSpells(mago, one, 1, 5), one);
 });
