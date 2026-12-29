@@ -9,15 +9,17 @@
 export const COMUN = `
 precision highp float;
 uniform vec2 uR,uM; uniform float uT,uE,uC,uFx,uNear,uTan,uBTan; uniform vec4 uK,uBK; uniform vec3 uP,uX,uY,uZ,uBP,uBX,uBY,uBZ;
-uniform sampler2D uL0,uL1,uL2,uL3,uD,uF,uS,uN; uniform vec4 uQ[16];
+uniform sampler2D uL0,uL1,uL2,uL3,uD,uF,uS,uN,uW; uniform vec4 uQ[16];
 const float AS=1.7777778;
 float S(float a,float b,float x){ return smoothstep(a,b,x); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
 vec4 h4(vec2 i){ return texture2D(uN,(floor(i)+.5)/256.); }
 float h1(float n){ return h4(vec2(n,floor(n/256.)+91.)).r; }
 float ns(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return texture2D(uN,(i+f+.5)/256.).g; }
-float fb3(vec2 p){ float a=.5,s=0.; for(int i=0;i<3;i++){ s+=a*ns(p); p=mat2(1.6,1.2,-1.2,1.6)*p+13.1; a*=.5; } return s/.875; }
-float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*ns(p); p=mat2(1.6,1.2,-1.2,1.6)*p+13.1; a*=.5; } return s/.969; }
+/* Las nubes de ruido (tres octavas en r, cuatro en g) vienen ya sumadas en una textura: ver NUBES */
+vec2 nub(vec2 p){ p*=16.; vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return texture2D(uW,(i+f+.5)/1024.).rg; }
+float fb3(vec2 p){ return nub(p).r; }
+float fbm(vec2 p){ return nub(p).g; }
 /* Las fotos: guardadas con curva para no perder las sombras */
 vec3 luz(sampler2D s,vec2 uv,float k){ return pow(texture2D(s,uv).rgb,vec3(2.4))*k; }
 /* La misma foto muy borrosa: la luz que hay en el aire por ahí */
@@ -54,6 +56,15 @@ vec2 asoma(vec2 uv,float amp){ vec2 o=(uM*vec2(.55,.4)+vec2(sin(uT*.13),.55*cos(
 vec2 ancla(vec2 uv,float amp,float dist){ vec2 o=(uM*vec2(.55,.4)+vec2(sin(uT*.13),.55*cos(uT*.097))*.6)*amp; float q=min(1.,uNear/dist); return uv+o*(q-.3)-(uv-vec2(uFx,.52))*uE*.35*q; }
 vec3 tono(vec3 x){ x=max(x,0.); x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); return pow(clamp(x,0.,1.),vec3(1./2.2)); }
 `;
+
+/* El ruido con el que se hacen niebla, humo, nubes y lava se suma una sola vez, al arrancar: hacerlo en cada
+   punto y fotograma era la mitad del gasto en un portátil sin gráfica propia. Las octavas giran con una matriz
+   de enteros para que la textura case consigo misma por los bordes */
+export const NUBES = `
+precision highp float; uniform sampler2D uN;
+float e(vec2 i){ return texture2D(uN,(mod(i,64.)+.5)/256.).g; }
+float ns(vec2 p){ vec2 i=floor(p),f=p-i,u=vec2(1.,0.); f=f*f*(3.-2.*f); return mix(mix(e(i),e(i+u),f.x),mix(e(i+u.yx),e(i+1.),f.x),f.y); }
+void main(){ vec2 p=(gl_FragCoord.xy-.5)/16.; float a=.5,s=0.,t=0.; for(int i=0;i<4;i++){ s+=a*ns(p); if(i==2) t=s/.875; p=mat2(2.,1.,-1.,2.)*p+13.1; a*=.5; } gl_FragColor=vec4(t,s/.9375,0.,1.); }`;
 
 /* Encaja la foto en la pantalla, sea apaisada o de móvil, y tiene en cuenta
    que en el escritorio el panel de la derecha tapa parte */
@@ -152,7 +163,7 @@ vec3 escena(vec2 uv){ vec2 v=asoma(uv,.012); v.y+=.0016*sin(uT*.85)*S(0.,.6,cerc
 const vec3 LU=vec3(.2150,.9072,.3616);
 /* Cortinas: se sube por la altura y en cada capa se mira cuánto cae cerca del pliegue */
 vec3 aurora(vec3 d){ if(d.z<.03) return vec3(0.); vec3 s=vec3(0.); vec2 b0=d.xy/(d.z+.16); float j=.25+.5*h4(gl_FragCoord.xy).r; for(int i=0;i<18;i++){ float f=(float(i)+j)/18.,h=.62+f*.62; vec2 p=b0*h; float w=(ns(vec2(p.x*1.1+uT*.020,3.))-.5)*1.5+(ns(vec2(p.x*3.1-uT*.045,8.))-.5)*.42;
-    float a=p.y-1.55-w,b=exp(-a*a*75.)+.7*exp(-(a-.62)*(a-.62)*55.); b*=.25+1.5*pow(ns(vec2(p.x*9.+uT*.16,3.)),2.)+.45*ns(vec2(p.x*26.-uT*.30,8.)); b*=mix(.25,1.,S(.25,.65,ns(vec2(p.x*.9-uT*.03,12.))));
+    float a=p.y-1.55-w,b=exp(-a*a*75.)+.7*exp(-(a-.62)*(a-.62)*55.); if(b<.012) continue; b*=.25+1.5*pow(ns(vec2(p.x*9.+uT*.16,3.)),2.)+.45*ns(vec2(p.x*26.-uT*.30,8.)); b*=mix(.25,1.,S(.25,.65,ns(vec2(p.x*.9-uT*.03,12.))));
     vec3 t=mix(vec3(.09,1.,.42),vec3(.10,.55,.85),S(.10,.45,f)); t=mix(t,vec3(.60,.13,.72),S(.38,.95,f)); s+=t*b*exp(-f*2.1); } return s*.155*S(.03,.16,d.z); }
 vec3 cielo(vec3 d,float fino){ float h=max(d.z,0.); vec3 c=mix(vec3(.020,.036,.070),vec3(.0035,.006,.018),S(0.,.55,h)); c+=vec3(.02,.05,.055)*exp(-h*9.);
   float cl=fbm(vec2(d.x/(d.z+.22)*1.4+uT*.010,1.4/(d.z+.22)+uT*.004)); float nb=S(.50,.82,cl)*S(.03,.15,h);

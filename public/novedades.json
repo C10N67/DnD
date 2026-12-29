@@ -9,6 +9,7 @@
       "cambios": [
         { "tipo": "nuevo", "es": "Tres escenas nuevas, cada una con su sonido: la taberna, la fragua enana y el templo de la cascada.", "en": "Three new scenes, each with its own sound: the tavern, the dwarven forge and the waterfall temple." },
         { "tipo": "mejora", "es": "Castillo, ojo del dragón, bosque, faro, cripta y portal, rehechos: el fuego ilumina la piedra cuando tiembla, el agua refleja de verdad, la niebla pasa entre las columnas y nada se repite.", "en": "Castle, dragon's eye, forest, lighthouse, crypt and portal, remade: fire lights the stone as it flickers, water truly reflects, mist drifts between the columns and nothing loops." },
+        { "tipo": "mejora", "es": "Los fondos se ajustan a cada equipo: Mesa mide su gráfica, también la integrada de un portátil, y elige la resolución que mueve con holgura. Si no llega, deja la foto fija.", "en": "Backgrounds adapt to each device: Mesa measures its graphics, including a laptop's integrated ones, and picks the resolution it can run comfortably. If it can't keep up, the still picture stays." },
         { "tipo": "mejora", "es": "Al elegir escena se ven primero las nueve animadas; los paisajes pintados están en «Ver más escenas».", "en": "When choosing a scene you see the nine animated ones first; the painted landscapes are under \"More scenes\"." }
       ],
       "datos": { "estado": "igual", "es": "Tus campañas conservan la escena que tenían.", "en": "Your campaigns keep the scene they had." }

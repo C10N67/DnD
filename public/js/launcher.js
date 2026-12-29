@@ -120,7 +120,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   const mine = () => { const m = S.info.me, c = camp(); return m && c && m.campaign === c.id && m.charId ? c.players.find(p => p.id === m.charId) || null : null; };
 
   /* ---------- La escena ---------- */
-  const scenes = createScenes(ui.scene, { still: reducedMotion(), onFail: () => app.classList.add("lz-noscene"), onShow: id => app.classList.toggle("lz-viva", id === shown) });
+  const scenes = createScenes(ui.scene, { still: reducedMotion(), onFail: () => app.classList.add("lz-noscene"), onShow: (id, live) => { if (id !== shown) return; app.classList.toggle("lz-viva", live); app.classList.toggle("lz-painted", !live); } });
   if (!scenes) app.classList.add("lz-noscene");
   if (scenes && S.still) scenes.pause(true);
   const wide = matchMedia("(min-width: 901px)");
