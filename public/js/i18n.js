@@ -1622,6 +1622,7 @@ const EN = {
   "Planos enseñados no válidos": "Invalid taught maps",
   "No está aquí": "It isn't here",
   "Petición no válida": "Invalid request",
+  "Error interno del servidor": "Internal server error",
   "No hay": "None",
   "Arrastra sobre la imagen para mover la cuadrícula. Si las líneas rosas caen una sí y una no sobre las del plano, prueba «al doble» o «a la mitad».": "Drag on the image to move the grid. If the pink lines land on every other line of the map, try “double” or “half”.",
   "El plano se estira para llenar el tablero, como antes": "The map stretches to fill the board, as before",

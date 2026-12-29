@@ -250,6 +250,154 @@ test("pintar el registro escapa un total guardado de antes", async () => {
   store.session = null;
 });
 
+test("el registro se pinta por partes, recorta a 70 y se rehace al limpiar o deshacer", async () => {
+  globalThis.location = { search: "", hostname: "localhost", href: "http://localhost/" };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.addEventListener = () => {};
+  const { renderLog } = await import("../public/js/dice-panel.js");
+  const { store } = await import("../public/js/net.js");
+  store.session = { name: "DM" };
+
+  function logHost() {
+    const stats = { layoutReads: 0, writes: 0, inserts: 0, datasetWrites: 0 };
+    const children = [];
+    const classesOf = html => [...html.matchAll(/<div class="entry([^"]*)"/g)]
+      .map(m => m[1].trim().split(/\s+/).filter(Boolean));
+    const makeChild = classes => {
+      const set = new Set(classes);
+      const child = {
+        classes: set,
+        classList: {
+          remove: (...names) => { for (const n of names) set.delete(n); },
+          contains: n => set.has(n)
+        },
+        remove() {
+          const i = children.indexOf(child);
+          if (i >= 0) children.splice(i, 1);
+        }
+      };
+      return child;
+    };
+    let html = "";
+    const host = {
+      dataset: new Proxy({}, {
+        set(target, prop, value) { stats.datasetWrites++; target[prop] = value; return true; }
+      }),
+      parentElement: null,
+      closest: () => null,
+      get scrollHeight() { stats.layoutReads++; return 100; },
+      get scrollTop() { stats.layoutReads++; return 100; },
+      set scrollTop(v) {},
+      get clientHeight() { stats.layoutReads++; return 100; },
+      get children() { return children; },
+      get childElementCount() { return children.length; },
+      get firstElementChild() { return children[0] || null; },
+      get innerHTML() { return html; },
+      set innerHTML(v) {
+        stats.writes++;
+        html = v;
+        children.length = 0;
+        for (const c of classesOf(v)) children.push(makeChild(c));
+      },
+      insertAdjacentHTML(pos, v) {
+        stats.inserts++;
+        assert.equal(pos, "beforeend");
+        for (const c of classesOf(v)) children.push(makeChild(c));
+      }
+    };
+    const reset = () => { stats.layoutReads = 0; stats.writes = 0; stats.inserts = 0; stats.datasetWrites = 0; };
+    return { host, children, stats, reset };
+  }
+  const entry = (id, n) => ({ id, ts: 1000 + n, actor: "Ana", kind: "roll", label: "Tirada", formula: "1d20", total: n, detail: String(n) });
+
+  try {
+    const h = logHost();
+    store.doc = { log: [entry("a1", 1), entry("a2", 2)] };
+    renderLog(h.host, { toEnd: true });
+    assert.equal(h.children.length, 2);
+
+    /* Sin cambios: ni layout ni DOM */
+    h.reset();
+    const old = [...h.children];
+    renderLog(h.host);
+    assert.equal(h.stats.layoutReads, 0);
+    assert.equal(h.stats.writes, 0);
+    assert.equal(h.stats.inserts, 0);
+    assert.equal(h.stats.datasetWrites, 0);
+    assert.deepEqual(h.children, old);
+
+    /* Entrada nueva: se añade por el final y se actualiza «fresh» sin rehacer lo viejo */
+    store.doc.log.push(entry("a3", 3));
+    h.reset();
+    renderLog(h.host);
+    assert.equal(h.stats.inserts, 1);
+    assert.equal(h.stats.writes, 0);
+    assert.equal(h.children.length, 3);
+    assert.equal(h.children[0], old[0]);
+    assert.equal(h.children[1], old[1]);
+    assert.ok(h.children[2].classes.has("fresh"));
+    const afterFirst = [...h.children];
+    store.doc.log.push(entry("a4", 4));
+    h.reset();
+    renderLog(h.host);
+    assert.equal(h.stats.inserts, 1);
+    assert.equal(h.stats.writes, 0);
+    assert.equal(h.children[0], afterFirst[0]);
+    assert.equal(h.children[2], afterFirst[2]);
+    assert.equal(h.children[2].classes.has("fresh"), false, "lo que ya no es nuevo pierde fresh");
+    assert.ok(h.children[3].classes.has("fresh"));
+
+    /* Más de 70: se añade por el final y se suelta el primero */
+    const big = logHost();
+    store.doc = { log: Array.from({ length: 70 }, (_, i) => entry("b" + i, i)) };
+    renderLog(big.host, { toEnd: true });
+    assert.equal(big.children.length, 70);
+    const removed = big.children[0], kept = big.children[1], last = big.children[69];
+    big.reset();
+    store.doc.log.push(entry("b70", 70));
+    renderLog(big.host);
+    assert.equal(big.stats.inserts, 1);
+    assert.equal(big.stats.writes, 0);
+    assert.equal(big.children.length, 70);
+    assert.equal(big.children.includes(removed), false);
+    assert.equal(big.children[0], kept);
+    assert.equal(big.children[68], last);
+    assert.ok(big.children[69].classes.has("fresh"));
+
+    /* Limpiar el registro y deshacerlo rehace el DOM entero sin restos */
+    const saved = store.doc.log.slice();
+    big.reset();
+    store.doc.log = [];
+    renderLog(big.host);
+    assert.equal(big.children.length, 0);
+    assert.equal(big.host.innerHTML, "");
+    assert.equal(big.stats.inserts, 0);
+    assert.equal(big.stats.writes, 1);
+    big.reset();
+    store.doc.log = saved;
+    renderLog(big.host);
+    assert.equal(big.children.length, 70);
+    assert.equal(big.stats.inserts, 0);
+    assert.equal(big.stats.writes, 1);
+    assert.equal(big.host.dataset.newest, "b70");
+
+    /* Si cambia algo anterior, no se añade a ciegas: se rehace */
+    store.doc = { log: [entry("c1", 1), entry("c2", 2), entry("c3", 3)] };
+    const c = logHost();
+    renderLog(c.host, { toEnd: true });
+    store.doc.log[0] = entry("c1b", 1);
+    store.doc.log.push(entry("c4", 4));
+    c.reset();
+    renderLog(c.host);
+    assert.equal(c.stats.inserts, 0);
+    assert.equal(c.stats.writes, 1);
+    assert.equal(c.children.length, 4);
+  } finally {
+    store.doc = null;
+    store.session = null;
+  }
+});
+
 test("los segmentos de puntos codificados no salen de la carpeta de la aplicación", () => {
   for (const ref of [
     "fotos/%2e%2e/%2e%2e/img/abc.webp", "%2e%2e/img/abc.webp", "fotos/.%2e/img/abc.webp",
