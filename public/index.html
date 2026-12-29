@@ -27,6 +27,17 @@
 <body>
 <div id="app" class="shell"></div>
 <noscript><p style="padding:24px;color:#f2f3f4">Mesa necesita JavaScript para funcionar.</p></noscript>
-<script type="module" src="js/main.js"></script>
+<script>
+/* Un corte de red a media carga dejaba la página en blanco para siempre:
+   se dice y se vuelve a cargar sola. main.js lo llama si falla al entrar. */
+function cargaFallida() {
+  let lang = navigator.language || "es";
+  try { lang = localStorage.getItem("mesa.lang") || lang; } catch { /* sin almacenamiento */ }
+  document.getElementById("app").innerHTML = '<p role="status" style="margin:auto;padding:24px;max-width:36em;text-align:center"></p>';
+  document.querySelector("#app p").textContent = lang.startsWith("en") ? "Mesa didn’t finish loading. Trying again…" : "Mesa no ha terminado de cargar. Probando otra vez…";
+  setTimeout(() => location.reload(), 3000);
+}
+</script>
+<script type="module" src="js/main.js" onerror="cargaFallida()"></script>
 </body>
 </html>

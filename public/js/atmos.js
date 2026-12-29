@@ -564,7 +564,8 @@ export class Atmos {
   /* Una foto que se repite (de lado potencia de dos, que lo pide WebGL) */
   photo(unit, name) {
     const img = new Image(), gl = this.gl;
-    return new Promise(done => { img.onerror = done; img.onload = () => {
+    let tries = 0;
+    return new Promise(done => { img.onerror = () => { done(); if (tries++ < 3) setTimeout(() => { img.src = img.src; }, 2000 * tries); }; img.onload = () => {
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, this.tex[unit]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
       gl.generateMipmap(gl.TEXTURE_2D);

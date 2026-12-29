@@ -38,7 +38,7 @@ const COLORS = {
   target: "#d24040"
 };
 
-const images = new Map();
+const images = new Map(), failed = new Map();
 function image(id) {
   if (!id) return null;
   const url = imgURL(id);                  // la misma cara puede tener otra imagen en otra campaña
@@ -46,7 +46,13 @@ function image(id) {
   const img = new Image();
   img.src = url;
   images.set(url, img);
-  img.onload = () => document.dispatchEvent(new CustomEvent("mesa:image"));
+  img.onload = () => { failed.delete(url); document.dispatchEvent(new CustomEvent("mesa:image")); };
+  /* Un fallo suelto no deja el plano en negro: se pide otra vez, cada vez más espaciado */
+  img.onerror = () => {
+    const n = failed.get(url) || 0;
+    failed.set(url, n + 1);
+    setTimeout(() => { if (images.get(url) === img) { images.delete(url); document.dispatchEvent(new CustomEvent("mesa:image")); } }, Math.min(60000, 1500 * 2 ** n));
+  };
   return img;
 }
 

@@ -864,7 +864,7 @@ export function openForja(opts = {}) {
       tintHTML("data-p", it), P("Teñir de un color", `<input type="color" data-p="color" value="${it.color || "#9a6a3c"}">`), `<button class="btn sm" data-act="nocolor">Colores de serie</button>`);
     if (it.type === "text") rows.push(P("Texto", `<input data-p="text" value="${esc(it.text)}" maxlength="120">`),
       `<div class="fj-grid4">${P("Tamaño", num("size", it.size, 0.1, 0.2))}${P("Giro (°)", num("rot", it.rot, 15))}${P("X", num("x", it.x))}${P("Y", num("y", it.y))}</div>`,
-      P("Letra", `<select data-p="font">${[["serif", "Clásica"], ["sans", "Moderna"], ["mono", "Máquina"], ["hand", "A mano"]].map(([k, n]) => `<option value="${k}" ${k === it.font ? "selected" : ""}>${n}</option>`).join("")}</select>`),
+      P("Letra", `<select data-p="font">${[["serif", "Romana"], ["sans", "Moderna"], ["mono", "Máquina"], ["hand", "Manuscrita"]].map(([k, n]) => `<option value="${k}" ${k === it.font ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       P("Alineación", `<select data-p="align">${[["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]].map(([k, n]) => `<option value="${k}" ${k === it.align ? "selected" : ""}>${n}</option>`).join("")}</select>`),
       P("Color", `<input type="color" data-p="color" value="${it.color || F.styleOf(design).text}">`),
       `<label class="check"><input type="checkbox" data-p="bold" ${it.bold ? "checked" : ""}> Negrita</label><label class="check"><input type="checkbox" data-p="shadow" ${it.shadow ? "checked" : ""}> Sombra</label>`);

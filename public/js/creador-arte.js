@@ -11,8 +11,9 @@ import { altImage } from "./conjuntos.js";
 let files = null, loading = null;
 export function loadCreatorArt() {
   if (files) return Promise.resolve(files);
-  return loading || (loading = fetch("api/creator-art").then(r => r.ok ? r.json() : {}).catch(() => ({}))
-    .then(list => (files = list && typeof list === "object" ? list : {})));
+  /* Si no ha llegado, no se da por buena una lista vacía: se vuelve a pedir la próxima vez */
+  return loading || (loading = fetch("api/creator-art").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(list => (files = list && typeof list === "object" ? list : {}), () => { loading = null; return {}; }));
 }
 /* kind: clase, especie o trasfondo */
 export function artSrc(kind, id) {

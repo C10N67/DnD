@@ -83,6 +83,7 @@ export function quickRandom({ place = false } = {}) {
 }
 
 export function openBuilder({ onManual, onCreate, place = false } = {}) {
+  if (document.querySelector(".builder-back")) return;   // ya hay uno abierto
   const st = {
     step: "inicio", seen: new Set(["inicio", "clase"]), pick: null, suggest: [],
     classId: "", classSkills: [], speciesId: "", extraSkills: [], feat: "", magic: {},
@@ -742,10 +743,17 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   /* Al cargar una foto, mirar si es una figura recortada (fondo transparente) */
   back.addEventListener("load", e => {
     const img = e.target, box = img && img.parentElement;
-    if (img.tagName !== "IMG" || !box || !box.classList.contains("bd-photo") || !probeCutout(img)) return;
+    if (img.tagName !== "IMG" || !box || !box.classList.contains("bd-photo")) return;
+    box.classList.add("has-img");
+    if (!probeCutout(img)) return;
     box.classList.add("cut");
     const frame = cardFrame(img.getAttribute("src"));
     if (frame) { box.classList.add("framed"); box.style.cssText += ";" + frameVars(frame); }
+  }, true);
+  /* Si no llega, la ilustración de serie, que está debajo */
+  back.addEventListener("error", e => {
+    const box = e.target.tagName === "IMG" && e.target.closest(".bd-photo");
+    if (box) box.classList.remove("has-img", "cut", "framed");
   }, true);
   /* En la ficha de detalle, la carta recortada se inclina hacia el puntero */
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
