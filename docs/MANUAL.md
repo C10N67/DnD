@@ -1097,14 +1097,26 @@ ordenador.
 
 Cada mapa tiene su imagen de fondo, su cuadrícula, sus muros y su niebla.
 
-Al **cargar un plano**, Mesa busca sola la cuadrícula que trae dibujada
-(tamaño de casilla, dónde empieza, columnas y filas) y la enseña encima de la
-imagen para confirmarla o corregirla: se puede arrastrar, cambiar de tamaño o
-probar «casilla al doble» y «a la mitad». Después **propone los muros y las
-puertas** sobre el plano, con un control de sensibilidad, para revisarlos
-antes de ponerlos. Es una propuesta: se corrige con las herramientas de
-siempre. Las dos ventanas están también en **Editar**: **Encajar cuadrícula**
-(Plano) y **Detectar en el plano** (Muros).
+Al **cargar un plano**, Mesa propone primero la cuadrícula y después los muros;
+tú confirmas o corriges.
+
+- **La cuadrícula.** Si el plano la trae dibujada, la sigue; si no, busca la
+  casilla en la que mejor encajan sus muros. También lee el tamaño en el nombre
+  del archivo («taberna 22x30.jpg»). En exteriores sin cuadrícula ni muros solo
+  puede suponer la escala, y lo avisa: compruébala. Un círculo del tamaño de una
+  ficha sirve para comprobarlo de un vistazo. Si no cuadra: pulsa otra de las
+  medidas propuestas, usa **−** y **+** (una columna menos o más), arrastra el
+  plano, o **Marcar una casilla** y dibuja un recuadro sobre una. Los píxeles
+  exactos están en **Ajuste fino**.
+- **Los muros.** Propone muros, puertas y ventanas, también en cuevas, torres
+  redondas y casas giradas. El control **Menos / Más** cambia cuántos salen.
+  En la misma ventana, pulsar un muro lo vuelve puerta y otra vez lo quita;
+  pulsar un borde vacío pone un muro. No hay que enseñarle nada, y el plano no
+  sale de tu ordenador. Es una propuesta: suele fallar con planos muy oscuros
+  y con lo que tapan los árboles o los tejados.
+
+Las dos ventanas están también en **Editar**: **Encajar cuadrícula** (Plano) y
+**Detectar en el plano** (Muros).
 
 El mapa del DM tiene **dos partes**, y se cambia con los botones de arriba a la
 izquierda. Se abre siempre en Jugar.
@@ -1171,29 +1183,6 @@ quién apunta, a cuántos pies está y un botón **Atacar** que abre sus ataques
 dirigidos a ella. Pulsándola otra vez, o con la cruz, la suelta; al acabar el
 turno se suelta sola. Solo puede apuntar a lo que ve. Fuera de combate se puede
 apuntar en cualquier momento.
-
-### La propuesta de muros aprende de tus planos
-
-Cuando los muros de un plano estén bien puestos (corregidos o a mano), en
-**Ajustes del mapa → Enseñar con este plano** la propuesta aprende de ellos
-para los planos siguientes. Se nota sobre todo con planos del mismo estilo o
-del mismo dibujante. Lo aprendido vale para todas las partidas de ese
-ordenador (en la versión de prueba, para ese navegador).
-
-Mesa guarda los **planos enseñados** (imagen, cuadrícula, muros y puertas),
-así que no hay que volver a enseñarlos nunca:
-
-- **Al actualizar Mesa** a una versión nueva, conserva la carpeta `data/`
-  (ahí está `wallmodel.json`). Si la versión nueva cambia la forma de
-  proponer muros, vuelve a aprender sola de todos los planos enseñados la
-  primera vez que propone muros.
-- **Para llevártelo a otro ordenador**, o si vas a empezar con una carpeta
-  `data/` vacía: **Exportar** da un archivo
-  `mesa-planos-ensenados-AAAA-MM-DD.json` con todos los planos enseñados
-  (imágenes incluidas); en el otro Mesa, **Importar** ese archivo y aprende de
-  todos de una vez. Importar dos veces el mismo archivo no duplica nada.
-- **Olvidar lo aprendido** vuelve a la propuesta de serie y borra los planos
-  enseñados: exporta antes si quieres conservarlos.
 
 - **Fichas** arrastra por las casillas. Al arrastrar se pinta **hasta dónde
   llega** con la velocidad que le quede, rodeando muros, y un contador dice
@@ -1950,8 +1939,7 @@ enseñaría por dónde ha venido.
 En la carpeta `data/` junto al programa (con el instalador de Windows,
 `%APPDATA%\Mesa\partidas`): `campanas.json` con la lista de
 campañas, `campanas/` con un archivo por cada una, `images/` con los planos y los
-retratos, `copias/` con las copias de antes de actualizar, y `wallmodel.json` con lo que ha aprendido la
-propuesta de muros y los planos con los que se enseñó. Se guarda solo, unas décimas después de cada
+retratos, y `copias/` con las copias de antes de actualizar. Se guarda solo, unas décimas después de cada
 cambio, y sobrevive a que cierres la ventana.
 
 Desde **⋯ → Copias de la partida → Guardar copia** te llevas un `.json` con todo, y
@@ -2062,6 +2050,11 @@ public/
     attacks-core.js    el trozo de los ataques que también usa el servidor
     ataques-core.js    alcance y efectos: leerlos, cuánto duran y qué los quita
     map.js             el tablero en canvas
+    gridfit.js         los diálogos de un plano cargado: su cuadrícula y sus muros
+    gridfind.js        cuánto mide una casilla del plano y dónde empieza
+    wallfind.js        qué muros, puertas y ventanas proponer
+    mapnet.js          la red que mira el plano (modelos en public/modelos/, hechos con tools/planos)
+    plan-worker.js     esas cuentas, aparte para no parar la página
     auras.js           la animación de cada estado alrededor de su ficha (fuego, calaveras, corazones…)
     dm.js              vista del DM
     player.js          vista del jugador

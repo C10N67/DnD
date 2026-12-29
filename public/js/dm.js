@@ -2544,13 +2544,13 @@ function newMap() {
 async function loadMapImage(file) {
   const map = activeMap();
   try {
-    const { blob, w, h } = await shrinkImage(file, 2200);
+    const { blob, w, h, fullW, fullH } = await shrinkImage(file, 2200);
     const imageId = await uploadImage(blob);
     const rows = clamp(Math.round(map.cols / (w / h)), 5, MAX_ROWS);
     const fields = { imageId, imageW: w, imageH: h, rows, imgGrid: null, fx: [] };
     patchMap(map.id, fields);
     toast("Plano cargado", "good");
-    openGridFit({ ...map, ...fields }, { walls: true });
+    openGridFit({ ...map, ...fields }, { walls: true, file: { name: file.name, w: fullW, h: fullH } });
   } catch (err) { toast(err.message, "bad"); }
 }
 

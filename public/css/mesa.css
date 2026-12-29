@@ -634,7 +634,7 @@ button .ico { pointer-events: none; }
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
     gap: 10px;
   }
-  .modal footer .btn { flex: 1 1 0; justify-content: center; padding: 12px 10px; font-size: 15px; }
+  .modal footer .btn { flex: 1 1 0; justify-content: center; padding: 12px 10px; font-size: 15px; white-space: normal; }
 
   /* Dedos, no ratón: todo lo pulsable, más grande */
   .btn, .icon-btn, .die, .chip, .tool-set button { min-height: 40px; }
@@ -1482,19 +1482,26 @@ ul.plain b { color: var(--vellum); }
 .gridfit-status.good { border-color: var(--heal-line); background: var(--heal-wash); color: var(--heal-text); }
 .gridfit-status.warn { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent-soft); }
 .gridfit-status.bad { border-color: var(--danger-line); background: var(--danger-wash); color: var(--danger-text); }
-.gridfit-view { max-height: 52vh; overflow: auto; border: 1px solid var(--edge); border-radius: 10px;
-  background: var(--well); margin-bottom: 10px; }
-.gridfit-view canvas { display: block; cursor: move; touch-action: none; }
-.gridfit-tools { margin-bottom: 8px; }
-.gridfit-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; }
+.gridfit-view { max-height: 58vh; overflow: auto; border: 1px solid var(--edge); border-radius: 10px; background: var(--well); margin-bottom: 10px; }
+.gridfit-view canvas { display: block; margin: 0 auto; cursor: move; touch-action: none; }
+.gridfit-view.marking canvas { cursor: crosshair; }
+.gridfit-view.walls canvas { cursor: pointer; touch-action: pan-x pan-y; }
+.gridfit-size { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gridfit-size .icon-btn { border: 1px solid var(--edge); font-size: 20px; }
+.gridfit-size output { min-width: 128px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gridfit-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.gridfit-options:not([hidden]) + button { margin-left: auto; }
+.gridfit details { margin-top: 8px; }
+.gridfit summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+.gridfit-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; margin-top: 8px; }
 .gridfit-legend { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
-.gridfit-legend i { display: inline-block; width: 18px; height: 4px; border-radius: 3px; margin-left: 8px; }
-.gridfit-legend i.wall { background: #ff3b3b; }
-.gridfit-legend i.diag { background: #ffa31a; }
-.gridfit-legend i.door { background: #3fd2ff; height: 6px; }
-.gridfit-range-row { display: flex; align-items: center; gap: 10px; }
-.gridfit-range-row input { flex: 1; }
-.gridfit-range-row small { color: var(--dim); white-space: nowrap; }
+.gridfit-legend i { display: inline-block; width: 18px; height: 5px; border-radius: 3px; margin-left: 8px; }
+.gridfit-legend i.wall { background: #ff3b3b; margin-left: 0; }
+.gridfit-legend i.door { background: #3fd2ff; }
+.gridfit-legend i.window { background: #6be675; }
+.gridfit-range { display: flex; flex: 1 1 180px; align-items: center; gap: 10px; max-width: 340px; margin-left: auto; }
+.gridfit-range input { flex: 1; min-width: 0; padding: 0; accent-color: var(--accent); }
+.gridfit-range small { color: var(--dim); }
 
 /* ============================================================
    Mesa 2.8 · piel al estilo de D&D Beyond

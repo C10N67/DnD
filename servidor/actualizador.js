@@ -188,7 +188,7 @@ export function createUpdater({ here, data, version, enabled = true, onChange = 
     const name = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-") + "-v" + version;
     const to = path.join(root, name);
     await fs.mkdir(to, { recursive: true });
-    for (const f of ["campanas.json", "campanas", "mesa.json", "wallmodel.json"]) {
+    for (const f of ["campanas.json", "campanas", "mesa.json"]) {
       if (existsSync(path.join(data, f))) await fs.cp(path.join(data, f), path.join(to, f), { recursive: true });
     }
     const all = (await fs.readdir(root)).filter(n => /^\d{4}-/.test(n)).sort();

@@ -1,6 +1,45 @@
 {
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
+  {
+   "version": "2.45.0",
+   "fecha": "2026-12-29",
+   "titulo": {
+    "es": "Planos listos en dos pasos",
+    "en": "Maps ready in two steps"
+   },
+   "resumen": {
+    "es": "Al cargar un plano, Mesa acierta mucho mejor la cuadrícula, los muros y las puertas, sin que tengas que enseñarle nada.",
+    "en": "When you load a map, Mesa is much better at getting the grid, walls and doors right, with nothing to teach it."
+   },
+   "cambios": [
+    {
+     "tipo": "nuevo",
+     "es": "Los muros, las puertas y las ventanas de un plano se buscan de otra manera: también en cuevas, torres redondas, casas giradas y planos sin cuadrícula. Puedes corregirlos pulsando encima antes de ponerlos.",
+     "en": "Walls, doors and windows are found in a new way: also in caves, round towers, rotated houses and maps with no grid. You can click to correct them before placing them."
+    },
+    {
+     "tipo": "nuevo",
+     "es": "La cuadrícula sale de las líneas del plano, de sus muros o del nombre del archivo («taberna 22x30»). Cuando tiene pocas pistas, te avisa. Si no cuadra: otra medida de un toque, − y +, o marcar una casilla.",
+     "en": "The grid comes from the map's own lines, its walls or the file name (“tavern 22x30”). When there are few clues, it tells you. If it's off: one-tap alternatives, − and +, or mark one cell."
+    },
+    {
+     "tipo": "mejora",
+     "es": "La barra del mapa se ordena por uso: Jugar tiene lo de la partida en marcha y Editar lo de preparar el mapa. Los interruptores que estaban en Ajustes del mapa pasan a la barra.",
+     "en": "The map toolbar is arranged by use: Play has what you need mid-game and Edit what prepares the map. The switches that were in Map settings are now on the toolbar."
+    },
+    {
+     "tipo": "mejora",
+     "es": "Desaparece «Enseñar con este plano»: ya no hace falta.",
+     "en": "“Teach from this map” is gone: it's no longer needed."
+    }
+   ],
+   "datos": {
+    "estado": "igual",
+    "es": "Nada que hacer: tus mapas siguen como los dejaste. El archivo wallmodel.json de versiones anteriores ya no se usa; no se borra.",
+    "en": "Nothing to do: your maps stay as you left them. The wallmodel.json file from earlier versions is no longer used; it isn't deleted."
+   }
+  },
     {
       "version": "2.44.0",
       "fecha": "2026-12-29",

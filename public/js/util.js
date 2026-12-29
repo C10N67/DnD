@@ -381,7 +381,7 @@ export function shrinkImage(file, maxSide) {
       const canvas = document.createElement("canvas");
       canvas.width = w; canvas.height = h;
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-      canvas.toBlob(blob => blob ? resolve({ blob, w, h }) : reject(new Error("No se pudo procesar la imagen")),
+      canvas.toBlob(blob => blob ? resolve({ blob, w, h, fullW: img.width, fullH: img.height }) : reject(new Error("No se pudo procesar la imagen")),
         "image/webp", 0.86);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la imagen")); };

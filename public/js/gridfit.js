@@ -1,22 +1,19 @@
-/* Encajar la cuadrícula de Mesa con la que trae dibujada el plano, y
-   después proponer sus muros y puertas.
+/* Preparar un plano que llega como imagen: primero su cuadrícula y después
+   sus muros. Mesa propone las dos cosas y el DM solo confirma o corrige.
 
-   1. Busca sola la cuadrícula (gridfind.js), la pinta encima del plano y
-      deja corregirla: tamaño de casilla, dónde empieza (también arrastrando
-      sobre la imagen), columnas y filas. Al guardar, el mapa recuerda dónde
-      cae la cuadrícula en la imagen (imgGrid) y el tablero la dibuja a esa
-      escala, sin recortar ni estirar la imagen a mano.
-   2. Con la cuadrícula ya puesta, propone muros y puertas (wallfind.js) y
-      los enseña sobre el plano para revisarlos antes de ponerlos. */
+   Las cuentas van aparte (plan-worker.js); aquí están los dos diálogos. Al
+   guardar la cuadrícula, el mapa recuerda dónde cae en la imagen (imgGrid) y
+   el tablero la dibuja a esa escala. */
 
-import { modal, toast, imgURL, confirmBox } from "./util.js";
-import { patchMap, getWallData, saveWallData, uploadImage } from "./net.js";
+import { modal, toast, imgURL, el } from "./util.js";
+import { patchMap } from "./net.js";
 import { MAX_COLS, MAX_ROWS } from "./schema.js";
-import { toGray, detectGrid, fitCount } from "./gridfind.js";
-import { measureWalls, classifyWalls, trainingSet, learnFromMap, usableModel, BASE_MODEL } from "./wallfind.js";
+import { fitCount } from "./gridfind.js";
+import { traceWalls } from "./wallfind.js";
+import { nearestOn, doorAt, lengthOf } from "./freewalls.js";
 
 const mod = (a, b) => ((a % b) + b) % b;
-const fmt = (v, d = 2) => String(Math.round(v * 10 ** d) / 10 ** d).replace(".", ",");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 async function loadImage(imageId) {
   const img = new Image();
@@ -25,41 +22,58 @@ async function loadImage(imageId) {
   return img;
 }
 
-/* Los píxeles RGBA de la imagen */
-function rgba(img) {
-  const w = img.naturalWidth, h = img.naturalHeight;
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
+/* El plano y quien lo mira. Si el navegador no deja abrir un trabajador, las
+   cuentas se hacen aquí mismo: la página se para un momento, pero salen. */
+function reader(img) {
+  const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas");
+  c.width = W; c.height = H;
   const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#fff";            // lo transparente, como papel
+  ctx.fillRect(0, 0, W, H);
   ctx.drawImage(img, 0, 0);
-  return ctx.getImageData(0, 0, w, h).data;
+  const plan = { data: ctx.getImageData(0, 0, W, H).data, W, H }, waiting = new Map();
+  let worker = null, sent = false, next = 0;
+  const here = async msg => (await import("./plan-worker.js")).answer({ ...msg, plan });
+  try {
+    worker = new Worker(new URL("./plan-worker.js", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data: { id, out, error } }) => { const w = waiting.get(id); waiting.delete(id); if (w) error ? w.no(new Error(error)) : w.yes(out); };
+    worker.onerror = () => { worker = null; for (const w of waiting.values()) here(w.msg).then(w.yes, w.no); waiting.clear(); };
+  } catch { worker = null; }
+  return {
+    ask(msg) {
+      if (!worker) return here(msg);
+      return new Promise((yes, no) => {
+        const id = ++next;
+        waiting.set(id, { yes, no, msg });
+        worker.postMessage({ id, ...msg, ...(sent ? {} : { plan }) });
+        sent = true;
+      });
+    },
+    stop() { if (worker) worker.terminate(); worker = null; waiting.clear(); }
+  };
 }
 
-/* Lienzo de vista previa: la imagen entera (o a tamaño real), con lo que
-   queda fuera del tablero en sombra. Devuelve el contexto ya escalado a
-   píxeles de la imagen y el factor de escala. */
-function paintBase(canvas, view, img, g, real) {
-  const W = img.naturalWidth, H = img.naturalHeight;
-  const scale = real ? 1 : Math.min(1, (view.clientWidth || 800) / W);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(W * scale * dpr);
-  canvas.height = Math.round(H * scale * dpr);
+/* La vista previa: la imagen entera (o de cerca), con lo que queda fuera del
+   tablero en sombra. Devuelve el contexto ya en píxeles de la imagen. */
+function paintBase(canvas, view, img, g, close) {
+  const W = img.naturalWidth, H = img.naturalHeight, fit = Math.min(1, view.clientWidth / W, Math.max(260, innerHeight * 0.56) / H);
+  const scale = close ? Math.max(fit * 2, 34 / g.w) : fit, k = Math.min(scale * Math.min(2, devicePixelRatio || 1), Math.sqrt(1.6e7 / (W * H)));
+  canvas.width = Math.round(W * k);
+  canvas.height = Math.round(H * k);
   canvas.style.width = Math.round(W * scale) + "px";
   canvas.style.height = Math.round(H * scale) + "px";
   const ctx = canvas.getContext("2d");
-  const k = scale * dpr;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.drawImage(img, 0, 0, W, H);
-  const bx = g.x, by = g.y, bw = g.cols * g.w, bh = g.rows * g.h;
   ctx.fillStyle = "rgba(0,0,0,.55)";
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
-  ctx.rect(bx, by, bw, bh);   // agujero: el tablero
+  ctx.rect(g.x, g.y, g.cols * g.w, g.rows * g.h);
   ctx.fill("evenodd");
   return { ctx, k };
 }
 
-/* Quitar el diálogo de la escucha de «resize» cuando se cierre */
+/* Volver a dibujar al cambiar el tamaño de la ventana, hasta que se cierre */
 function onResizeWhileOpen(body, fn) {
   addEventListener("resize", fn, { passive: true });
   new MutationObserver((_, obs) => {
@@ -67,194 +81,190 @@ function onResizeWhileOpen(body, fn) {
   }).observe(document.body, { childList: true });
 }
 
-/* Columnas y filas que caben con este tamaño y este punto de partida */
-function fitAll(g, W, H) {
-  const fx = fitCount(W, g.w, mod(g.x, g.w));
-  const fy = fitCount(H, g.h, mod(g.y, g.h));
-  return { x: fx.origin, y: fy.origin, cols: fx.count, rows: fy.count };
-}
+const pointOn = (canvas, img, e) => {
+  const r = canvas.getBoundingClientRect();
+  return [(e.clientX - r.left) * img.naturalWidth / r.width, (e.clientY - r.top) * img.naturalHeight / r.height];
+};
+const statusOf = body => (tone, text) => { const s = body.querySelector(".gridfit-status"); s.className = "gridfit-status " + tone; s.textContent = text; };
 
-function verdict(found) {
-  if (!found) return ["", ""];
-  const size = `casillas de ${fmt(found.cellW, 1)} px, ${found.cols} × ${found.rows}`;
-  if (found.confidence >= 0.6) return ["good", `Cuadrícula encontrada: ${size}. Comprueba que las líneas rosas pisan las del plano.`];
-  if (found.confidence >= 0.25) return ["warn", `Creo que es esta (${size}), pero no lo tengo claro. Mírala de cerca antes de guardar.`];
-  return ["bad", `No veo una cuadrícula clara en este plano. Te dejo la mejor apuesta (${size}): ajústala a mano o arrástrala sobre la imagen.`];
-}
+/* ---------- Cuadrícula ---------- */
 
 /* map: el mapa (id, imageId, cols, rows, imgGrid, edges).
-   onApply: avisa de las columnas y filas nuevas (para refrescar otros formularios).
    walls: al guardar, pasar a proponer muros y puertas. */
-export function openGridFit(map, { onApply, walls = false } = {}) {
+export function openGridFit(map, { walls = false, file = null } = {}) {
   if (!map.imageId) return toast("Este mapa no tiene imagen de fondo", "bad");
-
-  const body = document.createElement("div");
-  body.className = "gridfit";
-  body.innerHTML = `
-    <p class="gridfit-status">Buscando la cuadrícula del plano…</p>
+  const num = (label, name, attrs) => `<label class="field"><span>${label}</span><input name="${name}" type="number" ${attrs}></label>`;
+  const body = el(`<div class="gridfit">
+    <p class="gridfit-status">Midiendo el plano…</p>
     <div class="gridfit-view"><canvas></canvas></div>
-    <div class="row gridfit-tools">
-      <label class="check"><input type="checkbox" name="zoom"> Ver a tamaño real</label>
-      <label class="check"><input type="checkbox" name="square" checked> Casillas cuadradas</label>
+    <div class="gridfit-size">
+      <button type="button" class="icon-btn" data-step="-1" aria-label="Casillas más grandes">−</button>
+      <output aria-live="polite"></output>
+      <button type="button" class="icon-btn" data-step="1" aria-label="Casillas más pequeñas">+</button>
+      <span class="gridfit-options"></span>
+      <button type="button" class="btn sm" data-act="mark" aria-pressed="false">Marcar una casilla</button>
+      <button type="button" class="btn sm" data-act="close" aria-pressed="false">Ver de cerca</button>
     </div>
-    <div class="gridfit-fields">
-      <label class="field"><span>Casilla, ancho (px)</span><input name="w" type="number" step="0.01" min="2"></label>
-      <label class="field"><span>Casilla, alto (px)</span><input name="h" type="number" step="0.01" min="2"></label>
-      <label class="field"><span>Primera línea X (px)</span><input name="x" type="number" step="0.1"></label>
-      <label class="field"><span>Primera línea Y (px)</span><input name="y" type="number" step="0.1"></label>
-      <label class="field"><span>Columnas</span><input name="cols" type="number" min="5" max="${MAX_COLS}"></label>
-      <label class="field"><span>Filas</span><input name="rows" type="number" min="5" max="${MAX_ROWS}"></label>
-    </div>
-    <div class="row">
-      <button type="button" class="btn sm" data-act="half">Casilla a la mitad</button>
-      <button type="button" class="btn sm" data-act="double">Casilla al doble</button>
-      <button type="button" class="btn sm" data-act="detect">Buscar otra vez</button>
-    </div>
-    <p class="hint">Arrastra sobre la imagen para mover la cuadrícula. Si las líneas rosas caen
-      una sí y una no sobre las del plano, prueba «al doble» o «a la mitad».</p>`;
-
-  const canvas = body.querySelector("canvas");
-  const view = body.querySelector(".gridfit-view");
-  const status = body.querySelector(".gridfit-status");
-  const input = n => body.querySelector(`[name="${n}"]`);
-  let img = null, W = 0, H = 0, gray = null, found = null;
-  let g = null;   // { x, y, w, h, cols, rows }
-
-  const setStatus = (tone, text) => { status.className = "gridfit-status " + tone; status.textContent = text; };
-
-  function fillInputs() {
-    input("w").value = Math.round(g.w * 100) / 100;
-    input("h").value = Math.round(g.h * 100) / 100;
-    input("x").value = Math.round(g.x * 10) / 10;
-    input("y").value = Math.round(g.y * 10) / 10;
-    input("cols").value = g.cols;
-    input("rows").value = g.rows;
-  }
-
-  /* Tras tocar tamaño o posición se vuelve a contar lo que cabe */
-  function refit() {
-    Object.assign(g, fitAll(g, W, H));
-    fillInputs();
-    draw();
-  }
+    <p class="hint">El círculo es una ficha de una persona: ocupa una casilla. Arrastra el plano para mover la cuadrícula.</p>
+    <details>
+      <summary>Ajuste fino</summary>
+      <div class="gridfit-fields">
+        ${num("Casilla, ancho (px)", "w", 'step="0.01" min="4"')}${num("Casilla, alto (px)", "h", 'step="0.01" min="4"')}
+        ${num("Primera línea X (px)", "x", 'step="0.1"')}${num("Primera línea Y (px)", "y", 'step="0.1"')}
+        ${num("Columnas", "cols", `min="5" max="${MAX_COLS}"`)}${num("Filas", "rows", `min="5" max="${MAX_ROWS}"`)}
+      </div>
+    </details>
+  </div>`);
+  const canvas = body.querySelector("canvas"), view = body.querySelector(".gridfit-view"), say = statusOf(body);
+  const input = n => body.querySelector(`[name="${n}"]`), button = a => body.querySelector(`[data-act="${a}"]`), pressed = a => button(a).getAttribute("aria-pressed") === "true";
+  let img = null, read = null, W = 0, H = 0, options = [], at = null, box = null;
+  let g = null;             // { x, y, w, h, cols, rows }
 
   function draw() {
     if (!img || !g) return;
-    const { ctx, k } = paintBase(canvas, view, img, g, input("zoom").checked);
-    /* Líneas de la cuadrícula de Mesa */
-    const bx = g.x, by = g.y, bw = g.cols * g.w, bh = g.rows * g.h;
-    ctx.strokeStyle = "rgba(255, 61, 200, .85)";
-    ctx.lineWidth = 1 / k;
+    const { ctx, k } = paintBase(canvas, view, img, g, pressed("close")), right = g.x + g.cols * g.w, bottom = g.y + g.rows * g.h;
+    const lines = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= g.cols; i++) { const x = g.x + i * g.w; ctx.moveTo(x, g.y); ctx.lineTo(x, bottom); }
+      for (let j = 0; j <= g.rows; j++) { const y = g.y + j * g.h; ctx.moveTo(g.x, y); ctx.lineTo(right, y); }
+      ctx.stroke();
+    };
+    /* Clara sobre oscura: se ve en cualquier plano */
+    ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = 3 / k; lines();
+    ctx.strokeStyle = "rgba(255,61,200,.95)"; ctx.lineWidth = 1.2 / k; lines();
+    const [px, py] = at || [W / 2, H / 2], cx = g.x + (Math.floor((px - g.x) / g.w) + 0.5) * g.w, cy = g.y + (Math.floor((py - g.y) / g.h) + 0.5) * g.h;
     ctx.beginPath();
-    for (let i = 0; i <= g.cols; i++) { const x = bx + i * g.w; ctx.moveTo(x, by); ctx.lineTo(x, by + bh); }
-    for (let j = 0; j <= g.rows; j++) { const y = by + j * g.h; ctx.moveTo(bx, y); ctx.lineTo(bx + bw, y); }
-    ctx.stroke();
+    ctx.ellipse(cx, cy, g.w * 0.42, g.h * 0.42, 0, 0, 7);
+    ctx.fillStyle = "rgba(255,61,200,.45)"; ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 / k; ctx.stroke();
+    if (box) { ctx.strokeStyle = "#3fd2ff"; ctx.lineWidth = 2.5 / k; ctx.strokeRect(box.x, box.y, box.size, box.size); }
+  }
+  function show() {
+    body.querySelector("output").textContent = `${g.cols} × ${g.rows} casillas`;
+    for (const n of ["w", "h", "x", "y"]) input(n).value = Math.round(g[n] * 100) / 100;
+    input("cols").value = g.cols; input("rows").value = g.rows;
+    body.querySelectorAll("[data-option]").forEach(b => b.classList.toggle("primary", options[b.dataset.option].cols === g.cols && options[b.dataset.option].rows === g.rows));
+    draw();
+  }
+  /* Tras tocar tamaño o posición se vuelve a contar lo que cabe */
+  function refit() {
+    const fx = fitCount(W, g.w, mod(g.x, g.w)), fy = fitCount(H, g.h, mod(g.y, g.h));
+    g = { ...g, x: fx.origin, y: fy.origin, cols: fx.count, rows: fy.count };
+    show();
+  }
+  /* Una columna más o menos. Si el tablero ocupaba la imagen justa, la sigue ocupando. */
+  function step(d) {
+    const cols = clamp(g.cols + d, 5, MAX_COLS), whole = Math.abs(g.x) < g.w * 0.05 && Math.abs(g.cols * g.w - W) < g.w * 0.05;
+    if (cols === g.cols) return;
+    if (whole) {
+      const w = W / cols, rows = Math.max(1, Math.round(H / w)), h = Math.abs(H / rows / w - 1) < 0.03 ? H / rows : w;
+      g = { x: 0, y: 0, w, h, cols, rows };
+      return h === w && Math.abs(rows * h - H) > 1 ? refit() : show();
+    }
+    const f = g.cols / cols, mx = W / 2, my = H / 2;
+    g = { ...g, x: mx - (mx - g.x) * f, y: my - (my - g.y) * f, w: g.w * f, h: g.h * f };
+    refit();
   }
 
-  function detect() {
-    setStatus("", "Buscando la cuadrícula del plano…");
-    /* Un respiro para que se pinte el aviso antes del cálculo */
-    setTimeout(() => {
-      try {
-        gray = gray || toGray(rgba(img), W, H);
-        found = detectGrid(gray, W, H);
-        g = { x: found.x, y: found.y, w: found.cellW, h: found.cellH, cols: found.cols, rows: found.rows };
-        if (input("square").checked && Math.abs(g.w - g.h) / g.w > 0.01) input("square").checked = false;
-        fillInputs();
-        draw();
-        setStatus(...verdict(found));
-      } catch (err) {
-        setStatus("bad", "No se pudo analizar la imagen: " + err.message);
-      }
-    }, 30);
+  function propose() {
+    say("", "Midiendo el plano…");
+    read.ask({ ask: "grid", file }).then(found => {
+      options = found.options;
+      g = { ...options[0] };
+      const host = body.querySelector(".gridfit-options");
+      host.replaceChildren(...options.map((o, i) => el(`<button type="button" class="btn sm" data-option="${i}">${o.cols} × ${o.rows}</button>`)));
+      host.hidden = options.length < 2;
+      show();
+      if (found.sure === "name") say("good", `El nombre del archivo dice ${options[0].cols} × ${options[0].rows}, y así cuadra.`);
+      else if (found.sure === "lines") say("good", "He encontrado la cuadrícula del plano. Si las líneas caen sobre las suyas, está lista.");
+      else if (found.sure === "walls") say("good", "El plano no trae cuadrícula clara; esta es la que mejor encaja con sus muros.");
+      else say("warn", "Este plano da pocas pistas de su escala. Compara la ficha con una puerta o un pasillo y ajusta con − y +.");
+    }).catch(err => {
+      if (!g) { g = { x: 0, y: 0, w: W / map.cols, h: H / map.rows, cols: map.cols, rows: map.rows }; show(); }
+      say("bad", "No he podido medir el plano: " + err.message);
+    });
   }
 
-  /* Campos */
-  for (const n of ["w", "h"]) input(n).addEventListener("change", () => {
-    const v = +input(n).value;
-    if (!(v >= 2)) return fillInputs();
-    g[n] = v;
-    if (input("square").checked) g[n === "w" ? "h" : "w"] = v;
+  body.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b || !g) return;
+    if (b.dataset.step) step(+b.dataset.step);
+    else if (b.dataset.option) { g = { ...options[b.dataset.option] }; show(); }
+    else if (b.dataset.act) {
+      b.setAttribute("aria-pressed", String(!pressed(b.dataset.act)));
+      b.classList.toggle("primary", pressed(b.dataset.act));
+      if (b.dataset.act === "mark") { view.classList.toggle("marking", pressed("mark")); if (pressed("mark")) say("", "Dibuja un recuadro sobre una casilla del plano, o sobre el hueco de una puerta."); }
+      draw();
+    }
+  });
+  body.addEventListener("change", e => {
+    const n = e.target.name, v = +e.target.value;
+    if (!g || !n) return;
+    if (n === "cols" || n === "rows") { g[n] = clamp(Math.trunc(v) || g[n], 5, n === "cols" ? MAX_COLS : MAX_ROWS); return show(); }
+    if ((n === "w" || n === "h") && !(v >= 4)) return show();
+    const square = Math.abs(g.w - g.h) / g.w < 0.01;
+    g[n] = v || 0;
+    if (square && n === "w") g.h = v;
+    if (square && n === "h") g.w = v;
     refit();
   });
-  for (const n of ["x", "y"]) input(n).addEventListener("change", () => {
-    g[n] = +input(n).value || 0;
-    refit();
-  });
-  input("cols").addEventListener("change", () => { g.cols = Math.max(5, Math.min(MAX_COLS, Math.trunc(+input("cols").value) || g.cols)); fillInputs(); draw(); });
-  input("rows").addEventListener("change", () => { g.rows = Math.max(5, Math.min(MAX_ROWS, Math.trunc(+input("rows").value) || g.rows)); fillInputs(); draw(); });
-  input("zoom").addEventListener("change", draw);
-  input("square").addEventListener("change", () => {
-    if (input("square").checked && g) { g.h = g.w; refit(); }
-  });
-  body.querySelector("[data-act=half]").addEventListener("click", () => { if (g) { g.w /= 2; g.h /= 2; refit(); } });
-  body.querySelector("[data-act=double]").addEventListener("click", () => { if (g) { g.w *= 2; g.h *= 2; refit(); } });
-  body.querySelector("[data-act=detect]").addEventListener("click", () => { if (img) detect(); });
 
-  /* Arrastrar para mover la cuadrícula */
   let drag = null;
   canvas.addEventListener("pointerdown", e => {
     if (!g) return;
-    drag = { sx: e.clientX, sy: e.clientY, x: g.x, y: g.y, scale: canvas.clientWidth / W };
+    const [x, y] = pointOn(canvas, img, e);
+    drag = pressed("mark") ? { mark: true, x, y } : { x, y, gx: g.x, gy: g.y };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", e => {
-    if (!drag) return;
-    g.x = drag.x + (e.clientX - drag.sx) / drag.scale;
-    g.y = drag.y + (e.clientY - drag.sy) / drag.scale;
+    if (!img || !g) return;
+    const [x, y] = pointOn(canvas, img, e);
+    if (!drag) { if (e.pointerType === "mouse") at = [x, y]; }
+    else if (drag.mark) { const size = Math.max(Math.abs(x - drag.x), Math.abs(y - drag.y)); box = { x: x < drag.x ? drag.x - size : drag.x, y: y < drag.y ? drag.y - size : drag.y, size }; }
+    else { g.x = drag.gx + x - drag.x; g.y = drag.gy + y - drag.y; }
     draw();
   });
-  const endDrag = () => { if (drag) { drag = null; refit(); } };
-  canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
+  const drop = () => {
+    const was = drag, b = box;
+    drag = box = null;
+    if (!was) return;
+    if (!was.mark) return refit();
+    if (!b || b.size < 5) return draw();
+    button("mark").click();
+    read.ask({ ask: "box", box: b }).then(found => { g = found; show(); say("good", "Cuadrícula puesta a partir de la casilla marcada."); }).catch(err => say("bad", err.message));
+  };
+  canvas.addEventListener("pointerup", drop);
+  canvas.addEventListener("pointercancel", drop);
 
-  const dialog = modal({
-    title: "Encajar la cuadrícula con el plano", body, wide: true,
+  modal({
+    title: "Cuadrícula del plano", body, wide: true, onClose: () => read && read.stop(),
     actions: [
       { label: "Cancelar" },
-      {
-        label: "Estirar sin encajar",
-        run: () => {
-          patchMap(map.id, { imgGrid: null });
-          toast("El plano se estira para llenar el tablero, como antes");
-        }
-      },
-      {
-        label: "Guardar", tone: "primary",
-        run: () => {
-          if (!g) return false;
-          const cols = Math.max(5, Math.min(MAX_COLS, g.cols)), rows = Math.max(5, Math.min(MAX_ROWS, g.rows));
-          patchMap(map.id, { imgGrid: { x: g.x, y: g.y, w: g.w, h: g.h }, cols, rows });
-          if (g.cols > MAX_COLS || g.rows > MAX_ROWS)
-            toast(`Mesa admite hasta ${MAX_COLS} × ${MAX_ROWS} casillas: el tablero se queda en ${cols} × ${rows}`, "bad");
-          else toast(`Cuadrícula encajada: ${cols} × ${rows}`, "good");
-          if (onApply) onApply({ cols, rows });
-          if (walls) openWallFit({ ...map, imgGrid: { x: g.x, y: g.y, w: g.w, h: g.h }, cols, rows });
-        }
-      }
+      { label: walls ? "Usar y buscar los muros" : "Usar esta cuadrícula", tone: "primary", run: () => {
+        if (!g) return false;
+        const fields = { imgGrid: { x: g.x, y: g.y, w: g.w, h: g.h }, cols: clamp(g.cols, 5, MAX_COLS), rows: clamp(g.rows, 5, MAX_ROWS) };
+        patchMap(map.id, fields);
+        if (g.cols > MAX_COLS || g.rows > MAX_ROWS) toast(`Mesa admite hasta ${MAX_COLS} × ${MAX_ROWS} casillas: el tablero se queda en ${fields.cols} × ${fields.rows}`, "bad");
+        else toast(`Cuadrícula encajada: ${fields.cols} × ${fields.rows}`, "good");
+        if (walls) openWallFit({ ...map, ...fields });
+      } }
     ]
   });
-
   onResizeWhileOpen(body, draw);
 
   loadImage(map.imageId).then(loaded => {
+    if (!body.isConnected) return;
     img = loaded; W = img.naturalWidth; H = img.naturalHeight;
-    if (map.imgGrid) {
-      /* Ya estaba encajada: se enseña tal cual, sin volver a buscar */
-      g = { ...map.imgGrid, cols: map.cols, rows: map.rows };
-      input("square").checked = Math.abs(g.w - g.h) / g.w <= 0.01;
-      fillInputs();
-      draw();
-      setStatus("", `Cuadrícula guardada: casillas de ${fmt(g.w, 1)} px, ${g.cols} × ${g.rows}. «Buscar otra vez» la vuelve a calcular.`);
-    } else detect();
-  }).catch(() => {
-    setStatus("bad", "No se pudo cargar la imagen del plano.");
-  });
-
-  return dialog;
+    read = reader(img);
+    /* La que ya estaba se enseña mientras se mide: puede ser la buena */
+    if (map.imgGrid) { g = { ...map.imgGrid, cols: map.cols, rows: map.rows }; show(); }
+    propose();
+  }).catch(() => say("bad", "No se pudo cargar la imagen del plano."));
 }
 
 /* ---------- Muros y puertas ---------- */
+
+const COLOR = { wall: "#ff3b3b", door: "#3fd2ff", window: "#6be675" };
 
 /* map: el mapa con su cuadrícula ya encajada (imgGrid, cols, rows, edges) */
 export function openWallFit(map) {
@@ -262,257 +272,85 @@ export function openWallFit(map) {
   if (!map.imgGrid) return toast("Primero encaja la cuadrícula con el plano", "bad");
   const g = { ...map.imgGrid, cols: map.cols, rows: map.rows };
   const existing = Object.keys(map.edges || {}).length + (map.walls || []).length;
-
-  const body = document.createElement("div");
-  body.className = "gridfit";
-  body.innerHTML = `
-    <p class="gridfit-status">Buscando muros y puertas en el plano…</p>
-    <div class="gridfit-view"><canvas></canvas></div>
-    <div class="row gridfit-tools">
-      <label class="check"><input type="checkbox" name="zoom"> Ver a tamaño real</label>
-      <span class="gridfit-legend"><i class="wall"></i>Muro <i class="diag"></i>Diagonal o muro libre <i class="door"></i>Puerta</span>
+  const body = el(`<div class="gridfit">
+    <p class="gridfit-status">Buscando muros, puertas y ventanas…</p>
+    <div class="gridfit-view walls"><canvas></canvas></div>
+    <div class="gridfit-size">
+      <span class="gridfit-legend"><i class="wall"></i>Muro <i class="door"></i>Puerta <i class="window"></i>Ventana</span>
+      <label class="gridfit-range"><small>Menos</small><input name="sens" type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Cuántos muros proponer"><small>Más</small></label>
+      <button type="button" class="btn sm" data-act="close" aria-pressed="false">Ver de cerca</button>
     </div>
-    <label class="field gridfit-range"><span>Sensibilidad</span>
-      <span class="gridfit-range-row"><small>Menos muros</small>
-      <input name="sens" type="range" min="0" max="1" step="0.05" value="0.5">
-      <small>Más muros</small></span></label>
-    ${existing ? `<fieldset>
-      <legend>Este mapa ya tiene ${existing} muros, muros libres o puertas</legend>
-      <label class="check"><input type="radio" name="mode" value="replace" checked> Sustituirlos por los propuestos</label>
-      <label class="check" style="margin-top:6px"><input type="radio" name="mode" value="add"> Añadir los propuestos y dejar los que hay</label>
-    </fieldset>` : ""}
-    <p class="hint">Es una propuesta: después se corrige con las herramientas Muro, Diagonal, Puerta y Borrar
-      del mapa. Las puertas salen cerradas.</p>`;
+    <p class="hint">Pulsa un muro para volverlo puerta y otra vez para quitarlo. Pulsa un borde vacío para poner un muro.</p>
+    ${existing ? `<label class="check"><input type="checkbox" name="keep"> Conservar también los ${existing} muros y puertas que ya tiene el mapa</label>` : ""}
+  </div>`);
+  const canvas = body.querySelector("canvas"), view = body.querySelector(".gridfit-view"), near = body.querySelector('[data-act="close"]'), sens = body.querySelector('[name="sens"]'), say = statusOf(body);
+  let img = null, read = null, field = null, found = null;
+  const mine = [];          // lo que el DM ha corregido, en orden: manda sobre la propuesta
 
-  const canvas = body.querySelector("canvas");
-  const view = body.querySelector(".gridfit-view");
-  const status = body.querySelector(".gridfit-status");
-  const input = n => body.querySelector(`[name="${n}"]`);
-  const setStatus = (tone, text) => { status.className = "gridfit-status " + tone; status.textContent = text; };
-  let img = null, measured = null, result = null, model = null;
-
-  function classify() {
-    result = classifyWalls(measured, { sensitivity: +input("sens").value, model });
-    const { walls, doors, diagonals, free, floorMask } = result.stats;
-    const odd = [diagonals ? `${diagonals} en diagonal` : "", free ? `${free} ${free === 1 ? "libre" : "libres"} en paredes curvas o giradas` : ""].filter(Boolean).join(", ");
-    const what = `${walls} ${walls === 1 ? "muro" : "muros"}${odd ? ` (${odd})` : ""} y ${doors} ${doors === 1 ? "puerta" : "puertas"}`;
-    const learned = (model && model.maps && model.maps.length) || 0;
-    const extra = learned ? ` Uso lo aprendido de ${learned} ${learned === 1 ? "plano corregido" : "planos corregidos"}.` : "";
-    if (!walls && !doors) setStatus("bad", "No encuentro muros claros en este plano. Prueba a subir la sensibilidad o ponlos a mano.");
-    else if (floorMask) setStatus("good", `Propongo ${what}. Revísalos sobre el plano antes de ponerlos.${extra}`);
-    else setStatus("warn", `Propongo ${what}. En este plano no distingo el suelo de lo que no lo es, así que solo
-      salen muros dibujados como líneas largas: seguramente falten algunos.${extra}`);
+  const under = (x, y) => found.walls.map(w => ({ w, d: nearestOn(w.points, x, y).d })).reduce((a, b) => (b.d < a.d ? b : a), { d: 0.3 });
+  function trace() {
+    found = traceWalls(field, { sensitivity: +sens.value });
+    for (const fix of mine) {
+      if (fix.key) { if (fix.type) found.edges[fix.key] = fix.type; else delete found.edges[fix.key]; }
+      else if (fix.type) found.walls = doorAt(found.walls, fix.x, fix.y) || found.walls;
+      else { const w = under(fix.x, fix.y).w; found.walls = found.walls.filter(o => o !== w); }
+    }
+    const edges = Object.values(found.edges), of = t => found.walls.filter(w => w.type === t), n = t => edges.filter(v => v === t).length + of(t).length;
+    const long = Math.round(edges.filter(v => v === "wall").length + of("wall").reduce((s, w) => s + lengthOf(w.points), 0));
+    if (!edges.length && !found.walls.length) say("warn", "No veo muros en este plano. Si es un exterior, está bien así; si no, prueba con «Más».");
+    else say("good", `Propuesta: ${long} casillas de muro, puertas: ${n("door")}, ventanas: ${n("window")}. Corrige aquí lo que haga falta.`);
     draw();
   }
-
   function draw() {
     if (!img) return;
-    const { ctx, k } = paintBase(canvas, view, img, g, input("zoom").checked);
-    if (!result) return;
-    const X = c => g.x + c * g.w, Y = r => g.y + r * g.h;
-    ctx.lineCap = "round";
-    for (const [key, type] of Object.entries(result.edges)) {
-      const [cx, cy, dir] = key.split(",");
-      const x = +cx, y = +cy;
-      ctx.strokeStyle = type === "door" ? "#3fd2ff" : dir === "d" || dir === "a" ? "#ffa31a" : "#ff3b3b";
-      ctx.lineWidth = Math.max(2 / k, g.w * (type === "door" ? 0.22 : 0.14));
-      ctx.beginPath();
-      if (dir === "v") { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x), Y(y + 1)); }
-      else if (dir === "d") { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x + 1), Y(y + 1)); }
-      else if (dir === "a") { ctx.moveTo(X(x + 1), Y(y)); ctx.lineTo(X(x), Y(y + 1)); }
-      else { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x + 1), Y(y)); }
-      ctx.stroke();
-    }
-    /* Muros libres propuestos: paredes curvas o giradas */
-    ctx.strokeStyle = "#ffa31a";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(2 / k, g.w * 0.14);
-    for (const w of result.walls || []) {
-      ctx.beginPath();
-      w.points.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py))));
-      ctx.stroke();
+    const { ctx, k } = paintBase(canvas, view, img, g, near.getAttribute("aria-pressed") === "true");
+    if (!found) return;
+    const X = c => g.x + c * g.w, Y = r => g.y + r * g.h, path = pts => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke(); };
+    ctx.lineCap = ctx.lineJoin = "round";
+    const all = [...Object.entries(found.edges).map(([key, type]) => { const [x, y, d] = key.split(","); return { type, points: [[+x, +y], d === "v" ? [+x, +y + 1] : [+x + 1, +y]] }; }), ...found.walls];
+    for (const shade of [true, false]) for (const w of all) {
+      ctx.strokeStyle = shade ? "rgba(0,0,0,.55)" : COLOR[w.type];
+      ctx.lineWidth = Math.max(2.5 / k, g.w * (w.type === "wall" ? 0.11 : 0.2)) + (shade ? 2.5 / k : 0);
+      path(w.points);
     }
   }
+  /* Muro, puerta, nada: lo que haya bajo el dedo */
+  function press(e) {
+    if (!found) return;
+    const [px, py] = pointOn(canvas, img, e), x = (px - g.x) / g.w, y = (py - g.y) / g.h;
+    const free = under(x, y);
+    const h = [Math.floor(x), Math.round(y), "h"], v = [Math.round(x), Math.floor(y), "v"], edge = Math.abs(y - h[1]) < Math.abs(x - v[0]) ? h : v, d = edge === h ? Math.abs(y - h[1]) : Math.abs(x - v[0]);
+    if (free.w && (free.d < d || !found.edges[edge.join(",")])) mine.push({ x, y, type: free.w.type === "wall" ? "door" : null });
+    else if (d < 0.35 && x >= 0 && y >= 0 && x <= g.cols && y <= g.rows) {
+      const key = edge.join(","), now = found.edges[key];
+      mine.push({ key, type: !now ? "wall" : now === "wall" ? "door" : null });
+    } else return;
+    trace();
+  }
+  canvas.addEventListener("click", press);
+  sens.addEventListener("input", () => { if (field) trace(); });
+  near.addEventListener("click", () => { const on = near.getAttribute("aria-pressed") !== "true"; near.setAttribute("aria-pressed", String(on)); near.classList.toggle("primary", on); draw(); });
 
-  input("sens").addEventListener("input", () => { if (measured) classify(); });
-  input("zoom").addEventListener("change", draw);
-
-  const dialog = modal({
-    title: "Muros y puertas del plano", body, wide: true,
+  modal({
+    title: "Muros y puertas del plano", body, wide: true, onClose: () => read && read.stop(),
     actions: [
       { label: "Ahora no" },
-      {
-        label: "Poner muros y puertas", tone: "primary",
-        run: host => {
-          if (!result) return false;
-          const now = map.edges || {};
-          const mode = existing ? host.querySelector('[name="mode"]:checked').value : "replace";
-          const proposed = result.walls || [];
-          const edges = mode === "add" ? { ...result.edges, ...now } : { ...result.edges };
-          const walls = mode === "add" ? [...(map.walls || []), ...proposed] : proposed;
-          patchMap(map.id, { edges, walls });
-          toast(`Puestos ${result.stats.walls} muros y ${result.stats.doors} puertas`, "good");
-        }
-      }
+      { label: "Poner muros y puertas", tone: "primary", run: host => {
+        if (!found) return false;
+        const keep = existing && host.querySelector('[name="keep"]').checked, walls = found.walls.map(({ type, points }) => ({ type, points }));
+        patchMap(map.id, { edges: keep ? { ...found.edges, ...map.edges } : found.edges, walls: keep ? [...(map.walls || []), ...walls] : walls });
+        toast("Muros y puertas puestos", "good");
+      } }
     ]
   });
-
   onResizeWhileOpen(body, draw);
 
-  Promise.all([loadImage(map.imageId), currentModel().catch(() => null)]).then(([loaded, saved]) => {
+  loadImage(map.imageId).then(async loaded => {
+    if (!body.isConnected) return;
     img = loaded;
-    model = usableModel(saved);
     draw();
-    setTimeout(() => {
-      try {
-        measured = measureWalls(rgba(img), img.naturalWidth, img.naturalHeight, g);
-        classify();
-      } catch (err) {
-        setStatus("bad", "No se pudo analizar la imagen: " + err.message);
-      }
-    }, 30);
-  }).catch(() => setStatus("bad", "No se pudo cargar la imagen del plano."));
-
-  return dialog;
-}
-
-/* ---------- Enseñar con un plano corregido ----------
-   Los muros que el DM deja puestos en un plano (después de corregir la
-   propuesta, o puestos a mano) enseñan a la propuesta cómo son los muros de
-   ese estilo de plano. Se guardan dos cosas, en el servidor (para todas las
-   partidas) o en el navegador en la versión de prueba:
-
-   - el modelo aprendido (pesos y su confianza), que es lo que se usa;
-   - los planos enseñados (imagen, cuadrícula, muros y puertas). Con ellos
-     se puede volver a aprender desde cero: si una versión nueva de Mesa
-     cambia el modelo, o en otra instalación tras exportarlos e importarlos. */
-const USER_WEIGHT = 2;   // un plano del DM cuenta el doble que uno de los de serie
-const FORMAT = "mesa-planos-ensenados";
-
-/* Un plano enseñado: lo justo para volver a aprender de él */
-const lessonOf = map => ({
-  id: map.id, name: map.name, imageId: map.imageId, at: Date.now(),
-  imgGrid: map.imgGrid, cols: map.cols, rows: map.rows,
-  edges: map.edges || {}, walls: map.walls || []
-});
-
-/* Aprender de un plano enseñado a partir de un modelo */
-async function learnLesson(model, lesson) {
-  const img = await loadImage(lesson.imageId);
-  const g = { ...lesson.imgGrid, cols: lesson.cols, rows: lesson.rows };
-  const { X, y } = trainingSet(rgba(img), img.naturalWidth, img.naturalHeight, g, lesson.edges || {}, lesson.walls || []);
-  return learnFromMap(model, X, y, { weight: USER_WEIGHT, mapId: lesson.id, name: lesson.name });
-}
-
-/* Volver a aprender desde el modelo de serie con todos los planos enseñados */
-async function relearn(lessons, onStep = () => {}) {
-  let model = BASE_MODEL, used = 0, missing = 0;
-  for (const [i, lesson] of lessons.entries()) {
-    onStep(i + 1, lessons.length);
-    try { model = await learnLesson(model, lesson); used++; } catch { missing++; }
-    await new Promise(r => setTimeout(r, 0));     // que la página respire entre plano y plano
-  }
-  return { model: used ? model : null, used, missing };
-}
-
-/* El modelo con el que proponer. Si lo guardado es de otra versión del
-   modelo (otros rasgos, otro modelo de serie) y hay planos enseñados, se
-   vuelve a aprender de ellos sin que el DM tenga que hacer nada. */
-async function currentModel() {
-  const { model, lessons = [] } = await getWallData();
-  const fits = model && usableModel(model) !== BASE_MODEL && model.version === BASE_MODEL.version;
-  if (fits || !lessons.length) return fits ? model : null;
-  toast(`Esta versión de Mesa vuelve a aprender de tus ${lessons.length} planos enseñados…`);
-  const out = await relearn(lessons);
-  await saveWallData({ model: out.model });
-  return out.model;
-}
-
-export async function teachFromMap(map) {
-  if (!map.imageId || !map.imgGrid) return toast("Primero carga el plano y encaja su cuadrícula", "bad");
-  const straight = Object.keys(map.edges || {}).length, free = (map.walls || []).length;
-  if (straight + free * 4 < 20) return toast("Este plano tiene muy pocos muros: ponlos o corrígelos antes de enseñar con él", "bad");
-  try {
-    const current = usableModel(await currentModel());
-    const { lessons = [] } = await getWallData();
-    const again = lessons.some(x => x.id === map.id);
-    if (again && !(await confirmBox("Ya se enseñó con este plano. Enseñar otra vez le da el doble de peso. ¿Seguir?", { danger: false, okLabel: "Enseñar otra vez" }))) return;
-    toast("Aprendiendo de este plano…");
-    await new Promise(r => setTimeout(r, 30));
-    const lesson = lessonOf(map);
-    const next = await learnLesson(current, lesson);
-    /* Se guarda la última versión de cada plano enseñado */
-    await saveWallData({ model: next, lessons: [...lessons.filter(x => x.id !== map.id), lesson] });
-    toast(`Aprendido. La propuesta de muros ya cuenta con ${next.maps.length} ${next.maps.length === 1 ? "plano corregido" : "planos corregidos"}`, "good");
-  } catch (err) {
-    toast("No se pudo aprender de este plano: " + err.message, "bad");
-  }
-}
-
-export async function forgetLearned() {
-  await saveWallData({ model: null, lessons: [] });
-  toast("La propuesta de muros vuelve a la de serie");
-}
-
-export async function learnedCount() {
-  const { lessons = [], model } = await getWallData().catch(() => ({}));
-  return Math.max(lessons.length, (model && model.maps && model.maps.length) || 0);
-}
-
-/* ---------- Llevarse lo aprendido ----------
-   Un solo archivo con los planos enseñados (imágenes incluidas). Al
-   importarlo en otra instalación, o en una versión nueva, se vuelve a
-   aprender de todos ellos. */
-const toDataURL = blob => new Promise((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(r.result);
-  r.onerror = () => reject(r.error);
-  r.readAsDataURL(blob);
-});
-
-export async function exportLearned() {
-  const { lessons = [] } = await getWallData();
-  if (!lessons.length) return toast("Todavía no se ha enseñado con ningún plano");
-  toast("Preparando el archivo…");
-  const out = [];
-  for (const l of lessons) {
-    try {
-      const blob = await (await fetch(imgURL(l.imageId))).blob();
-      out.push({ ...l, image: await toDataURL(blob) });
-    } catch { /* la imagen ya no está: ese plano no se puede llevar */ }
-  }
-  const file = new Blob([JSON.stringify({ format: FORMAT, version: 1, exported: new Date().toISOString(), lessons: out })], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = `mesa-planos-ensenados-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  toast(`Exportados ${out.length} ${out.length === 1 ? "plano enseñado" : "planos enseñados"}${out.length < lessons.length ? ` (${lessons.length - out.length} sin imagen)` : ""}`, "good");
-}
-
-export async function importLearned(file) {
-  try {
-    const data = JSON.parse(await file.text());
-    if (!data || data.format !== FORMAT || !Array.isArray(data.lessons)) throw new Error("no es un archivo de planos enseñados de Mesa");
-    const { lessons = [] } = await getWallData();
-    const seen = new Set(lessons.map(l => l.id + "|" + l.at));
-    const added = [];
-    for (const [i, l] of data.lessons.entries()) {
-      if (!l || typeof l.image !== "string" || !l.imgGrid || seen.has(l.id + "|" + l.at)) continue;
-      toast(`Importando planos… ${i + 1} de ${data.lessons.length}`);
-      const blob = await (await fetch(l.image)).blob();
-      const imageId = await uploadImage(blob);
-      const { image, ...rest } = l;
-      added.push({ ...rest, imageId });
-    }
-    if (!added.length) return toast("Esos planos ya estaban enseñados");
-    const all = [...lessons, ...added];
-    const out = await relearn(all, (n, total) => { if (n === 1 || n === total || n % 5 === 0) toast(`Aprendiendo… plano ${n} de ${total}`); });
-    await saveWallData({ model: out.model, lessons: all });
-    toast(`Importados ${added.length} planos. La propuesta ya cuenta con ${out.used} planos enseñados`, "good");
-  } catch (err) {
-    toast("No se pudo importar: " + err.message, "bad");
-  }
+    read = reader(img);
+    field = await read.ask({ ask: "walls", grid: g });
+    trace();
+  }).catch(err => say("bad", img ? "No se pudo analizar la imagen: " + err.message : "No se pudo cargar la imagen del plano."));
 }
