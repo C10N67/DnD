@@ -453,7 +453,7 @@ function wakeScene(target) {
 }
 if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("pointerover", e => { if (e.pointerType === "mouse") wakeScene(e.target); });
-  document.documentElement.addEventListener("pointerleave", restScene);
+  document.addEventListener("pointerout", e => { if (!e.relatedTarget) restScene(); });
   document.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) wakeScene(e.target); });
   document.addEventListener("focusout", restScene);
   document.addEventListener("error", e => { if (e.target.dataset && e.target.dataset.scene) e.target.hidden = true; }, true);
