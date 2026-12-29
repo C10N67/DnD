@@ -4,7 +4,7 @@
 import { useArtSet } from "./conjuntos.js";
 import "./ventana.js";
 import { toast } from "./util.js";
-import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, reconnect, onState, onStatus, DEMO } from "./net.js";
+import { store, tabSession, savedSeat, saveSeat, useSession, forgetSeat, dmKey, join, ping, connect, reconnect, onState, onStatus, showDoc, DEMO } from "./net.js";
 import { showLost } from "./conexion.js";
 import { startI18n, loadSpellTexts } from "./i18n.js";
 import { transition } from "./efectos.js";
@@ -39,7 +39,24 @@ function fromQR() {
   } catch { return false; }
 }
 
+/* La vista previa de la pestaña Party del DM: la tele dentro de un marco, que
+   recibe la partida de la página que la contiene */
+async function preview() {
+  const { mountScreen } = await import("./screen.js");
+  let mounted = false;
+  window.mesaVista = doc => {
+    showDoc(doc);
+    if (mounted) return;
+    mounted = true;
+    app().className = "";
+    mountScreen(app(), { preview: true });
+  };
+  window.frameElement.dispatchEvent(new Event("mesa:lista"));
+}
+const framed = () => { try { return !!window.frameElement && new URLSearchParams(location.search).get("vista") === "1"; } catch { return false; } };
+
 async function boot() {
+  if (framed()) return preview();
   if (fromQR()) fullscreenOnTouch();
   const { role, campaign } = asked();
   const here = tabSession(role);

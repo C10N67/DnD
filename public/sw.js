@@ -14,7 +14,7 @@
    Todas las rutas son relativas al sitio donde vive Mesa: en GitHub Pages es
    una subcarpeta (/DnD/), no la raíz. */
 
-const VERSION = "mesa-2.44.5";
+const VERSION = "mesa-2.44.6";
 const SHELL_CACHE = VERSION + "-app";
 const IMG_CACHE = "mesa-img";
 const IMG_LIMIT = 80;
@@ -35,7 +35,7 @@ const SHELL = [
   "js/main.js", "js/ventana.js", "js/launcher.js", "js/escenas.js", "js/escenas-tinta.js", "js/escenas-datos.js", "js/campanas.js", "js/conjuntos.js", "js/paquete.js", "js/net.js", "js/conexion.js", "js/util.js", "js/i18n-launcher.js", "js/i18n.js", "js/icons.js", "js/fullscreen.js",
   "js/schema.js", "js/ataques-core.js", "js/foes-order.js", "js/i18n-combate.js", "js/catalog.js", "js/bestiario-datos.js", "js/bestiario-homebrew.js", "js/bestiario-mundo.js", "js/nombres.js", "js/caras.js", "js/los.js", "js/trazos.js", "js/map.js", "js/auras.js", "js/dice.js",
   "js/dice-panel.js", "js/attacks.js", "js/attacks-core.js", "js/char-editor.js", "js/hoja.js", "js/chips.js", "js/dice3d.js", "js/dice3d-core.js",
-  "js/dm.js", "js/retratos.js", "js/player.js", "js/screen.js", "js/qr.js", "js/efectos.js", "js/combatefx.js",
+  "js/dm.js", "js/retratos.js", "js/player.js", "js/screen.js", "js/party.js", "js/qr.js", "js/efectos.js", "js/combatefx.js",
   "js/engine.js", "js/sync.js", "js/local.js", "js/local-host.js", "js/local-worker.js",
   "js/spells.js", "js/spellbook.js", "js/statblock.js", "js/sheet.js", "js/list-editor.js", "js/despliegue.js", "js/orden-tarjetas.js", "js/rollable.js", "js/sound-core.js", "js/ambient.js", "js/sound-library.js", "js/creador.js", "js/creador-datos.js", "js/creador-arte.js", "js/voice.js", "js/portals.js", "js/forja.js", "js/forja-core.js", "js/forja-draw.js", "js/forja-mats.js", "js/forja-scenes.js", "js/forja-props.js", "js/mapmotion.js", "js/forja-real.js", "js/forja-sprites.js", "js/mapfx.js", "js/atmos.js", "js/atmos-core.js", "js/chars-io.js",
   "js/library.js", "js/library-core.js", "js/tour.js", "js/tour-content.js", "js/tour-example.js", "js/estilos.js", "js/estilos-galeria.js", "js/libros/reglas.js", "js/libros/jugador.js", "js/libros/conjuros.js", "js/libros/conjuros-lista.js", "js/libros/conjuros-mec.js", "js/libros/conjuros-en.js", "js/libros/jugador-en.js", "js/libros/bestiario.js", "js/libros/objetos.js", "js/libros/objetos-datos.js",

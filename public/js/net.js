@@ -70,6 +70,15 @@ export function useSession(s) {
   if (s.role !== "screen") saveSeat(s);
 }
 
+/* La vista previa de la pestaña Party: pinta lo que le dan, sin conectarse ni
+   guardar sesión. Sin testigo, nada de lo que haga llega a la partida. */
+export function showDoc(doc) {
+  store.session = store.session || { role: "screen", token: "", name: "" };
+  store.doc = doc;
+  store.online = true;
+  emit("state", doc);
+}
+
 /* Salir: esta pestaña vuelve al launcher, sin el ?role pegado en la
    dirección. El asiento se conserva: el personaje sigue elegido. */
 export function leave() {

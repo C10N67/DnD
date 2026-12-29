@@ -20,9 +20,12 @@ let lastRollId = null;
 
 const doc = () => store.doc;
 
-export function mountScreen(root) {
+/* preview: la miniatura de la pestaña Party del DM. Sin dados, avisos ni sonido,
+   que el DM ya los tiene en su propia pantalla. */
+export function mountScreen(root, { preview = false } = {}) {
   ensureStyles();
   document.body.classList.add("screen");
+  document.body.classList.toggle("preview", preview);
   /* Una sola rejilla para toda la tele. Fuera de combate: el mapa y la party
      debajo. En combate: la party pegada a la izquierda, los enemigos pegados a
      la derecha y el mapa en medio, con todo el alto que sobra. Quien tiene el
@@ -53,6 +56,7 @@ export function mountScreen(root) {
   mapView = new MapView($("#scanvas", root), { mode: "party", ambient: true, screen: true });
   embers($("#stage", root), 14);
   onState(render);
+  if (preview) return render();
   startDice3D({ role: "screen" });
   onStatus(ok => $("#sdot", root).classList.toggle("off", !ok));
   $("#slang", root).appendChild(langPicker());

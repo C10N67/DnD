@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createEngine } from "../public/js/engine.js";
 import { mergeSync, splitSnapshot, sectionVersion, applyVersionDelta } from "../public/js/sync.js";
+import { asParty } from "../public/js/party.js";
 import { emptyDoc, migrate, normalizeChar, normalizeMap } from "../public/js/schema.js";
 
 let n = 0;
@@ -711,4 +712,19 @@ test("deshacer tras dos operaciones sin advance no olvida lo explorado donde est
   await eng.run(dm, [{ type: "token.move", id: "pc1", x: 2, y: 2 }]);
   eng.advance();
   assert.ok(eng.doc.maps[0].explored.includes("20,10"), "y al marcharse la party la sigue recordando");
+});
+
+test("la vista previa del DM es lo que recibe la tele, sin tocar la partida", () => {
+  const doc = fringeDoc(12);
+  doc.chars.push(normalizeChar({ id: "mon2", kind: "monster", name: "Emboscado", hidden: true, mapId: doc.maps[0].id, mx: 11, my: 10 }));
+  doc.chars.push(normalizeChar({ id: "mon3", kind: "monster", name: "Lejano", hidden: false, mapId: doc.maps[0].id, mx: 28, my: 10 }));
+  const eng = engineWith(doc);
+  eng.advance();
+  const before = JSON.stringify(doc), seen = asParty(doc);
+  assert.equal(JSON.stringify(doc), before);
+  assert.deepEqual(seen.chars.map(c => c.id), ["pc1", "mon1"]);
+  const tv = eng.snapshot({ id: "c-tv", name: "Tele", role: "screen", charId: null });
+  assert.deepEqual(seen.chars, tv.chars);
+  assert.deepEqual(seen.maps, tv.maps);
+  assert.deepEqual(seen.session, tv.session);
 });

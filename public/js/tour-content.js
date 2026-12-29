@@ -20,12 +20,13 @@ const closeModal = () => {
   if (x) x.click();
 };
 const dmTab = name => { const b = $(`.tabs [data-tab="${name}"]`); if (b && b.getAttribute("aria-selected") !== "true") b.click(); };
-/* A la biblioteca y, al salir, de vuelta a la pestaña de antes */
-const toLibrary = () => {
+/* A otra pestaña y, al salir, de vuelta a la de antes */
+const toTab = name => {
   const on = $('.tabs [aria-selected="true"]'), before = on ? on.dataset.tab : "mesa";
-  dmTab("biblioteca");
+  dmTab(name);
   return () => dmTab(before);
 };
+const toLibrary = () => toTab("biblioteca");
 const pTab = name => { const b = $(`.tabbar [data-ptab="${name}"]`); if (b && b.getAttribute("aria-selected") !== "true") b.click(); };
 const firstPC = () => [...document.querySelectorAll("#tableView .card")].find(c => !c.querySelector('[data-act="hide"]'));
 const firstFoe = () => [...document.querySelectorAll("#tableView .card")].find(c => c.querySelector('[data-act="hide"]'));
@@ -178,6 +179,7 @@ export const SCENES = {
   "dm.presence": opens("#presence"),
   "dm.menu": opens("#moreBtn"),
   "dm.shelf": () => toLibrary(),
+  "dm.party": () => toTab("party"),
   "dm.book": async () => {
     const back = toLibrary();
     if (!click('[data-book="b-conjuros"]')) return back;
@@ -233,8 +235,8 @@ const DM = {
         ["Welcome to Mesa", "Mesa runs the game on three screens: yours, the DM's; each player's phone; and the table's TV or projector. What you change here reaches everyone instantly, and each person only sees what they should.\nThe tutorial goes in sections. **Next** moves on, **Index** jumps anywhere or finds a control, and the [[←]] [[→]] arrow keys work too. [[Esc]] closes it."]),
       S("#campaign", ["El nombre de la campaña", "Arriba, junto a Mesa. Esa barra es **parda** mientras preparas, con el botón **Empezar partida**, y **verde** con la partida abierta. El nombre sale en la entrada, en los móviles y en la tele. Se cambia en **⋯ → General → Nombre de la campaña**."],
         ["The campaign name", "At the top, next to Mesa. That bar is **brown** while you prepare, with the **Start the game** button, and **green** while the game is open. The name appears on the entrance screen, the phones and the TV. Change it in **⋯ → General → Campaign name**."]),
-      S(".topbar .tabs", ["La mesa y el mapa", "Dos pestañas. **La mesa** reúne las fichas de personajes y enemigos; **Mapa** es el tablero con muros, niebla y fichas. Cambia cuando quieras: no se pierde nada."],
-        ["The table and the map", "Two tabs. **The table** gathers the character and enemy cards; **Map** is the board with walls, fog and tokens. Switch whenever you like: nothing is lost."]),
+      S(".topbar .tabs", ["Las pestañas", "**La mesa** reúne las fichas de personajes y enemigos; **Mapa** es el tablero con muros, niebla y fichas; **Party** enseña lo que ven tus jugadores en la tele, y **Biblioteca** guarda los libros. Cambia cuando quieras: no se pierde nada."],
+        ["The tabs", "**The table** gathers the character and enemy cards; **Map** is the board with walls, fog and tokens; **Party** shows what your players see on the TV, and **Library** keeps the books. Switch whenever you like: nothing is lost."]),
       S("#presence", ["Invitar", "Al pulsarlo salen el **QR** y la dirección para tus jugadores. El punto verde dice que estás conectado y el número, cuánta gente hay en la mesa. También ves quién lleva cada personaje y puedes liberarlo, expulsar a alguien o cerrar la mesa. Tiene su sección: «Gestionar la mesa»."],
         ["Invite", "Click it for the **QR code** and the address your players need. The green dot says you are online and the number how many people are at the table. You also see who plays each character, free a character, kick someone or lock the table. It has its own section: “Running the table”."]),
       S(".topbar .voice:not(.hidden)", ["Voz", "Abre una llamada de voz con la mesa, de aparato a aparato. Dentro ves quién habla, silencias tu micro o sales. (En la versión de prueba no está.)"],
@@ -488,6 +490,17 @@ const DM = {
         ["Character styles", "The gallery of the twelve styles, one per class. Pick a species and a subclass on each to see how they change. Nothing to set up: every character takes theirs from their sheet."]),
       S(".modal .menu-item.static", ["Idioma y salir", "El idioma cambia solo en este aparato. **Salir de la sesión** te devuelve a la entrada; la partida sigue guardada."],
         ["Language and leaving", "The language changes on this device only. **Leave the session** takes you back to the entrance; the game stays saved."])
+    ]),
+
+    sec("party", "tv", ["Lo que ve la party", "La tele en pequeño y qué se enseña en ella"], ["What the party sees", "The TV in miniature and what it shows"], "dm.party", [
+      S(".pv-stage", ["La vista de la party", "En la pestaña **Party** ves la pantalla de tus jugadores tal como está ahora mismo, sin abrirla y aunque la campaña siga en preparación. Solo se mira: las fichas se mueven en **Mapa**."],
+        ["The party view", "The **Party** tab shows your players' screen exactly as it is right now, without opening it and even while the campaign is still being prepared. It is for looking only: tokens are moved in **Map**."]),
+      S('[data-party="open"]', ["Abrir la pantalla", "Abre la pantalla de verdad en su ventana, para la tele o el proyector. Con ella abierta, en el programa de Windows, la trae al frente. En **Opciones** están el otro monitor y las demás formas de abrirla."],
+        ["Open the screen", "Opens the real screen in its own window, for the TV or projector. When it is already open, in the Windows app, it brings it to the front. **Options** has the other monitor and the other ways to open it."]),
+      S(".pv-see", ["Qué ve", "Cada botón se aplica al pulsarlo, y los encendidos van en dorado: el mapa, quitar la niebla, los muros, la cuadrícula, la vida de la party y de los enemigos, y a quién se apunta."],
+        ["What they see", "Each button applies as soon as you press it, and the ones that are on show in gold: the map, no fog, walls, the grid, party and enemy hit points, and who is being targeted."]),
+      S('[data-party="fog"]', ["Niebla y luz", "**Restablecer niebla** borra lo explorado, por ejemplo después de probar un mapa. Al lado, si se recuerda lo visto, si el mapa está a oscuras, olvidar criaturas y hasta cuántas casillas se ve."],
+        ["Fog and light", "**Reset the fog** clears what was explored, for instance after trying out a map. Next to it: whether what was seen is remembered, whether the map is dark, forgetting creatures and how many squares can be seen."])
     ]),
 
     sec("biblioteca", "book", ["La biblioteca", "Libros de reglas, conjuros, bestiario y tus documentos"], ["The library", "Rule books, spells, bestiary and your documents"], "dm.shelf", [

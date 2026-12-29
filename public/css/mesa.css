@@ -4696,9 +4696,9 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .shell:not(.player-shell) > .layout:has(> #dock) { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .shell:not(.player-shell) > .layout:has(> #dock) > main { min-height: 0; overflow-y: auto; }
   .shell:not(.player-shell) > .layout > #dock, .shell:not(.player-shell) > .layout > .drawer.docked { position: relative; top: 0; height: auto; min-height: 0; }
-  .shell:not(.player-shell) > .layout > main:has(> #mapPane:not(.hidden)) { padding-bottom: 18px; overflow: hidden; }
-  .shell:not(.player-shell) > .layout > main > #mapPane { height: 100%; }
-  .shell:not(.player-shell) > .layout > main > #mapPane .map-wrap { height: 100%; min-height: 0; }
+  .shell:not(.player-shell) > .layout > main:has(> :is(#mapPane, #partyPane):not(.hidden)) { padding-bottom: 18px; overflow: hidden; }
+  .shell:not(.player-shell) > .layout > main > :is(#mapPane, #partyPane) { height: 100%; }
+  .shell:not(.player-shell) > .layout > main > :is(#mapPane, #partyPane) > :is(.map-wrap, .pv) { height: 100%; min-height: 0; }
 }
 
 /* Estados: en tres columnas, todos a la vista */
@@ -4822,10 +4822,11 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
     position: absolute; right: 0; top: 0; display: block; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
     font-size: 11px; line-height: 16px; text-align: center; background: var(--accent); color: var(--accent-ink);
   }
-  /* Si falta sitio, las pestañas se quedan en icono (fitTopbar) */
-  .shell > .topbar[data-fit="1"] .tabs [data-tab="biblioteca"] .lbl,
-  .shell > .topbar[data-fit="2"] .tabs :is([data-tab="biblioteca"], [data-tab="mapa"]) .lbl { display: none; }
 }
+/* Si falta sitio, las pestañas se quedan en icono (fitTopbar) */
+.shell > .topbar[data-fit="1"] .tabs [data-tab="biblioteca"] .lbl,
+.shell > .topbar[data-fit="2"] .tabs :is([data-tab="biblioteca"], [data-tab="party"]) .lbl,
+.shell > .topbar[data-fit="3"] .tabs :is([data-tab="biblioteca"], [data-tab="party"], [data-tab="mapa"]) .lbl { display: none; }
 
 /* ============================================================
    La mesa vista desde la silla del DM: jugadores enfrente, sentados, y los
@@ -5035,3 +5036,29 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
 @media (max-width: 700px) {
   #mapPane .map-wrap { grid-template: "mode head" auto "tabs tabs" auto "rb rb" auto "board board" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
 }
+
+/* ---------- La pestaña Party: lo que ve la party ----------
+   La cinta del mapa y, debajo, la tele en pequeño: un marco de 1920 × 1080
+   encogido hasta caber (party.js pone --k). */
+.pv { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.pv > .rb { grid-area: auto; }
+.pv button[hidden] { display: none; }
+.pv .rb-page { flex-wrap: wrap; width: auto; height: auto; row-gap: 6px; }
+.rb .pv-two { display: grid; grid-template-columns: repeat(2, auto); gap: 2px; }
+.rb .pv-see { grid-template-columns: repeat(4, auto); }
+.rb .pv-one { grid-template-columns: auto; }
+.rb .pv-two button { flex-direction: row; justify-content: flex-start; min-width: 0; min-height: 26px; padding: 2px 8px; gap: 6px; }
+.rb .pv-two button .ico { width: 15px; height: 15px; }
+.pv .rb-form .field input { width: 64px; min-width: 0; }
+.pv-stage { position: relative; min-height: 220px; overflow: hidden; }
+.pv-stage iframe {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; border: 0; pointer-events: none;
+  transform: translate(-50%, -50%) scale(var(--k, .4)); outline: calc(1px / var(--k, .4)) solid var(--accent-line); opacity: 0; transition: opacity .2s ease;
+}
+.pv-stage.ready iframe { opacity: 1; }
+.pv-wait { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: var(--dim); }
+.pv-stage.ready .pv-wait { display: none; }
+body.preview .screen-tools { visibility: hidden; }
+@container (max-width: 1250px) { .rb .pv-two button { padding-inline: 5px; font-size: 12px; } .rb .pv-two button .ico { display: none; } .pv .rb-group { padding-inline: 6px; } .pv .rb .tool-set:not(.pv-two) button { min-width: 50px; padding-inline: 4px; } }
+@container (max-width: 480px) { .rb .pv-see { grid-template-columns: repeat(3, auto); } }
+@media (max-width: 1080px), (max-height: 560px) { .pv-stage { aspect-ratio: 16 / 9; min-height: 0; } .pv { grid-template-rows: auto auto; } }
