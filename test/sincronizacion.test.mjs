@@ -125,7 +125,7 @@ test("la party no recibe lo del DM ni por la via lenta", () => {
   assert.ok(!wire.includes("Inactivo"), "sin mapas inactivos");
   assert.ok(!wire.includes("Goblin"), "sin criatura oculta");
   const { doc } = mergeSync(null, payload);
-  assert.equal(doc.library, undefined);
+  assert.deepEqual(doc.library, []);
   assert.deepEqual(doc.bestiary, []);
   assert.equal(doc.session.notes, "");
 });
@@ -371,7 +371,9 @@ test("la ventana entre run y advance no pierde ninguna seccion", async () => {
   const cases = [
     ["library", { type: "library.set", item: { id: "lib1", title: "Titulo en ventana", kind: "notebook",
       sections: [{ id: "s1", title: "Notas", text: "nuevo" }] } },
-      doc => doc.library && doc.library[0].title === "Titulo en ventana"],
+      doc => doc.library.length === 1 && doc.library[0].title === "Titulo en ventana"],
+    ["openBooks", { type: "library.open", id: "lib1", open: true },
+      doc => doc.openBooks.includes("lib1") && doc.library.some(b => b.id === "lib1")],
     ["bestiary", { type: "bestiary.set", list: [{ id: "beast9", name: "Bestia en ventana", traits: "t" }] },
       doc => doc.bestiary.length === 1 && doc.bestiary[0].name === "Bestia en ventana"],
     ["spellLib", { type: "spellLib.set", spell: { id: "sp1", name: "Conjuro en ventana", text: "otro" } },

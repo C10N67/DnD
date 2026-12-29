@@ -27,3 +27,9 @@ export function rollable(text, label = "") {
   }
   return out + esc(src.slice(at));
 }
+
+/* Lo mismo en un HTML ya hecho y que no se traduce: solo toca sus textos */
+export const rollableHTML = html => html.replace(/(<[^>]+>)|([^<]+)/g, (m, tag) => tag || m.replace(FIND, x => {
+  const formula = clean(/d/i.test(x) ? x : "1d20" + x);
+  return `<button type="button" class="rollf" data-roll-formula="${formula}" data-roll-label="" title="Tirar ${formula}">${x}</button>`;
+}));

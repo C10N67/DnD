@@ -11,7 +11,7 @@
      absorbImages(d) saca las imágenes incrustadas de una copia antigua
      onPresence()    avisa de que ha cambiado quién está conectado */
 
-import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, reorderChars, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe, conditionName, safeRef } from "./schema.js";
+import { acOf, normalizeSpell, normalizeLibraryItem, MAX_LIBRARY, emptyDoc, migrate, cellKey, uid, normalizeChar, reorderChars, normalizeBeast, normalizePortraits, normalizeFaceChoice, bestiaryOf, normalizeMap, normalizeShape, normalizePin, normalizeSound, normalizePortal, normalizeAttack, normalizeDrawing, normalizeWall, MAX_WALLS, bookId, modOf, addDice, scaleDice, cantripTier, withBuffs, canSneak, canSmite, sneakDice, smiteDice, smiteFoe, conditionName, safeRef } from "./schema.js";
 import { visibleCells, fringeCells, edgesNear, wallsNear, gridDistance, pathCost, occupied, fits, reachableCells, partyRoomFrame, feetApart } from "./los.js";
 import { roll, detail, diceOf, cleanDice } from "./dice.js";
 import { cutWalls, doorAt } from "./freewalls.js";
@@ -179,7 +179,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       case "bestiary.set": return ["bestiary"];
       case "face.set": return ["faceChoice"];
       case "portrait.set": return ["portraits"];
-      case "library.set": case "library.remove": return ["library"];
+      case "library.set": case "library.remove": case "library.open": return ["library"];
       case "spellLib.set": case "spellLib.remove": return ["spellLib", "sheet:*"];
       default: return ["*"];
     }
@@ -342,6 +342,8 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       chars,
       bestiary: [],
       spellLib: doc.spellLib || [],
+      library: (doc.library || []).filter(b => (doc.openBooks || []).includes(b.id)),
+      openBooks: doc.openBooks || [],
       maps,
       session: { ...doc.session, notes: "", alert: null, activeMapId: showMap ? map.id : "",
         /* A quién se apunta: si el DM lo enseña, sin lo secreto y solo entre
@@ -1686,9 +1688,10 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
         /* La biblioteca no se deshace: escribir en un cuaderno no debe
            comerse el «deshacer» de la partida, ni deshacer la partida
            borrar lo escrito después */
-        const library = doc.library, artSet = doc.session.artSet;
+        const { library, openBooks } = doc, artSet = doc.session.artSet;
         doc = JSON.parse(prev);
         doc.library = library;
+        doc.openBooks = openBooks;
         doc.session.artSet = artSet;   // se elige en los ajustes de la campaña, no se deshace
         seenCache = { mapId: null, seen: null, key: "", parts: null, remember: false };
         logEpoch++;
@@ -1725,7 +1728,16 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
       case "library.remove":
         if (!dm) return "Solo el DM";
         doc.library = (doc.library || []).filter(x => x.id !== op.id);
+        doc.openBooks = (doc.openBooks || []).filter(id => id !== op.id);
         break;
+      /* Qué libros ven los jugadores, de serie o del DM */
+      case "library.open": {
+        if (!dm) return "Solo el DM";
+        const id = bookId(op.id), rest = (doc.openBooks || []).filter(x => x !== id);
+        if (!id) return "Ese libro no existe";
+        doc.openBooks = op.open ? [...rest, id].slice(-100) : rest;
+        break;
+      }
       case "doc.replace": {
         if (!dm) return "Solo el DM";
         const artSet = doc.session.artSet;   // es de la campaña, no de la copia que se carga
@@ -1840,7 +1852,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
   /* Aplica un lote. Si una operación falla, las anteriores ya se aplicaron y
      hay que repartirlas igual: por eso se devuelve cuántas entraron. */
   async function run(client, ops) {
-    const worthRemembering = ops.some(o => o && !["ping", "aim.set", "chat", "log.add", "request.done", "undo", "voice.set", "library.set", "library.remove"].includes(o.type));
+    const worthRemembering = ops.some(o => o && !["ping", "aim.set", "chat", "log.add", "request.done", "undo", "voice.set", "library.set", "library.remove", "library.open"].includes(o.type));
     if (worthRemembering) remember();
     let applied = 0;
     const dirty = ops.flatMap(opDirty);
