@@ -692,7 +692,7 @@ apilan en el mismo orden y las tablas pasan a tarjetas.
 **Añadir personaje** abre el creador por una **portada** con el mismo esquema
 que el de D&D Beyond: arriba, el retrato, el nombre (con **Nombres sugeridos**
 a juego con la especie) y el nivel inicial; debajo, tres huecos (**Clase**,
-**Especie** y **Trasfondo**) con una silueta de muestra hasta que eliges. Cada hueco abre una rejilla con una imagen por opción y un
+**Especie** y **Trasfondo**) con una escena de muestra en 3D hasta que eliges. Cada hueco abre una rejilla con una imagen por opción y un
 buscador (en español y en inglés: «Wiz» encuentra al mago); al tocar una se ve
 su ficha (dado de golpe, característica principal, salvaciones, armaduras,
 habilidades y rasgos) y se elige con **Elegir**. Con los tres huecos y el

@@ -3723,15 +3723,11 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-slot:hover { border-color: var(--accent); background: var(--stone); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
 .bd-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .bd-slot-plus { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; color: var(--accent-soft); border-radius: 50%; border: 1px solid var(--accent-line); background: #14171a; }
-/* Las siluetas de muestra: una delante y dos detrás, apagadas para que se note que falta elegir */
-.bd-sample {
-  display: grid; grid-template-columns: 1fr 1.5fr 1fr; align-items: center; justify-items: center; min-height: 0; overflow: hidden; padding: 14px 10px 0;
-  background: radial-gradient(60% 75% at 50% 55%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
-}
-.bd-sample > * { width: 100%; height: 62%; max-height: 110px; opacity: .2; animation: none; }
-.bd-sample > :nth-child(2) { height: 88%; max-height: 170px; opacity: .55; }
-.bd-sample svg { width: auto; height: 100%; max-width: 100%; stroke-width: 1.2; }
-.bd-slot:is(:hover, :focus-visible) .bd-sample > :nth-child(2) { opacity: .85; }
+/* La muestra, algo apagada para que se note que falta elegir */
+.bd-slot picture, .bd-portrait picture { display: block; min-height: 0; overflow: hidden; background: radial-gradient(60% 75% at 50% 55%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%); }
+.bd-slot picture { padding: 12px 14px 0; }
+.bd-sample { display: block; width: 100%; height: 100%; object-fit: contain; opacity: .78; transition: opacity .2s; }
+:is(.bd-slot, .bd-portrait):is(:hover, :focus-visible) .bd-sample { opacity: 1; }
 .bd-slot-text { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .bd-slot-text b { font-size: 17px; }
 .bd-slot-text small { color: var(--dim); font-size: 13px; line-height: 1.4; }
@@ -3757,8 +3753,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 }
 .bd-portrait img { width: 100%; height: 100%; object-fit: cover; }
 .bd-portrait img.from-class { opacity: .45; filter: grayscale(.4); object-fit: contain; padding: 8px; }   /* la carta entera, de guía */
-.bd-portrait-empty { display: grid; place-items: center; min-height: 0; background: radial-gradient(60% 70% at 50% 50%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 75%); }
-.bd-portrait-empty .bd-glyph { --tone: var(--accent); width: 62%; height: 72%; opacity: .5; animation: none; }
+.bd-portrait img.bd-sample { object-position: 50% 100%; }
 .bd-portrait > span:last-child { padding: 8px; font-size: 12px; font-weight: 600; text-align: center; border-top: 1px solid var(--edge); }
 .bd-portrait:hover { border-color: var(--accent); color: var(--vellum); }
 .bd-hub-name { display: grid; gap: 10px; align-content: start; }
@@ -3786,8 +3781,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 @media (max-width: 760px) {
   .bd-slots { grid-template-columns: minmax(0, 1fr); }
   .bd-slot { min-height: 0; grid-template-rows: auto; grid-template-columns: 96px minmax(0, 1fr); }
-  .bd-sample { grid-template-columns: 1fr; padding: 10px; }
-  .bd-sample > :not(:nth-child(2)) { display: none; }
+  .bd-slot picture { padding: 6px; }
   .bd-slot:not(.filled) .bd-slot-text { padding-right: 56px; }
   .bd-slot.filled { grid-template-columns: 96px minmax(0, 1fr); min-height: 120px; }
   .bd-slot.filled .bd-art { position: relative; inset: auto; height: 100%; }

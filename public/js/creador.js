@@ -39,12 +39,9 @@ const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"
   marinero: ["#3a7aa0", "globe"], escriba: ["#8a6a4a", "note"], soldado: ["#a0563c", "swords"], vagabundo: ["#7a6a8a", "boot"], propio: ["#8a7a5a", "pencil"] };
 /* Especies sin silueta propia: la de una parecida, por si la foto no carga */
 const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
-/* Lo que enseña cada hueco de la portada mientras no se elige: siluetas de muestra */
-const SAMPLE = {
-  class: ["mago", "guerrero", "bardo"].map(glyph),
-  species: ["elfo", "draconido", "enano"].map(glyph),
-  bg: ["boot", "book", "crown"].map(n => `<span class="bd-art-icon">${icon(n, 56)}</span>`)
-};
+/* Lo que enseña cada hueco de la portada mientras no se elige: una escena en
+   3D en bucle (tools/creador), o su foto si se prefiere sin movimiento */
+const sample = name => `<picture><source srcset="art/creador/muestras/${name}-fija.webp" media="(prefers-reduced-motion: reduce)"><img class="bd-sample" src="art/creador/muestras/${name}.webp" alt=""></picture>`;
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
 /* El marco de la carta, para que coincida con el borde de la tarjeta (mesa.css) */
@@ -225,7 +222,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
     return x ? `<button type="button" class="bd-slot filled" data-pick="${kind}" style="--tone:${toneOf(kind, x)}" aria-label="${esc(label)}: ${esc(x.name)}. Cambiar">
         ${photo(kind, x)}<span class="bd-slot-text"><small>${label}</small><b>${esc(x.name)}</b><em class="bd-source">${SOURCE}</em></span>
         <span class="bd-slot-change">${icon("pencil", 14)}<span>Cambiar</span></span></button>`
-      : `<button type="button" class="bd-slot" data-pick="${kind}"><span class="bd-sample" aria-hidden="true">${SAMPLE[kind].join("")}</span><span class="bd-slot-plus">${icon("plus", 18)}</span>
+      : `<button type="button" class="bd-slot" data-pick="${kind}">${sample(KIND[kind])}<span class="bd-slot-plus">${icon("plus", 18)}</span>
         <span class="bd-slot-text"><b>${empty}</b><small>${q}</small></span></button>`;
   };
   const levelBox = () => `<div class="bd-level bd-hub-level">
@@ -237,7 +234,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
       <div class="bd-hub-row">
         <div class="bd-hub-portrait">
           <button type="button" class="bd-portrait" data-portrait aria-label="${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}">
-            ${st.avatarId ? `<img src="${imgURL(st.avatarId)}" alt="">` : cls() && artSrc("clase", cls().id) ? `<img src="${esc(artSrc("clase", cls().id))}" alt="" class="from-class">` : `<span class="bd-portrait-empty" aria-hidden="true">${glyph("humano")}</span>`}
+            ${st.avatarId ? `<img src="${imgURL(st.avatarId)}" alt="">` : cls() && artSrc("clase", cls().id) ? `<img src="${esc(artSrc("clase", cls().id))}" alt="" class="from-class">` : `${sample("retrato")}`}
             <span>${st.avatarId ? "Cambiar retrato" : "Elegir retrato"}</span></button>
           <input type="file" accept="image/*" hidden data-portrait-file>
         </div>

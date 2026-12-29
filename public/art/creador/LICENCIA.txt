@@ -28,6 +28,9 @@ color, animada, en las tarjetas de clase y especie.
   semiorco     «orc-head»        Delapouite
   tiefling     «devil-mask»      Delapouite
 
+Las escenas de muestras/ están modeladas y animadas para Mesa con Blender
+(tools/creador), sin modelos ni texturas de terceros.
+
 Las reglas que usa el creador (clases, especies, trasfondos, rasgos de nivel 1)
 salen del System Reference Document 5.1 y 5.2 de Wizards of the Coast LLC,
 publicados bajo la licencia Creative Commons Attribution 4.0 International
