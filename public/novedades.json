@@ -2,7 +2,7 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
-      "version": "2.44.4",
+      "version": "2.44.5",
       "fecha": "2026-12-29",
       "titulo": { "es": "Creador más despejado", "en": "A tidier builder" },
       "resumen": { "es": "La portada del creador de personajes, reordenada y con escenas de muestra en 3D.", "en": "The character builder's home page, rearranged and with 3D sample scenes." },
@@ -10,7 +10,7 @@
         { "tipo": "mejora", "es": "Creador de personaje: primero van el retrato, el nombre y el nivel, y debajo la clase, la especie y el trasfondo, con una escena en 3D que se mueve hasta que eliges.", "en": "Character builder: portrait, name and level come first, with class, species and background below, each with a moving 3D scene until you choose." },
         { "tipo": "mejora", "es": "«Crear personaje» está siempre abajo a la derecha, y la barra de pasos (Clase, Especie, Trasfondo…) solo sale al personalizar paso a paso.", "en": "“Create character” is always at the bottom right, and the step bar (Class, Species, Background…) only shows when customizing step by step." },
         { "tipo": "mejora", "es": "«Al azar» está junto al título de la portada y la rellena sin crear el personaje: lo revisas, lo cambias o vuelves a tirar, y se crea al pulsar «Crear personaje».", "en": "“Random” sits next to the home page title and fills it in without creating the character: check it, change it or roll again, and it is created when you press “Create character”." },
-        { "tipo": "arreglo", "es": "Vista de mesa: el tablero tiene un canto de madera con filete dorado, y sus lados ya no se cortan junto a las tarjetas ni asoman bajo la pantalla del DM.", "en": "Table view: the tabletop has a wooden rim with a gold inlay, and its sides are no longer cut off by the cards or poking out below the DM screen." }
+        { "tipo": "arreglo", "es": "Vista de mesa: una línea dorada fina rodea todo el tablero, y sus esquinas ya no asoman junto a la pantalla del DM.", "en": "Table view: a thin gold line runs around the whole tabletop, and its corners no longer poke out beside the DM screen." }
       ],
       "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
     },
