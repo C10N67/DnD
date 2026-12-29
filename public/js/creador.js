@@ -364,7 +364,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
           })() : ""}
           <h4 class="bd-sub">Habilidades · elige ${classPicks()} <span class="bd-count">${st.classSkills.length}/${classPicks()}</span></h4>
           ${skillChips(c.from, st.classSkills, classPicks(), "cskill")}`
-          : `<div class="bd-empty">${icon("user", 28)}<p>Elige una clase para ver qué la hace especial.</p></div>`}
+          : `<div class="bd-empty">${sceneHTML("clase")}<p>Elige una clase para ver qué la hace especial.</p></div>`}
         </aside></div>`;
     },
     especie() {
@@ -382,7 +382,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
           ${n ? `<h4 class="bd-sub">Habilidades de tu especie <span class="bd-count">${st.extraSkills.length}/${n}</span></h4>
             ${skillChips(s.skillFrom || SKILLS.map(x => x[0]), st.extraSkills, n, "xskill", st.classSkills)}` : ""}
           <h4 class="bd-sub">Rasgos</h4>${traitList(speciesTraits(s, st.level, st.opts).map(f => [f.name, f.text]))}`
-          : `<div class="bd-empty">${icon("users", 28)}<p>Elige una especie para ver sus rasgos.</p></div>`}
+          : `<div class="bd-empty">${sceneHTML("especie")}<p>Elige una especie para ver sus rasgos.</p></div>`}
         </aside></div>`;
     },
     caracteristicas() {

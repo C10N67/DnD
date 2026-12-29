@@ -14,7 +14,7 @@
    Todas las rutas son relativas al sitio donde vive Mesa: en GitHub Pages es
    una subcarpeta (/DnD/), no la raíz. */
 
-const VERSION = "mesa-2.46.0";
+const VERSION = "mesa-2.47.0";
 const SHELL_CACHE = VERSION + "-app";
 const IMG_CACHE = "mesa-img";
 const IMG_LIMIT = 80;
@@ -44,7 +44,7 @@ const SHELL = [
   "tex/oleaje.webp", "tex/lava.webp",
   "js/gridfind.js", "js/gridfit.js", "js/wallfind.js", "js/wallmodel.js", "js/freewalls.js",
   /* Las escenas de los huecos sin imagen, quietas */
-  ...["retrato", "clase", "especie", "trasfondo"].map(n => `art/creador/muestras/${n}-fija.webp`),
+  ...["retrato", "clase", "especie", "trasfondo", "mesa", "monstruo", "mapa", "grimorio", "cofre", "pluma"].map(n => `art/creador/muestras/${n}-fija.webp`),
   /* Siluetas del creador de personajes */
   ...["barbaro", "bardo", "clerigo", "druida", "guerrero", "monje", "paladin", "explorador", "picaro", "hechicero", "brujo", "mago",
     "humano", "elfo", "enano", "mediano", "draconido", "gnomo", "semielfo", "semiorco", "tiefling"].map(n => `art/creador/${n}.svg`)

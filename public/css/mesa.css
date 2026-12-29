@@ -258,6 +258,12 @@ main { padding: 18px max(14px, 2.2vw) 60px; min-width: 0; }
 
 .empty { border: 1px dashed var(--edge); border-radius: var(--r); padding: 34px; text-align: center; color: var(--dim); }
 .empty h3 { color: var(--vellum); margin-bottom: 6px; }
+/* La escena de un hueco sin imagen, algo apagada para que no compita con lo que hay */
+.scene { display: block; width: 210px; max-width: 100%; height: auto; margin: 0 auto 10px; opacity: .85; pointer-events: none; }
+.scene[hidden] { display: none; }
+.scene-note { padding: 14px 8px; color: var(--dim); font-size: 13px; text-align: center; }
+.scene-note p { margin: 0; }
+.scene-note .scene { width: 160px; }
 
 /* ---------- Panel lateral: dados y registro ---------- */
 .dock {
@@ -1259,8 +1265,8 @@ body.screen { background: var(--pitch); overflow: hidden; }
 .action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .action-grid .btn { padding: 11px 12px; }
 .empty.picker { display: grid; justify-items: center; gap: 4px; }
+.empty.picker .scene { width: 140px; margin-bottom: 2px; }
 .empty.picker .pick-list { width: 100%; max-width: 440px; margin: 12px 0 6px; max-height: none; text-align: left; }
-.empty-ico { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; background: var(--stone-2); color: var(--accent-soft); margin-bottom: 6px; }
 .turn-flash b { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- Dados ---------- */
@@ -1546,11 +1552,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .pill.conc { border-color: var(--arcane-line); color: var(--arcane-text); background: var(--arcane-wash); }
 
 /* ---------- El bisel: la caja de la ficha ---------- */
-.card, .stat, .sheet-box, .qs, .abil, .beast, .mate, .who-card, .turnbar, .modal, .map-side, .sheet-head .avatar, .roles button, .choice, .person, .join-block, .sb-num, .empty-ico, .choice-ico, .menu-ico {
+.card, .stat, .sheet-box, .qs, .abil, .beast, .mate, .who-card, .turnbar, .modal, .map-side, .sheet-head .avatar, .roles button, .choice, .person, .join-block, .sb-num, .choice-ico, .menu-ico {
   border-radius: var(--cut);
 }
 @supports (corner-shape: bevel) {
-  .card, .stat, .sheet-box, .qs, .abil, .beast, .mate, .who-card, .turnbar, .modal, .map-side, .sheet-head .avatar, .roles button, .choice, .person, .join-block, .sb-num, .empty-ico, .choice-ico, .menu-ico {
+  .card, .stat, .sheet-box, .qs, .abil, .beast, .mate, .who-card, .turnbar, .modal, .map-side, .sheet-head .avatar, .roles button, .choice, .person, .join-block, .sb-num, .choice-ico, .menu-ico {
     corner-shape: bevel;
   }
 }
@@ -1951,7 +1957,7 @@ fieldset { border-radius: 4px; }
 .cond-grid label, .cond-row, .pick-row, .lib-row, .sb-spell, .atk, .lock-row, .person { border-radius: 4px; }
 .atk:hover { background: var(--stone-2); }
 .menu-item { border-radius: 4px; }
-.menu-ico, .choice-ico, .person-ico, .empty-ico { background: var(--accent-wash); color: var(--accent-soft); border-color: var(--accent-line); }
+.menu-ico, .choice-ico, .person-ico { background: var(--accent-wash); color: var(--accent-soft); border-color: var(--accent-line); }
 .choice-text b { font-family: var(--sans); font-weight: 700; }
 .choice:hover { border-color: var(--accent); }
 .toast { border-radius: 4px; }
@@ -2783,7 +2789,6 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .tome-figure { margin: 0; text-align: center; }
 .tome-figure img { max-width: 100%; max-height: 60vh; border: 6px solid #fff8e6; box-shadow: 0 4px 14px rgba(60, 35, 10, .4); transform: rotate(-.6deg); }
 .tome-blank { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--ink-soft); }
-.tome-blank .rune { color: #8a6232; animation: rune-glow 2.4s ease-in-out infinite; }
 .tome-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(110, 75, 30, .3); }
 .tome-folio { display: inline-flex; align-items: center; gap: 8px; color: #8a6232; font-size: 12px; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
 /* Cuaderno: escribir sobre la página */
@@ -3731,8 +3736,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 /* La muestra, algo apagada para que se note que falta elegir */
 .bd-sample { display: block; min-height: 0; overflow: hidden; background: radial-gradient(60% 75% at 50% 55%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%); }
 .bd-slot .bd-sample { padding: 12px 14px 0; }
-.bd-sample .scene { display: block; width: 100%; height: 100%; object-fit: contain; opacity: .78; transition: opacity .2s; }
-.bd-sample .scene[hidden] { display: none; }
+.bd-sample .scene { margin: 0; width: 100%; height: 100%; object-fit: contain; opacity: .78; transition: opacity .2s; }
 :is(.bd-slot, .bd-portrait):is(:hover, :focus-visible) .scene { opacity: 1; }
 .bd-slot-text { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .bd-slot-text b { font-size: 17px; }
@@ -4385,7 +4389,7 @@ body.vfx-out .board:-webkit-full-screen::after {
 .pt-stage.ready .pt-empty { display: none; }
 .pt-stage.over { outline: 2px dashed var(--gold); outline-offset: -4px; }
 .pt-empty { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; align-content: center; gap: 10px; color: var(--dim); font-size: 13px; text-align: center; padding: 24px; }
-.pt-empty img { width: 96px; height: 96px; border-radius: 50%; opacity: .55; }
+.pt-empty > img:not(.scene) { width: 96px; height: 96px; border-radius: 50%; opacity: .55; }
 .pt-zoom { display: flex; gap: 10px; align-items: center; width: min(280px, 100%); font-size: 12px; color: var(--dim); }
 .pt-zoom input { flex: 1; }
 .pt-src { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
@@ -4922,7 +4926,9 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
 .dm-screen-sum { font-size: 13px; color: #ecdcc4; }
 .dm-screen-sum b { color: #fff; font-size: 17px; }
 .dm-screen .foe-view:not([aria-pressed="true"]) { background: rgba(0, 0, 0, .38); color: #ecdcc4; }
-.dm-screen-empty { margin: 34px 0 0; text-align: center; color: #ecdcc4; }
+.dm-screen-empty { margin: 10px 0 0; text-align: center; color: #ecdcc4; }
+.dm-screen-empty p { margin: 0; }
+.dm-screen-empty .scene { width: 180px; margin-bottom: 4px; }
 .dm-screen .grid { grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 12px; }
 /* Tarjetas algo más recogidas, para que quepan las dos orillas de la mesa */
 .seats .card .head { padding: 9px 10px; margin-bottom: 7px; }

@@ -220,7 +220,7 @@
 .lz-list.enter .lz-row { animation: lz-slide .34s var(--out) both; animation-delay: calc(min(var(--i), 9) * 36ms); }
 @keyframes lz-slide { from { opacity: 0; transform: translateX(16px); } }
 .lz-none { padding: 40px 18px; text-align: center; color: var(--dim); font-size: 14px; }
-.lz-none .ico { opacity: .5; display: block; margin: 0 auto 8px; }
+.lz-none .scene { width: 170px; margin-bottom: 8px; }
 .lz-panel-foot { display: flex; gap: 8px; align-items: center; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .07); }
 .lz-create { flex: 1; display: flex; align-items: center; justify-content: center; gap: 9px; height: 44px; border-radius: 9px; font-weight: 600; font-size: 14px; color: #f6e3b8; background: rgba(200, 155, 74, .14); box-shadow: inset 0 0 0 1px rgba(200, 155, 74, .45); transition: transform .16s var(--out), background-color .16s ease; }
 .lz-create:active { transform: scale(.97); }

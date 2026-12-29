@@ -9,7 +9,7 @@
    a la derecha la sección en pergamino. Los libros de serie se cargan solo al
    abrirlos, así que no pesan nada mientras no se usan. */
 
-import { el, esc, toast, modal, confirmBox, imgURL, overlayHost, trapFocus } from "./util.js";
+import { el, esc, toast, modal, confirmBox, imgURL, sceneHTML, overlayHost, trapFocus } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { store, op, onState, uploadImage, patchSession } from "./net.js";
 import { normalizeLibraryItem, uid } from "./schema.js";
@@ -199,7 +199,7 @@ export async function openBook(id, from = null, goTo = null) {
   };
   /* Pintar una sección: con paso de página, salvo la primera vez */
   const show = (i, { entry = null, turn = true } = {}) => {
-    if (!book.sections.length) { content.innerHTML = `<div class="tome-blank">${rune(2, 40)}<p>${book.item && book.item.kind === "notebook" ? "Un cuaderno en blanco. Añade una sección para empezar a escribir." : "Nada que leer todavía."}</p></div>`; return; }
+    if (!book.sections.length) { content.innerHTML = `<div class="tome-blank">${sceneHTML("pluma")}<p>${book.item && book.item.kind === "notebook" ? "Un cuaderno en blanco. Añade una sección para empezar a escribir." : "Nada que leer todavía."}</p></div>`; return; }
     const dir = i >= si ? 1 : -1;
     si = Math.max(0, Math.min(book.sections.length - 1, i));
     memo(MARK_KEY + book.id, String(si));
@@ -491,7 +491,7 @@ export async function extractPdf(buffer, onPage = () => {}) {
 function searchAll() {
   const body = el(`<div class="lib-search">
     <label class="tome-search">${icon("search", 16)}<input type="search" placeholder="Un conjuro, un monstruo, una regla…" aria-label="Buscar en toda la biblioteca" autocomplete="off"></label>
-    <div class="lib-results"><p class="tome-empty">Busca en todos los libros a la vez.</p></div></div>`);
+    <div class="lib-results"><div class="scene-note">${sceneHTML("grimorio")}<p>Busca en todos los libros a la vez.</p></div></div></div>`);
   const m = modal({ title: "Buscar en la biblioteca", body, wide: true, actions: [{ label: "Cerrar" }] });
   const input = body.querySelector("input"), out = body.querySelector(".lib-results");
   let timer = null, seq = 0;
@@ -499,7 +499,7 @@ function searchAll() {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const q = input.value, mine = ++seq;
-      if (q.trim().length < 2) { out.innerHTML = `<p class="tome-empty">Busca en todos los libros a la vez.</p>`; return; }
+      if (q.trim().length < 2) { out.innerHTML = `<div class="scene-note">${sceneHTML("grimorio")}<p>Busca en todos los libros a la vez.</p></div>`; return; }
       out.innerHTML = `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`;
       const ids = [...BUILTIN.map(b => b.id), ...userBooks().map(b => b.id)];
       const groups = [];
@@ -511,7 +511,7 @@ function searchAll() {
           <h3>${rune(book.rune || 0, 14)}<span>${esc(book.title)}</span></h3>
           <ol class="tome-results">${hits.map(r => `<li><button type="button" data-open="${esc(book.id)}" data-at="${r.si}:${r.ei}">
             <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? " › " + esc(r.title) : ""}</span><span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol></section>`).join("")
-        : `<p class="tome-empty">No aparece en ningún libro.</p>`;
+        : `<div class="scene-note">${sceneHTML("grimorio")}<p>No aparece en ningún libro.</p></div>`;
     }, 250);
   });
   out.addEventListener("click", e => {

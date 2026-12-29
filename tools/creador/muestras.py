@@ -1,4 +1,4 @@
-"""Modela y anima las muestras de la portada del creador (public/art/creador/muestras/).
+"""Modela y anima las escenas que rellenan los huecos sin imagen (public/art/creador/muestras/).
 
     blender -b --python tools/creador/muestras.py -- SALIDA [fotogramas] [nombre ...]
 
@@ -110,7 +110,7 @@ def M(k):
         "brasa": lambda: mat((1, .3, .03), .3, emit=5),
     }[k]()
 
-# ---------- Las cuatro muestras: devuelven (centro que se balancea, función por fotograma) ----------
+# ---------- Las muestras: devuelven (centro que se balancea, función por fotograma) ----------
 def retrato(root):
     tela, laton = M("tela"), M("laton")
     zs, rs = [-1.3, -1.0, -.72, -.5, -.36, -.2, .1], [.98, .95, .86, .62, .4, .3, .26]
@@ -306,6 +306,180 @@ def trasfondo(root):
         boot.location.z = .1 + .03 * math.sin(t + 2); boot.rotation_euler = (math.radians(4), math.radians(-5 + 2 * math.sin(t)), math.radians(-28 + 9 * math.sin(t + .8)))
     return at
 
+def star(k):
+    """k direcciones repartidas por la esfera."""
+    i = np.arange(k) + .5; ph = np.arccos(1 - 2 * i / k); th = math.pi * (1 + 5 ** .5) * i; return np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], -1)
+def flame(at, parent, size=1.0):
+    """Una llama con su luz. Devuelve la función que la hace temblar."""
+    m = mat((1, .45, .1), .3, emit=9); o = solid(lambda p: smin(ell(p, (0, 0, .05), (.036, .036, .05)), cone(p, (0, 0, .06), (.004, 0, .16), .028, .003), .03), (-.06, -.06, -.02), (.06, .06, .19), .004, m, empty(at=at, parent=parent)); o.parent.scale = (size,) * 3
+    l = lamp((0, -.04, .1), 14, (1, .55, .2), .06, parent=o.parent)
+    def at_(t): k = 1 + .16 * math.sin(3 * t) + .08 * math.sin(5 * t + 1); o.scale = (1, 1, k); o.rotation_euler = (0, .1 * math.sin(2 * t), 0); l.data.energy = 14 * k
+    return at_
+def candle(at, h, parent):
+    c = empty(at=at, parent=parent); drip = lambda p: h + .012 * np.sin(np.arctan2(p[1], p[0]) * 3)
+    solid(lambda p: smin(smax(ln(p[0], p[1]) - .1 - .008 * np.sin(np.arctan2(p[1], p[0]) * 5 + p[2] * 4), np.maximum(p[2] - drip(p), -p[2]), .03), ell(p, (0, 0, .02), (.17, .17, .03)), .05), (-.2, -.2, -.04), (.2, .2, h + .06), .008, mat((.62, .5, .33), .5), c)
+    solid(lambda p: cone(p, (0, 0, h - .03), (0, 0, h + .05), .008, .006), (-.03, -.03, h - .06), (.03, .03, h + .08), .004, M("negro"), c)
+    return flame((0, 0, h + .05), c, 1.15)
+
+def mesa(root):
+    """Un d20, una jarra y una vela: la mesa espera."""
+    laton, madera, acero = M("laton"), M("madera"), M("acero"); g = (1 + 5 ** .5) / 2
+    N = [(a, b, c) for a in (1, -1) for b in (1, -1) for c in (1, -1)] + [v for a in (1, -1) for b in (1, -1) for v in ((0, a / g, b * g), (a / g, b * g, 0), (a * g, 0, b / g))]; N = np.array(N) / 3 ** .5
+    hold = empty(at=(.05, -.45, -.08), parent=root); die = empty(parent=hold); R = .5
+    solid(lambda p: np.max(np.stack([p[0] * n[0] + p[1] * n[1] + p[2] * n[2] for n in N]), 0) - R, (-.68,) * 3, (.68,) * 3, .0085, mat((.13, .008, .012), .16, .15, wear=(.8, .5, .2)), die, smooth=False)
+    front = 0; die.rotation_mode = "QUATERNION"; die.rotation_quaternion = Vector((.1, -.96, .2)).to_track_quat("Z", "Y") @ Vector(N[0]).to_track_quat("Z", "Y").inverted(); order = [i for i in np.argsort(-(N @ N[front]))]; nums = [20, 8, 14, 2, 5, 12, 18, 10, 16, 6, 11, 3, 17, 9, 4, 13, 7, 19, 15, 1]
+    for i, k in zip(order, nums):
+        c = bpy.data.curves.new("n", "FONT"); c.body = str(k) + ("." if k in (6, 9) else ""); c.size = .27; c.extrude = .006; c.align_x = "CENTER"; c.align_y = "CENTER"; c.materials.append(laton)
+        o = bpy.data.objects.new("n", c); bpy.context.collection.objects.link(o); o.parent = die; o.location = Vector(N[i]) * (R + .001); o.rotation_euler = Vector(N[i]).to_track_quat("Z", "Y").to_euler()
+    mug = empty(at=(-.86, .2, -.12), parent=root)
+    def body(p): x, y, z = p; a = np.arctan2(y, x); r = ln(x, y); return smax(smax(r - .36 - .035 * (-z) - .012 * np.abs(np.sin(a * 7)), np.abs(z) - .48, .02), -np.maximum(r - .29, .1 - z), .015)
+    solid(body, (-.45, -.45, -.52), (.45, .45, .52), .0095, madera, mug)
+    solid(lambda p: np.minimum(np.minimum(*[np.maximum(np.abs(ln(p[0], p[1]) - .385 - .035 * (-q)) - .016, np.abs(p[2] - q) - .045) for q in (.3, -.36)]), tube(p, [(-.36, 0, .28, .04), (-.6, 0, .26, .042), (-.68, 0, .0, .045), (-.6, 0, -.26, .042), (-.37, 0, -.3, .04)])), (-.76, -.45, -.45), (.45, .45, .4), .0095, acero, mug)
+    solid(lambda p: smin(ell(p, (0, 0, .44), (.33, .33, .1)), np.minimum(ell(p, (.12, -.14, .5), (.14, .14, .09)), ell(p, (-.12, -.08, .52), (.15, .14, .09))), .05) + .008 * np.sin(p[0] * 50) * np.sin(p[1] * 47), (-.4, -.4, .3), (.4, .4, .66), .0095, mat((.62, .52, .38), .6), mug)
+    fl = candle((.92, .15, -.6), .62, root); solid(lambda p: np.minimum(smax(ln(p[0], p[1]) - .3, np.abs(p[2]) - .02, .015), ln(ln(p[0], p[1]) - .3, p[2] - .02) - .022), (-.36, -.36, -.06), (.36, .36, .08), .008, laton, empty(at=(.92, .15, -.61), parent=root))
+    def at(t):
+        root.rotation_euler = (0, 0, math.radians(3 * math.sin(t))); hold.location.z = -.05 + .045 * math.sin(t); hold.rotation_euler = (math.radians(7 * math.sin(t + 1)), math.radians(5 * math.sin(t)), math.radians(13 * math.sin(t))); fl(t)
+    return at
+
+def monstruo(root):
+    """Una calavera con cuernos y brasas en los ojos."""
+    hueso, negro = mat((.36, .27, .17), .5, bump=("ruido", 9, .3), wear=(.72, .6, .42)), M("negro"); sk = empty(at=(0, 0, .05), parent=root); mir = lambda p: [np.abs(p[0]), p[1], p[2]]
+    def skull(p):
+        q = mir(p); d = ell(q, (0, .06, .24), (.47, .56, .45)); d = smin(d, ell(q, (.2, -.32, .02), (.24, .17, .2)), .1); d = smin(d, ell(q, (0, -.36, -.22), (.23, .2, .2)), .12)
+        d = smin(d, tube(q, [(.05, -.5, .2, .035), (.2, -.51, .245, .055), (.38, -.36, .17, .045), (.44, -.12, .1, .03)]), .05); d = smin(d, tube(q, [(.2, -.44, -.1, .05), (.36, -.32, -.1, .055), (.46, -.02, .0, .035)]), .05)
+        d = smax(d, -ell(q, (.185, -.5, .075), (.125, .2, .11)), .035); d = smax(d, -ell(q, (.035, -.58, -.115), (.05, .13, .085)), .02)
+        d = smax(d, -ell(p, (.16, -.42, .56), (.008, .3, .16)), .01)                                             # una grieta
+        return smax(d, -.35 - p[2], .03)
+    solid(skull, (-.62, -.72, -.42), (.62, .7, .78), .0105, hueso, sk)
+    solid(lambda p: ell(p, (0, -.12, .1), (.36, .3, .28)), (-.4, -.45, -.2), (.4, .2, .4), .02, negro, sk)
+    def teeth(p, z0, dz, r):
+        d = None
+        for i in range(8): a = -math.pi / 2 + (i - 3.5) * .2; x, y = math.cos(a) * .21, -.33 + math.sin(a) * .21; e = cone(p, (x, y, z0), (x, y, z0 + dz * (1.5 if i in (1, 6) else 1)), r, r * .55); d = e if d is None else np.minimum(d, e)
+        return d
+    solid(lambda p: teeth(p, -.35, -.075, .036), (-.32, -.62, -.54), (.32, -.25, -.28), .006, hueso, sk)
+    jaw = empty(at=(0, -.02, -.22), parent=sk)
+    def low(p): q = mir(p); d = tube(q, [(.36, .02, .06, .05), (.36, -.04, -.14, .065), (.27, -.3, -.31, .06), (.1, -.49, -.33, .065), (0, -.52, -.33, .07)]); return smin(d, ell(q, (0, -.46, -.36), (.13, .09, .08)), .05)
+    solid(low, (-.48, -.64, -.5), (.48, .14, .16), .0095, hueso, jaw); solid(lambda p: teeth([p[0], p[1] + .02, p[2]], -.27, .085, .032), (-.32, -.64, -.34), (.32, -.25, -.1), .006, hueso, jaw)
+    def horn(p): q = mir(p); d = tube(q, [(.3, .02, .46, .14), (.62, .04, .6, .12), (.94, -.02, .5, .09), (1.1, -.16, .74, .055), (1.06, -.24, 1.0, .006)], 9); return d + .009 * np.sin(ln(q[0] - .2, q[2] - .35) * 58)
+    solid(horn, (-1.28, -.36, .28), (1.28, .22, 1.04), .0115, M("hueso"), sk)
+    ojo = M("brasa"); solid(lambda p: ell(mir(p), (.185, -.36, .07), (.045, .04, .045)), (-.25, -.42, .01), (.25, -.3, .13), .005, ojo, sk); e = ojo.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
+    ls = [lamp((x, -.44, .07), 3, (1, .35, .08), .03, parent=sk) for x in (-.185, .185)]
+    def at(t):
+        sk.rotation_euler = (math.radians(4 + 2 * math.sin(t + 1)), math.radians(2 * math.sin(t)), math.radians(-12 + 12 * math.sin(t))); jaw.rotation_euler = (math.radians(5 + 5 * math.sin(2 * t)), 0, 0); k = 1 + .35 * math.sin(2 * t + 1); e.default_value = 2.6 * k
+        for l in ls: l.data.energy = 1.5 * k
+    return at
+
+def soft(r, h, w, k):
+    """Ruido suave con manchas de k píxeles."""
+    g = r.random((h // k + 2, w // k + 2)); y, x = np.arange(h) / k, np.arange(w) / k; f = lambda t: (t % 1) ** 2 * (3 - 2 * (t % 1)); i, j = y.astype(int), x.astype(int); a, b = f(y)[:, None], f(x)[None]
+    return (g[i][:, j] * (1 - b) + g[i][:, j + 1] * b) * (1 - a) + (g[i + 1][:, j] * (1 - b) + g[i + 1][:, j + 1] * b) * a
+def paper(paint, W=768, Hh=512):
+    """Un pergamino pintado: paint(ink, xx, yy) devuelve máscaras y colores."""
+    r = np.random.default_rng(7); yy, xx = np.mgrid[:Hh, :W].astype(np.float32); a = np.ones((Hh, W, 4), np.float32); n = sum(soft(r, Hh, W, k) / 5 for k in (3, 12, 30, 64, 128)); a[..., :3] = A(.5, .36, .2) * (.72 + .45 * n[..., None])
+    edge = np.minimum(np.minimum(xx, W - xx), np.minimum(yy, Hh - yy)); a[..., :3] *= (.55 + .45 * np.clip(edge / 60, 0, 1))[..., None]
+    for k, c in paint(xx, yy): a[k, :3] = c
+    i = bpy.data.images.new("p", W, Hh); i.pixels.foreach_set(a[::-1].reshape(-1)); m = mat((1, 1, 1), .8); nt = m.node_tree; t = nt.nodes.new("ShaderNodeTexImage"); t.image = i; nt.links.new(t.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"]); return m
+
+def mapa(root):
+    """Un mapa que se desenrolla y una brújula."""
+    laton = M("laton"); ink = (.07, .035, .015)
+    def draw(x, y):
+        c = 250 + 46 * np.sin(y / 58) + 26 * np.sin(y / 23 + 1) + 9 * np.sin(y / 8); out = [((np.abs(x - c) < 2.6), ink)]
+        for k in (14, 28): out.append(((np.abs(x - c + k) < 1) & (np.sin(y / 7) > -.3), (.2, .12, .06)))
+        for mx, my, h in [(420, 150, 52), (470, 130, 66), (525, 158, 50), (380, 175, 36), (575, 142, 38)]: d = np.abs(x - mx) * 1.15 - (y - my + h); out += [((np.abs(d) < 3) & (y < my) & (y > my - h - 3), ink), ((d < 0) & (x > mx) & (y < my) & (np.sin((x + y) / 2.6) > .3), ink)]
+        r = np.random.default_rng(3)
+        for _ in range(26): tx, ty = r.integers(480, 690), r.integers(300, 430); out += [((np.hypot(x - tx, (y - ty) * .8) < 9) & (np.hypot(x - tx, (y - ty) * .8) > 6.3), ink), ((np.abs(x - tx) < 1.3) & (y > ty + 9) & (y < ty + 19), ink)]
+        p = 330 + 90 * np.sin((x - 300) / 95); out.append(((np.abs(y - p) < 3) & (x > 300) & (x < 610) & (np.sin(x / 5.5) > -.1), (.35, .03, .02)))
+        X, Y = x - 622, y - (330 + 90 * math.sin(310 / 95)); out.append((((np.abs(X - Y) < 6) | (np.abs(X + Y) < 6)) & (np.abs(X) < 17), (.5, .03, .02)))
+        d, t = np.hypot(x - 110, y - 400), np.arctan2(y - 400, x - 110); out.append(((np.abs(d - 46) < 1.8) | ((d < 62 * np.abs(np.cos(2 * t)) ** 9 + 5) & (np.sin(4 * t) > 0)), ink)); return out
+    m = paper(draw); sh = empty(at=(0, .1, .06), rot=(-22, 0, 0), parent=root); W, Hh = 1.02, .66; nu = 120; v = np.linspace(-Hh, Hh, 9)
+    o = surface(np.zeros((nu, 9, 3)), np.stack(np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, 9), indexing="ij"), -1), m, sh)
+    def roll(k):
+        """El centro casi plano y los bordes enrollados hacia la cámara."""
+        s = np.linspace(-1.5, 1.5, nu); a = np.zeros(nu); c = W - k; e = np.abs(s) > c; ds = s[1] - s[0]; a[e] = np.sign(s[e]) * (np.abs(s[e]) - c) / (.115 - .03 * (np.abs(s[e]) - c)); a += .12 * np.sin(s * 2.2); x = np.cumsum(np.cos(a)) * ds; y = -np.cumsum(np.sin(a) * np.sign(s + 1e-6) * np.sign(s + 1e-6)) * ds; mid = nu // 2; x -= x[mid]; y -= y[mid]
+        o.data.vertices.foreach_set("co", np.stack([np.repeat(x[:, None], 9, 1), np.repeat(y[:, None], 9, 1), np.repeat(v[None], nu, 0)], -1).astype(np.float32).reshape(-1)); o.data.update()
+    comp = empty(at=(.62, -.72, -.42), rot=(58, 0, 0), parent=root)
+    solid(lambda p: np.minimum(smax(smax(ln(p[0], p[1]) - .36, np.abs(p[2]) - .07, .03), -np.maximum(ln(p[0], p[1]) - .3, .02 - p[2]), .012), np.minimum(ln(ln(p[0], p[1]) - .33, p[2] - .07) - .026, ln(ln(p[0], p[2]) - .06, p[1] - .43) - .016)), (-.42, -.42, -.12), (.42, .54, .13), .0075, laton, comp)
+    dial = paper(lambda x, y: [((np.abs(np.hypot(x - 256, y - 256) - 215) < 4) | ((np.hypot(x - 256, y - 256) > 190) & (np.hypot(x - 256, y - 256) < 215) & (np.abs(np.sin(np.arctan2(y - 256, x - 256) * 8)) < .06)) | (np.hypot(x - 256, y - 256) < 185 * np.abs(np.cos(2 * np.arctan2(y - 256, x - 256))) ** 14), (.08, .04, .02))], 512, 512)
+    g = np.stack(np.meshgrid(np.linspace(0, .3, 12), np.linspace(0, 2 * math.pi, 48), indexing="ij"), -1); P = np.stack([g[..., 0] * np.cos(g[..., 1]), g[..., 0] * np.sin(g[..., 1]), g[..., 0] * 0 + .028], -1); surface(P, P[..., :2] / .62 + .5, dial, comp)
+    nd = empty(at=(0, 0, .06), parent=comp)
+    for y, k in ((1, mat((.45, .02, .02), .3, .4)), (-1, M("hoja"))): solid(lambda p, y=y: np.maximum((np.abs(p[0]) * .25 + np.clip(p[1] * y, 0, 9) * .042 - .25 * .042) / .2535, np.maximum(np.abs(p[2]) - .009, -p[1] * y)), (-.06, -.28, -.02), (.06, .28, .02), .004, k, nd)
+    solid(lambda p: ell(p, (0, 0, .012), (.03, .03, .02)), (-.05, -.05, -.02), (.05, .05, .05), .004, laton, nd)
+    def at(t): root.rotation_euler = (0, 0, math.radians(4 * math.sin(t))); roll(.05 + .05 * math.sin(t)); nd.rotation_euler = (0, 0, math.radians(-28 + 16 * math.sin(t) + 7 * math.sin(3 * t))); comp.location.z = -.42 + .02 * math.sin(t + 1)
+    return at
+
+def grimorio(root):
+    """Un libro de conjuros cerrado, con su runa encendida."""
+    laton, cuero = M("laton"), mat((.03, .018, .06), .45, bump=("ruido", 20, .4), wear=(.24, .15, .32)); bk = empty(at=(0, 0, .02), parent=root)
+    def cover(p): x, y, z = p; d = box([x, np.abs(y), z], (0, .2, 0), (.6, .03, .8), .025); sp = smax(np.abs(ln((x + .56) * 1.3, y) - .22) - .03, np.maximum(x + .54, np.abs(z) - .8), .02); d = np.minimum(d, sp); return np.minimum(d, np.minimum.reduce([smax(np.abs(ln((x + .56) * 1.3, y) - .245) - .03, np.maximum(x + .5, np.abs(z - k) - .035), .02) for k in (-.5, 0, .5)]))
+    solid(cover, (-.86, -.3, -.86), (.66, .3, .86), .0095, cuero, bk)
+    solid(lambda p: box(p, (-.02, 0, 0), (.56, .175, .75), .01) + .004 * np.sin(p[1] * 210), (-.62, -.2, -.8), (.6, .2, .8), .0085, M("papel"), bk)
+    def fit(p):
+        x, y, z = p; c = np.maximum(box([x, np.abs(y), np.abs(z)], (.5, .222, .7), (.13, .02, .13), .015), -(x - .37 + np.abs(z) - .57 - .13)); ring = np.maximum(np.abs(ln(x + .02, z) - .36) - .02, np.abs(y + .235) - .018)
+        clasp = np.minimum.reduce([box([x, y, np.abs(z)], (.5, -.236, .3), (.15, .016, .045), .012), box([x, y, np.abs(z)], (.635, 0, .3), (.018, .25, .045), .012)]); return np.minimum(np.minimum(c, ring), clasp)
+    solid(fit, (-.45, -.29, -.88), (.7, .29, .88), .008, laton, bk)
+    runa = mat((.25, .45, 1), .3, emit=6)
+    def rune(p):
+        x, z = p[0] + .02, p[2]; d = np.abs(ln(x, z) - .27) - .008
+        for i in range(7): a, b = i * 2 * math.pi / 7, (i + 3) * 2 * math.pi / 7; d = np.minimum(d, cone([x, 0 * x, z], (.262 * math.sin(a), 0, .262 * math.cos(a)), (.262 * math.sin(b), 0, .262 * math.cos(b)), .007, .007))
+        d = np.minimum(d, np.abs(ln(x, z) - .06) - .009); return np.maximum(d, np.abs(p[1] + .236) - .012)
+    solid(rune, (-.34, -.27, -.32), (.3, -.2, .32), .0055, runa, bk); e = runa.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]; l = lamp((0, -.55, 0), 7, (.35, .5, 1), .2, parent=bk)
+    sp = []
+    for i, d in enumerate(star(11)): o = solid(lambda p: ell(p, (0, 0, 0), (.016, .016, .016)), (-.03,) * 3, (.03,) * 3, .006, runa, root); sp.append((o, d, i))
+    def at(t):
+        bk.rotation_euler = (math.radians(-6), math.radians(5 + 2 * math.sin(t)), math.radians(24 + 13 * math.sin(t))); bk.location.z = .02 + .035 * math.sin(t + 1); k = 1 + .4 * math.sin(2 * t); e.default_value = 2.6 * k; l.data.energy = 7 * k
+        for o, d, i in sp: a = t + i * 2.4; o.location = (1.12 * math.cos(a) * (.75 + .25 * abs(d[0])), .8 * math.sin(a), .75 * d[2] + .08 * math.sin(2 * t + i)); o.scale = (.7 + .5 * math.sin(2 * t + i),) * 3
+    return at
+
+def cofre(root):
+    """Un cofre entreabierto con su oro."""
+    laton, madera, acero = M("laton"), M("madera"), M("acero"); ch = empty(at=(0, 0, -.12), parent=root); W, D, Hh = .82, .46, .3
+    plank = lambda z: .007 * (np.abs(np.sin(z * math.pi / .15)) < .12)
+    solid(lambda p: smax(box(p, (0, 0, -Hh), (W, D, Hh), .02) + plank(p[2]), -box(p, (0, 0, -Hh + .1), (W - .06, D - .06, Hh), .02), .008), (-.88, -.52, -.66), (.88, .52, .05), .0095, madera, ch)
+    bx = (-.62, .62)
+    def bands(p):
+        x, y, z = p; o = box(p, (0, 0, -Hh), (W + .02, D + .02, Hh + .012), .015); i = box(p, (0, 0, -Hh + .1), (W - .06, D - .06, Hh + .1), .02); b = np.minimum.reduce([np.abs(x - k) - .055 for k in bx] + [z + 2 * Hh - .07, np.maximum(W - .06 - np.abs(x), D - .06 - np.abs(y)) , np.abs(z + .03) - .035]); return smax(smax(o, b, .008), -i, .006)
+    solid(bands, (-.9, -.54, -.68), (.9, .54, .06), .0085, laton, ch)
+    lid = empty(at=(0, D, 0), parent=ch)
+    def arch(p, k): x, y, z = p; return smax(ln((y + D) / (D + k), z / (.36 + k)) * .36 - .36, np.maximum(np.abs(x) - W - k, -z), .015)
+    solid(lambda p: smax(arch(p, 0) + .006 * (np.abs(np.sin(np.arctan2(p[2], p[1] + D) * 5)) < .1), -np.maximum(arch(p, -.06), -.0 * p[0]), .008), (-.88, -1.0, -.04), (.88, .08, .42), .0095, madera, lid)
+    solid(lambda p: smax(smax(arch(p, .022), np.minimum.reduce([np.abs(p[0] - k) - .055 for k in bx] + [W - .05 - np.abs(p[0]), p[2] - .06]), .008), -arch(p, -.055), .006), (-.9, -1.02, -.04), (.9, .1, .44), .0085, laton, lid)
+    solid(lambda p: np.minimum(smax(box(p, (0, -2 * D - .035, -.04), (.11, .03, .13), .03), -np.minimum(ell(p, (0, -2 * D - .07, -.03), (.026, .06, .026)), box(p, (0, -2 * D - .07, -.075), (.011, .05, .04), .004)), .005), 9 + 0 * p[0]), (-.15, -1.02, -.2), (.15, -.9, .12), .006, acero, lid)
+    r = np.random.default_rng(5); oro = mat((.85, .5, .1), .2, 1, bump=("ruido", 40, .08))
+    solid(lambda p: ell(p, (0, 0, -.2), (W - .1, D - .1, .24)), (-.8, -.44, -.3), (.8, .44, .1), .016, oro, ch)
+    coin = solid(lambda p: np.minimum(smax(ln(p[0], p[1]) - .082, np.abs(p[2]) - .009, .006), ln(ln(p[0], p[1]) - .074, np.abs(p[2]) - .008) - .008), (-.1, -.1, -.03), (.1, .1, .03), .0055, oro, ch)
+    for i in range(130):
+        o = coin if i == 0 else bpy.data.objects.new("c", coin.data)
+        if i: bpy.context.collection.objects.link(o); o.parent = ch
+        x, y = r.uniform(-.66, .66), r.uniform(-.34, .34); q = 1 - (x / .74) ** 2 - (y / .4) ** 2; o.location = (x, y, -.2 + .24 * math.sqrt(max(q, .02)) + r.uniform(0, .03)); o.rotation_euler = (r.normal(0, .5), r.normal(0, .5), 0)
+    for x, y, z, c in ((-.3, -.24, .05, (.4, .01, .02)), (.26, -.2, .08, (.01, .16, .3)), (.04, -.28, .04, (.02, .28, .08))): solid(lambda p: np.max(np.stack([p[0] * n[0] + p[1] * n[1] + p[2] * n[2] for n in star(26)]), 0) - .07, (-.1,) * 3, (.1,) * 3, .005, mat(c, .06), empty(at=(x, y, z), parent=ch), smooth=False)
+    l = lamp((0, -.05, .3), 16, (1, .7, .25), .2, parent=ch)
+    def at(t): ch.rotation_euler = (0, 0, math.radians(-20 + 8 * math.sin(t))); lid.rotation_euler = (math.radians(-58 - 7 * math.sin(t + .5)), 0, 0); l.data.energy = 16 * (1 + .3 * math.sin(2 * t))
+    return at
+
+def pluma(root):
+    """Pluma, tintero y un pergamino en blanco."""
+    laton = M("laton"); r = np.random.default_rng(2)
+    def lines(x, y):
+        out = []
+        for i, w in enumerate((520, 560, 480, 300)):
+            yy = 110 + i * 62 + 7 * np.sin(x / 9 + i) * np.sin(x / 31 + 2 * i) + 5 * np.sin(x / 4.1); out.append(((np.abs(y - yy) < 2.6) & (x > 110) & (x < 110 + w) & (np.sin(x / 26 + i * 2) > -.86), (.07, .035, .015)))
+        return out
+    pg = empty(at=(-.12, -.1, -.52), parent=root); u, v = np.meshgrid(np.linspace(-1, 1, 90), np.linspace(-.62, .62, 8), indexing="ij"); a = np.clip((np.abs(u) - .72) / .28, 0, 1); th = a * 4.2; z = .02 + .02 * np.sin(u * 5) + .1 * (1 - np.cos(th)); x = np.sign(u) * np.where(a > 0, .72 + .1 * np.sin(th) , np.abs(u))
+    surface(np.stack([x * 1.15, v, z], -1), np.stack([(u + 1) / 2, (v + .62) / 1.24], -1), paper(lines), pg)
+    pot = empty(at=(.78, .3, -.36), parent=root)
+    solid(lambda p: smax(profile(p[2], [-.2, -.14, .02, .1, .14, .2, .24], [.27, .29, .25, .13, .11, .15, .15], .03) * -1 + ln(p[0], p[1]), np.maximum(np.abs(p[2] - .02) - .22, -np.maximum(ln(p[0], p[1]) - .09, .1 - p[2])), .015) * .8, (-.33, -.33, -.24), (.33, .33, .28), .0085, mat((.01, .03, .045), .07), pot)
+    solid(lambda p: np.minimum(ln(ln(p[0], p[1]) - .285, p[2] + .15) - .022, ln(ln(p[0], p[1]) - .14, p[2] - .24) - .022), (-.34, -.34, -.2), (.34, .34, .29), .007, laton, pot)
+    q = empty(at=(.1, -.34, -.47), rot=(0, 0, 0), parent=root)
+    bend = lambda z: .16 * (z / 1.5) ** 2
+    def vane(p):
+        x, y, z = p; x = x - bend(z); w = np.interp(z, [.34, .5, .8, 1.15, 1.4, 1.56], [.02, .13, .19, .17, .1, .004]); w = np.where(x < 0, w * .72, w); s = z - np.abs(x) * 1.25; cut = .035 * np.maximum(0, np.sin(s * 15 + 2 * np.sin(s * 4)) - .72) * 3
+        return smax((np.abs(x) - w + cut) * .6, np.abs(y - .25 * x * x + .02 * np.abs(x)) - .007 - .0025 * np.sin(s * 120), .006)
+    solid(vane, (-.2, -.06, .3), (.42, .08, 1.6), .0065, mat((.5, .42, .32), .75, wear=(.8, .7, .55)), q)
+    solid(lambda p: tube(p, [(0, 0, 0, .003), (.001, 0, .06, .013), (bend(.4), 0, .4, .02), (bend(.9), 0, .9, .013), (bend(1.5), 0, 1.5, .004)]), (-.05, -.05, -.02), (.25, .05, 1.54), .0045, M("hueso"), q); solid(lambda p: tube(p, [(0, 0, 0, .002), (0, 0, .05, .014), (0, 0, .13, .019)]), (-.03, -.03, -.01), (.03, .03, .16), .0035, laton, q)
+    def at(t): root.rotation_euler = (0, 0, math.radians(4 * math.sin(t))); q.location = (.1 + .13 * math.sin(t), -.34, -.47 + .012 * abs(math.sin(3 * t))); q.rotation_euler = (math.radians(-12 + 2 * math.sin(2 * t)), math.radians(27 + 4 * math.sin(2 * t + 1)), math.radians(8 * math.sin(t)))
+    return at
+
 # ---------- La luz, la cámara y a pintar ----------
 def lamp(at, energy, color, size, to=None, parent=None):
     l = bpy.data.lights.new("l", "AREA" if to else "POINT"); l.color = color; l.energy = energy
@@ -322,6 +496,12 @@ VIEWS = {
     "clase": (clase, 560, 376, (0, -8, .5), (0, 0, .12), 74),
     "especie": (especie, 560, 376, (0, -8, .3), (-.12, 0, -.13), 88),
     "trasfondo": (trasfondo, 560, 376, (0, -8, 1.7), (0, 0, .2), 76),
+    "mesa": (mesa, 420, 280, (0, -8, 1.5), (-.17, 0, -.02), 90),
+    "monstruo": (monstruo, 420, 280, (0, -8, .5), (0, 0, .2), 92),
+    "mapa": (mapa, 420, 280, (0, -8, 1.6), (0, 0, -.02), 98),
+    "grimorio": (grimorio, 420, 280, (0, -8, .7), (0, 0, 0), 100),
+    "cofre": (cofre, 420, 280, (0, -8, 2.3), (0, 0, -.06), 98),
+    "pluma": (pluma, 420, 280, (0, -8, 2.2), (-.02, 0, .13), 100),
 }
 def paint(name):
     fn, w, h, eye, to, lens = VIEWS[name]; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene

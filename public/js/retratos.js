@@ -16,7 +16,7 @@
    cara quede en el círculo; en la carga masiva se centra sola, algo por
    encima del medio, que es donde suele estar la cara en un retrato. */
 
-import { el, esc, toast, modal, imgURL, confirmBox, overlayHost } from "./util.js";
+import { el, esc, toast, modal, imgURL, sceneHTML, confirmBox, overlayHost } from "./util.js";
 import { store, op, uploadImage, DEMO } from "./net.js";
 import { request } from "./conexion.js";
 import { CATALOG_BY_ID } from "./catalog.js";
@@ -140,7 +140,7 @@ export function openPortrait(b) {
     <div class="pt-stage">
       <canvas width="${VIEW * 2}" height="${VIEW * 2}" style="width:${VIEW}px;height:${VIEW}px" aria-label="Encuadre de la foto"></canvas>
       <div class="pt-ring" aria-hidden="true"></div>
-      <p class="pt-empty">${b.avatarId ? `<img src="${imgURL(b.avatarId)}" alt="">` : ""}<span>Elige, pega o arrastra una foto</span></p>
+      <p class="pt-empty">${b.avatarId ? `<img src="${imgURL(b.avatarId)}" alt="">` : sceneHTML("retrato")}<span>Elige, pega o arrastra una foto</span></p>
     </div>
     <label class="pt-zoom"><span>Acercar</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Acercar"></label>
     <p class="pt-hint">Arrastra la foto para que la cara quede dentro del círculo: así se verá en el mapa.</p>

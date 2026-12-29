@@ -4,7 +4,7 @@
 import { exportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
-import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, clamp, hpExtra, rescueOverlays, paintHTML, forgetPaintedHTML } from "./util.js";
+import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, sceneHTML, toast, modal, clamp, hpExtra, rescueOverlays, paintHTML, forgetPaintedHTML } from "./util.js";
 import { ABILITIES, SKILLS, skillMod, modOf, acOf, acParts, initBonus } from "./schema.js";
 import { store, onState, onStatus, onPresence, op, patchChar, leave, aimAt } from "./net.js";
 import { feetApart } from "./los.js";
@@ -313,7 +313,7 @@ function renderPicker(pane) {
   const heldBy = id => (store.presence.find(p => p.charId === id && p.role === "player" && p.id !== store.session.id) || {}).name;
   const html = `
     <div class="empty picker">
-      <span class="empty-ico">${icon("users", 30)}</span>
+      ${sceneHTML("retrato")}
       <h3>Elige tu personaje</h3>
       <p>Quédate con uno de los que hay en la mesa o hazte el tuyo.</p>
       <div class="pick-list">
@@ -573,7 +573,7 @@ function pickArea(pane) {
 function renderMap(pane, mine) {
   const map = doc().maps[0];
   if (!map) {
-    paintHTML(pane, '<div class="empty"><h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>',
+    paintHTML(pane, `<div class="empty">${sceneHTML("mapa")}<h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>`,
       "sin-mapa", () => rescueOverlays(pane));
     if (mapView) mapView.destroy();
     delete pane.dataset.map;

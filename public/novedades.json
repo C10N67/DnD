@@ -2,6 +2,16 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.47.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Nada vacío", "en": "Nothing left empty" },
+      "resumen": { "es": "Los huecos sin imagen enseñan ahora una escena en 3D que se mueve.", "en": "Places with no image now show a moving 3D scene." },
+      "cambios": [
+        { "tipo": "mejora", "es": "Mesa sin jugadores, pantalla del DM sin monstruos, mapa sin enseñar, ficha sin equipo, conjuros, rasgos o notas, cuadernos en blanco y búsquedas sin resultado: cada hueco lleva su escena en 3D. Con las animaciones desactivadas en el sistema se quedan quietas.", "en": "A table with no players, a DM screen with no monsters, no map on show, a sheet without gear, spells, features or notes, blank notebooks and searches with no results: each empty spot has its own 3D scene. With animations turned off in the system they stay still." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.46.0",
       "fecha": "2026-12-29",
       "titulo": { "es": "Lo que ve la party", "en": "What the party sees" },

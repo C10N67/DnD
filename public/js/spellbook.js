@@ -2,7 +2,7 @@
    La resolución (tiradas, salvaciones, daño, estados) la hace el servidor:
    aquí solo se elige qué, a qué nivel y contra quién. */
 
-import { el, on, esc, toast, modal, confirmBox } from "./util.js";
+import { el, on, esc, sceneHTML, toast, modal, confirmBox } from "./util.js";
 import { op, patchChar, store, aimAt } from "./net.js";
 import { normalizeSpell, modOf, CONDITIONS, SHAPE_NAMES, uid } from "./schema.js";
 import { guessAbility, libraryOf, isBuiltinSpell, builtinSpell, SPELL_CATS, SPELL_CLASSES, spellCats, spellNames } from "./spells.js";
@@ -73,7 +73,7 @@ export function openSpellbook(c, ctx = {}) {
             <button class="icon-btn" data-sb-remove="${esc(sp.id)}" title="Quitar de la lista" aria-label="Quitar de la lista">${icon("close", 15)}</button>
             <button class="btn sm primary" data-sb-cast="${esc(sp.id)}" ${dry ? "disabled" : ""}>${withIcon("wand", "Lanzar", 15)}</button>
           </div>`;
-        }).join("")}</div>`).join("") : `<div class="empty sb-empty"><span class="empty-ico">${icon("book", 28)}</span><h3>Sin conjuros todavía</h3><p>Añádelos de la biblioteca: ya saben qué hacen.</p></div>`}
+        }).join("")}</div>`).join("") : `<div class="empty sb-empty">${sceneHTML("grimorio")}<h3>Sin conjuros todavía</h3><p>Añádelos de la biblioteca: ya saben qué hacen.</p></div>`}
     </div>`;
   };
 
