@@ -1,13 +1,29 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:"><title>Mesa</title>
+<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Mesa</title>
 <style>
   html, body { height: 100%; margin: 0; background: #06080a; color: #d9cfbb; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-app-region: drag; }
   body { display: grid; place-content: center; justify-items: center; gap: 22px; }
-  img { width: 92px; height: 92px; }
-  p { margin: 0; letter-spacing: .02em; }
-  i { width: 180px; height: 2px; background: #2a2620; overflow: hidden; display: block; }
-  i::after { content: ""; display: block; width: 40%; height: 100%; background: #c89b4a; animation: va 1.4s cubic-bezier(.77, 0, .175, 1) infinite; }
-  @keyframes va { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-  @media (prefers-reduced-motion: reduce) { i::after { animation: none; width: 100%; opacity: .5; } }
+  svg { width: 132px; height: 132px; }
+  p { margin: 0; min-height: 1.5em; letter-spacing: .02em; }
+  /* No se sabe cuánto falta: el dado se llena, brilla y vuelve a empezar */
+  .nivel { animation: sube 2.6s cubic-bezier(.45, .05, .4, 1) infinite; }
+  .ola { animation: ola 1.3s linear infinite; }
+  .lleno { animation: brilla 2.6s linear infinite; }
+  @keyframes sube { 0% { transform: translateY(165px); } 76%, 100% { transform: translateY(-175px); } }
+  @keyframes ola { to { transform: translateX(-160px); } }
+  @keyframes brilla { 0%, 74% { opacity: 1; filter: none; } 82% { opacity: 1; filter: brightness(1.12); } 100% { opacity: 0; filter: none; } }
+  @media (prefers-reduced-motion: reduce) { .nivel, .ola, .lleno { animation: none; } .nivel { transform: translateY(-175px); } }
 </style></head>
-<body><img src="arte/icono.png" alt=""><p id="que"></p><i></i></body></html>
+<body>
+<!-- El icono de Mesa (public/icons/icon.svg): el contorno vacío y, encima, su color hasta donde llega el nivel -->
+<svg viewBox="0 0 512 512" aria-hidden="true">
+  <mask id="agua" maskUnits="userSpaceOnUse" x="-140" y="-160" width="280" height="320"><g class="nivel"><path class="ola" fill="#fff" d="M-160 0q40-18 80 0t80 0 80 0 80 0 80 0 80 0V400H-160Z"/></g></mask>
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#0d1017" stroke="#c89b4a" stroke-width="10"/>
+  <g transform="translate(256 262)">
+    <path fill="none" stroke="#c89b4a" stroke-opacity=".45" stroke-width="5" stroke-linejoin="round" d="M0-150 130-75V75L0 150-130 75V-75ZM-130-75H130M-62-30H62L0 78Z"/>
+    <g class="lleno"><g mask="url(#agua)">
+      <path fill="#c89b4a" d="M0-150 130-75V75L0 150-130 75V-75Z"/><path fill="#e7c47e" d="M0-150 130-75H-130Z"/><path fill="#0d1017" d="M-62-30H62L0 78Z"/>
+    </g></g>
+  </g>
+</svg>
+<p id="que" role="status"></p></body></html>
