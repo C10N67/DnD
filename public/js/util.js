@@ -302,13 +302,20 @@ if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("webkitfullscreenchange", () => reparentOverlays());
 }
 let toastHost = null;
-export function toast(message, tone = "") {
+/* action: { label, run }, un botón dentro del aviso */
+export function toast(message, tone = "", action = null) {
   if (!toastHost) toastHost = el('<div class="toasts" role="status" aria-live="polite"></div>');
   overlayHost().appendChild(toastHost);
   const node = el(`<div class="toast ${tone}">${esc(message)}</div>`);
   toastHost.appendChild(node);
-  /* Una explicación larga necesita más tiempo para leerse */
-  setTimeout(() => { node.classList.add("out"); setTimeout(() => node.remove(), 300); }, Math.max(3200, String(message).length * 60));
+  const leave = () => { node.classList.add("out"); setTimeout(() => node.remove(), 300); };
+  if (action) {
+    const b = el(`<button type="button" class="btn sm">${esc(action.label)}</button>`);
+    b.addEventListener("click", () => { leave(); action.run(); }, { once: true });
+    node.appendChild(b);
+  }
+  /* Una explicación larga necesita más tiempo para leerse; un botón, para llegar a él */
+  setTimeout(leave, Math.max(action ? 10000 : 3200, String(message).length * 60));
 }
 
 /* ---------- Ventanas ---------- */
@@ -422,21 +429,33 @@ const safeImgRef = v => {
   const ref = out.join("/");
   return ref.length <= MAX_REF ? ref : "";
 };
-/* Una escena en 3D para un hueco sin imagen (tools/creador). Sale quieta, que
-   pesa poco; la animada llega después, y solo en pantallas grandes, sin ahorro
-   de datos ni movimiento reducido. Si no carga, el hueco se queda limpio */
+/* Una escena en 3D para un hueco sin imagen (tools/creador). Está quieta; se
+   mueve solo mientras se señala con el ratón o el teclado el botón que la lleva,
+   o un hueco .scene-live, y nunca dos a la vez: una animación abierta ocupa todos
+   sus fotogramas en memoria. Si no carga, el hueco se queda limpio */
 const sceneURL = (name, still) => `art/creador/muestras/${name}${still ? "-fija" : ""}.webp`;
-const moving = new Set();   // las animadas que ya están aquí
 const wantsLoop = () => matchMedia("(min-width: 761px) and (min-height: 561px)").matches && !reducedMotion() && !(navigator.connection || {}).saveData;
-export const sceneHTML = name => `<img class="scene" data-scene="${name}" src="${sceneURL(name, !(moving.has(name) && wantsLoop()))}" alt="">`;
+export const sceneHTML = name => `<img class="scene" data-scene="${name}" src="${sceneURL(name, true)}" alt="">`;
+let live = null;   // la que se mueve
+export function restScene() {
+  if (live) live.src = sceneURL(live.dataset.scene, true);
+  live = null;
+}
+function wakeScene(target) {
+  const host = target.closest && target.closest("button, .scene-live"), img = host && host.querySelector(".scene");
+  if (img === live) return;
+  restScene();
+  if (!img || img.hidden || !wantsLoop()) return;
+  live = img;
+  const loop = new Image();
+  loop.onload = () => { if (live === img) img.src = loop.src; };
+  loop.src = sceneURL(img.dataset.scene);
+}
 if (typeof document !== "undefined" && document.addEventListener) {
-  document.addEventListener("load", e => {
-    const name = e.target.dataset && e.target.dataset.scene;
-    if (!name || moving.has(name) || !wantsLoop()) return;
-    const loop = new Image();
-    loop.onload = () => { moving.add(name); document.querySelectorAll(`[data-scene="${name}"]`).forEach(i => { i.src = loop.src; }); };
-    loop.src = sceneURL(name);
-  }, true);
+  document.addEventListener("pointerover", e => { if (e.pointerType === "mouse") wakeScene(e.target); });
+  document.documentElement.addEventListener("pointerleave", restScene);
+  document.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) wakeScene(e.target); });
+  document.addEventListener("focusout", restScene);
   document.addEventListener("error", e => { if (e.target.dataset && e.target.dataset.scene) e.target.hidden = true; }, true);
 }
 

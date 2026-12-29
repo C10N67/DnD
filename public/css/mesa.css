@@ -367,6 +367,8 @@ legend { padding: 0 6px; color: var(--dim); font-size: 12px; }
   border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow); font-size: 14px; animation: rise .18s ease; }
 .toast.bad { border-color: var(--danger-line); background: linear-gradient(var(--danger-wash), var(--danger-wash)), var(--stone-3); }
 .toast.good { border-color: var(--heal-line); background: linear-gradient(var(--heal-wash), var(--heal-wash)), var(--stone-3); }
+.toast .btn { margin-left: 12px; }
+@media (pointer: coarse) { .toast .btn { min-height: 44px; } }
 .toast.out { opacity: 0; transition: opacity .3s; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
 
@@ -3748,6 +3750,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-slot-text { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .bd-slot-text b { font-size: 17px; }
 .bd-slot-text small { color: var(--dim); font-size: 13px; line-height: 1.4; }
+.bd-slot-text .brief { display: none; }
 .bd-slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--tone) 60%, var(--edge)); background: var(--stone); grid-template-rows: 1fr; padding: 0; }
 .bd-slot.filled .bd-art { position: absolute; inset: 0; height: auto; }
 .bd-slot.filled .bd-glyph { width: 40%; height: 40%; margin-top: -18%; }
@@ -3773,7 +3776,7 @@ body.screen .dice3d-result small { font-size: 16px; }
 .bd-portrait .scene { object-position: 50% 100%; }
 .bd-portrait > span:last-child { padding: 8px; font-size: 12px; font-weight: 600; text-align: center; border-top: 1px solid var(--edge); }
 .bd-portrait:hover { border-color: var(--accent); color: var(--vellum); }
-.bd-hub-name { display: grid; gap: 10px; align-content: start; }
+.bd-hub-name { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 .bd-hub-name input[data-f="name"] { font-size: 18px; }
 .bd-name-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .bd-hub-level { margin-top: 6px; }
@@ -3804,7 +3807,8 @@ body.screen .dice3d-result small { font-size: 16px; }
   .bd-hub .bd-portrait { width: auto; height: 150px; aspect-ratio: auto; }
   .bd-slots { gap: 8px; grid-auto-rows: 84px; }
   .bd-slot-text { padding: 6px 12px; align-self: center; }
-  .bd-slot:not(.filled) .bd-slot-text small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+  .bd-slot:not(.filled) .bd-slot-text small { display: none; }
+  .bd-slot:not(.filled) .bd-slot-text .brief { display: block; line-height: 1.3; }
   .bd-slot:not(.filled) .bd-slot-text { padding-right: 56px; }
   .bd-slot.filled { grid-template-columns: 96px minmax(0, 1fr); }
   .bd-slot.filled .bd-art { position: relative; inset: auto; height: 100%; }
@@ -3817,6 +3821,12 @@ body.screen .dice3d-result small { font-size: 16px; }
   .builder .bd-cards, .bd-pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 @media (max-width: 760px) and (max-height: 780px) { .bd-hub .bd-portrait { height: 126px; } .bd-slots { gap: 6px; grid-auto-rows: 74px; } }
+@media (max-width: 380px) { .bd-hub-row { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; } .bd-hub .bd-level { padding-inline: 8px; } }
+@media (max-width: 760px) and (max-height: 680px) {
+  .bd-hub-head h3 { font-size: 18px; }
+  .bd-slots { grid-auto-rows: 52px; }
+  .bd-slot:not(.filled) .bd-slot-text .brief, .bd-slot.filled .bd-source { display: none; }
+}
 /* Tumbado: a un lado quién es, al otro los tres huecos */
 @media (max-height: 560px) and (min-width: 600px) {
   .bd-hub { height: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 6px 14px; }
@@ -4881,15 +4891,11 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
 #tableView.seats .band { flex: none; }
 .far-side { position: relative; flex: 1 0 auto; display: grid; align-items: start; padding: 34px 2% 30px; isolation: isolate; }
 .far-side::before { content: ""; position: absolute; inset: -10px -4% 0; z-index: -2; pointer-events: none; background: radial-gradient(56% 48% at 50% 48%, rgba(214, 150, 70, .26), transparent 100%); }
-/* El tablero: una línea dorada fina lo rodea; las esquinas de delante quedan
-   tapadas por la pantalla */
-.table-top { position: absolute; inset: 84px -3% -34px; z-index: -1; pointer-events: none; }
-.table-top::before, .table-top::after { content: ""; position: absolute; inset: 0; }
-.table-top::before { clip-path: polygon(7% 0, 93% 0, 98.2% 100%, 1.8% 100%); background: linear-gradient(180deg, #a5804d, #6b4a24 45%, #3d2712); }
-.table-top::after {
-  clip-path: polygon(calc(7% + 2px) 2px, calc(93% - 2px) 2px, calc(98.2% - 2px) 100%, calc(1.8% + 2px) 100%);
+.table-top {
+  position: absolute; inset: 84px -3% -34px; z-index: -1; pointer-events: none;
+  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
   background:
-    linear-gradient(180deg, rgba(0, 0, 0, .5) 3px 9px, transparent 26px),
+    linear-gradient(180deg, rgba(255, 214, 150, .5) 0 2px, rgba(0, 0, 0, .5) 3px 9px, transparent 26px),
     radial-gradient(62% 95% at 50% 36%, rgba(255, 178, 92, .2), rgba(12, 6, 3, .66) 82%),
     linear-gradient(rgba(70, 34, 14, .5), rgba(38, 18, 8, .62)),
     url("../tex/planks.webp") center / 420px;
@@ -5086,18 +5092,28 @@ main:has(> #tableView.seats:not(.hidden)) { overflow-x: clip; }
   #mapPane .map-wrap { grid-template: "mode head" auto "tabs tabs" auto "rb rb" auto "board board" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
 }
 
+/* El creador, con el dedo */
+@media (pointer: coarse) {
+  .bd-stepper button { width: 44px; height: 44px; }
+  .builder :is(.btn, .bd-chip) { min-height: 44px; }
+  .bd-head .icon-btn { width: 44px; height: 44px; }
+  .bd-hub .bd-level { padding-block: 4px; margin: 0; }
+  .bd-hub .bd-level, .bd-hub .bd-stepper { gap: 4px; }
+}
+
 /* ---------- La pestaña Party: lo que ve la party ----------
    La cinta del mapa y, debajo, la tele en pequeño: un marco de 1920 × 1080
    encogido hasta caber (party.js pone --k). */
 .pv { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
 .pv > .rb { grid-area: auto; }
 .pv button[hidden] { display: none; }
-.pv .rb-page { flex-wrap: wrap; width: auto; height: auto; row-gap: 6px; }
+.pv .rb-page { flex: 1 1 0; min-width: 0; flex-wrap: wrap; width: auto; height: auto; row-gap: 6px; }
 .rb .pv-two { display: grid; grid-template-columns: repeat(2, auto); gap: 2px; }
 .rb .pv-see { grid-template-columns: repeat(4, auto); }
 .rb .pv-one { grid-template-columns: auto; }
 .rb .pv-two button { flex-direction: row; justify-content: flex-start; min-width: 0; min-height: 26px; padding: 2px 8px; gap: 6px; }
 .rb .pv-two button .ico { width: 15px; height: 15px; }
+.rb .pv-two .pv-do { box-shadow: inset 0 0 0 1px var(--edge-2); }   /* actúan al momento: no se quedan puestos */
 .pv .rb-form .field input { width: 64px; min-width: 0; }
 .pv-stage { position: relative; min-height: 220px; overflow: hidden; }
 .pv-stage iframe {
