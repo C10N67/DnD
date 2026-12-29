@@ -43,6 +43,7 @@ import { folderId } from "./servidor/ventana.js";
 import { fixedReady, KEY_REFUSED, keyRefused, LOCAL_PORT, mergeFixed, readFixed, refusedTwice, whyNot, writeFixed } from "./servidor/direccion.js";
 import { packGame, unpackGame } from "./public/js/paquete.js";
 import { clientKey, loopback } from "./servidor/quien.js";
+import { launch, plan } from "./servidor/desinstalar.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, "public");
@@ -507,6 +508,25 @@ const handler = async (req, res) => {
       else if (body.action === "cancel") updater.cancel();
       else if (body.action === "seen") await updater.seen();
       return json(res, 200, { update: updater.view() });
+    }
+
+    /* Quitar Mesa de este ordenador. Sin «go» solo cuenta qué pasaría; las
+       partidas se borran únicamente si se dice con todas las letras */
+    if (p === "/api/launcher/uninstall" && req.method === "POST") {
+      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
+      if (!fromHere(req) || !IN_APP) return json(res, 403, { error: "Mesa se desinstala desde el ordenador donde está instalada" });
+      if (process.platform !== "win32") return json(res, 400, { error: "Aquí Mesa es solo una carpeta: ciérrala y bórrala." });
+      if (["downloading", "verifying", "installing", "restarting"].includes(updater.view().state)) return json(res, 409, { error: "Mesa se está actualizando. Espera a que termine." });
+      const what = plan({ here: HERE, data: DATA, fotos: FOTOS, keep: body.games !== "borrar", program: process.versions.electron ? process.execPath : "" });
+      if (what.error) return json(res, 409, { error: what.error });
+      if (body.go) {
+        await table.command(body.key, { type: "stop" });
+        await table.saveAll();
+        await launch(what);
+        windowQuit = true;
+      }
+      return json(res, 200, { ok: true, folder: DATA, foreign: what.foreign });
     }
 
     /* Abrir o cerrar la dirección de internet sin reiniciar Mesa */

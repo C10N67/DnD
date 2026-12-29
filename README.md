@@ -61,14 +61,15 @@ Es la forma recomendada: solo ejecuta programas ya firmados por sus autores
 2. Pega esto y pulsa Intro:
 
    ```bat
-   cmd /c "cd /d %USERPROFILE% && mkdir MesaDnD && cd MesaDnD && %SystemRoot%\System32\curl.exe -fL -o mesa.zip https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip && %SystemRoot%\System32\tar.exe -xf mesa.zip && del mesa.zip && cd Mesa && node\node.exe servidor\acceso.js"
+   cmd /c "cd /d %USERPROFILE% && if exist MesaDnD\Mesa\server.js (echo Mesa ya esta instalada en MesaDnD) else (mkdir MesaDnD 2>nul & cd MesaDnD && %SystemRoot%\System32\curl.exe -fL -o mesa.zip https://github.com/aleexnager/DnD/releases/latest/download/Mesa-sin-instalador.zip && %SystemRoot%\System32\tar.exe -xf mesa.zip && del mesa.zip && cd Mesa && node\node.exe servidor\acceso.js)"
    ```
 
 3. Mesa se abre sola y deja su icono en el escritorio y en el menú Inicio. Desde entonces, ábrela con él.
 
 El comando se usa una sola vez: las versiones nuevas llegan desde el launcher.
-Si la carpeta `MesaDnD` ya existe en tu carpeta de usuario, se detiene sin tocar
-nada. Las partidas quedan en `MesaDnD\Mesa\data`. Si Windows pregunta por la red,
+Si Mesa ya está en la carpeta `MesaDnD` de tu usuario, se detiene sin tocar nada.
+Las partidas quedan en `MesaDnD\Mesa\data`: si la desinstalaste conservándolas, el
+mismo comando la pone otra vez con ellas. Si Windows pregunta por la red,
 permítela en redes privadas: es por donde entran tus jugadores.
 
 ### En Windows, con el programa
@@ -92,6 +93,9 @@ inteligente de aplicaciones activado.
 3. Extráelo donde quieras dejarlo (Documentos, por ejemplo) y abre **Crear icono de Mesa (Windows)**.
 
 Desde entonces, ábrela con el icono del escritorio.
+
+Para quitarla, en el launcher: botón de la rueda, **Desinstalar Mesa**. Te pregunta
+si quieres conservar tus campañas, mapas y personajes.
 
 ### En Mac, en Linux o con Node.js
 

@@ -78,7 +78,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   app.innerHTML = `
     <div class="lz-back" aria-hidden="true"><img class="lz-still" alt=""><canvas class="lz-scene"></canvas><i class="lz-shade"></i></div>
     <aside class="lz-rail" aria-label="Campañas">
-      <div class="lz-mark" title="Mesa">${icon("shield", 26)}</div>
+      <div class="lz-mark" title="Mesa"><img src="icons/icon.svg" alt="" width="42" height="42"></div>
       <div class="lz-camps" role="tablist" aria-orientation="vertical"></div>
       <div class="lz-rail-foot"></div>
     </aside>
@@ -664,6 +664,36 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     ] });
     on(body, "click", "[data-copy]", async () => { try { await navigator.clipboard.writeText(service); toast("Copiado", "good"); } catch { toast("No se pudo copiar: selecciónala y cópiala a mano", "bad"); } });
   }
+  /* Primero qué pasa con las partidas; después, si es que sí */
+  async function openUninstall() {
+    const { folder, foreign } = await launcher.uninstall();
+    const body = el(`<div class="choice-list"><p class="prose">Se quitan de este ordenador el programa, sus iconos y sus ajustes. ¿Qué hacemos con tus campañas, mapas y personajes?</p>
+      <button type="button" class="choice" data-games="conservar"><span class="choice-ico">${icon("save", 26)}</span><span class="choice-text"><b>Conservarlos</b><small>Se quedan en su carpeta, y ahí estarán si vuelves a instalar Mesa.</small></span></button>
+      <button type="button" class="choice" data-games="borrar"><span class="choice-ico">${icon("trash", 26)}</span><span class="choice-text"><b>Borrarlo todo</b><small>También las fotos y las copias de seguridad. No se puede recuperar.</small></span></button>
+      ${foreign.length ? `<p class="prose"><span>En la carpeta de Mesa hay cosas que no son suyas y no se tocan:</span> <b data-keep>${esc(foreign.join(", "))}</b></p>` : ""}</div>`);
+    const m = modal({ title: "Desinstalar Mesa", body, actions: [{ label: "Cancelar" }] });
+    on(body, "click", "[data-games]", (e, b) => { m.close(); sureUninstall(b.dataset.games, folder); });
+  }
+  function sureUninstall(games, folder) {
+    const all = games === "borrar", names = S.info.campaigns.map(c => c.title);
+    const body = `${all
+      ? `<p class="prose">Se borra Mesa entera con todo lo que has creado. No va a la papelera y no hay forma de recuperarlo.</p>${names.length ? `<p class="prose"><span>Campañas que se pierden:</span> <b data-keep>${esc(names.join(", "))}</b></p>` : ""}`
+      : `<p class="prose"><span>Se borra Mesa, menos tus campañas, mapas y personajes. Se quedan en:</span> <b class="lz-path" data-keep>${esc(folder)}</b></p>`}
+      ${liveCamp() ? `<p class="prose">Hay una partida en directo: se cerrará para todos.</p>` : ""}`;
+    modal({ title: "¿Seguro que quieres desinstalar Mesa?", body, actions: [{ label: "Cancelar" }, { label: all ? "Borrar todo y desinstalar" : "Desinstalar", tone: "danger", run: () => { guard(() => uninstall(games)); } }] });
+  }
+  async function uninstall(games) {
+    await launcher.uninstall({ go: true, games });
+    S.leaving = true;
+    stopListening();
+    ui.veil.hidden = false;
+    put(ui.veil, `<div class="lz-count"><i class="lz-spin"></i><h2>Desinstalando Mesa</h2><p>Esta ventana se cierra sola y lo demás termina en menos de un minuto.</p></div>`);
+    /* Lo que esta página guardó en el navegador, por si no es la ventana de Mesa */
+    for (const store of [localStorage, sessionStorage]) for (const k of Object.keys(store)) if (k.startsWith("mesa.")) store.removeItem(k);
+    for (const r of await navigator.serviceWorker?.getRegistrations().catch(() => []) || []) await r.unregister();
+    for (const k of await globalThis.caches?.keys().catch(() => []) || []) if (k.startsWith("mesa-")) await caches.delete(k);
+    setTimeout(() => window.close(), 1500);
+  }
   function menu(anchor, items) {
     const old = $(".lz-menu"); if (old) { old.remove(); if (old._a === anchor) return; }
     const r = anchor.getBoundingClientRect(), up = r.bottom + items.length * 46 + 20 > innerHeight;
@@ -698,8 +728,9 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       case "net-open": return guard(async () => { await launcher.tunnel("open"); });
       case "net-own": return openOwn();
       case "net-close": return guard(async () => { if (!S.info.publicUrl || await confirmBox((S.info.tunnel || {}).fixed ? "Quien esté jugando desde fuera se quedará sin conexión hasta que la vuelvas a abrir." : "Quien esté jugando desde fuera se quedará sin conexión. La próxima dirección será distinta.", { danger: false, okLabel: "Dejar de compartir" })) await launcher.tunnel("close"); });
-      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"], ["app-cerrar", "exit", "Cerrar Mesa"]]
-        .filter(([k]) => desk.menu ? desk.menu.includes(k.slice(4)) : k !== "app-cerrar"));
+      case "app": return menu(b, [["app-partidas", "save", "Abrir la carpeta de mis partidas"], ["app-fotos", "image", "Abrir la carpeta de fotos"], ["app-traer", "upload", "Traer partidas de otra carpeta de Mesa"], ["app-pantalla", "expand", "Pantalla completa"], ["app-letra-mas", "plus", "Letra más grande"], ["app-letra-menos", "minus", "Letra más pequeña"], ["app-registro", "note", "Ver el registro del servidor"], ["app-acerca", "info", "Acerca de Mesa"], ["app-cerrar", "exit", "Cerrar Mesa"], ["uninstall", "trash", "Desinstalar Mesa"]]
+        .filter(([k]) => k === "uninstall" || (desk.menu ? desk.menu.includes(k.slice(4)) : k !== "app-cerrar")));
+      case "uninstall": return guard(openUninstall);
       case "newtab": return void window.open(`./?role=dm&c=${encodeURIComponent(S.camp)}`, "_blank");
       case "tele": return void window.open(`./?role=screen${c.live ? "" : "&c=" + encodeURIComponent(S.camp)}`, "_blank", "popup,width=1280,height=720");
       case "stop": return guard(async () => { if (await confirmBox("Tus jugadores volverán al launcher. La partida queda guardada como está.", { danger: false, okLabel: "Terminar la sesión" })) await launcher.command({ type: "stop" }); });

@@ -2,6 +2,24 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.42.0",
+      "fecha": "2026-12-28",
+      "titulo": { "es": "Desinstalar sin dejar rastro", "en": "A clean uninstall" },
+      "resumen": {
+        "es": "Mesa se puede desinstalar desde el launcher, y tú decides si tus partidas se quedan.",
+        "en": "Mesa can be uninstalled from the launcher, and you decide whether your games stay."
+      },
+      "cambios": [
+        { "tipo": "nuevo",
+          "es": "En Windows, botón de la rueda, Desinstalar Mesa: quita el programa, sus iconos y sus ajustes. Pregunta si conservas campañas, mapas y personajes, y pide confirmarlo.",
+          "en": "On Windows, gear button, Uninstall Mesa: removes the program, its icons and its settings. It asks whether to keep campaigns, maps and characters, and to confirm." },
+        { "tipo": "mejora",
+          "es": "El launcher lleva arriba el logo de Mesa, un d20, en lugar del escudo.",
+          "en": "The launcher now shows Mesa's logo, a d20, at the top instead of the shield." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.41.0",
       "fecha": "2026-12-28",
       "titulo": { "es": "Las reglas, repasadas", "en": "Rules, double-checked" },

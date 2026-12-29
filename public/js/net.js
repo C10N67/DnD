@@ -199,6 +199,7 @@ const http = {
   command: (key, body) => call("api/launcher/op", { ...body, key }),
   update: (key, body) => call("api/launcher/update", { ...body, key }),
   tunnel: (key, action, extra) => call("api/launcher/tunnel", { ...extra, key, action }),
+  uninstall: (key, body) => call("api/launcher/uninstall", { ...body, key }, null, { what: "Mesa no se ha desinstalado." }),
   /* Una campaña entera puede pesar cientos de megas: sin límite de tiempo */
   exportGame: (key, { id, what = "todo", map = "" }) => call(`api/launcher/export?key=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&what=${what}&map=${encodeURIComponent(map)}`, null, { limit: 0 }),
   importGame: async (key, text, into = "") => must(await request(`api/launcher/import?key=${encodeURIComponent(key)}&into=${encodeURIComponent(into)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: text, limit: 0 })),
@@ -236,6 +237,7 @@ export const launcher = {
   /* «open» o «close»: la dirección para jugar desde cualquier sitio. «save» y
      «forget»: la dirección fija, con dominio propio */
   tunnel: async (action, extra = {}) => (await transport()).tunnel(dmKey(), action, extra),
+  uninstall: async (body = {}) => (await transport()).uninstall(dmKey(), body),
   exportGame: async opts => (await transport()).exportGame(dmKey(), opts),
   importGame: async (text, into) => (await transport()).importGame(dmKey(), text, into),
   release: async token => (await transport()).release(token),
