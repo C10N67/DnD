@@ -1778,12 +1778,12 @@ const PATTERNS = [
   [/^(\d+) de nivel (\d+) o más$/, "$1 of level $2 or higher"], [/^No te quedan espacios de nivel (\d+) o más$/, "You have no slots of level $1 or higher left"],
   [/^Concentrado en (.+)$/, (m, a) => "Concentrating on " + nested(a)], [/^concentración CD (\d+)$/, "concentration DC $1"],
   [/^(\d+) copiado$/, "$1 copied"],
-  [/^Apuntando a (.+)$/, (m, a) => "Aiming at " + nested(a)], [/^(.+) sale del combate$/, (m, a) => nested(a) + " leaves combat"],
+  [/^Apuntando a (.+)$/, (m, a) => "Targeting " + nested(a)], [/^(.+) sale del combate$/, (m, a) => nested(a) + " leaves combat"],
   [/^Prueba de (.+)$/, (m, a) => EN[a] ? `${EN[a]} check` : `${nested(a)}'s ability check`], [/^La cámara sigue a (.+)$/, (m, a) => "The camera follows " + nested(a)],
   [/^Atacar con (.+)$/, (m, a) => "Attack with " + nested(a)], [/^(.+) pisa: (.+)$/, "$1 steps on: $2"],
-  [/^Cruzar por (.+)$/, "Go through $1"], [/^Ahí está (.+)$/, (m, a) => nested(a) + " is there"], [/^después (.+)$/, (m, a) => "next " + nested(a)],
+  [/^Ahí está (.+)$/, (m, a) => nested(a) + " is there"], [/^después (.+)$/, (m, a) => "next " + nested(a)],
   [/^(.+): no coge a nadie$/, (m, a) => nested(a) + ": catches nobody"], [/^(.+): coge a (.+)$/, (m, a, b) => `${nested(a)}: catches ${b.split(", ").map(nested).join(", ")}`],
-  [/^(.+): a ([\d.,]+) pies$/, (m, a, n) => `${nested(a)}: ${n} ft away`], [/^le habéis hecho (\d+) de daño$/, "you've dealt it $1 damage"],
+  [/^(.+): a ([\d.,]+) pies$/, (m, a, n) => `${nested(a)}: ${n} ft away`],
   [/^Este conjuro llega a (\d+) objetivos?$/, "This spell reaches $1 target(s)"],
   [/^Solo lo leerán (.+)…$/, "Only $1 will read it…"], [/^No se ha podido abrir el PDF: ([\s\S]*)$/, "Couldn't open the PDF: $1"],
   [/^De área: (.+?) de ([\d.,]+) pies( de radio)?$/, (m, a, n, r) => `Area: ${n}-foot${r ? "-radius" : ""} ${nested(a).toLowerCase()}`],
@@ -1850,7 +1850,7 @@ const PATTERNS = [
   /* Ronda 6 */
   [/^Se descarga como PNG\. (\d+) × (\d+) casillas\.$/, "Downloads as PNG. $1 × $2 squares."],
   [/^(.+) \(([A-Z]|Supr)\)$/, (m, a, k) => EN[a] ? `${EN[a]} (${k === "Supr" ? "Del" : k})` : m],
-  [/^CA temporal de (.+)$/, "$1's temporary AC"], [/^Conjuro nuevo para (.+)$/, "New spell for $1"], [/^Ficha de (.+)$/, "$1's sheet"],
+  [/^CA temporal de (.+)$/, (m, who) => nested(who) + "'s temporary AC"], [/^Conjuro nuevo para (.+)$/, "New spell for $1"], [/^Ficha de (.+)$/, "$1's sheet"],
   [/^Ver la ficha de (.+)$/, "See $1's sheet"],
   [/^Clase de armadura: (\d+) de base ([+−]) (\d+) temporal( · pulsa para la CA temporal)?$/, (m, b, s, n, tail) => `Armour class: ${b} base ${s} ${n} temporary${tail ? " · click for the temporary AC" : ""}`],
   [/^Clase de armadura( · pulsa para la CA temporal)?$/, (m, tail) => "Armour class" + (tail ? " · click for the temporary AC" : "")],
@@ -1862,7 +1862,7 @@ const PATTERNS = [
   [/^El plano pasa a ser el fondo de este mapa, con la cuadrícula ya encajada \((\d+) × (\d+) casillas\), y sus paredes, puertas y ventanas sustituyen a los muros que tenga\.$/, "The plan becomes this map's background, with the grid already aligned ($1 × $2 squares), and its walls, doors and windows replace the map's walls."],
   [/^Plano listo: (\d+) tramos de pared y (\d+) puertas y ventanas$/, "Plan ready: $1 wall runs and $2 doors and windows"],
   [/^a (\d+) pies de (.+)$/, "$1 ft from $2"],
-  [/^(\d+) fichas guardadas en tus descargas$/, "$1 sheets saved to your downloads"], [/^Ficha de (.+) guardada en tus descargas$/, "$1's sheet saved to your downloads"],
+  [/^(\d+) fichas guardadas en tus descargas$/, "$1 sheets saved to your downloads"], 
   [/^(.+) ya está en la partida$/, "$1 is in the game now"], [/^(\d+) personajes importados$/, "$1 characters imported"],
   /* La biblioteca */
   [/^Desafío (\S+)$/, "Challenge $1"], [/^([\d.]+) PX$/, (m, n) => n.replace(/\./g, ",") + " XP"], [/^Desafío (\S+) a (\S+)$/, "Challenge $1 to $2"], [/^Desafío (\S+) o más$/, "Challenge $1 or higher"],
@@ -1902,7 +1902,6 @@ const PATTERNS = [
   [/^trucos y conjuros preparados\. Luego puedes cambiarlos desde «Conjuros» en la ficha\.$/, "cantrips and prepared spells. You can change them later from “Spells” on the sheet."],
   [/^(\S+) · (\S+) · nivel (\d+)(?: · (.+))?$/, (m, c, s, n, sub) => `${EN[c] || c} · ${EN[s] || s} · level ${n}${sub ? " · " + (EN[sub] || sub) : ""}`],
   [/^(FUE|DES|CON|INT|SAB|CAR) \+(\d+)$/, (m, a, n) => `${SAVE_EN[a]} +${n}`],
-  [/^elige (\d+)$/, "choose $1"],
   [/^(.+?) se sienta a la mesa$/, "$1 takes a seat at the table"],
   [/^(\d+) po$/, "$1 gp"],
   [/^Pericia en (.+)$/, (m, n) => `Expertise in ${EN[n] || n}`],
@@ -1973,7 +1972,7 @@ const PATTERNS = [
   [/^(.+?) se duerme$/, (m, who) => `${nm(who)} falls asleep`],
   [/^(.+?) se concentra en (.+)$/, (m, who, sp) => `${nm(who)} concentrates on ${word(sp)}`],
   [/^(.+?) deja de concentrarse en (.+)$/, (m, who, sp) => `${nm(who)} stops concentrating on ${word(sp)}`],
-  [/^Concentrado en ([^·]+)$/, (m, sp) => `Concentrating on ${word(sp.trim())}`],
+  
   /* Voz */
   [/^(.+): conectando…$/, "$1: connecting…"],
   [/^(.+): no se ha podido conectar$/, "$1: couldn't connect"],
@@ -1987,10 +1986,9 @@ const PATTERNS = [
   [/^(.+?) nivel (\d+)$/i, (m, who, n) => `${who.split(" ").map(w => word(w)).join(" ")} level ${n}`],
   [/^Turno de ([^·]+)$/, (m, who) => `${nm(who)}'s turn`],
   [/^después ([^·]+)$/, "next $1"],
-  [/^Concentrado en ([^·]+)$/, "Concentrating on $1"],
   [/^le habéis hecho (\d+) de daño$/, "you've dealt $1 damage"],
   [/^Lo que le queda a (.+) en este turno$/, "What $1 has left this turn"],
-  [/^(.+) no tiene ningún ataque apuntado\. Añádelo en su ficha\.$/, "$1 has no attacks listed. Add one on their sheet."],
+  [/^(.+) no tiene ningún ataque apuntado\. Añádelo en su ficha\.$/, (m, who) => nested(who) + " has no attacks listed. Add one on their sheet."],
   [/^Ronda (\d+) · le toca a$/i, "Round $1 · up now"],
   [/^(\d+) en pie$/, "$1 standing"],
   [/^¿Expulsar a (.+)\? Su aparato vuelve a la entrada\.( Cierra la mesa si no quieres que vuelva a entrar\.)?$/,
@@ -2010,7 +2008,6 @@ const PATTERNS = [
   [/^CA (\d+)$/, "AC $1"],
   [/^(\d+)\/(\d+) pies$/, "$1/$2 ft."],
   [/^Salvación de (.+)$/, "Saving throw · $1"],
-  [/^Prueba de (.+)$/, "Ability check · $1"],
   [/^Iniciativa de (.+)$/, "Initiative · $1"],
   [/^(\S+) \((\d+) PX\)$/, "$1 ($2 XP)"],
   [/^(\d+) pies · (\d+) casillas?$/, "$1 feet · $2 squares"],
@@ -2019,12 +2016,12 @@ const PATTERNS = [
   [/^Ajustes de (.+)$/, (m, what) => `Settings · ${word(what)}`],
   [/^Ficha de (.+)$/, (m, who) => `Stat block: ${word(who)}`],
   [/^Editar (.+)$/, (m, who) => `Edit ${word(who)}`],
-  [/^Estados de (.+)$/, "$1 · conditions"],
-  [/^Ataques de (.+)$/, "$1 · attacks"],
+  [/^Estados de (.+)$/, (m, who) => nested(who) + " · conditions"],
+  [/^Ataques de (.+)$/, (m, who) => nested(who) + " · attacks"],
   [/^(.+) fichas elegidas$/, "$1 tokens selected"],
   [/^Colocar en (\d+), (\d+)$/, "Place at $1, $2"],
   [/^(\d+) × (.+) al encuentro\. Pulsa una casilla del mapa para colocarlos\.$/,
-    "$1 × $2 joined the fight. Tap a square on the map to place them."],
+    (m, n, who) => `${n} × ${nested(who)} joined the fight. Tap a square on the map to place them.`],
 
   /* Bestiario */
   [/^VD (.+) · (\d+) PX$/, "CR $1 · $2 XP"],
@@ -2042,12 +2039,8 @@ const PATTERNS = [
   [/^(\d+) enemigos?$/, (m, n) => `${n} ${n === "1" ? "enemy" : "enemies"}`],
 
   /* Menús y títulos con un nombre dentro */
-  [/^Atacar con (.+)$/, (m, who) => `Attack with ${translateOne(who) ?? who}`],
   [/^Ajustes de (.+)$/, "$1 · settings"],
-  [/^La cámara sigue a (.+)$/, "The camera follows $1"],
   [/^La cámara de la party sigue a (.+)$/, "The party camera now follows $1"],
-  [/^Apuntando a (.+)$/, "Targeting $1"],
-  [/^(.+) sale del combate$/, "$1 leaves the fight"],
   [/^iniciativa (-?\d+)$/, "initiative $1"],
   [/^(.+?) — \+(-?\d+) al ataque — (.+)$/,
     (m, arma, atk, resto) => `${word(arma)} — +${atk} to hit — ${resto.replace(/\b(cortante|perforante|contundente|fuego|frío|veneno|ácido|relámpago|necrótico|radiante|psíquico|trueno|fuerza)\b/g, w => word(w))}`],
@@ -2074,7 +2067,7 @@ const PATTERNS = [
   [/^(.+?) encuentra algo: (.+)$/, "$1 finds something: $2"],
   [/^Empieza el combate$/, "Combat begins"],
   [/^Termina el combate$/, "Combat ends"],
-  [/^(.+?) retrasa su turno$/, "$1 delays their turn"],
+  [/^(.+?) retrasa su turno$/, (m, who) => nested(who) + " delays their turn"],
   [/^La party toma un descanso (corto|largo)$/, (m, k) => `The party takes a ${k === "corto" ? "short" : "long"} rest`],
   [/^(.+?) pierde la concentración$/, "$1 loses concentration"],
   [/^(.+?) (cae|encaja el golpe)$/, (m, who, v) => `${nm(who)} ${v === "cae" ? "goes down" : "takes the hit"}`],
@@ -2138,7 +2131,9 @@ function translateOne(raw) {
   else {
     for (let i = 0; i < PATTERNS.length; i++) {
       const [re, out] = PATTERNS[i];
-      if (re.test(raw)) { res = raw.replace(re, out); break; }
+      if (!re.test(raw)) continue;
+      const said = raw.replace(re, out);
+      if (said !== raw) { res = said; break; }      // si no ha sabido, quizá sepa otro
     }
     if (res === null) res = creature(raw);
   }

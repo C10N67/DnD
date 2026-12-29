@@ -78,4 +78,6 @@ test("los avisos con nombre van antes que los patrones genéricos que los pisaba
   assert.equal(tr("Prueba de Fuerza"), "Strength check");
   assert.equal(tr("Prueba de Aria"), "Aria's ability check");
   assert.equal(tr("Aria recupera 5 de vida (dado de golpe)"), "Aria regains 5 hit points (Hit Die)");
+  /* Acaba en número, como «Goblin 2», pero es una lista de efectos */
+  assert.equal(tr("Guía, Agotamiento 6"), "Guidance, Exhaustion 6");
 });
