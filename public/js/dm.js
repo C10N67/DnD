@@ -14,7 +14,7 @@ import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
 import { openBuilder, quickRandom } from "./creador.js";
 import { MapView } from "./map.js";
-import { fullscreenButton } from "./fullscreen.js";
+import { fullscreenButton, fullscreenElement, toggleFullscreen } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
 import { openGridFit, openWallFit, teachFromMap, forgetLearned, learnedCount, exportLearned, importLearned } from "./gridfit.js";
 import { langPicker } from "./i18n.js";
@@ -257,6 +257,8 @@ export function mountDM(root) {
   onState(render);
   bindTable(root);
   bindKeys();
+  /* También si se cambió de pestaña mientras el navegador aún estaba entrando */
+  document.addEventListener("fullscreenchange", () => setTimeout(leaveHiddenBoard));
   /* La primera vez, las cartas entran escalonadas; después ya no, que la
      mesa se repinta a cada cambio */
   root.classList.add("vfx-arrive");
@@ -268,6 +270,11 @@ export function mountDM(root) {
 }
 
 /* Personaje nuevo: el creador paso a paso, o la ficha a mano para un PNJ rápido */
+/* El tutorial cambia de pestaña: un tablero oculto a pantalla completa lo deja todo en negro */
+function leaveHiddenBoard() {
+  const full = fullscreenElement();
+  if (full && tab !== "mapa" && $("#mapPane").contains(full)) toggleFullscreen(full);
+}
 function newCharacter() { openBuilder({ onManual: () => openCharEditor(null, {}), place: true }); }
 
 /* ---------- Presencia ---------- */
@@ -450,6 +457,7 @@ function render() {
   if (tab !== "mapa") closeTokenMenu();
   $("#tableView").classList.toggle("hidden", tab !== "mesa");
   $("#mapPane").classList.toggle("hidden", tab !== "mapa");
+  leaveHiddenBoard();
   $("#libraryPane").classList.toggle("hidden", tab !== "biblioteca");
 
   noticeStep();
@@ -2462,7 +2470,8 @@ function mapAction(what) {
    sustituyen a los muros del mapa. El proyecto se guarda en el mapa (solo
    lo ve el DM) para poder seguir editándolo. */
 export async function openMapForge(map = activeMap()) {
-  const { openForja } = await import("./forja.js");
+  const { openForja } = await import("./forja.js").catch(() => ({}));
+  if (!openForja) return toast("No se ha podido abrir la forja. Prueba otra vez.", "bad");
   openForja({
     design: map.design || null, draftId: map.id, title: map.name,
     cols: map.cols, rows: map.rows, upload: uploadImage,
@@ -3157,6 +3166,8 @@ function bindKeys() {
     if (e.key === "Tab") clicked = null;
     if (e.target.matches("input, textarea, select")) return;
     const meta = e.ctrlKey || e.metaKey;
+    /* Con una ventana delante, estos no: se apilaría otra igual o se desharía algo que no se ve */
+    if (meta && /^[kbnz]$/i.test(e.key) && document.querySelector(".modal-back, .builder-back, .tome-back, .forja")) { if (!/^z$/i.test(e.key)) e.preventDefault(); return; }
     if (meta && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCombat(); }
     else if (meta && e.key.toLowerCase() === "b") { e.preventDefault(); toggleDrawer(); }
     else if (meta && e.key.toLowerCase() === "n") { e.preventDefault(); newCharacter(); }

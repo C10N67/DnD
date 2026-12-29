@@ -373,7 +373,7 @@
 .lz-dock { display: none; }
 @media (max-width: 1180px) { .lz { --rail: 84px; --panel: 282px; } .lz-body { padding-left: 34px; } .lz-top { padding-left: 20px; } .lz-notice { margin-left: 34px; } .lz-hero { width: min(270px, 42%); } .has-hero .lz-cards { display: none; } .has-hero .lz-title, .has-hero .lz-actions { max-width: calc(100% - min(280px, 43%)); } }
 @media (max-width: 900px) {
-  .lz { display: block; height: auto; min-height: 100dvh; overflow: visible; padding-bottom: 182px; }
+  .lz { display: block; height: auto; min-height: 100dvh; overflow: visible; overflow-x: clip; padding-bottom: 182px; }
   .lz-back { position: fixed; height: 100lvh; } .lz-shade { background: linear-gradient(0deg, rgba(4, 6, 9, .97) 22%, rgba(4, 6, 9, .6) 55%, rgba(4, 6, 9, .1) 80%); }
   .lz-rail { flex-direction: row; gap: 4px; padding: calc(6px + env(safe-area-inset-top)) 10px 6px; border-right: 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 12; background: rgba(6, 8, 10, .95); }
   .lz-mark { display: none; }

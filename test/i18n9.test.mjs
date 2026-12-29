@@ -72,3 +72,10 @@ test("alcance y efectos se leen en inglés, y no estropean lo de antes", () => {
   };
   for (const [es, en] of Object.entries(cases)) assert.match(tr(es), en, es);
 });
+
+test("los avisos con nombre van antes que los patrones genéricos que los pisaban", () => {
+  assert.equal(tr("Ficha de Aria guardada en tus descargas"), "Aria's sheet saved to your downloads");
+  assert.equal(tr("Prueba de Fuerza"), "Strength check");
+  assert.equal(tr("Prueba de Aria"), "Aria's ability check");
+  assert.equal(tr("Aria recupera 5 de vida (dado de golpe)"), "Aria regains 5 hit points (Hit Die)");
+});

@@ -2,6 +2,20 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.43.1",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Todo carga, también a la segunda", "en": "Everything loads, second time included" },
+      "resumen": { "es": "Repaso general de la aplicación: imágenes que no salían al reabrir, cargas que fallaban una vez y no se repetían, y textos sin traducir.", "en": "A full pass over the app: images missing on reopening, loads that failed once and never retried, and untranslated text." },
+      "cambios": [
+        { "tipo": "arreglo", "es": "Creador de personaje: las imágenes de clases, especies y trasfondos salen siempre, también al cerrarlo y volver a abrirlo.", "en": "Character builder: class, species and background images always show, also after closing and reopening it." },
+        { "tipo": "arreglo", "es": "Con el mapa a pantalla completa, elegir una pestaña de la forja de mapas ya no cambia la vista del DM, y abrir el tutorial ya no deja la pantalla en negro.", "en": "With the map in full screen, choosing a tab in the map forge no longer switches the DM's view, and opening the tutorial no longer leaves a black screen." },
+        { "tipo": "arreglo", "es": "Un corte de red pasajero ya no deja nada roto hasta recargar: retratos, planos, libros, PDF y sonidos se vuelven a pedir solos o al abrirlos otra vez. Si Mesa no termina de cargar, lo dice y prueba de nuevo.", "en": "A brief network drop no longer leaves things broken until you reload: portraits, maps, books, PDFs and sounds are requested again, on their own or when you reopen them. If Mesa doesn't finish loading, it says so and tries again." },
+        { "tipo": "arreglo", "es": "Con una ventana abierta, los atajos del DM (Ctrl+N, Ctrl+B, Ctrl+K y Ctrl+Z) ya no abren otra encima ni deshacen algo que no se ve.", "en": "With a window open, the DM's shortcuts (Ctrl+N, Ctrl+B, Ctrl+K and Ctrl+Z) no longer open another on top or undo something out of sight." },
+        { "tipo": "arreglo", "es": "En inglés, traducidos los avisos y confirmaciones que seguían en español, sobre todo en el mapa, la cuadrícula y los muros.", "en": "In English, the notices and confirmations that were still in Spanish are now translated, mostly for the map, grid and walls." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.43.0",
       "fecha": "2026-12-29",
       "titulo": { "es": "Nueve escenas vivas", "en": "Nine living scenes" },
