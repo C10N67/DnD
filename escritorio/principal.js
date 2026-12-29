@@ -204,8 +204,7 @@ function permisos() {
 }
 async function carga(que) {
   if (!principal) return;
-  /* Si ya está puesta, solo cambia el texto: el dado sigue llenándose */
-  if (!principal.webContents.getURL().endsWith("/carga.html")) await principal.loadFile(path.join(AQUI, "carga.html"));
+  await principal.loadFile(path.join(AQUI, "carga.html"));
   await principal.webContents.executeJavaScript(`document.getElementById("que").textContent = ${JSON.stringify(que)}`).catch(() => {});
 }
 

@@ -4,7 +4,7 @@
    ataques, equipo, rasgos y conjuros de su nivel. Las reglas y las cuentas
    viven en creador-datos.js; aquí solo se elige. */
 
-import { esc, toast, shrinkImage, imgURL, sceneHTML, initials, confirmBox, el, overlayHost, trapFocus } from "./util.js";
+import { esc, toast, shrinkImage, imgURL, sceneHTML, restScene, initials, confirmBox, el, overlayHost, trapFocus } from "./util.js";
 import { SKILLS, normalizeChar, modOf, uid } from "./schema.js";
 import { SPELL_LIBRARY } from "./spells.js";
 import { op, uploadImage, store } from "./net.js";
@@ -40,7 +40,7 @@ const BG_LOOK = { acolito: ["#c9a85a", "sparkle"], artesano: ["#b07a3a", "brush"
 /* Especies sin silueta propia: la de una parecida, por si la foto no carga */
 const GLYPH_ALIAS = { goliat: "semiorco", orco: "semiorco" };
 /* Lo que enseña cada hueco de la portada mientras no se elige: una escena en
-   3D en bucle (tools/creador), o su foto si se prefiere sin movimiento */
+   3D (tools/creador) que se mueve al señalarla */
 const sample = name => `<span class="bd-sample">${sceneHTML(name)}</span>`;
 const toneOf = (kind, x) => x.tone || (BG_LOOK[x.id] || ["#8a7a5a"])[0];
 const SOURCE = "Manual del Jugador";
@@ -222,17 +222,17 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const chosen = kind => kind === "class" ? cls() : kind === "species" ? sp() : bg();
   const hubWhy = () => !cls() ? "Elige una clase" : !sp() ? "Elige una especie" : !bg() ? "Elige un trasfondo" : !st.name.trim() ? "Ponle nombre a tu personaje" : "";
   const SLOT = {
-    class: ["Clase", "Elegir clase", "¿Cuál es tu vocación? ¿Qué talentos tienes y cómo luchas?"],
-    species: ["Especie", "Elegir especie", "¿Quiénes son tus antepasados? ¿Qué idiomas hablan?"],
-    bg: ["Trasfondo", "Elegir trasfondo", "¿Cómo pasaste los años antes de lanzarte a la aventura?"]
+    class: ["Clase", "Elegir clase", "¿Cuál es tu vocación? ¿Qué talentos tienes y cómo luchas?", "Tu vocación y tu forma de luchar"],
+    species: ["Especie", "Elegir especie", "¿Quiénes son tus antepasados? ¿Qué idiomas hablan?", "Tu linaje y tus idiomas"],
+    bg: ["Trasfondo", "Elegir trasfondo", "¿Cómo pasaste los años antes de lanzarte a la aventura?", "Tu vida antes de la aventura"]
   };
   const slot = kind => {
-    const x = chosen(kind), [label, empty, q] = SLOT[kind];
+    const x = chosen(kind), [label, empty, q, brief] = SLOT[kind];   // brief: la pregunta, en el móvil
     return x ? `<button type="button" class="bd-slot filled" data-pick="${kind}" style="--tone:${toneOf(kind, x)}" aria-label="${esc(label)}: ${esc(x.name)}. Cambiar">
         ${photo(kind, x)}<span class="bd-slot-text"><small>${label}</small><b>${esc(x.name)}</b><em class="bd-source">${SOURCE}</em></span>
         <span class="bd-slot-change">${icon("pencil", 14)}<span>Cambiar</span></span></button>`
       : `<button type="button" class="bd-slot" data-pick="${kind}">${sample(KIND[kind])}<span class="bd-slot-plus">${icon("plus", 18)}</span>
-        <span class="bd-slot-text"><b>${empty}</b><small>${q}</small></span></button>`;
+        <span class="bd-slot-text"><b>${empty}</b><small>${q}</small><small class="brief">${brief}</small></span></button>`;
   };
   const levelBox = () => `<div class="bd-level bd-hub-level">
       <span class="bd-level-label"><b>Nivel inicial</b><small>Del 1 al 20.</small></span>
@@ -586,7 +586,7 @@ export function openBuilder({ onManual, onCreate, place = false } = {}) {
   const go = k => { st.step = k; st.seen.add(k); paint(); body.scrollTop = 0; };
 
   let releaseTrap = () => {};
-  const close = () => { releaseTrap(); document.removeEventListener("keydown", onKey); back.remove(); };
+  const close = () => { restScene(); releaseTrap(); document.removeEventListener("keydown", onKey); back.remove(); };
   /* Una sola pregunta a la vez: pulsar cerrar otra vez no apila confirmaciones */
   let asking = false;
   const askClose = async () => {

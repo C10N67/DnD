@@ -57,8 +57,8 @@ export function mountParty(pane, { doc, map, patchSession, patchMap, op, screen 
         ${group("Niebla y luz", "pv-two", [
           sw("remember", "book", "Recordar lo visto", "Lo ya explorado se queda dibujado, apagado, aunque dejen de verlo"),
           sw("dark", "moon", "A oscuras", "Mapa a oscuras (solo se ve con antorchas o visión en la oscuridad)"),
-          `<button type="button" data-party="fog" title="La party olvida lo explorado en este mapa. Lo que tiene a la vista sigue ahí">${icon("cloud", 15)}Restablecer niebla</button>`,
-          `<button type="button" data-party="foes" title="La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí">${icon("eyeOff", 15)}Olvidar criaturas</button>`].join(""))}
+          `<button type="button" class="pv-do" data-party="fog" title="La party olvida lo explorado en este mapa. Lo que tiene a la vista sigue ahí">${icon("cloud", 15)}Restablecer niebla</button>`,
+          `<button type="button" class="pv-do" data-party="foes" title="La party olvida dónde vio a cada criatura. Las que tiene a la vista siguen ahí">${icon("eyeOff", 15)}Olvidar criaturas</button>`].join(""))}
         <section class="rb-group" aria-label="Alcance"><div class="rb-form"><label class="field"><span>Casillas</span><input type="number" data-party="radius" min="1" max="40" title="Hasta cuántas casillas ve la party"></label></div><small aria-hidden="true">Alcance</small></section>
         ${group("Cámara", "pv-two pv-one", [
           sw("follow", "user", "Seguir al personaje", "La cámara sigue a quien tiene el turno o al personaje elegido, en vez de enseñar todo el mapa"),
@@ -124,7 +124,11 @@ export function mountParty(pane, { doc, map, patchSession, patchMap, op, screen 
   on(pane, "click", "button[data-party]", async (e, b) => {
     const what = b.dataset.party;
     if (what === "more") return screen.more();
-    if (what === "fog") { patchMap(map().id, { explored: [] }); return toast("Niebla restablecida: la party solo ve lo que tiene delante. Ctrl+Z lo deshace"); }
+    if (what === "fog") {
+      const { id, explored } = map();
+      patchMap(id, { explored: [] });
+      return toast("Niebla restablecida: la party solo ve lo que tiene delante", "", { label: "Deshacer", run: () => patchMap(id, { explored }) });
+    }
     if (what === "foes") { op("foes.forget"); return toast("La party olvida las criaturas que no tiene a la vista"); }
     b.disabled = true;
     try { await screen[what](); await paintScreen(); } catch (err) { toast(err.message, "bad"); } finally { b.disabled = false; }
