@@ -2,7 +2,7 @@
    Es la hoja de personaje de 2024 (hoja.js), editable. */
 
 import { modal, esc, toast } from "./util.js";
-import { CONDITIONS, normalizeChar, modOf, uid, acParts } from "./schema.js";
+import { CONDITIONS, normalizeChar, uid, acParts } from "./schema.js";
 import { op, patchChar } from "./net.js";
 import { sheetHTML, mountSheet } from "./hoja.js";
 
@@ -130,6 +130,3 @@ export function openConditions(c) {
     ]
   });
 }
-
-/* Modificador con competencia incluida */
-export const skillMod = (c, ability, proficient) => modOf(c[ability]) + (proficient ? c.proficiency : 0);

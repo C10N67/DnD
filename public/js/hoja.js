@@ -11,7 +11,7 @@
 
 import { esc, toast, shrinkImage, imgURL, initials, on } from "./util.js";
 import { CONDITIONS, ABILITIES, SKILLS, FEATURE_SOURCES, ARMOR_TRAINING, COINS, SIZE_NAMES, SHAPE_NAMES, normalizeAttack, normalizeItem,
-  normalizeFeature, normalizeSpell, modOf, uid, profForLevel, conditionName } from "./schema.js";
+  normalizeFeature, normalizeSpell, modOf, skillMod, uid, profForLevel, conditionName } from "./schema.js";
 import { attacksOf } from "./attacks.js";
 import { guessAbility } from "./spells.js";
 import { openLibrary, openSpellEditor } from "./spellbook.js";
@@ -58,8 +58,10 @@ export function sheetHTML(c, { isDM = true } = {}) {
       <ul>
         <li class="hj-save"><label><input type="checkbox" class="hj-prof" name="save" value="${k}" ${c.saves.includes(k) ? "checked" : ""}>
           <b class="tnum" data-savev="${k}">${sign(modOf(c[k]) + (c.saves.includes(k) ? prof : 0))}</b><span>Tirada de salvación</span></label></li>
-        ${skillsOf(k).map(([id, name]) => `<li><label><input type="checkbox" class="hj-prof" name="skill" value="${id}" ${c.skills.includes(id) ? "checked" : ""}>
-          <b class="tnum" data-skv="${id}">${sign(modOf(c[k]) + (c.skills.includes(id) ? prof : 0))}</b><span>${name}</span></label></li>`).join("")}
+        ${skillsOf(k).map(([id, name]) => `<li class="hj-skill"><label><input type="checkbox" class="hj-prof" name="skill" value="${id}" ${c.skills.includes(id) ? "checked" : ""}>
+          <b class="tnum" data-skv="${id}">${sign(skillMod(c, id))}</b><span>${name}</span></label>
+          <input type="checkbox" class="hj-prof hj-exp" name="expertise" value="${id}" ${c.expertise.includes(id) ? "checked" : ""}
+            aria-label="Pericia en ${name}" title="Pericia: doble competencia"></li>`).join("")}
       </ul>
     </section>`;
   const box = (cls, title, inner, extra = "") => `<section class="hj-box ${cls}" ${extra}><h3>${title}</h3>${inner}</section>`;
@@ -144,7 +146,7 @@ export function sheetHTML(c, { isDM = true } = {}) {
             ${small("Velocidad", "speed", c.speed, 'type="number" min="0" max="200"')}
             <section class="hj-box hj-small"><h3>Tamaño</h3>
               <select name="size" data-keep>${SIZE_NAMES.map(t => `<option value="${t}" ${c.size === t ? "selected" : ""}>${sizeLabel(t)}</option>`).join("")}</select></section>
-            <section class="hj-box hj-small"><h3>Percepción pasiva</h3><output class="tnum" data-passive>${10 + modOf(c.wis) + (c.skills.includes("percepcion") ? prof : 0)}</output></section>
+            <section class="hj-box hj-small"><h3>Percepción pasiva</h3><output class="tnum" data-passive>${10 + skillMod(c, "percepcion")}</output></section>
           </div>
 
           ${box("hj-weapons", "Armas y trucos de daño", `
@@ -350,11 +352,12 @@ export function mountSheet(host, c) {
       host.querySelector(`[data-mod="${k}"]`).textContent = sign(m);
       host.querySelector(`[data-savev="${k}"]`).textContent = sign(m + (checked("save", k) ? prof : 0));
     }
+    const skill = (id, k) => modOf(score(k)) + (checked("skill", id) ? prof * (checked("expertise", id) ? 2 : 1) : 0);
     for (const [id, , k] of SKILLS) {
       const out = host.querySelector(`[data-skv="${id}"]`);
-      if (out) out.textContent = sign(modOf(score(k)) + (checked("skill", id) ? prof : 0));
+      if (out) out.textContent = sign(skill(id, k));
     }
-    host.querySelector("[data-passive]").textContent = 10 + modOf(score("wis")) + (checked("skill", "percepcion") ? prof : 0);
+    host.querySelector("[data-passive]").textContent = 10 + skill("percepcion", "wis");
     host.querySelector('[name="init"]').placeholder = sign(modOf(score("dex")));
     const st = castNumbers();
     host.querySelector('[data-cast="mod"]').textContent = sign(st.mod);
@@ -433,7 +436,12 @@ export function mountSheet(host, c) {
     if (e.target.name === "name" && !avatarId) q("#avPreview").textContent = initials(e.target.value);
     recalc();
   });
-  host.addEventListener("change", recalc);
+  host.addEventListener("change", e => {
+    /* La Pericia va sobre una habilidad en la que ya se es competente */
+    const other = { expertise: "skill", skill: "expertise" }[e.target.name];
+    if (other && e.target.checked === (other === "skill")) host.querySelector(`[name="${other}"][value="${e.target.value}"]`).checked = e.target.checked;
+    recalc();
+  });
 
   /* Retrato */
   const file = q("#avFile");
@@ -489,6 +497,7 @@ export function mountSheet(host, c) {
         avatarId,
         saves: [...host.querySelectorAll('[name="save"]:checked')].map(i => i.value),
         skills: [...host.querySelectorAll('[name="skill"]:checked')].map(i => i.value),
+        expertise: [...host.querySelectorAll('[name="expertise"]:checked')].map(i => i.value),
         armorTraining: [...state.armor], weaponProf: val("weaponProf"), toolProf: val("toolProf"),
         slots, slotsUsed: slotsUsed.map((u, i) => Math.min(u || 0, slots[i])),
         castAbility: val("castAbility") || (book.length ? guessAbility(val("className")) : ""),

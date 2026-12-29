@@ -121,16 +121,16 @@ function sampleDoc(doc) {
       notes: "Busca al hombre de la cicatriz que traicionó a su gremio."
     }),
     pc("Borin", "Guerrero", "Enano", "#c89b4a", 31, 18, 6, 8, {
-      initiative: 9, str: 16, dex: 12, con: 16, int: 10, wis: 12, cha: 8, hitDice: "3d10", vision: 12,
+      initiative: 9, str: 16, dex: 12, con: 16, int: 10, wis: 12, cha: 8, hitDice: "3d10", vision: 24,
       saves: ["str", "con"], skills: ["atletismo", "intimidacion", "percepcion"],
       attacks: [atk("Hacha de batalla", 5, "1d8+3", "cortante", "5 pies"), atk("Hacha de mano", 5, "1d6+3", "cortante", "20/60 pies")],
       items: [item("Hacha de batalla", 4, { equipped: true }), item("Cota de malla", 55, { equipped: true }), item("Escudo", 6, { equipped: true }),
         item("Hacha de mano", 2, { qty: 2 }), item("Raciones", 2, { qty: 5 })],
-      features: [feat("Tomar aliento", "Clase", "Como acción adicional recuperas 1d10 + tu nivel de vida, una vez por descanso."),
-        feat("Oleada de acción", "Clase", "Una acción más en tu turno, una vez por descanso."),
+      features: [feat("Tomar aliento", "Clase", "Como acción adicional recuperas 1d10 + tu nivel de vida, dos veces; recuperas un uso con un descanso corto."),
+        feat("Acción súbita", "Clase", "Una acción más en tu turno, una vez por descanso."),
         feat("Estilo de combate: Defensa", "Clase", "+1 a la CA mientras lleves armadura."),
         feat("Resistencia enana", "Especie", "Ventaja en salvaciones contra veneno y resistencia a su daño.")],
-      resources: [{ name: "Tomar aliento", uses: 0, max: 1 }, { name: "Oleada de acción", uses: 0, max: 1 }]
+      resources: [{ name: "Tomar aliento", uses: 0, max: 2 }, { name: "Acción súbita", uses: 0, max: 1 }]
     }),
     pc("Cael", "Mago", "Humano", "#8878d8", 16, 12, 4, 9, {
       initiative: 12, str: 8, dex: 14, con: 13, int: 16, wis: 12, cha: 10, hitDice: "3d6",
@@ -140,7 +140,7 @@ function sampleDoc(doc) {
       spellbook: spells("rayo-de-fuego", "proyectil-magico", "manos-ardientes", "dormir", "telarana"),
       items: [item("Bastón", 4, { equipped: true }), item("Libro de conjuros", 3), item("Bolsa de componentes", 2), item("Tinta y pluma", 0)],
       features: [feat("Recuperación arcana", "Clase", "En un descanso corto recuperas espacios de conjuro que sumen hasta 2 niveles."),
-        feat("Tradición arcana: Evocación", "Clase", "Tus conjuros de área pueden no afectar a tus aliados.")]
+        feat("Truco potente", "Subclase", "Si fallas el ataque de un truco, o el objetivo supera su salvación, recibe la mitad del daño, sin más efectos.")]
     }),
     pc("Dara", "Clériga", "Mediana", "#d99a2b", 24, 16, 5, 10, {
       initiative: 6, str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 13, hitDice: "3d8", size: "Pequeño",
@@ -150,10 +150,10 @@ function sampleDoc(doc) {
       spellbook: spells("llama-sagrada", "bendecir", "curar-heridas", "palabra-curativa", "saeta-guia", "arma-espiritual"),
       items: [item("Maza", 4, { equipped: true }), item("Cota de escamas", 45, { equipped: true }), item("Escudo", 6, { equipped: true }),
         item("Símbolo sagrado", 1, { equipped: true }), item("Kit de sanador", 3, { note: "10 usos" })],
-      features: [feat("Canalizar divinidad", "Clase", "Expulsar muertos vivientes, una vez por descanso."),
-        feat("Afortunada", "Especie", "Si sacas un 1 en el d20, vuelves a tirar y te quedas con el nuevo."),
+      features: [feat("Canalizar divinidad", "Clase", "Chispa divina o Expulsar muertos vivientes, dos veces; recuperas un uso con un descanso corto."),
+        feat("Fortuna", "Especie", "Si sacas un 1 en el d20, vuelves a tirar y te quedas con el nuevo."),
         feat("Valiente", "Especie", "Ventaja en salvaciones contra quedar asustada.")],
-      resources: [{ name: "Canalizar divinidad", uses: 0, max: 1 }]
+      resources: [{ name: "Canalizar divinidad", uses: 0, max: 2 }]
     }),
     foe("Goblin 1", 7, 15, 16, 6, 14),
     foe("Goblin 2", 7, 15, 17, 9, 11),

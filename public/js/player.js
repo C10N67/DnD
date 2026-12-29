@@ -5,7 +5,7 @@ import { exportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
 import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, clamp, hpExtra, rescueOverlays, paintHTML, forgetPaintedHTML } from "./util.js";
-import { ABILITIES, SKILLS, modOf, acOf, acParts, initBonus } from "./schema.js";
+import { ABILITIES, SKILLS, skillMod, modOf, acOf, acParts, initBonus } from "./schema.js";
 import { store, onState, onStatus, onPresence, op, patchChar, leave, aimAt } from "./net.js";
 import { feetApart } from "./los.js";
 import { condPill } from "./chips.js";
@@ -443,8 +443,8 @@ function renderSheet(pane, c, opts = {}) {
           <h3 class="box-label">Salvaciones</h3>
         </section>
         <section class="sheet-box roll-box skills">
-          ${SKILLS.map(([id, name, ab]) => rollRow(name, modOf(c[ab]) + (c.skills.includes(id) ? c.proficiency : 0), c.skills.includes(id),
-            `<small class="roll-ab">${abbr(ab)}</small>`)).join("")}
+          ${SKILLS.map(([id, name, ab]) => rollRow(name, skillMod(c, id), c.skills.includes(id),
+            `<small class="roll-ab">${abbr(ab)}${(c.expertise || []).includes(id) ? ` <span title="Pericia: doble competencia">×2</span>` : ""}</small>`)).join("")}
           <h3 class="box-label">Habilidades</h3>
         </section>
       </div>

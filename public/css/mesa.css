@@ -2229,6 +2229,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .bd-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .bd-facts div { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--well); min-width: 0; }
 .bd-facts dt { font: 700 10px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+.bd-size { text-transform: capitalize; }
 .bd-facts dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .bd-traits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .bd-traits li { display: grid; gap: 2px; font-size: 13px; }
@@ -2239,6 +2240,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   padding: 6px 11px; border-radius: 999px; border: 1px solid var(--edge-2); background: var(--well);
   font-size: 13px; color: var(--vellum);
 }
+.bd-chip::first-letter, .bd-traits b::first-letter { text-transform: uppercase; }
 .bd-chip:not(.static):not(:disabled):hover { border-color: var(--accent); }
 .bd-chip.on { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-soft); }
 .bd-chip:disabled:not(.on) { opacity: .4; cursor: not-allowed; }
@@ -2766,6 +2768,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .spell-card dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .spell-classes { display: flex; flex-wrap: wrap; gap: 4px; }
 .spell-classes span { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(110, 75, 30, .4); color: var(--ink-soft); }
+.spell-classes .harmful { color: #8e2a1c; border-color: currentColor; font-weight: 700; }
 .spell-classes .castable { background: var(--c, #6b3a2a); color: #f4e2b6; border-color: transparent; }
 .tome .rollf { color: #7a2a0c; background: rgba(160, 60, 10, .08); border-bottom-color: rgba(122, 42, 12, .45); }
 .tome .rollf:hover { background: #7a2a0c; color: #f4e2b6; }
@@ -3167,7 +3170,7 @@ button.ac-shield:hover::before { background: var(--stone-2); }
 
 /* ---------- Indicadores de ataques y conjuros (chips.js) ----------
    Una familia, un color: alcance en piedra, área en ámbar, tirada en dorado,
-   cura en verde, estado en arcano, invocación en turquesa y concentración en
+   daño en rojo, cura en verde, estado en arcano, invocación en turquesa y concentración en
    azul. El icono dice qué es; el texto, cuánto. */
 .fx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; }
 .fx-chips.reach { justify-content: center; margin-top: 0; }
@@ -3184,6 +3187,7 @@ button.ac-shield:hover::before { background: var(--stone-2); }
 .fx-reach { --fx: #a9b7c2; }
 .fx-area { --fx: var(--amber); }
 .fx-roll { --fx: var(--accent); }
+.fx-dmg { --fx: #e2665a; }
 .fx-heal { --fx: var(--moss); }
 .fx-cond { --fx: var(--arcane); }
 .fx-summon { --fx: #3fb8a6; }
@@ -3430,12 +3434,12 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .hj-dia:disabled { cursor: default; opacity: .9; }
 [data-dia="deathFail"].on { background: var(--blood); border-color: var(--blood); }
 [data-dia="deathOk"].on { background: var(--moss); border-color: var(--moss); }
-.hj-prof {
+.hoja .hj-prof {
   -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin: 0; flex: none;
   border: 1.5px solid var(--hj-line); border-radius: 50%; background: transparent; cursor: pointer;
   transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease;
 }
-.hj-prof:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--hj-bg); border-color: var(--accent); }
+.hoja .hj-prof:checked { background: var(--accent); box-shadow: inset 0 0 0 2px var(--hj-bg); border-color: var(--accent); }
 
 .hj-banner { display: flex; align-items: center; gap: 14px; color: var(--accent-soft); }
 .hj-banner::before, .hj-banner::after { content: ""; flex: 1; height: 7px; border-top: 1px solid var(--hj-line); border-bottom: 1px solid var(--hj-faint); }
@@ -3465,6 +3469,10 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .hj-abil li { border-top: 1px solid var(--hj-faint); }
 .hj-abil li label { display: grid; grid-template-columns: 12px 28px 1fr; align-items: center; gap: 6px; padding: 4px 2px; cursor: pointer; font-size: 12px; }
 .hj-abil li b { text-align: right; font-size: 12px; border-bottom: 1px solid var(--hj-faint); }
+.hj-abil li.hj-skill { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; }
+.hoja .hj-exp { position: relative; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); opacity: .45; }
+.hj-exp::after { content: ""; position: absolute; inset: -9px; }
+.hj-exp:checked, .hj-exp:hover, .hj-exp:focus-visible { opacity: 1; }
 .hj-abil li.hj-save span { font-weight: 700; }
 .hj-abil li label:hover { background: var(--accent-wash); border-radius: 4px; }
 
@@ -3605,7 +3613,8 @@ button.st-pill:active, .buff:active { transform: scale(.95); }
 .bd-asi-row { display: grid; grid-template-columns: 76px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
 .bd-feat-text { grid-column: 2 / -1; font-size: 12px; line-height: 1.45; color: var(--dim); }
 .bd-asi-row b { font-size: 13px; }
-@media (max-width: 520px) { .bd-asi-row { grid-template-columns: 1fr 1fr; } .bd-asi-row b, .bd-asi-row [data-asi-kind], .bd-feat-text { grid-column: 1 / -1; } }
+.bd-boost { grid-template-columns: repeat(4, minmax(0, 200px)); }
+@media (max-width: 520px) { .bd-asi-row, .bd-boost { grid-template-columns: 1fr 1fr; } .bd-asi-row b, .bd-asi-row [data-asi-kind], .bd-feat-text { grid-column: 1 / -1; } }
 
 /* ---------- Dados en 3D (dice3d.js) ----------
    El lienzo cubre la pantalla por encima de todo, sin quitar los clics; la
@@ -4739,8 +4748,8 @@ html.ventana.completa { --wc: 0px; --wh: 0px; }
   .bd-detail-page:not(.wide) .bd-detail-art .bd-art { max-height: calc(100dvh - 330px); }
 
   /* Trasfondo paso a paso: las tarjetas arriba y lo que da, debajo */
-  .bd-step-body:has(> .bd-col > .bd-cards) { height: 100%; }
-  .bd-col:has(> .bd-cards) { height: 100%; max-width: none; gap: 9px; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; align-content: stretch; }
+  .bd-step-body:has(> .bd-col > .bd-cards) { min-height: 100%; display: grid; }
+  .bd-col:has(> .bd-cards) { max-width: none; gap: 9px; grid-template-rows: minmax(auto, 1fr); grid-auto-rows: auto; align-content: stretch; }
   .builder .bd-col > .bd-cards { min-height: 0; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; grid-template-rows: repeat(3, minmax(84px, 1fr)); }
   .builder .bd-col > .bd-cards .bd-card-text { padding: 5px 8px 7px; text-align: center; }
   .builder .bd-col > .bd-cards .bd-card-text b { font-size: 13px; }

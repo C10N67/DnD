@@ -5,7 +5,7 @@
 import { el, on, esc, toast, modal, confirmBox } from "./util.js";
 import { op, patchChar, store, aimAt } from "./net.js";
 import { normalizeSpell, modOf, CONDITIONS, SHAPE_NAMES, uid } from "./schema.js";
-import { guessAbility, libraryOf, isBuiltinSpell, builtinSpell, SPELL_CATS, SPELL_CLASSES, spellCats, spellEnglish } from "./spells.js";
+import { guessAbility, libraryOf, isBuiltinSpell, builtinSpell, SPELL_CATS, SPELL_CLASSES, spellCats, spellNames } from "./spells.js";
 import { CLS } from "./libros/conjuros-lista.js";
 import { icon, withIcon } from "./icons.js";
 import { keyMods } from "./dice-panel.js";
@@ -140,7 +140,7 @@ export function openLibrary(c, done, ctx = {}) {
   /* Sin acentos, para que «curacion» encuentre «Curación» */
   const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const list = () => all().filter(sp =>
-    (!query || fold(sp.name).includes(query) || fold(spellEnglish(sp.id)).includes(query) || fold(sp.school).includes(query))
+    (!query || fold(spellNames(sp)).includes(query) || fold(sp.school).includes(query))
     && (level === "" || sp.level === +level)
     && (!cat || spellCats(sp).includes(cat))
     && (!klass || (SPELL_CLASSES.get(sp.id) || []).includes(klass)));

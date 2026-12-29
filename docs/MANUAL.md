@@ -49,11 +49,29 @@ ordenador sigue siendo el servidor y los jugadores entran desde el navegador.
   puede salir un instalador nuevo del propio programa: te avisa, y se instala
   encima sin tocar nada.
 - **Dónde está todo**: `%APPDATA%\Mesa`. Dentro, `partidas` (lo que en la otra
-  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalar el programa
-  no borra esa carpeta. Si el puerto 8080 está ocupado, usa el siguiente libre.
+  forma es `data`), `fotos`, `juego` y `registro.txt`. Desinstalarlo desde
+  Windows no borra esa carpeta; desde el launcher, tú eliges. Si el puerto 8080 está ocupado, usa el siguiente libre.
 
 Si no arranca, el botón **Reparar** vuelve a poner los archivos del juego sin
 tocar las partidas.
+
+### Desinstalar Mesa
+
+En el launcher, botón de la rueda, **Desinstalar Mesa**. Vale para el programa y
+para Mesa sin instalador. Pregunta qué hacer con tus campañas, mapas y personajes:
+
+- **Conservarlos.** Se quita todo lo demás y ellos se quedan en su carpeta, con las
+  fotos y las copias de seguridad. La ventana te dice cuál es. Si vuelves a
+  instalar Mesa en el mismo sitio, ahí estarán.
+- **Borrarlo todo.** No queda nada y no se puede recuperar. Si dudas, exporta antes
+  lo que quieras guardar.
+
+En los dos casos se van el programa, los iconos, los ajustes, el registro y la
+clave de tu dirección fija. Lo que hayas metido tú en la carpeta de Mesa no se
+toca. Mesa no puede quitar el permiso que diste en el cortafuegos, porque Windows
+pide ser administrador: ya no abre nada, y se borra en **Permitir una aplicación a
+través de Firewall de Windows**. Tampoco borra el instalador o el ZIP que
+descargaste. Si abres Mesa con Node.js, sin icono, basta con borrar su carpeta.
 
 ### Si Windows no deja abrir el instalador
 
@@ -425,7 +443,7 @@ herramientas, los diecisiete estados con su explicación, las dieciocho
 habilidades, lo que escribe el programa en el registro y **el bestiario que
 viene de fábrica** (también las criaturas ya puestas en el mapa con su número,
 «Hongo chillón 2» sale «Shrieker Fungus 2», en el rótulo del mapa, el globo,
-las tarjetas y el registro), con sus 396 criaturas, sus fichas técnicas, sus rasgos y
+las tarjetas y el registro), con sus 397 criaturas, sus fichas técnicas, sus rasgos y
 sus ataques ("Cimitarra — +4 al ataque — 1d6+2 cortante" sale como "Scimitar —
 +4 to hit — 1d6+2 slashing"). También **los 391 conjuros** (nombre, tiempo,
 alcance, componentes, duración y descripción, en la ficha, la biblioteca, la
@@ -481,7 +499,7 @@ probar.
 Para que se entienda aunque la partida esté vacía, el tutorial del DM trae
 **ejemplos**: pone en tu mesa a Brisa, una clériga de ejemplo con vida
 temporal, un veneno de dos rondas, concentración, espacios de conjuro gastados
-y Bendecir encendido, y a un goblin herido; con ellos explica cada parte de la
+y Bendición encendido, y a un goblin herido; con ellos explica cada parte de la
 tarjeta y de la ficha, la ventana de estados, la de ataque y la de conjuros,
 y enseña un **combate de ejemplo** en el que se ve pasar el turno. En el mapa,
 un paso te enseña el plano **tal como lo ve la party**. Los ejemplos solo
@@ -700,7 +718,8 @@ Granjero, Guardia, Guía de caminos, Ermitaño, Mercader, Noble, Sabio,
 Marinero, Escriba, Soldado y Vagabundo), cada uno con sus dos habilidades, su
 **dote de origen** (que se anota en la ficha con su explicación; la de Duro ya
 suma su vida) y su **herramienta** (en «Competencias con herramientas»).
-Entre las especies se suman el **goliat** y el **orco**.
+Las especies son las nueve del SRD 5.2.1, más el semielfo y el semiorco del
+5.1; no dan mejoras de característica, que vienen del trasfondo.
 
 Las imágenes **recortadas** (PNG o WebP con el fondo transparente, como esas
 cartas con la figura saliéndose del marco) se enseñan como **cartas de
@@ -720,17 +739,33 @@ Hay dos maneras de poner imágenes:
   carpeta). Mejor en vertical, unos 600×750. Lo subido desde la aplicación
   manda sobre la carpeta.
 
-El creador paso a paso hace personajes de **cualquier nivel, del 1 al 20**: en el paso de clase se elige el nivel inicial
+El creador paso a paso va en el orden de las reglas de 2024: clase, especie,
+trasfondo, características, conjuros y equipo. Hace personajes de **cualquier
+nivel, del 1 al 20**: en el paso de clase se elige el nivel inicial
 y Mesa calcula la vida (el dado entero a nivel 1 y la media en cada nivel
 siguiente, más la Constitución), la competencia, los dados de golpe, los
 **rasgos de clase** de cada nivel con su explicación, la **subclase** del SRD
-con sus rasgos (o una tuya, sin rasgos automáticos), las **mejoras de
+con sus rasgos y sus conjuros siempre preparados (o una tuya, sin rasgos automáticos), las **mejoras de
 característica** de los niveles que tocan (+1 a dos o +2 a una, sin pasar de
 20; el guerrero y el pícaro tienen las suyas de más), los **espacios de
 conjuro** de 2024 (lanzador completo, medio lanzador o pacto del brujo), cuántos
 trucos y conjuros preparados elige y de qué nivel, y los recursos que crecen
 (Furia, Imposición de manos, Canalizar divinidad, Forma salvaje…). Como en
 2024, el paladín y el explorador lanzan conjuros desde el nivel 1.
+
+Cada paso pide solo lo que toca a ese nivel:
+
+- **Clase:** las opciones que da (orden divina o primigenia, estilo de combate,
+  invocaciones sobrenaturales, metamagia…) y las habilidades con **pericia**,
+  que suman la competencia dos veces. En la hoja, la pericia es la segunda
+  casilla de cada habilidad.
+- **Especie:** el linaje (dragón del dracónido, linaje élfico o gnómico, don del
+  gigante, legado infernal), con su resistencia, su velocidad y los conjuros que
+  se ganan a los niveles 3 y 5. El humano elige además una dote de origen y una
+  habilidad.
+- **Trasfondo:** el +2 y +1, o +1 a las tres, entre sus tres características, y
+  los dos trucos y el conjuro de **Iniciado en la magia** si la da.
+- **Equipo:** el paquete de la clase o su oro.
 
 **Al azar** (junto a «Añadir personaje», arriba a la derecha en La mesa y en el Mapa, en Jugar) crea un personaje entero de
 nivel 1 con un clic y lo sienta directamente en la mesa y en el mapa, en la
@@ -800,6 +835,7 @@ dicen de un vistazo lo que hace, con la explicación entera al pasar el ratón:
 | mano · «Toque», silueta · «Personal» | hay que tocar / sale de quien lo lanza |
 | esfera, cono, línea, cubo · «20 pies» | de área, con su tamaño (ámbar) |
 | dado · «Ataque», escudo · «DES ½» | tirada de ataque / salvación y si es a mitad |
+| gota · «Daño: fuego» | hace daño y de qué tipo (rojo); al pasar el ratón, cuánto. Sin tipo, lo cuenta la descripción |
 | corazón · «Cura», rayo · «Impacta» | cura / impacta siempre |
 | espiral · «Paralizado» | el estado que puede poner (violeta) |
 | figura en un círculo · «Invoca» | crea o invoca algo que se queda en el tablero |
@@ -869,7 +905,7 @@ monstruo de la mesa, **Abrir ficha** enseña su ficha completa, la misma del
 bestiario, y debajo, en «Ajustar en la mesa», su vida, armadura, iniciativa y
 tus notas. Solo la ves tú.
 
-Trae **396 criaturas listas**: **todas las del SRD 5.2.1** (las reglas de
+Trae **397 criaturas listas**: **todas las del SRD 5.2.1** (las reglas de
 2024), cuatro de 2014 y 62 de la casa (ver «Criaturas de la casa» más
 abajo), de VD 0 a 30. Del
 plebeyo, el gato o la rata a la tarasca, pasando por los diez dragones
@@ -887,11 +923,14 @@ vulnerabilidades, resistencias, inmunidades, sentidos, idiomas, rasgos,
 acciones, **acciones adicionales, reacciones y acciones legendarias**, y sus
 ataques listos para tirar de un clic, alientos y conjuros con salvación
 incluidos. Llevan los nombres de la traducción oficial de 2024 (Guerrero goblin,
-Mimeto, Gul, Pendenciero, Batidor, Broza movediza, Aparición…); el nombre que
+Mimeto, Gul, Pendenciero, Batidor, Broza movediza, Saga cetrina…); el nombre que
 tenían antes en Mesa sigue sirviendo para buscarlas, así que «mímico» encuentra
 al mimeto. Cuatro no están en el SRD de
 2024 (orco, drow, hombre lagarto y banshee) y conservan su ficha de 2014: lo
-dice una etiqueta en su ficha («Ficha 2014»). Al sacarlas a la mesa, la
+dice una etiqueta en su ficha («Ficha 2014»). Las criaturas que solo existen
+mientras dura un conjuro o un objeto, y cuyos números dependen de quien las
+llama (objeto animado, corcel sobrenatural, insecto gigante, espíritu
+dracónico y avatar de la muerte), no están en el bestiario. Al sacarlas a la mesa, la
 iniciativa se tira con su bonificador de 2024 y sus salvaciones usan su
 competencia.
 
@@ -1640,15 +1679,20 @@ y la lista completa de 2024 conjuro a conjuro (nivel, escuela, clases,
 tiempo, alcance, componentes y duración); de ahí salieron 12 componentes que
 estaban mal en el compendio y se han corregido.
 
+Los nombres son los de la traducción oficial del SRD 5.2.1 (Bendición,
+Contrahechizo, Descarga de fuego, Revivir…). El que tenían antes en Mesa sigue
+sirviendo para buscarlos, y las fichas que ya los llevaban se ponen al día
+solas. La única excepción es Apertura («Abrir» en el SRD).
+
 Al **añadir de la biblioteca** se busca por nombre (también **en inglés**) o
 escuela y se filtra por **nivel** (trucos, 1 a 9), **categoría** (daño,
 curación, estados, control del campo, defensa y mejoras, invocación,
 movimiento, información y utilidad; un conjuro puede estar en varias) y
-**clase**, con el recuento de lo que queda a la vista. **156 se resuelven
+**clase**, con el recuento de lo que queda a la vista. **166 se resuelven
 solos** en Mesa (ataque, salvación, daño directo, cura o vida temporal, con su
 daño, estado y área); el resto entran como «solo efecto»: gastan el espacio y
 el registro cuenta lo que hacen. Los de siempre llevan su versión de 2024 (Curar heridas 2d8,
-Palabra curativa 2d4, Dormir con salvación de Sabiduría, Arma espiritual con
+Palabra de curación 2d4, Dormir con salvación de Sabiduría, Arma espiritual con
 concentración, Toque helado cuerpo a cuerpo…), y las copias que ya estaban en
 las fichas sin retocar se ponen al día solas; las retocadas se respetan. La
 característica de lanzamiento se adivina por la clase y se puede
@@ -1669,7 +1713,7 @@ directamente a quien quede dentro. Después **el servidor lo resuelve todo**:
 - **Curas**: suman la característica de lanzamiento y levantan a quien
   estaba en el suelo.
 - **Daño directo**: los castigos y golpes que se lanzan tras impactar
-  (Castigo divino, Castigo atronador, Golpe atrapador…) meten su daño sin
+  (Castigo divino, Castigo atronador, Golpe apresador…) meten su daño sin
   tirar para impactar y, si piden salvación, solo quien la falla se queda con
   el estado.
 - **Vida temporal**: Falsa vida, Armadura de Agathys… dan sus puntos de golpe
@@ -1773,7 +1817,7 @@ Y con el teclado, cualquier tirada se modifica al pulsar: **Mayús** tira con
 ventaja, **Ctrl** (o **Cmd**) con desventaja y **Alt** en secreto; un jugador,
 con Alt, tira **solo para el DM** (lo ven el DM y él, nadie más).
 
-Cada ficha tiene **Efectos** en su pestaña de Acciones: Bendecir, Perdición,
+Cada ficha tiene **Efectos** en su pestaña de Acciones: Bendición, Perdición,
 Guía, Furia, Marca del cazador, Maleficio… o uno a medida. Mientras estén
 encendidos se suman solos al ataque, al daño, a las salvaciones o a las
 pruebas, también en las tiradas que hace el servidor y en las salvaciones de
@@ -1929,6 +1973,7 @@ servidor/
   comprobar.js         abre las campañas con el código nuevo y dice qué se perdería
   ventana.js           lo que abre el icono: el servidor sin consola y su ventana
   acceso.js            crea el icono de Windows
+  desinstalar.js       quita Mesa del ordenador, con o sin las partidas
   relevo.js            un proceso toma el relevo del otro al reiniciar, y vuelta atrás
   tar.js               desempaqueta la descarga
   direccion.js         la dirección fija con dominio propio: la clave y por qué no funciona
@@ -1974,7 +2019,7 @@ public/
     dice3d.js          dados en 3D: la escena, las caras y quién los ve
     dice3d-core.js     dados en 3D: forma de cada dado, física y numeración
     chips.js           indicadores con icono de ataques y conjuros (alcance, área, estado…)
-    bestiario-datos.js las 334 fichas del SRD del bestiario (reglas de 2024), con su inglés
+    bestiario-datos.js las 335 fichas del SRD del bestiario (reglas de 2024), con su inglés
     bestiario-homebrew.js las 22 criaturas de la casa del folclore de la península
     bestiario-mundo.js las 40 criaturas de la casa del folclore del mundo
     retratos.js        fotos de las criaturas: encuadre, carga en bloque, pegar y traer de internet
@@ -2065,17 +2110,17 @@ data/                  la partida y las imágenes (se crea al arrancar)
   semiorco, de licencia libre): valen mientras sea privado
   y de uso personal; antes de publicarlo, hay que quitar
   `public/art/creador/fotos/clase/`, `.../especie/` y `.../trasfondo/`.
-- Las especies siguen el reparto de características de 2014 (la mejora va
-  con la especie, no con el trasfondo como en 2024); falta el aasimar. De las
-  dotes de origen se anota el texto, pero solo Duro se aplica sola (los
-  trucos de Iniciado en la magia, por ejemplo, se añaden a mano).
+- Falta el aasimar, que no está en el SRD. De las
+  dotes de origen se aplican solas Duro, Alerta, Habilidoso e Iniciado en la
+  magia; de las demás se anota el texto (las herramientas de Artesano, por
+  ejemplo, se escriben a mano).
 
 - Los dados en 3D se ven en la tele y en la pantalla del DM, no en el móvil
   de los jugadores (en el suyo se lee la tirada en el registro).
 - La biblioteca trae los 391 conjuros del Manual del Jugador de 2024; los de
   suplementos (Forgotten Realms, Eberron, Arcana Unleashed y las entregas de
   D&D Beyond) no están. De los 391, los que no hacen daño, curan, dan vida
-  temporal ni ponen un estado (Escudo de fe, Bendecir, Revivificar…) se anotan
+  temporal ni ponen un estado (Escudo de fe, Bendición, Revivir…) se anotan
   en el registro y el efecto lo aplicas tú; los que reparten una cantidad
   entre varios (Palabra de poder: fortalecer, Curar en masa) también.
 - En inglés, los conjuros del SRD muy largos (Deseo, Polimorfar…) llevan su

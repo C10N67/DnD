@@ -496,7 +496,7 @@ export function createEngine({ rid, absorbImages = async d => d, onPresence = ()
     }
     return res;
   }
-  /* Las salvaciones de los objetivos llevan sus efectos (Bendecir, Perdición…) */
+  /* Las salvaciones de los objetivos llevan sus efectos (Bendición, Perdición…) */
   const rollSave = (c, ability) => rollT(withBuffs(c, "save", "1d20" + signed(modOf(c[ability]) + ((c.saves || []).includes(ability) ? (c.proficiency || 2) : 0))).formula);
   const signed = n => (n >= 0 ? "+" : "") + n;
   const concentrationNote = (c, dc, push) => push({ kind: "event",

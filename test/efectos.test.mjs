@@ -229,7 +229,7 @@ test("lo que dura una concentración se va con ella, y los que entraron juntos s
 });
 
 test("quedar aturdido quita la concentración y suelta la presa", async () => {
-  const { eng, c, attack } = mesa({ pc: { concentration: "Bendecir" } });
+  const { eng, c, attack } = mesa({ pc: { concentration: "Bendición" } });
   await attack("orco", "pc", { effects: [{ id: "agarrado" }] });
   assert.deepEqual(c("pc").conditions, ["agarrado"]);
   await attack("pc", "orco", { effects: [{ id: "aturdido", n: 1 }] });

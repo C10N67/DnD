@@ -28,8 +28,8 @@ test("los patrones del registro y del creador traducen en inglés", () => {
 
 test("cada conjuro de la biblioteca tiene nombre y descripción en inglés", () => {
   const dict = { ...CONJUROS_EN };
-  /* Geas y Tsunami se llaman igual en los dos idiomas */
-  const en = s => t(s) !== s || dict[s] || ["Geas", "Tsunami"].includes(s);
+  /* Estos se llaman igual en los dos idiomas */
+  const en = s => t(s) !== s || dict[s] || ["Geas", "Tsunami", "Shillelagh"].includes(s);
   /* El alcance «60 pies» lo resuelve un patrón («60 ft.»), no el diccionario */
   const missing = SPELL_LIBRARY.filter(sp => !en(sp.name) || !en(sp.desc) || !en(sp.duration) || (tr(sp.range) === sp.range && !en(sp.range))).map(sp => sp.name);
   assert.deepEqual(missing, []);

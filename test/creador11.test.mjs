@@ -8,7 +8,7 @@ globalThis.localStorage = { getItem: () => "en", setItem() {} };
 globalThis.document = { documentElement: {}, body: null };
 globalThis.location = { href: "http://localhost/", hostname: "localhost", search: "" };
 globalThis.addEventListener = () => {};
-const { CLASSES, SPECIES, BACKGROUNDS, randomChoice, buildCharacter } = await import("../public/js/creador-datos.js");
+const { CLASSES, SPECIES, BACKGROUNDS, randomChoice, buildCharacter, spellPicks } = await import("../public/js/creador-datos.js");
 const { migrate } = await import("../public/js/schema.js");
 const { frameOf } = await import("../public/js/creador-arte.js");
 const { translateLine: tr } = await import("../public/js/i18n.js");
@@ -20,12 +20,14 @@ test("Crear personaje respeta la clase, la especie y el trasfondo elegidos en la
   let n = 0;
   for (const c of CLASSES) for (const s of SPECIES) {
     const b = BACKGROUNDS[n++ % BACKGROUNDS.length];
-    const { choice, state } = randomChoice(seeded(n), { classId: c.id, speciesId: s.id, bgId: b.id });
+    const level = 1 + n % 20;
+    const { choice, state } = randomChoice(seeded(n), { classId: c.id, speciesId: s.id, bgId: b.id, level });
     assert.equal(state.classId, c.id); assert.equal(state.speciesId, s.id); assert.equal(state.bgId, b.id);
-    const ch = buildCharacter({ ...choice, level: 1 });
+    const ch = buildCharacter(choice);
+    assert.equal(ch.level, level);
     assert.ok(ch.name && ch.maxHp > 0, `${c.id}/${s.id}/${b.id} sin vida`);
     assert.equal(new Set(choice.skills).size, choice.skills.length, `${c.id}/${s.id}/${b.id} repite habilidades`);
-    if (c.spells) assert.equal(choice.spells.length, c.pick);
+    assert.equal(choice.spells.length, spellPicks(c, level, choice.opts), `${c.id} ${level}: conjuros`);
   }
 });
 

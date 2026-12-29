@@ -3,9 +3,9 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SPELL_LIBRARY, SPELL_CLASSES, SPELL_CATS, spellCats, spellEnglish } from "../public/js/spells.js";
+import { SPELL_LIBRARY, SPELL_CLASSES, SPELL_CATS, spellCats, spellEnglish, spellNames } from "../public/js/spells.js";
 import { CONJUROS } from "../public/js/libros/conjuros.js";
-import { normalizeSpell } from "../public/js/schema.js";
+import { normalizeSpell, normalizeChar } from "../public/js/schema.js";
 import { createEngine } from "../public/js/engine.js";
 
 const byId = id => SPELL_LIBRARY.find(s => s.id === id);
@@ -55,6 +55,20 @@ test("los datos de los conjuros nuevos coinciden con las reglas de 2024", () => 
   assert.equal(byId("palabra-de-poder-matar").components, "V");
 });
 
+test("un conjuro que cambia de nombre conserva su id y las fichas que lo llevan", () => {
+  const bless = byId("bendecir");
+  assert.equal(bless.name, "Bendición");
+  assert.ok(spellNames(bless).includes("Bendecir") && spellNames(bless).includes("Bless"));
+  /* Escrito a mano con el nombre de antes */
+  assert.equal(normalizeChar({ spells: "Bendecir" }).spellbook[0].name, "Bendición");
+  /* La copia tal cual venía pasa a la nueva; la retocada se queda como está */
+  const was = normalizeSpell({ name: "Druidismo", level: 0, school: "Transmutación", time: "Acción", range: "30 pies", components: "V, S", duration: "Instantánea",
+    desc: byId("druidismo").desc });
+  const [same, mine] = normalizeChar({ spellbook: [{ ...was, id: "a" }, { ...was, id: "b", damage: "9d9" }] }).spellbook;
+  assert.deepEqual([same.name, same.id], ["Saber druídico", "a"]);
+  assert.deepEqual([mine.name, mine.damage], ["Druidismo", "9d9"]);
+});
+
 const rid = (() => { let n = 0; return () => "id" + (n++); })();
 const dm = { id: "dm1", name: "DM", role: "dm", charId: null };
 const pl = { id: "p1", name: "Lu", role: "player", charId: "pc1" };
@@ -74,6 +88,15 @@ test("daño directo de un castigo y vida temporal, gastando el espacio", async (
   const aria = eng.doc.chars.find(c => c.id === "pc1");
   assert.ok(aria.tempHp >= 6 && aria.tempHp <= 12, "2d4+4 de vida temporal");
   assert.deepEqual(aria.slotsUsed.slice(0, 1), [2]);
+});
+
+test("un daño fijo, sin dados, entra entero o a la mitad", async () => {
+  const eng = createEngine({ rid });
+  await eng.run(dm, [{ type: "char.add", chars: [
+    { id: "pc1", kind: "pc", name: "Aria", wis: 30, castAbility: "wis", slots: [0, 0, 0, 2], spellbook: [{ ...byId("guardian-de-la-fe"), id: "s1" }] },
+    { id: "m1", kind: "monster", name: "Orco", hp: 60, maxHp: 60, dex: 1 }] }]);
+  await eng.run(dm, [{ type: "spell.cast", casterId: "pc1", spellId: "s1", slot: 4, targets: ["m1"] }]);
+  assert.ok([40, 50].includes(eng.doc.chars.find(c => c.id === "m1").hp));
 });
 
 test("quién apunta a quién: lo ven el DM y la party, salvo lo secreto o si el DM lo apaga", async () => {
