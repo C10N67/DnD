@@ -46,15 +46,32 @@ function boxBlur(a, W, H, r) {
   return a;
 }
 
-/* draw(ctx) pinta la silueta en casillas. Devuelve los valores (0 a 1). */
-function field(design, ppc, blur, draw) {
-  const q = quality(design.cols, design.rows, ppc), W = Math.ceil(design.cols * q), H = Math.ceil(design.rows * q);
+/* draw(ctx) pinta la silueta en casillas. Devuelve los valores (0 a 1).
+   Si se le da la caja de la pieza en casillas, solo se pinta ese trozo más el
+   margen que ocupa el difuminado: en un plano grande una mancha pequeña ya no
+   obliga a leer y desenfocar el mapa entero. */
+export function field(design, ppc, blur, draw, box = null) {
+  const q = quality(design.cols, design.rows, ppc);
+  const fullW = Math.ceil(design.cols * q), fullH = Math.ceil(design.rows * q);
+  let x0 = 0, y0 = 0, x1 = fullW, y1 = fullH;
+  if (box) {
+    const pad = 2 * Math.round(blur * q) + 2;
+    x0 = Math.max(0, Math.floor(box.x * q) - pad);
+    y0 = Math.max(0, Math.floor(box.y * q) - pad);
+    x1 = Math.min(fullW, Math.ceil((box.x + box.w) * q) + pad);
+    y1 = Math.min(fullH, Math.ceil((box.y + box.h) * q) + pad);
+  }
+  const W = Math.max(0, x1 - x0), H = Math.max(0, y1 - y0);
   const c = canvasOf(W, H), x = c.getContext("2d", { willReadFrequently: true });
-  x.scale(q, q); x.fillStyle = x.strokeStyle = "#000"; x.lineJoin = x.lineCap = "round";
-  draw(x);
-  const d = x.getImageData(0, 0, W, H).data, v = new Float32Array(W * H);
-  for (let i = 0; i < v.length; i++) v[i] = d[i * 4 + 3] / 255;
-  return { W, H, q, v: boxBlur(v, W, H, blur * q) };
+  if (W && H) {
+    x.translate(-x0, -y0);
+    x.scale(q, q);
+    x.fillStyle = x.strokeStyle = "#000"; x.lineJoin = x.lineCap = "round";
+    draw(x);
+  }
+  const d = W && H ? x.getImageData(0, 0, W, H).data : null, v = new Float32Array(W * H);
+  if (d) for (let i = 0; i < v.length; i++) v[i] = d[i * 4 + 3] / 255;
+  return { W, H, q, x0, y0, fullW, fullH, v: boxBlur(v, W, H, blur * q) };
 }
 /* Los valores hechos lienzo: f(valor, ruido) da la opacidad */
 let grain = null;
@@ -65,22 +82,47 @@ function noiseTile() {
   for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++) grain[y * GRAIN + x] = noise2(x / 9, y / 9, 5) * 0.6 + noise2(x / 3.1, y / 3.1, 9) * 0.4;
   return grain;
 }
-function toMask(F, f, rgb = [0, 0, 0]) {
+export function toMask(F, f, rgb = [0, 0, 0]) {
+  if (!F.W || !F.H) return null;
   const c = canvasOf(F.W, F.H), x = c.getContext("2d"), img = x.createImageData(F.W, F.H), n = noiseTile(), d = img.data;
-  for (let y = 0, i = 0; y < F.H; y++) for (let xx = 0; xx < F.W; xx++, i++) {
-    const o = i * 4;
-    d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
-    d[o + 3] = 255 * f(F.v[i], n[(y % GRAIN) * GRAIN + (xx % GRAIN)]);
+  for (let y = 0, i = 0; y < F.H; y++) {
+    const gy = (F.y0 + y) % GRAIN;
+    for (let xx = 0; xx < F.W; xx++, i++) {
+      const o = i * 4;
+      d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
+      d[o + 3] = 255 * f(F.v[i], n[gy * GRAIN + ((F.x0 + xx) % GRAIN)]);
+    }
   }
   x.putImageData(img, 0, 0);
+  c._crop = { x0: F.x0, y0: F.y0, w: F.W, h: F.H, fullW: F.fullW, fullH: F.fullH };
   return c;
 }
 const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function lay(ctx, c, W, H, alpha = 1, op = "source-over") {
+  if (!c) return;
   ctx.save();
   ctx.globalAlpha *= alpha; ctx.globalCompositeOperation = op; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(c, 0, 0, W, H);
+  const m = c._crop;
+  if (m) {
+    const sx = W / m.fullW, sy = H / m.fullH;
+    ctx.drawImage(c, m.x0 * sx, m.y0 * sy, m.w * sx, m.h * sy);
+  } else ctx.drawImage(c, 0, 0, W, H);
   ctx.restore();
+}
+const cropRect = (c, W, H) => {
+  const m = c && c._crop;
+  if (!m) return { x0: 0, y0: 0, x1: W, y1: H };
+  const sx = W / m.fullW, sy = H / m.fullH;
+  return { x0: m.x0 * sx, y0: m.y0 * sy, x1: (m.x0 + m.w) * sx, y1: (m.y0 + m.h) * sy };
+};
+function unionRect(canvases, W, H) {
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const c of canvases) {
+    const r = cropRect(c, W, H);
+    if (r.x0 < x0) x0 = r.x0; if (r.y0 < y0) y0 = r.y0;
+    if (r.x1 > x1) x1 = r.x1; if (r.y1 > y1) y1 = r.y1;
+  }
+  return { x0: Math.max(0, Math.floor(x0)), y0: Math.max(0, Math.floor(y0)), x1: Math.min(W, Math.ceil(x1)), y1: Math.min(H, Math.ceil(y1)) };
 }
 
 const trace = (x, loops, close = true) => { x.beginPath(); for (const l of loops) { l.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); if (close) x.closePath(); } };
@@ -94,7 +136,8 @@ export function blend(ctx, design, ppc, mat, draw, { box = null, soft = 0.3, rag
   const x0 = Math.max(0, Math.floor((b.x - 1) * ppc)), y0 = Math.max(0, Math.floor((b.y - 1) * ppc));
   const x1 = Math.min(W, Math.ceil((b.x + b.w + 1) * ppc)), y1 = Math.min(H, Math.ceil((b.y + b.h + 1) * ppc));
   if (x1 <= x0 || y1 <= y0) return;
-  const mask = toMask(field(design, ppc, soft, draw), (v, n) => step(0.36, 0.64, v + n * ragged * Math.min(1, 4 * v * (1 - v) + 0.05)));
+  const mask = toMask(field(design, ppc, soft, draw, box), (v, n) => step(0.36, 0.64, v + n * ragged * Math.min(1, 4 * v * (1 - v) + 0.05)));
+  if (!mask) return;
   const l = canvasOf(x1 - x0, y1 - y0), x = l.getContext("2d");
   x.translate(-x0, -y0);
   x.fillStyle = planPattern(x, mat, ppc, W, H); x.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -107,19 +150,28 @@ export function blend(ctx, design, ppc, mat, draw, { box = null, soft = 0.3, rag
    está mojada. draw pinta la silueta de toda el agua. */
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const BED = { sea: "sand", swamp: "mud", still: "cave" };
-export function water(ctx, design, ppc, st, draw, { reach = 1.1 } = {}) {
+export function water(ctx, design, ppc, st, draw, { reach = 1.1, box = null } = {}) {
   const W = design.cols * ppc, H = design.rows * ppc, swamp = st.waterMotion === "swamp";
-  const F = field(design, ppc, 0.14, draw), D = field(design, ppc, reach, draw);
-  lay(ctx, toMask(F, (v, n) => step(0.02, 0.5, v + n * 0.1 * v) * 0.5, [12, 10, 6]), W, H);
-  const l = canvasOf(W, H), x = l.getContext("2d"), col = hex(st.water), at = k => `rgb(${col.map(v => Math.round(v * k)).join(",")})`;
-  x.fillStyle = planPattern(x, BED[st.waterMotion] || "cave", ppc, W, H); x.fillRect(0, 0, W, H);
-  x.globalCompositeOperation = "multiply"; x.fillStyle = at(1.55); x.fillRect(0, 0, W, H);
+  const F = field(design, ppc, 0.14, draw, box), D = field(design, ppc, reach, draw, box);
+  const first = toMask(F, (v, n) => step(0.02, 0.5, v + n * 0.1 * v) * 0.5, [12, 10, 6]);
+  if (!first) return;
+  lay(ctx, first, W, H);
+  const col = hex(st.water), at = k => `rgb(${col.map(v => Math.round(v * k)).join(",")})`;
+  const deep = toMask(D, (v, n) => step(0.42, 0.95, v + n * 0.05) * (swamp ? 0.95 : 0.9), col.map(v => v * (swamp ? 0.42 : 0.5)));
+  const edge = toMask(F, (v, n) => step(0.44, 0.56, v + n * 0.12));
+  const r = unionRect([first, deep, edge], W, H);
+  const lx = r.x1 - r.x0, ly = r.y1 - r.y0;
+  if (lx <= 0 || ly <= 0) return;
+  const l = canvasOf(lx, ly), x = l.getContext("2d");
+  x.translate(-r.x0, -r.y0);
+  x.fillStyle = planPattern(x, BED[st.waterMotion] || "cave", ppc, W, H); x.fillRect(r.x0, r.y0, lx, ly);
+  x.globalCompositeOperation = "multiply"; x.fillStyle = at(1.55); x.fillRect(r.x0, r.y0, lx, ly);
   x.globalCompositeOperation = "source-over";
-  lay(x, toMask(D, (v, n) => step(0.42, 0.95, v + n * 0.05) * (swamp ? 0.95 : 0.9), col.map(v => v * (swamp ? 0.42 : 0.5))), W, H);
+  lay(x, deep, W, H);
   const wave = ripples(x, ppc);
-  if (wave) { x.globalCompositeOperation = "soft-light"; x.globalAlpha = st.waterMotion === "sea" ? 0.75 : swamp ? 0.25 : 0.45; x.fillStyle = wave; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
-  lay(x, toMask(F, (v, n) => step(0.44, 0.56, v + n * 0.12)), W, H, 1, "destination-in");
-  ctx.drawImage(l, 0, 0);
+  if (wave) { x.globalCompositeOperation = "soft-light"; x.globalAlpha = st.waterMotion === "sea" ? 0.75 : swamp ? 0.25 : 0.45; x.fillStyle = wave; x.fillRect(r.x0, r.y0, lx, ly); x.globalAlpha = 1; }
+  lay(x, edge, W, H, 1, "destination-in");
+  ctx.drawImage(l, r.x0, r.y0);
   /* La raya de espuma donde el mar toca la arena */
   if (st.waterMotion === "sea") lay(ctx, toMask(F, (v, n) => step(0.5, 0.6, v) * step(0.86, 0.66, v) * step(-0.35, 0.5, n) * 0.6, [232, 240, 240]), W, H);
 }

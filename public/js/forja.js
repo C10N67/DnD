@@ -207,7 +207,7 @@ export function openForja(opts = {}) {
        pequeño y al soltar se rehace */
     if (planCost > 70 && !lifted() && (live || liveStyle || liveLayer || liveBase || (drag && drag.base))) ppc = Math.min(ppc, 24);
     const moving = (!!atmos() || animate) && fxList().length > 0;
-    if (cache.design !== design) loadAssets(design).then(news => { if (news && root.isConnected) { cache.design = maskMemo.design = null; draw(); } });
+    if (cache.design !== design) loadAssets(design).then(news => { if (news && root.isConnected) { cache.design = null; maskMemo.sig = null; draw(); } });
     if (cache.design === design && cache.ppc === ppc && cache.live === moving) return cache;
     const c = cache.canvas || document.createElement("canvas"), t0 = performance.now();
     c.width = design.cols * ppc; c.height = design.rows * ppc;
@@ -222,26 +222,52 @@ export function openForja(opts = {}) {
     if (fxMemo.design !== design) fxMemo = { design, list: F.fxOf(design) };
     return fxMemo.list;
   };
-  /* Lo que se mueve en la propia imagen. Mientras se arrastra vale la de antes. */
-  let maskMemo = { design: null, canvas: null, key: 0 };
-  const motion = () => {
-    if (maskMemo.design !== design && !(drag && drag.base) && !live && !liveBase) maskMemo = { design, canvas: motionMask(design), key: nextMotionKey() };
+  /* Lo que se mueve en la propia imagen. La máscara solo depende de la
+     geometría del plano: un cambio de color o de estilo no la rehace, y
+     mientras se arrastra un control o la animación está parada se conserva. */
+  let maskMemo = { sig: null, canvas: null, key: 0 };
+  const motionSigCache = new WeakMap();
+  const motionSig = d => {
+    let s = motionSigCache.get(d);
+    if (s !== undefined) return s;
+    s = JSON.stringify([
+      d.cols, d.rows,
+      d.base && [d.base.scene, d.base.img, d.base.x, d.base.y, d.base.w, d.base.h, d.base.flipX, d.base.flipY],
+      F.shownItems(d).map(it => [it.id, it.type, it.kind, it.op, it.shape, it.x, it.y, it.w, it.h, it.rot, it.scale, it.flip,
+        it.points, it.cells, it.radius, it.rough, it.smooth, it.seed, it.x1, it.y1, it.x2, it.y2, it.width, it.mat, it.img, it.ar])
+    ]);
+    motionSigCache.set(d, s);
+    return s;
+  };
+  const motion = (needed = animate) => {
+    if (!needed || (drag && drag.base) || live || liveBase || liveStyle || liveLayer || liveAtmos) return maskMemo;
+    const sig = motionSig(design);
+    if (maskMemo.sig !== sig) maskMemo = { sig, canvas: motionMask(design), key: nextMotionKey() };
     return maskMemo;
   };
   /* El ambiente (hora, tiempo, mar) con la tarjeta gráfica, si la hay */
   const atmos = () => getAtmos("forja");
-  const moves = () => fxList().length > 0 || !isPlain(design.atmos) || !!motion().canvas;
+  const moves = () => fxList().length > 0 || !isPlain(design.atmos) || !!motion(true).canvas;
   /* Mientras haya algo que se mueva, se repinta unas 25 veces por segundo */
   let animTimer = 0, frozen = 7.3;
   const animLoop = () => {
+    animTimer = 0;
+    if (!root.isConnected || !animate || document.hidden || !moves()) return;
+    draw();
+  };
+  const scheduleAnim = (delay = 40) => {
     clearTimeout(animTimer);
-    if (!root.isConnected) return;
-    if (animate && !document.hidden && moves()) draw();
-    animTimer = setTimeout(animLoop, 40);
+    animTimer = 0;
+    if (!root.isConnected || !animate || document.hidden || !moves()) return;
+    animTimer = setTimeout(animLoop, delay);
   };
 
   let raf = 0;
-  const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
+  const draw = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(paint);
+    scheduleAnim(40);
+  };
   function paint() {
     const g = geom(), dpr = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(g.r.width * dpr) || canvas.height !== Math.round(g.r.height * dpr)) {
@@ -252,7 +278,7 @@ export function openForja(opts = {}) {
     const img = planImage(g.cell * dpr, lifted() || design);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img.canvas, g.ox, g.oy, design.cols * g.cell, design.rows * g.cell);
-    const A = atmos(), t = animate ? performance.now() / 1000 : frozen, sway = motion(), M = animate && sway.canvas ? getMotion("forja") : null;
+    const A = atmos(), t = animate ? performance.now() / 1000 : frozen, sway = animate ? motion() : null, M = sway && sway.canvas ? getMotion("forja") : null;
     if (M) {
       M.setImage(img.key, img.canvas, img.canvas.width, img.canvas.height); M.setMask(sway.key, sway.canvas);
       M.render(ctx, { x: g.ox, y: g.oy, cell: g.cell, cols: design.cols, rows: design.rows, vw: g.r.width, vh: g.r.height, dpr, wind: normalizeAtmos(design.atmos).wind }, t);
@@ -662,6 +688,15 @@ export function openForja(opts = {}) {
   };
   document.addEventListener("keydown", keys, true);
   document.addEventListener("keyup", keys, true);
+  const onVisibility = () => {
+    if (document.hidden) {
+      clearTimeout(animTimer); animTimer = 0;
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    else if (root.isConnected) draw();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
   const onResize = () => draw();
   window.addEventListener("resize", onResize);
 
@@ -1231,9 +1266,11 @@ export function openForja(opts = {}) {
   }
 
   function close() {
-    clearTimeout(animTimer);
+    clearTimeout(animTimer); animTimer = 0;
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
     document.removeEventListener("keydown", keys, true);
     document.removeEventListener("keyup", keys, true);
+    document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("resize", onResize);
     root.remove();
     document.documentElement.classList.remove("forja-open");
@@ -1370,7 +1407,7 @@ export function openForja(opts = {}) {
   setTool(design.base || hasContent() ? "select" : "rect");
   setMode("add");
   paintAnimBtn();
-  animLoop();
+  draw();
   requestAnimationFrame(() => { fit(); });
   /* Sin plano guardado ni borrador: primero, elegir el escenario */
   if (!saved && !opts.noScenes) setTimeout(() => openScenes({ first: true }), 60);

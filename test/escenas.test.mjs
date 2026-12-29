@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ESCENAS } from "../public/js/escenas-tinta.js";
-import { fitScale, HOLGURA } from "../public/js/escenas.js";
+import { createScenes, fitScale, HOLGURA } from "../public/js/escenas.js";
 import { DATOS } from "../public/js/escenas-datos.js";
 import { SCENE_IDS, normalizeMeta } from "../public/js/campanas.js";
 
@@ -32,4 +32,41 @@ test("la resolución de una escena sale de lo que tarda la gráfica, y si no lle
   assert.equal(fitScale(600, 1.3), 0);
   /* Entre medias aguanta la mínima antes de rendirse */
   assert.ok(fitScale(80, 1.3) > 0);
+});
+
+test("createScenes arranca con un lienzo y un WebGL mínimos", () => {
+  const hadDoc = globalThis.document, hadAdd = globalThis.addEventListener, hadRemove = globalThis.removeEventListener;
+  const hadDpr = globalThis.devicePixelRatio;
+  const obj = () => ({});
+  const gl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3,
+    createShader: obj, shaderSource() {}, compileShader() {}, createProgram: obj, attachShader() {},
+    bindAttribLocation() {}, linkProgram() {}, getProgramParameter: () => true, getShaderInfoLog: () => "",
+    getProgramInfoLog: () => "", deleteShader() {}, deleteProgram() {}, getUniformLocation: obj,
+    createBuffer: obj, bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
+    createTexture: obj, bindTexture() {}, pixelStorei() {}, texImage2D() {}, generateMipmap() {}, texParameteri() {},
+    activeTexture() {}, deleteTexture() {},
+    createFramebuffer: obj, bindFramebuffer() {}, framebufferTexture2D() {}, viewport() {}, useProgram() {},
+    uniform1i() {}, uniform2f() {}, uniform1f() {}, uniform4fv() {}, uniform3fv() {}, uniform1fv() {},
+    drawArrays() {}, deleteFramebuffer() {}, getExtension: () => null, isContextLost: () => false
+  };
+  const canvas = {
+    clientWidth: 320, clientHeight: 180, width: 0, height: 0,
+    getContext: t => (t === "webgl" ? gl : null),
+    addEventListener() {}, removeEventListener() {}
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.devicePixelRatio = 1;
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  try {
+    const scenes = createScenes(canvas);
+    assert.ok(scenes, "devuelve la API de escenas");
+    scenes.destroy();
+  } finally {
+    if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+    if (hadAdd === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = hadAdd;
+    if (hadRemove === undefined) delete globalThis.removeEventListener; else globalThis.removeEventListener = hadRemove;
+    if (hadDpr === undefined) delete globalThis.devicePixelRatio; else globalThis.devicePixelRatio = hadDpr;
+  }
 });

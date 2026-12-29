@@ -7,7 +7,7 @@
 
 import { cellKey, edgeKey, clamp, footprint, conditionName } from "./schema.js";
 import { visibleCells, reachableCells, shapeCells, shapeOutline, gridDistance, occupied, fits, nextRoomId } from "./los.js";
-import { initials, imgURL, pct, hpTone, reducedMotion, doubleTap } from "./util.js";
+import { initials, imgURL, pct, hpTone, doubleTap } from "./util.js";
 import { drawFx, drawCellMist, splitFx, STILL_FX } from "./mapfx.js";
 import { getAtmos } from "./atmos.js";
 import { getMotion } from "./mapmotion.js";
@@ -139,6 +139,83 @@ function edgeEnds(key) {
   return dir === "v" ? [[x, y], [x, y + 1]] : dir === "h" ? [[x, y], [x + 1, y]] : dir === "d" ? [[x, y], [x + 1, y + 1]] : [[x + 1, y], [x, y + 1]];
 }
 
+/* Las estructuras del plano que no cambian de un fotograma a otro se quedan
+   ya interpretadas: recorrerlas enteras en cada paso del arrastre costaba. */
+const edgesCache = new WeakMap();
+function parsedEdges(edges) {
+  if (!edges) return [];
+  let out = edgesCache.get(edges);
+  if (out) return out;
+  out = [];
+  for (const [key, type] of Object.entries(edges)) {
+    const parts = key.split(",");
+    if (parts.length < 3) continue;
+    out.push({ cx: +parts[0], cy: +parts[1], dir: parts[2], type });
+  }
+  edgesCache.set(edges, out);
+  return out;
+}
+const visCache = new WeakMap();
+function visLists(vis) {
+  if (!vis) return { show: [], hide: [] };
+  let out = visCache.get(vis);
+  if (out) return out;
+  const show = [], hide = [];
+  for (const [k, v] of Object.entries(vis)) {
+    if (v === "show") show.push(k);
+    else if (v === "hide") hide.push(k);
+  }
+  out = { show, hide };
+  visCache.set(vis, out);
+  return out;
+}
+const roomsCache = new WeakMap();
+function roomLists(rooms) {
+  if (!rooms) return [];
+  let out = roomsCache.get(rooms);
+  if (out) return out;
+  const byRoom = new Map();
+  for (const [k, v] of Object.entries(rooms)) (byRoom.get(v) || byRoom.set(v, []).get(v)).push(k);
+  out = [...byRoom].map(([id, keys]) => ({ id, tone: ROOM_TONES[(Number(id) || 1) % ROOM_TONES.length], keys }));
+  roomsCache.set(rooms, out);
+  return out;
+}
+const cellsDataCache = new WeakMap();
+function cellData(keys) {
+  if (!keys || !keys.length) return { keys: keys || [], cells: [], set: null };
+  let out = cellsDataCache.get(keys);
+  if (out) return out;
+  const cells = keys.map(k => {
+    const cut = k.indexOf(",");
+    return [+k.slice(0, cut), +k.slice(cut + 1), k];
+  });
+  out = { keys, cells, set: new Set(keys) };
+  cellsDataCache.set(keys, out);
+  return out;
+}
+const tokenCache = new WeakMap();
+function hashText(text) {
+  let a = 0x811c9dc5, b = 5381;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    a = Math.imul(a ^ ch, 0x01000193);
+    b = (Math.imul(b, 33) ^ ch) | 0;
+  }
+  return (a >>> 0).toString(36) + "." + (b >>> 0).toString(36) + "." + text.length.toString(36);
+}
+function tokenOf(v, fresh = false) {
+  if (v === null) return "null";
+  if (typeof v !== "object") return typeof v + ":" + String(v);
+  let t = fresh ? undefined : tokenCache.get(v);
+  if (t !== undefined) return t;
+  try { t = hashText(JSON.stringify(v)); } catch { t = "x"; }
+  if (!fresh) tokenCache.set(v, t);
+  return t;
+}
+const CHAR_SIG_KEYS = ["id", "kind", "name", "color", "avatarId", "hp", "maxHp", "hpPct", "tempHp", "tempAc",
+  "size", "sizeType", "mapId", "mx", "my", "vision", "light", "hidden", "memory", "conditions",
+  "concentration", "exhaustion", "speed", "used", "reach"];
+
 export function zoomCrop(cols, rows, cropW, aspect) {
   let cropH = cropW / aspect;
   if (cropH > rows) { cropH = rows; cropW = cropH * aspect; }
@@ -235,6 +312,7 @@ export class MapView {
     this._glide = new Map();                  // id -> trayecto de la ficha que se desliza
     this._held = new Map();                   // id -> dónde se soltó, hasta que el servidor confirme
     this._marks = new Map();                  // id -> destello de golpe o de cura
+    this._fxRev = 0;                          // cambia con cada golpe, cifra o turno
     this._hp = new Map();                     // id -> última vida vista, para saber si ha bajado
     this._abs = new Map();                    // id -> vida más temporal, para la cifra del golpe
     this._frame = 0;
@@ -255,6 +333,10 @@ export class MapView {
       document.fonts.ready.then(() => this._textW.clear());
     }
     this._known = memoOne(list => new Set(list || []));
+    this._reduce = false;
+    this._fxOff = this._readFxOff();
+    this._sig = null;
+    this._sigSet = false;
 
     const redraw = () => this.draw();
     this._ro = new ResizeObserver(redraw);
@@ -269,6 +351,27 @@ export class MapView {
     /* Una pestaña en segundo plano no recibe fotogramas: al volver, se pinta
        el estado final en vez de seguir una animación congelada. */
     listen(document, "visibilitychange", redraw);
+    /* El sistema puede pedir menos movimiento en cualquier momento */
+    if (typeof matchMedia === "function") {
+      try {
+        const mq = matchMedia("(prefers-reduced-motion: reduce)");
+        this._reduce = !!mq.matches;
+        const onChange = e => { this._reduce = !!e.matches; this.redraw(); };
+        if (mq.addEventListener) listen(mq, "change", onChange);
+        else if (mq.addListener) {
+          mq.addListener(onChange);
+          this._globalListeners.push([{ removeEventListener: (_, fn) => mq.removeListener(fn) }, "change", onChange]);
+        }
+      } catch {}
+    }
+    /* El interruptor de efectos del mapa se cambia en los ajustes (o en otra pestaña) */
+    if (typeof window !== "undefined" && window.addEventListener) {
+      listen(window, "storage", e => {
+        if (e.key !== "mesa.mapfx") return;
+        this._fxOff = this._readFxOff();
+        this.redraw();
+      });
+    }
     this._base = null;                        // plano y cuadrícula ya pintados
     this.bind();
   }
@@ -288,9 +391,14 @@ export class MapView {
      varios avisos por fotograma: pintar en cada uno era la mitad del tirón.
      Quien pregunte antes por la geometría la recibe ya al día. */
   redraw() {
+    this._fxOff = this._readFxOff();
     this._stale = true;
     if (typeof requestAnimationFrame !== "function" || (typeof document !== "undefined" && document.hidden)) return this.draw();
     this.tick();
+  }
+
+  _readFxOff() {
+    try { return localStorage.getItem("mesa.mapfx") === "off"; } catch { return false; }
   }
 
   /* ¿Se anima el plano? Si el mapa lo pide, el DM no lo ha parado, este
@@ -298,19 +406,19 @@ export class MapView {
   fxOn(map) {
     if (!map || map.animate === false || this.still()) return false;
     /* Con la forja abierta encima, el tablero no se mueve */
-    if (typeof document !== "undefined" && document.documentElement.classList.contains("forja-open")) return false;
-    try { if (localStorage.getItem("mesa.mapfx") === "off") return false; } catch {}
-    return true;
+    if (typeof document !== "undefined" && document.documentElement && document.documentElement.classList.contains("forja-open")) return false;
+    return !this._fxOff;
   }
 
   set(data) {
     const before = this.data.map;
     this.data = { ...this.data, ...data };
     const map = this.data.map;
+    const freshMap = map === before;
     /* Lo que se ve llega entero en cada aviso: si dice lo mismo, vale la lista
        de antes y con ella todo lo que ya estaba pintado */
     if (map && before && map !== before && map.id === before.id) {
-      for (const k of ["visible", "fringe"]) if (sameList(map[k], before[k])) map[k] = before[k];
+      for (const k of ["visible", "fringe", "explored"]) if (sameList(map[k], before[k])) map[k] = before[k];
       for (const k of ["hints", "shapes", "drawings", "portals", "pins", "sounds"]) if (sameJsonList(map[k], before[k])) map[k] = before[k];
     }
     if (map && before && map.id !== before.id) {
@@ -327,16 +435,56 @@ export class MapView {
         ? clampCenter(this.center, map.cols, map.rows, box.width, box.height, this.zoom)
         : null;
     }
+    this._fxOff = this._readFxOff();
     this.noticeChanges();
+    const sig = this._renderSignature(freshMap);
+    if (this._sigSet && sig === this._sig) return;
+    this._sig = sig;
+    this._sigSet = true;
     this.draw();
   }
+
+  /* Firma de todo lo que se pinta: si un aviso no cambia nada de esto (por
+     ejemplo, un mensaje en la charla), no hace falta repintar el tablero. */
+  _renderSignature(freshMap = false) {
+    const { map, chars, session, you } = this.data;
+    const sig = [];
+    const json = v => { try { return JSON.stringify(v); } catch { return ""; } };
+    if (!map) sig.push("nomap");
+    else {
+      for (const k of Object.keys(map).sort()) {
+        const v = map[k];
+        sig.push(k + "=" + (v !== null && typeof v === "object" ? tokenOf(v, freshMap) : v === undefined ? "~" : String(v)));
+      }
+    }
+    for (const c of chars || []) {
+      sig.push(CHAR_SIG_KEYS.map(k => {
+        const v = c[k];
+        return v === undefined ? "" : v !== null && typeof v === "object" ? json(v) : String(v);
+      }).join("\u0001"));
+    }
+    const s = session || {};
+    const combat = s.combat ? [s.combat.on ? 1 : 0, s.combat.index, s.combat.order] : null;
+    sig.push(you === undefined ? "" : String(you));
+    sig.push(String(this.mode), String(!!this.partyPreview), String(!!this.followMe), String(this.zoom), String(this.manualZoom), json(this.center), String(this.tool === "sound"));
+    sig.push(json(combat), json(s.aims), json(s.ping), String(s.focusId || ""), s.revealAll ? "1" : "0",
+      s.showMoveRange === false ? "0" : "1");
+    sig.push(String(this.target || ""), this.selection ? [...this.selection].join(",") : "", this.hover || "",
+      json(this.localShapes || null), json(this.pending || null), json(this.stroke || null), this.wallStroke ? "w" : "",
+      this.edgeStroke ? "e" : "", json(this.band || null), json(this.measure || null), json(this.drag || null), this.playing ? "1" : "0");
+    sig.push(`rev=${this._fxRev || 0};runs=${(this._runs || []).length};marks=${this._marks ? this._marks.size : 0};floats=${this._floats ? this._floats.length : 0};pulse=${this._pulse ? this._pulse.id + "@" + this._pulse.t0 : ""}`);
+    sig.push(`reduce=${this._reduce ? "1" : "0"};fxOff=${this._fxOff ? "1" : "0"}`);
+    return sig.join("|");
+  }
+
+  _bumpFx() { this._fxRev = (this._fxRev || 0) + 1; }
 
   /* Lo que acaba de cambiar y merece un gesto en el tablero: un golpe, una
      cura, un turno nuevo. Nada se anima en bucle. */
   /* Sin animaciones: si el sistema pide menos movimiento o si la pestaña no
      se está viendo (el navegador no da fotogramas y la ficha se quedaría a
      medio camino). */
-  still() { return reducedMotion() || (typeof document !== "undefined" && document.hidden); }
+  still() { return !!this._reduce || (typeof document !== "undefined" && document.hidden); }
 
   noticeChanges() {
     const { chars, session } = this.data;
@@ -345,16 +493,17 @@ export class MapView {
     /* El golpe se nota cuando llega, no cuando sale */
     const blow = id => (this._runs || []).filter(r => r.at === t && r.to.some(x => x.id === id)).pop() || null;
     for (const c of chars || []) {
-      const hp = (c.hpPct !== undefined ? c.hpPct : c.hp) + (c.tempHp || 0) / 1000;
+      const hp = ((c.hpPct !== undefined ? c.hpPct : c.hp) || 0) + (c.tempHp || 0) / 1000;
       const before = this._hp.get(c.id);
       this._hp.set(c.id, hp);
-      const abs = c.hp + (c.tempHp || 0), was = this._abs.get(c.id);
+      const abs = (c.hp || 0) + (c.tempHp || 0), was = this._abs.get(c.id);
       this._abs.set(c.id, abs);
       if (before === undefined || hp === before) continue;
       /* Cae: el golpe que le deja a cero se nota más que los demás */
       const fell = was !== undefined && was > 0 && c.hp <= 0;
       const run = blow(c.id), off = run ? impactOf(run, c.id) : 0, at = run ? run.t0 + off : t, full = c.hpPct !== undefined ? 100 : Math.max(1, c.maxHp || 1);
       this._marks.set(c.id, { kind: fell ? "down" : hp < before ? "hurt" : "heal", t0: at, off, run, was: Math.max(0, Math.min(100, before / full * 100)) });
+      this._bumpFx();
       /* La cifra solo si quien mira sabe la vida de verdad: el DM, o la party
          con sus personajes. De un monstruo, la party no sabe cuánto le quitan. */
       const exact = c.hpPct === undefined && (this.mode === "dm" || c.kind === "pc");
@@ -362,11 +511,12 @@ export class MapView {
       if (exact && delta) {
         this._floats = this._floats.filter(f => f.id !== c.id || f.word || t - f.t0 > 250);
         this._floats.push({ id: c.id, text: (delta < 0 ? "−" : "+") + Math.abs(delta), hurt: delta < 0, t0: at, off, run });
+        this._bumpFx();
       }
     }
     const combat = session && session.combat;
     const nowId = combat && combat.on && combat.order.length ? combat.order[combat.index] : null;
-    if (this._lastNow !== undefined && nowId && nowId !== this._lastNow) this._pulse = { id: nowId, t0: t };
+    if (this._lastNow !== undefined && nowId && nowId !== this._lastNow) { this._pulse = { id: nowId, t0: t }; this._bumpFx(); }
     this._lastNow = nowId;
   }
 
@@ -379,7 +529,7 @@ export class MapView {
     const fresh = this._told ? log.filter(e => e && e.fx && !this._told.has(e.id)) : [];
     this._told = new Set(log.filter(e => e && e.fx).map(e => e.id));
     const map = this.data.map;
-    if (!map || this.still()) { this._runs = []; return; }
+    if (!map || this.still()) { if (this._runs.length) { this._runs = []; this._bumpFx(); } return; }
     const spot = id => { const c = (this.data.chars || []).find(x => x.id === id); if (!c || c.mapId !== map.id || c.mx === null || c.mx === undefined) return null; const n = footprint(c) / 2; return { x: c.mx + n, y: c.my + n }; };
     for (const e of fresh.slice(-6)) {
       const run = startFx(e.fx, spot, t);
@@ -387,17 +537,19 @@ export class MapView {
       run.at = t;
       const shakes = [];
       this._runs.push(run);
+      this._bumpFx();
       if (waitsForDice(e)) {
         run.t0 = Infinity;
         whenDown(e.id, () => {
           const now = performance.now();
           run.t0 = now;
           for (const x of [...this._marks.values(), ...this._floats]) if (x.run === run) x.t0 = now + x.off;
+          this._bumpFx();
           shakes.forEach(([d, k]) => this.shake(d, k));
           this.draw();
         });
       }
-      const word = (x, text, kind) => this._floats.push({ id: x.id, text: translateLine(text), word: kind, t0: run.t0 + x.at, off: x.at, run });
+      const word = (x, text, kind) => { this._floats.push({ id: x.id, text: translateLine(text), word: kind, t0: run.t0 + x.at, off: x.at, run }); this._bumpFx(); };
       for (const x of run.to) {
         if (run.k !== "melee" && run.k !== "shot") break;
         if (x.crit) { word(x, "¡Crítico!", "crit"); shakes.push([x.at, 1]); }
@@ -414,7 +566,9 @@ export class MapView {
   }
   combatFx(ctx, g, drawn, t, X, Y) {
     if (!this._runs.length) return;
+    const had = this._runs.length;
     this._runs = this.still() ? [] : this._runs.filter(r => drawCombat(ctx, r, drawn, g.cell, t, (x, y) => [X(x), Y(y)]));
+    if (this._runs.length !== had) this._bumpFx();
     if (this._runs.some(r => r.t0 !== Infinity)) this._moving = true;
   }
 
@@ -1367,6 +1521,7 @@ export class MapView {
     this._fxNow = fxOn;
     let animating = false;
     const { fx, motion } = splitFx(map.fx), hasFx = fx.length > 0, plain = isPlain(map.atmos);
+    const movingFx = hasFx && fx.some(f => !STILL_FX.has(f.k));
     if (motion && fxOn && !fast && this.paintMotion(ctx, g, map, motion, now)) animating = true;
     const A = hasFx || !plain ? getAtmos("map") : null;
     if (A) {
@@ -1378,7 +1533,7 @@ export class MapView {
       /* Solo se repinta sin parar si algo se mueve: agua, fuego, una antorcha
          o un tiempo que cae o avanza. Una noche despejada sin luces, no. */
       const weather = map.atmos && map.atmos.weather;
-      const live = fxOn && ((hasFx && fx.some(f => !STILL_FX.has(f.k))) || lights.length > 0 || (weather && weather !== "clear" && weather !== "cloudy"));
+      const live = fxOn && (movingFx || lights.length > 0 || (weather && weather !== "clear" && weather !== "cloudy"));
       if (!live && this._frozen === undefined) this._frozen = now;
       if (live) this._frozen = undefined;
       A.render(ctx, { x: X(0), y: Y(0), cell: g.cell, cols: map.cols, rows: map.rows, vw: g.W, vh: g.H, dpr: g.dpr, minLight: dm && !preview ? 0.45 : 0 },
@@ -1391,7 +1546,7 @@ export class MapView {
         ctx.translate(X(0), Y(0)); ctx.scale(g.cell, g.cell);
         drawFx(ctx, fx, now, g.cell);
         ctx.restore();
-        animating = true;
+        if (movingFx) animating = true;
       }
       /* Sin WebGL, la hora al menos tiñe el plano */
       if (!plain) {
@@ -1415,7 +1570,7 @@ export class MapView {
 
     /* La niebla pintada por el DM se mece (solo se ve: estorbar, ya estorbaba) */
     if (fxOn && map.cells) {
-      const mist = this.cellsOf(map.cells).fog.filter(([x, y]) => !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y))));
+      const mist = this.mistCells(map, seen, known, asParty);
       if (mist.length) {
         ctx.save();
         ctx.beginPath(); ctx.rect(X(0), Y(0), map.cols * g.cell, map.rows * g.cell); ctx.clip();
@@ -1503,7 +1658,13 @@ export class MapView {
       }
       /* Lo recordado se pinta aunque ahora mismo no se vea: para eso se recuerda. */
       if (preview && c.hidden) continue;
-      if (asParty && !c.memory && seen && !occupied({ ...c, mx: x, my: y }).some(([ox, oy]) => seen.has(cellKey(ox, oy)))) continue;
+      if (asParty && !c.memory && seen) {
+        const n = footprint(c);
+        let visible = false;
+        for (let dy = 0; dy < n && !visible; dy++) for (let dx = 0; dx < n; dx++)
+          if (seen.has(cellKey(x + dx, y + dy))) { visible = true; break; }
+        if (!visible) continue;
+      }
       let pos;
       if (direct) {
         this._glide.set(c.id, { fx: x, fy: y, tx: x, ty: y, t0: t, mapId: c.mapId, frame: this._frame });
@@ -1681,9 +1842,7 @@ export class MapView {
 
     /* Muros y puertas */
     const thick = Math.max(2, g.cell * 0.12), solid = [], glass = [];
-    for (const [key, type] of Object.entries(map.edges || {})) {
-      const [x, y, dir] = key.split(",");
-      const cx = Number(x), cy = Number(y);
+    for (const { cx, cy, dir, type } of parsedEdges(map.edges)) {
       if (X(cx + 1) < -g.cell || Y(cy + 1) < -g.cell || X(cx) > g.W + g.cell || Y(cy) > g.H + g.cell) continue;   // fuera de la pantalla
       if (asParty && seen && !seen.has(cellKey(cx, cy)) && !known.has(cellKey(cx, cy))
         && !seen.has(cellKey(cx - (dir === "v" ? 1 : 0), cy - (dir === "h" ? 1 : 0)))) continue;
@@ -1791,6 +1950,15 @@ export class MapView {
     const out = this._cellsOf = { cells, fog: [], dark: [], lit: [] };
     for (const [k, kind] of Object.entries(cells)) if (out[kind]) out[kind].push(k.split(",").map(Number));
     return out;
+  }
+  /* La niebla pintada por el DM que se ve desde esta vista, sin recalcularla
+     en cada fotograma mientras no cambien las casillas ni lo que se ve */
+  mistCells(map, seen, known, asParty) {
+    const m = this._mist;
+    if (m && m.cells === map.cells && m.seen === seen && m.known === known && m.asParty === asParty) return m.list;
+    const list = this.cellsOf(map.cells).fog.filter(([x, y]) => !(asParty && seen && !seen.has(cellKey(x, y)) && !known.has(cellKey(x, y))));
+    this._mist = { cells: map.cells, seen, known, asParty, list };
+    return list;
   }
 
   /* ¿Llega el aparato? Se compara lo que tarda cada fotograma con lo que
@@ -2011,20 +2179,18 @@ export class MapView {
   dmLayers(ctx, g, map, X, Y) {
     const tint = (keys, fill, stroke, dash) => {
       if (!keys.length) return;
+      const { cells, set } = cellData(keys);
       ctx.save();
       ctx.fillStyle = fill;
-      for (const k of keys) {
-        const [x, y] = k.split(",").map(Number);
+      for (const [x, y] of cells) {
         ctx.fillRect(X(x), Y(y), g.cell + 0.5, g.cell + 0.5);
       }
       /* borde exterior de la mancha, para ver la forma de la zona */
-      const set = new Set(keys);
       ctx.strokeStyle = stroke;
       ctx.lineWidth = Math.max(1.5, g.cell * 0.05);
       if (dash) ctx.setLineDash([g.cell * 0.18, g.cell * 0.12]);
       ctx.beginPath();
-      for (const k of keys) {
-        const [x, y] = k.split(",").map(Number);
+      for (const [x, y] of cells) {
         if (!set.has(cellKey(x - 1, y))) { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x), Y(y + 1)); }
         if (!set.has(cellKey(x + 1, y))) { ctx.moveTo(X(x + 1), Y(y)); ctx.lineTo(X(x + 1), Y(y + 1)); }
         if (!set.has(cellKey(x, y - 1))) { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x + 1), Y(y)); }
@@ -2033,16 +2199,14 @@ export class MapView {
       ctx.stroke();
       ctx.restore();
     };
-    const vis = Object.entries(map.vis || {});
     /* Cada sala con su color, para distinguir dos pegadas */
-    const byRoom = new Map();
-    for (const [k, v] of Object.entries(map.rooms || {})) (byRoom.get(v) || byRoom.set(v, []).get(v)).push(k);
-    for (const [id, keys] of byRoom) {
-      const [r, gg, b] = ROOM_TONES[(Number(id) || 1) % ROOM_TONES.length];
+    for (const { tone, keys } of roomLists(map.rooms)) {
+      const [r, gg, b] = tone;
       tint(keys, `rgba(${r},${gg},${b},.12)`, `rgba(${r},${gg},${b},.8)`, true);
     }
-    tint(vis.filter(([, v]) => v === "show").map(([k]) => k), "rgba(79,157,93,.16)", "rgba(110,190,125,.8)", false);
-    tint(vis.filter(([, v]) => v === "hide").map(([k]) => k), "rgba(60,40,90,.45)", "rgba(136,120,216,.85)", true);
+    const vis = visLists(map.vis);
+    tint(vis.show, "rgba(79,157,93,.16)", "rgba(110,190,125,.8)", false);
+    tint(vis.hide, "rgba(60,40,90,.45)", "rgba(136,120,216,.85)", true);
   }
 
   /* Un trazo a mano alzada; los del DM que la party no ve, a rayas */
@@ -2064,9 +2228,11 @@ export class MapView {
      ficha no está a la vista, su cifra tampoco. */
   floats(ctx, g, drawn, t) {
     if (!this._floats.length) return;
-    if (this.still()) { this._floats = []; return; }
+    if (this.still()) { this._floats = []; this._bumpFx(); return; }
     const DUR = 1200;
+    const before = this._floats.length;
     this._floats = this._floats.filter(f => t - f.t0 < DUR);
+    if (this._floats.length !== before) this._bumpFx();
     const size = Math.round(Math.max(14, Math.min(42, g.cell * 0.5)));
     ctx.save();
     ctx.font = `800 ${size}px Roboto, system-ui, sans-serif`;
@@ -2423,7 +2589,7 @@ export class MapView {
     if (mark && !early && !this.still()) {
       const life = mark.kind === "down" ? 1100 : mark.kind === "heal" ? 900 : 650;
       const k = (t - mark.t0) / life;
-      if (k >= 1) this._marks.delete(c.id);
+      if (k >= 1) { if (this._marks.delete(c.id)) this._bumpFx(); }
       else {
         const hurt = mark.kind !== "heal";
         if (hurt && k < 0.45) cx += Math.sin(k * 70) * (1 - k / 0.45) * Math.max(2, g.cell * 0.07);
@@ -2463,7 +2629,7 @@ export class MapView {
     /* Empieza su turno: un aro dorado se abre una vez desde la ficha */
     if (pulse && !this.still()) {
       const k = (t - pulse.t0) / 900;
-      if (k >= 1) this._pulse = null;
+      if (k >= 1) { if (this._pulse) { this._pulse = null; this._bumpFx(); } }
       else {
         ctx.save();
         ctx.strokeStyle = `rgba(217,154,43,${0.8 * (1 - k)})`;

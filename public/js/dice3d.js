@@ -25,12 +25,13 @@ const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-r
 /* ---------- Caras con número ---------- */
 /* Se guardan las texturas y las geometrías: tirar 8d6 otra vez no vuelve a
    pintar ni a subir 48 lienzos a la tarjeta gráfica. */
-const texCache = new Map(), geoCache = new Map();
+const texCache = new Map(), matCache = new Map(), geoCache = new Map();
 const MAX_TEX = 256;
+const faceKey = (label, color, ink, opt = {}) => opt.corners
+  ? `4|${color}|${ink}|${opt.corners.map(c => c[0]).join(",")}`
+  : `${label}|${color}|${ink}|${opt.room || 1}|${opt.cy || 64}`;
 function faceTexture(label, color, ink, opt = {}) {
-  const key = opt.corners
-    ? `4|${color}|${ink}|${opt.corners.map(c => c[0]).join(",")}`
-    : `${label}|${color}|${ink}|${opt.room || 1}|${opt.cy || 64}`;
+  const key = faceKey(label, color, ink, opt);
   const hit = texCache.get(key);
   if (hit) { texCache.delete(key); texCache.set(key, hit); return hit; }
   const c = document.createElement("canvas");
@@ -72,9 +73,24 @@ function faceTexture(label, color, ink, opt = {}) {
     const oldest = texCache.keys().next().value;
     texCache.get(oldest).dispose();
     texCache.delete(oldest);
+    const oldMat = matCache.get(oldest);
+    if (oldMat) { oldMat.dispose(); matCache.delete(oldest); }
   }
   texCache.set(key, t);
   return t;
+}
+function faceMaterial(label, color, ink, opt = {}) {
+  const key = faceKey(label, color, ink, opt);
+  let mat = matCache.get(key);
+  if (mat) { mat.opacity = 1; matCache.delete(key); matCache.set(key, mat); return mat; }
+  mat = new THREE.MeshStandardMaterial({ map: faceTexture(label, color, ink, opt), roughness: 0.38, metalness: 0.08, transparent: true, opacity: 1 });
+  if (matCache.size >= MAX_TEX) {
+    const oldest = matCache.keys().next().value;
+    matCache.get(oldest).dispose();
+    matCache.delete(oldest);
+  }
+  matCache.set(key, mat);
+  return mat;
 }
 function dieGeometry(f) {
   let hit = geoCache.get(f);
@@ -112,16 +128,15 @@ function dieGeometry(f) {
 function buildMesh(f, labels, color, ink) {
   const { geo, F, faceUV } = dieGeometry(f);
   const mats = F.map((face, fi) => {
-    let map;
     if (f === 4) {
       /* El d4 se lee por el vértice de arriba: cada esquina lleva el número de su vértice */
       const c = [0.5, 0.44];
-      map = faceTexture("", color, ink, { cy: (1 - c[1]) * 128, corners: face.map((vi, k) => {
+      return faceMaterial("", color, ink, { cy: (1 - c[1]) * 128, corners: face.map((vi, k) => {
         const [u, v] = faceUV[fi][k];
         return [labels[vi], c[0] + (u - c[0]) * 0.6, c[1] + (v - c[1]) * 0.6];
       }) });
-    } else map = faceTexture(labels[fi], color, ink, F[fi].length === 3 ? { room: 0.74, cy: 70 } : F[fi].length === 4 ? { room: 0.66, cy: 70 } : {});
-    return new THREE.MeshStandardMaterial({ map, roughness: 0.38, metalness: 0.08, transparent: true });
+    }
+    return faceMaterial(labels[fi], color, ink, F[fi].length === 3 ? { room: 0.74, cy: 70 } : F[fi].length === 4 ? { room: 0.66, cy: 70 } : {});
   });
   const mesh = new THREE.Mesh(geo, mats);
   mesh.castShadow = true;
@@ -161,9 +176,11 @@ async function stage() {
   floor.receiveShadow = true;
   sc.add(floor);
   let compact = false;
+  let quality = 0;
   const resize = () => {
     const w = compact ? Math.min(260, innerWidth * 0.68) : innerWidth;
     const h = compact ? Math.min(170, innerHeight * 0.26) : innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DICE_QUALITY[quality].ratio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -173,7 +190,6 @@ async function stage() {
   /* Solo se afloja si el aparato no llega (ver dicePacer): una tableta
      potente se queda con la calidad de siempre, y la que no llega baja un
      paso cada vez y se queda ahí para las siguientes tiradas. */
-  let quality = 0;
   const pacer = dicePacer();
   const ease = () => {
     if (quality >= DICE_QUALITY.length - 1) return;
@@ -280,8 +296,15 @@ async function play(entry, compact = false) {
     };
     requestAnimationFrame(tick);
   });
-  /* Los dados descartados (ventaja o desventaja) se apagan */
-  dice.forEach((d, i) => { if (d.x) meshes[i].material.forEach(m => { m.opacity = 0.35; }); });
+  /* Los dados descartados (ventaja o desventaja) se apagan. Se clonan solo
+     esos materiales para no atenuar los compartidos con los demás dados. */
+  const faded = [];
+  dice.forEach((d, i) => {
+    if (!d.x) return;
+    meshes[i].material = meshes[i].material.map(m => {
+      const c = m.clone(); c.opacity = 0.35; faded.push(c); return c;
+    });
+  });
   renderer.render(sc, camera);
   showResult(label, entry, compact);
   diceDown(entry.id);
@@ -291,9 +314,9 @@ async function play(entry, compact = false) {
   await wait(quick ? 150 : 420);
   for (const m of meshes) {
     sc.remove(m);
-    /* La geometría y las texturas se reutilizan entre tiradas */
-    m.material.forEach(x => x.dispose());
   }
+  /* La geometría, las texturas y los materiales se reutilizan entre tiradas */
+  for (const m of faded) m.dispose();
   renderer.render(sc, camera);
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
