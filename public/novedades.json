@@ -2,6 +2,17 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
+      "version": "2.44.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "Cada cual en su silla", "en": "Everyone in their seat" },
+      "resumen": { "es": "La mesa del DM se abre en Vista de mesa, y los jugadores se ordenan arrastrando su tarjeta.", "en": "The DM's table opens in Table view, and players are reordered by dragging their card." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "El DM cambia el orden de los jugadores arrastrando su tarjeta a otro sitio, en la Vista de mesa y en la de tarjetas. En táctil, mantén el dedo un momento antes de moverla. Esc lo cancela y Ctrl+Z lo deshace.", "en": "The DM changes the order of the players by dragging a card to another spot, in Table view and in Card view. On a touch screen, hold for a moment before moving it. Esc cancels and Ctrl+Z undoes it." },
+        { "tipo": "mejora", "es": "La mesa del DM se abre en Vista de mesa. Si prefieres la cuadrícula, pulsa Vista de tarjetas una vez y Mesa lo recuerda.", "en": "The DM's table opens in Table view. If you prefer the grid, press Card view once and Mesa remembers it." }
+      ],
+      "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
       "version": "2.43.1",
       "fecha": "2026-12-29",
       "titulo": { "es": "Todo carga, también a la segunda", "en": "Everything loads, second time included" },

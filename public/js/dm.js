@@ -4,12 +4,13 @@ import { openExportChars, importChars } from "./chars-io.js";
 import { afterMove } from "./portals.js";
 import { voiceWidget } from "./voice.js";
 import { $, el, on, esc, lines, sign, pct, hpTone, hpBar, tweenBars, initials, imgURL, toast, modal, confirmBox, shrinkImage, clamp, hpExtra, overlayHost, keepsSpaceEnter, rescueOverlays, paintHTML, appendHTML, forgetPaintedHTML } from "./util.js";
-import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, skillMod, PIN_KINDS, normalizeSound, modOf, normalizeChar, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
+import { acOf, initBonus, pbForCR, cellKey, CONDITIONS, conditionName, ABILITIES, SKILLS, skillMod, PIN_KINDS, normalizeSound, modOf, normalizeChar, reorderChars, normalizeBeast, bestiaryOf, isBaseBeast, normalizeMap, normalizePin, normalizePortal, uid, encounterDifficulty, MAX_COLS, MAX_ROWS } from "./schema.js";
 import { openAttacks } from "./attacks.js";
 import { feetChars, nextRoomId, visibleCells, foesInSight, roomsOf, hasSight, occupied } from "./los.js";
 import { store, onState, onPresence, op, patchChar, patchSession, patchMap, uploadImage, leave, lobby, setOpGuard, aimAt, onGame, launcher, DEMO } from "./net.js";
 import { dicePanel, renderLog, throwDice, tellTable, currentMode, isSecret, isQuiet } from "./dice-panel.js";
 import { undeployed, deployTray } from "./despliegue.js";
+import { sortCards } from "./orden-tarjetas.js";
 import { startDice3D } from "./dice3d.js";
 import { openCharEditor, openConditions, openTempAC, acShield } from "./char-editor.js";
 import { openBuilder, quickRandom } from "./creador.js";
@@ -256,6 +257,11 @@ export function mountDM(root) {
   onPresence(list => { renderPresence(list); if (tab === "mesa" && doc()) renderTable(); });
   onState(render);
   bindTable(root);
+  sorter = sortCards($("#tableView"), {
+    /* Se coloca ya aquí: sin esperar al servidor, la tarjeta no vuelve atrás un instante */
+    drop: ids => { if (op("char.order", { ids })) doc().chars = reorderChars(chars(), ids); },
+    done: render
+  });
   bindKeys();
   /* También si se cambió de pestaña mientras el navegador aún estaba entrando */
   document.addEventListener("fullscreenchange", () => setTimeout(leaveHiddenBoard));
@@ -568,7 +574,9 @@ function renderRail() {
   });
 }
 
+let sorter = null;
 function renderTable() {
+  if (sorter && sorter.busy()) return false;
   const view = $("#tableView");
   const monsters = foes();
   const shownPcs = example ? [example.pc, ...pcs()] : pcs();
@@ -576,7 +584,7 @@ function renderTable() {
   const enc = encounterDifficulty(pcs(), monsters);
   const upright = pcs().filter(c => c.hp > 0);
 
-  const seats = foePref("mesa", "0") === "1";
+  const seats = seatsOn();
   view.classList.toggle("seats", seats);
 
   const html = `
@@ -646,6 +654,7 @@ function seatsHTML(shownPcs, shownFoes, monsters, enc) {
 /* Los enemigos, ordenados y por grupos. Cómo se ven lo recuerda este
    navegador, igual que los grupos que se han plegado. */
 const foePref = (k, d) => { try { return localStorage.getItem("mesa.foes." + k) || d; } catch { return d; } };
+const seatsOn = () => foePref("vista", "mesa") === "mesa";
 const setFoePref = (k, v) => { try { localStorage.setItem("mesa.foes." + k, v); } catch {} };
 function foesHTML(monsters) {
   const view = foePref("view", "vida"), shut = foePref("shut", "").split(",");
@@ -684,7 +693,7 @@ function cardHTML(c) {
   const avatar = st ? `<span class="st-av">${portrait}${sigilHTML(st, styleLabel(st, currentLang()))}</span>` : portrait;
 
   return `
-  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : ""} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
+  <article class="card ${c.hp <= 0 ? "down" : ""} ${isExample(c.id) ? "tour-example" : monster ? "" : "sortable"} ${st ? st.classes : ""}" data-id="${c.id}" data-flash style="--tone:${esc(c.color)}">
     ${isExample(c.id) ? `<span class="ex-ribbon">${icon("help", 12)}<span>Ejemplo del tutorial · solo lo ves tú</span></span>` : ""}
     <div class="head ${st ? "st-surface" : ""}">
       ${fxHTML(st)}
@@ -797,7 +806,7 @@ function bindTable(root) {
       case "sheetTab": cardTabs.set(c.id, btn.dataset.tabId); return render();
       case "add": return newCharacter();
       case "foeView": setFoePref("view", btn.dataset.view); return render();
-      case "tableLook": setFoePref("mesa", foePref("mesa", "0") === "1" ? "0" : "1"); return render();
+      case "tableLook": setFoePref("vista", seatsOn() ? "tarjetas" : "mesa"); return render();
       case "foeFold": {
         const shut = new Set(foePref("shut", "").split(",").filter(Boolean)), k = btn.dataset.group;
         shut.has(k) ? shut.delete(k) : shut.add(k);
