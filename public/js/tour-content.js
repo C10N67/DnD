@@ -182,6 +182,7 @@ export const SCENES = {
   "pl.party": () => { pTab("party"); },
   "pl.map": () => { pTab("mapa"); },
   "pl.dice": () => { pTab("dados"); },
+  "pl.shelf": () => { pTab("biblioteca"); },
   "pl.attack": opens('.action-grid [data-act="attack"]', () => pTab("ficha")),
   "pl.spells": opens('.action-grid [data-act="spells"]', () => pTab("ficha")),
   /* La ficha de un compañero, en solo lectura */
@@ -493,8 +494,10 @@ const DM = {
     ]),
 
     sec("biblioteca", "book", ["La biblioteca", "Libros de reglas, conjuros, bestiario y tus documentos"], ["The library", "Rule books, spells, bestiary and your documents"], "dm.shelf", [
-      S(".shelf-books", ["Tus libros", "En la pestaña **Biblioteca**, solo para ti. Cinco libros de serie (reglas, manual del jugador, conjuros, bestiario y objetos) y, debajo, los tuyos. Pulsa una tapa para abrirlo."],
-        ["Your books", "In the **Library** tab, for your eyes only. Five built-in books (rules, player's manual, spells, bestiary and items) and your own below. Click a cover to open it."]),
+      S(".shelf-books", ["Tus libros", "En la pestaña **Biblioteca**. Seis libros de serie (reglas, manual del jugador, conjuros, bestiario, objetos y el SRD oficial completo) y, debajo, los tuyos. Pulsa una tapa para abrirlo."],
+        ["Your books", "In the **Library** tab. Six built-in books (rules, player's manual, spells, bestiary, items and the complete official SRD, in Spanish) and your own below. Click a cover to open it."]),
+      S(".book-share", ["Qué ven los jugadores", "Cada libro lleva su botón: **Lo ven los jugadores** o **Solo tú**. De entrada solo ven el SRD. Se cambia cuando quieras y les llega al momento; si cierras un libro que alguien está leyendo, se le cierra."],
+        ["What players see", "Every book has its button: **Players can see it** or **Only you**. To start with they only see the SRD. Change it whenever you like and it reaches them at once; if you close a book someone is reading, it closes for them."]),
       S(".tome .tome-toc", ["Dentro de un libro", "A la izquierda, el índice por secciones; a la derecha, el texto. Las flechas del pie o [[←]] [[→]] pasan de sección, [[Esc]] lo cierra y cada libro recuerda por dónde ibas."],
         ["Inside a book", "On the left, the index by sections; on the right, the text. The arrows at the foot or [[←]] [[→]] turn sections, [[Esc]] closes it and each book remembers where you were."], "dm.book"),
       S(".tome .tome-search", ["Buscar en el libro", "Sin tildes ni mayúsculas, en todo el libro o solo en la sección abierta. Los resultados llevan a su sitio y marcan lo encontrado."],
@@ -528,8 +531,8 @@ const PLAYER = {
     sec("inicio", "info", ["Primeros pasos", "Las pestañas y la cabecera"], ["First steps", "The tabs and the header"], "pl.sheet", [
       S(null, ["Bienvenida", "Esta es tu pantalla de jugador. Lo que haces aquí (curarte, tirar, mover tu ficha) llega al momento al DM y a la tele. **Siguiente** avanza; **Índice** salta a cualquier sección o busca un control; [[Esc]] cierra el tutorial."],
         ["Welcome", "This is your player screen. What you do here (healing, rolling, moving your token) reaches the DM and the TV instantly. **Next** moves on; **Index** jumps to any section or finds a control; [[Esc]] closes the tutorial."]),
-      S(".tabbar", ["Las pestañas", "**Mi ficha**, **Party** (tus compañeros y los enemigos a la vista), **Mapa** y **Dados y charla**. Un punto en «Dados y charla» avisa de mensajes sin leer."],
-        ["The tabs", "**My sheet**, **Party** (your companions and visible enemies), **Map** and **Dice and chat**. A dot on “Dice and chat” flags unread messages."]),
+      S(".tabbar", ["Las pestañas", "**Mi ficha**, **Party** (tus compañeros y los enemigos a la vista), **Mapa**, **Dados y charla** y **Biblioteca**. Un punto en «Dados y charla» avisa de mensajes sin leer."],
+        ["The tabs", "**My sheet**, **Party** (your companions and visible enemies), **Map**, **Dice and chat** and **Library**. A dot on “Dice and chat” flags unread messages."]),
       S(".player-top .who", ["Tu nombre y la conexión", "El punto verde dice que estás conectado. Si se cae la conexión sale un aviso arriba y se reintenta sola."],
         ["Your name and connection", "The green dot says you are online. If the connection drops a notice appears at the top and it retries by itself."]),
       S(".player-top .voice:not(.hidden)", ["Voz", "Únete a la llamada de voz de la mesa; dentro silencias tu micro o sales."],
@@ -621,6 +624,11 @@ const PLAYER = {
         ["The log", "Every roll and message at the table, filtered by **All**, **Rolls** or **Chat**."]),
       S(".chat-form", ["Hablar y susurrar", "Escribe a toda la mesa, o usa el **bocadillo** para susurrar al DM o a otro jugador: solo lo leen ellos y nunca sale en la tele."],
         ["Talk and whisper", "Write to the whole table, or use the **speech bubble** to whisper to the DM or another player: only they read it and it never shows on the TV."])
+    ]),
+
+    sec("biblioteca", "book", ["La biblioteca", "Los libros que te abre el DM"], ["The library", "The books the DM opens to you"], "pl.shelf", [
+      S(".shelf-books", ["Los libros", "El **SRD** (las reglas oficiales de 2024, en castellano) y los que el DM te abra. Pulsa una tapa para leerlo: índice, buscador y fórmulas que se tiran con un toque."],
+        ["The books", "The **SRD** (the official 2024 rules, in Spanish) and any others the DM opens to you. Tap a cover to read it: index, search and formulas you roll with a tap."])
     ]),
 
     sec("personaje", "userPlus", ["Sin personaje", "Elegir uno o crear el tuyo"], ["No character yet", "Pick one or create your own"], null, [

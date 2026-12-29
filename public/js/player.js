@@ -16,6 +16,7 @@ import { openBuilder } from "./creador.js";
 import { MapView } from "./map.js";
 import { fullscreenButton } from "./fullscreen.js";
 import { openSpellbook } from "./spellbook.js";
+import { mountLibrary } from "./library.js";
 import { sheetTabsHTML, handleSheetAct } from "./sheet.js";
 import { ambientToggle } from "./ambient.js";
 import { langPicker } from "./i18n.js";
@@ -135,6 +136,7 @@ export function mountPlayer(root) {
         <button role="tab" data-ptab="party" aria-selected="false"><b>${icon("users", 20)}</b>Party</button>
         <button role="tab" data-ptab="mapa" aria-selected="false"><b>${icon("map", 20)}</b>Mapa</button>
         <button role="tab" data-ptab="dados" aria-selected="false"><b>${icon("dice", 20)}</b>Dados y charla<i class="badge hidden" id="unread"></i></button>
+        <button role="tab" data-ptab="biblioteca" aria-selected="false"><b>${icon("book", 20)}</b>Biblioteca</button>
       </nav>
     </div>`;
 
@@ -204,6 +206,10 @@ function render() {
 
   pane.classList.toggle("pane-map", tab === "mapa" && !!mine);
   pane.classList.toggle("pane-dice", tab === "dados" && !!mine);
+  if (tab === "biblioteca") {          // también sin personaje: sirve para hacérselo
+    if (switched) mountLibrary(pane);
+    return;
+  }
   if (!mine) return renderPicker(pane);
   let changed = false;
   if (tab === "ficha") changed = renderSheet(pane, mine);

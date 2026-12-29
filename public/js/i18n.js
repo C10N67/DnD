@@ -1216,6 +1216,13 @@ const EN = {
 
   /* La biblioteca del DM (el texto de los libros va en español) */
   "Buscar en toda la biblioteca": "Search the whole library",
+  "Lo ven los jugadores": "Players can see it", "Solo tú": "Only you", "Solo lo ves tú": "Only you can see it",
+  "Los jugadores ven este libro. Pulsa para ocultárselo": "Players can see this book. Click to hide it from them",
+  "Este libro solo lo ves tú. Pulsa para que lo vean los jugadores": "Only you can see this book. Click to let players see it",
+  "Documentos del DM": "DM's documents", "El DM no ha abierto ningún libro a los jugadores.": "The DM hasn't opened any books to the players.",
+  "El DM ha guardado ese libro": "The DM has put that book away",
+  "Las reglas oficiales de 2024, completas y en castellano": "The complete official 2024 rules, in Spanish",
+  "Ver la página original": "View the original page", "No se encuentra el texto del libro": "The book's text cannot be found",
   "Enseñar a la party a quién se apunta al atacar (tú lo ves siempre)": "Show the party who is being targeted in an attack (you always see it)",
   "Buscar por nombre (también en inglés) o escuela": "Search by name (Spanish or English) or school", "Todas las clases": "All classes", "Todos los niveles": "All levels",
   "Control del campo": "Battlefield control", "Defensa y mejoras": "Defense and buffs", "Invocación": "Summoning",
