@@ -156,27 +156,21 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
   let now = "", before = "", next = "", mixAt = 0, mixMs = 1500, clock = 11, last = 0;
   let scale = 1, budget = HOLGURA, focusX = 0, focusTo = 0, dimTo = 1, dim = 1;
   let mx = 0, my = 0, tx = 0, ty = 0, launchAt = 0, launchMs = 0, raf = 0, timer = 0, paused = false, dead = false, slow = 0, quick = 0, frames = 0;
-  let cssW = 0, cssH = 0, cssDirty = false;
+  let cssW = 0, cssH = 0;
   /* Lo que cuesta cada escena en este aparato, en ms por megapíxel; quiet: se queda en foto */
   const cost = new Map(); let area = 1, top = 1, quiet = false, retry = 0, recheckAt = 0;
 
   /* Las medidas CSS del lienzo se leen al redimensionar, no en cada fotograma */
   function measureCanvas() {
     cssW = canvas.clientWidth || 0; cssH = canvas.clientHeight || 0;
-    const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
-    if (canvas.width !== w || canvas.height !== h) {
-      /* En foto quieta cambiar el tamaño del lienzo lo deja en blanco: se
-         aplaza hasta que vuelva a pintarse */
-      if (quiet && !paused && !still) cssDirty = true;
-      else { canvas.width = w; canvas.height = h; cssDirty = false; }
-    } else cssDirty = false;
     /* Las fotos miden 1920: pintar a más no enseña nada nuevo */
     if (cssW) { area = cssW * cssH / 1e6; top = Math.min(1, 1920 / cssW); }
   }
   function size() {
-    if (cssDirty || !cssW || !cssH) measureCanvas();
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
-    return [Math.max(2, Math.round(cssW * dpr)), Math.max(2, Math.round(cssH * dpr))];
+    const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
+    /* Cambiar el tamaño del lienzo lo deja en blanco: solo se hace justo antes de pintar */
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    return [w, h];
   }
   function target(t, w, h) {
     if (t.w === w && t.h === h) return;
@@ -220,7 +214,7 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
   }
   /* La primera vez que sale una escena se pinta tres veces en pequeño; la primera no vale, que aún está arrancando */
   function measure(id) {
-    size();
+    measureCanvas();
     const side = Math.sqrt(area * 1e6), w = Math.round(side * .45), h = Math.round(side * .25);
     cost.set(id, Math.min(...[0, 1, 2].map(() => weigh(id, w, h)).slice(1)));
     recheckAt = performance.now() + 15000;
@@ -283,7 +277,16 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
           if (!fit()) return rest();
         }
       }
-      else { slow = 0; if (++quick > 600 && budget < HOLGURA) { quick = 0; budget = Math.min(HOLGURA, budget * 1.2); } }
+      else {
+        slow = 0;
+        if (++quick > 600 && (budget < HOLGURA || scale < top)) {
+          quick = 0; budget = Math.min(HOLGURA, budget * 1.2);
+          if (scale < top) {
+            try { const t = targets[0]; cost.set(now, weigh(now, t.w, t.h)); } catch (e) { fail(e); return; }
+            fit();
+          }
+        }
+      }
     }
     schedule(0);
   }
@@ -308,7 +311,7 @@ export function createScenes(canvas, { still = false, onFail = () => {}, onShow 
   }
   const wake = () => {
     if (dead || !now) return;
-    if (still || paused) { clearTimeout(wake.t); wake.t = setTimeout(() => { if (dead || !sets.has(now)) return; focusX = focusTo; dim = dimTo; mixAt = 0; before = ""; const s = scale; size(); scale = top; try { paint(performance.now()); } catch (e) { fail(e); } scale = s; }, 30); return; }
+    if (still || paused) { clearTimeout(wake.t); wake.t = setTimeout(() => { if (dead || !sets.has(now)) return; focusX = focusTo; dim = dimTo; mixAt = 0; before = ""; const s = scale; scale = top; try { paint(performance.now()); } catch (e) { fail(e); } scale = s; }, 30); return; }
     if (quiet) return;
     /* Un pico pasajero no deja la calidad clavada baja para siempre: de vez
        en cuando se vuelve a medir, solo al despertar o al redimensionar. */

@@ -17,7 +17,7 @@
 import { el, esc, toast, confirmBox, modal, clamp, overlayHost, imgURL, reducedMotion } from "./util.js";
 import { icon } from "./icons.js";
 import * as F from "./forja-core.js";
-import { renderDesign, drawProp, drawDoor, itemOutline, loadAssets, motionMask, motionData, PROPS, PROP_GROUPS } from "./forja-draw.js";
+import { renderDesign, drawProp, drawDoor, itemOutline, loadAssets, motionMask, motionData, motionSignature, PROPS, PROP_GROUPS } from "./forja-draw.js";
 import { SCENES, sceneName, sceneThumb, loadScene, sceneDesign } from "./forja-scenes.js";
 import { getMotion, nextMotionKey } from "./mapmotion.js";
 import { drawFx } from "./mapfx.js";
@@ -230,12 +230,7 @@ export function openForja(opts = {}) {
   const motionSig = d => {
     let s = motionSigCache.get(d);
     if (s !== undefined) return s;
-    s = JSON.stringify([
-      d.cols, d.rows,
-      d.base && [d.base.scene, d.base.img, d.base.x, d.base.y, d.base.w, d.base.h, d.base.flipX, d.base.flipY],
-      F.shownItems(d).map(it => [it.id, it.type, it.kind, it.op, it.shape, it.x, it.y, it.w, it.h, it.rot, it.scale, it.flip,
-        it.points, it.cells, it.radius, it.rough, it.smooth, it.seed, it.x1, it.y1, it.x2, it.y2, it.width, it.mat, it.img, it.ar])
-    ]);
+    s = motionSignature(d);
     motionSigCache.set(d, s);
     return s;
   };

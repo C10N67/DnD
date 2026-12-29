@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../public/js/forja-core.js";
+import { motionSignature } from "../public/js/forja-draw.js";
 
 const plan = (...items) => {
   const d = F.newDesign({ cols: 28, rows: 18 });
@@ -131,6 +132,19 @@ test("los muebles no se pisan, no salen de la sala ni tapan la puerta", () => {
 test("el brillo y la opacidad de un objeto se quedan en su rango", () => {
   const of = extra => { const { tone, alpha } = F.normalizeItem({ type: "prop", kind: "barrel", x: 1, y: 1, ...extra }); return [tone, alpha]; };
   assert.deepEqual([of({}), of({ tone: 9, alpha: -3 }), of({ tone: "x", alpha: "x" })], [[0, 1], [1, 0.1], [0, 1]]);
+});
+
+test("cambiar las esquinas redondeadas invalida la máscara de movimiento", () => {
+  const d = F.newDesign({ cols: 20, rows: 12 });
+  const floor = F.normalizeItem({ id: "suelo", type: "floor", shape: "rect", x: 2, y: 2, w: 8, h: 6, r: 0 });
+  const tree = F.normalizeItem({ id: "arbol", type: "prop", kind: "tree", x: 4.5, y: 4.5 });
+  d.layers[0].items = [floor];
+  d.layers[1].items = [tree];
+  const con = (layer, item) => ({ ...d, layers: d.layers.map((l, i) => (i === layer ? { ...l, items: [item] } : l)) });
+  const s = motionSignature(d);
+  assert.notEqual(motionSignature(con(0, F.normalizeItem({ ...floor, r: 2 }))), s, "las esquinas redondeadas cambian la máscara");
+  assert.notEqual(motionSignature(con(0, F.normalizeItem({ ...floor, w: 9 }))), s, "el tamaño cambia la máscara");
+  assert.equal(motionSignature(con(1, F.normalizeItem({ ...tree, color: "#aa3311", alpha: .5, tone: .4, hue: 30, sat: .6, bri: 1.2, con: 1.1 }))), s, "el color y los tintes no cambian la máscara");
 });
 
 test("polígonos y cuevas con rugosidad se rasterizan igual recortados que enteros", () => {

@@ -404,6 +404,22 @@ export function motionMask(design, S = 8) {
   }
   return movingBox(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height) ? c : null;
 }
+/* Lo que puede cambiar la máscara de movimiento: todo menos lo puramente
+   visual (colores, tintes, opacidad o material). */
+const VISUAL = new Set(["color", "tone", "hue", "sat", "bri", "con", "alpha", "opacity", "label", "note", "stroke", "fill", "mat", "style", "dashed", "anim", "name", "text", "bold", "shadow", "font", "align", "dim"]);
+const motionItem = it => {
+  const o = {};
+  for (const k of Object.keys(it).sort()) if (!VISUAL.has(k)) o[k] = it[k];
+  return o;
+};
+export function motionSignature(design) {
+  return JSON.stringify([
+    design.cols, design.rows,
+    design.base && [design.base.scene, design.base.img, design.base.x, design.base.y, design.base.w, design.base.h, design.base.flipX, design.base.flipY],
+    styleOf(design).ground,
+    shownItems(design).map(motionItem)
+  ]);
+}
 /* La máscara para guardarla con el mapa. Safari no sabe escribir WebP y el PNG
    puede pasarse del tope: entonces, a la mitad de detalle. */
 export function motionData(design) {
