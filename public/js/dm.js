@@ -629,7 +629,7 @@ function renderTable() {
     </div>
     ${seats ? seatsHTML(shownPcs, shownFoes, monsters, enc) : `${shownPcs.length ? `<div class="grid">${shownPcs.map(cardHTML).join("")}</div>` : `
       <div class="empty">
-        ${sceneHTML("mesa")}<h3>Aún no hay nadie en la mesa</h3>
+        <span class="scene-live">${sceneHTML("mesa")}</span><h3>Aún no hay nadie en la mesa</h3>
         <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
       </div>`}
     ${shownFoes.length ? `
@@ -660,7 +660,7 @@ function seatsHTML(shownPcs, shownFoes, monsters, enc) {
         return `<div class="seat" style="--arc:${Math.round(t * t * 18)}px">${cardHTML(c)}</div>`;
       }).join("")}</div>` : `
       <div class="empty">
-        ${sceneHTML("mesa")}<h3>Aún no hay nadie en la mesa</h3>
+        <span class="scene-live">${sceneHTML("mesa")}</span><h3>Aún no hay nadie en la mesa</h3>
         <p>Crea las fichas tú, o dile a cada jugador que entre desde su móvil y se haga la suya.</p>
       </div>`}
       ${out.length ? `<section class="open-foes" aria-label="Enemigos a la vista de la party">${out.map(foe).join("")}</section>` : ""}
@@ -672,7 +672,7 @@ function seatsHTML(shownPcs, shownFoes, monsters, enc) {
         ${monsters.length ? `<div class="foe-views" role="group" aria-label="Ordenar los enemigos">
           ${FOE_VIEWS.map(([k, l, i]) => `<button type="button" class="foe-view" data-act="foeView" data-view="${k}" aria-pressed="${view === k}">${icon(i, 15)}<span>${l}</span></button>`).join("")}
         </div><button class="btn sm" data-act="clearFoes">Retirar monstruos</button>` : ""}</div>
-      ${cards.length ? `<div class="grid">${cards.map(foe).join("")}</div>` : out.length ? '<p class="dm-screen-empty">La party ve a todos tus monstruos.</p>' : `<div class="dm-screen-empty">${sceneHTML("monstruo")}<p>Aquí esperan tus monstruos. Sácalos del bestiario.</p></div>`}
+      ${cards.length ? `<div class="grid">${cards.map(foe).join("")}</div>` : out.length ? '<p class="dm-screen-empty">La party ve a todos tus monstruos.</p>' : `<div class="dm-screen-empty scene-live">${sceneHTML("monstruo")}<p>Aquí esperan tus monstruos. Sácalos del bestiario.</p></div>`}
     </section>`;
 }
 
@@ -1529,7 +1529,7 @@ function renderBestiary() {
   const count = `<p class="beast-count">${list.length === 1 ? "1 criatura" : list.length + " criaturas"}</p>`;
   let body = "";
   for (let i = 0; i < shown; i++) body += beastCardHTML(list[i]);
-  const html = list.length ? count + body : `<div class="scene-note">${sceneHTML("monstruo")}<p>No hay ninguna criatura así.</p></div>`;
+  const html = list.length ? count + body : '<p class="prose">No hay ninguna criatura así.</p>';
   host._bList = list;
   host._bShown = shown;
   paintHTML(host, html);

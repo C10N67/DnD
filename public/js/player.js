@@ -573,7 +573,7 @@ function pickArea(pane) {
 function renderMap(pane, mine) {
   const map = doc().maps[0];
   if (!map) {
-    paintHTML(pane, `<div class="empty">${sceneHTML("mapa")}<h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>`,
+    paintHTML(pane, `<div class="empty scene-live">${sceneHTML("mapa")}<h3>El DM no está enseñando ningún mapa</h3><p>Cuando lo haga, aparecerá aquí.</p></div>`,
       "sin-mapa", () => rescueOverlays(pane));
     if (mapView) mapView.destroy();
     delete pane.dataset.map;

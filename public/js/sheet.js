@@ -180,12 +180,12 @@ function spellsHTML(c) {
           <button class="btn sm" data-act="castSpell" data-spell="${esc(sp.id)}">Lanzar</button>
         </div>`).join("")}
       </div>`).join("")
-    : `<div class="scene-note">${sceneHTML("grimorio")}<p>No conoce ningún conjuro todavía.</p></div>`}
+    : `<div class="scene-note mini">${sceneHTML("grimorio")}<p>No conoce ningún conjuro todavía.</p></div>`}
     <button class="btn sm sheet-more" data-act="spells">Gestionar conjuros</button>`;
 }
 
 function itemsHTML(c) {
-  if (!c.items.length) return `<div class="scene-note">${sceneHTML("cofre")}<p>Sin equipo apuntado. Añádelo al editar la ficha.</p></div>`;
+  if (!c.items.length) return `<div class="scene-note mini">${sceneHTML("cofre")}<p>Sin equipo apuntado. Añádelo al editar la ficha.</p></div>`;
   return `
     <div class="sheet-table item-table">
       <div class="st-head"><span class="st-eq" title="Equipado">${icon("check", 14)}<span class="sr">Equipado</span></span><span>Objeto</span><span>Cant.</span><span>Peso</span></div>
@@ -201,7 +201,7 @@ function itemsHTML(c) {
 }
 
 function featuresHTML(c) {
-  if (!c.features.length) return `<div class="scene-note">${sceneHTML("clase")}<p>Sin rasgos apuntados. Añádelos al editar la ficha.</p></div>`;
+  if (!c.features.length) return `<div class="scene-note mini">${sceneHTML("clase")}<p>Sin rasgos apuntados. Añádelos al editar la ficha.</p></div>`;
   return FEATURE_SOURCES.filter(src => c.features.some(f => f.source === src)).map(src => `
     <div class="sheet-group">
       <h4 class="sheet-sub">${src}</h4>
@@ -216,7 +216,7 @@ function notesHTML(c) {
   return `
     ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<span class="fact"><small>${k}</small><b>${esc(v)}</b></span>`).join("")}</div>` : ""}
     ${c.notes ? `<div class="block">${lines(c.notes).map(l => `<p>${rollable(l, c.name)}</p>`).join("")}</div>`
-      : `<div class="scene-note">${sceneHTML("pluma")}<p>Sin notas. Escríbelas al editar la ficha.</p></div>`}`;
+      : `<div class="scene-note mini">${sceneHTML("pluma")}<p>Sin notas. Escríbelas al editar la ficha.</p></div>`}`;
 }
 
 /* Las pestañas y la que está abierta */

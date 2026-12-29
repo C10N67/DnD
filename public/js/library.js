@@ -9,7 +9,7 @@
    a la derecha la sección en pergamino. Los libros de serie se cargan solo al
    abrirlos, así que no pesan nada mientras no se usan. */
 
-import { el, esc, toast, modal, confirmBox, imgURL, sceneHTML, overlayHost, trapFocus } from "./util.js";
+import { el, esc, toast, modal, confirmBox, imgURL, sceneHTML, paintHTML, paintedHTML, overlayHost, trapFocus } from "./util.js";
 import { icon, withIcon } from "./icons.js";
 import { store, op, onState, uploadImage, patchSession } from "./net.js";
 import { normalizeLibraryItem, uid } from "./schema.js";
@@ -489,29 +489,31 @@ export async function extractPdf(buffer, onPage = () => {}) {
 
 /* ---------- Buscar en toda la biblioteca ---------- */
 function searchAll() {
+  const HINT = `<div class="scene-note">${sceneHTML("grimorio")}<p>Busca en todos los libros a la vez.</p></div>`, NONE = '<p class="tome-empty">No aparece en ningún libro.</p>';
   const body = el(`<div class="lib-search">
     <label class="tome-search">${icon("search", 16)}<input type="search" placeholder="Un conjuro, un monstruo, una regla…" aria-label="Buscar en toda la biblioteca" autocomplete="off"></label>
-    <div class="lib-results"><div class="scene-note">${sceneHTML("grimorio")}<p>Busca en todos los libros a la vez.</p></div></div></div>`);
+    <div class="lib-results"></div></div>`);
   const m = modal({ title: "Buscar en la biblioteca", body, wide: true, actions: [{ label: "Cerrar" }] });
   const input = body.querySelector("input"), out = body.querySelector(".lib-results");
+  paintHTML(out, HINT);
   let timer = null, seq = 0;
   input.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const q = input.value, mine = ++seq;
-      if (q.trim().length < 2) { out.innerHTML = `<div class="scene-note">${sceneHTML("grimorio")}<p>Busca en todos los libros a la vez.</p></div>`; return; }
-      out.innerHTML = `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`;
+      if (q.trim().length < 2) return paintHTML(out, HINT);
+      if (paintedHTML(out) !== NONE) paintHTML(out, `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`);   // seguir sin resultados no parpadea
       const ids = [...BUILTIN.map(b => b.id), ...userBooks().map(b => b.id)];
       const groups = [];
       for (const id of ids) {
         try { const book = await loadBook(id); const hits = search(book, q, { limit: 6 }); if (hits.length) groups.push([book, hits]); } catch {}
       }
       if (mine !== seq) return;
-      out.innerHTML = groups.length ? groups.map(([book, hits]) => `<section class="lib-group" style="--c:${esc(book.color)}">
+      paintHTML(out, groups.length ? groups.map(([book, hits]) => `<section class="lib-group" style="--c:${esc(book.color)}">
           <h3>${rune(book.rune || 0, 14)}<span>${esc(book.title)}</span></h3>
           <ol class="tome-results">${hits.map(r => `<li><button type="button" data-open="${esc(book.id)}" data-at="${r.si}:${r.ei}">
             <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? " › " + esc(r.title) : ""}</span><span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol></section>`).join("")
-        : `<div class="scene-note">${sceneHTML("grimorio")}<p>No aparece en ningún libro.</p></div>`;
+        : NONE);
     }, 250);
   });
   out.addEventListener("click", e => {

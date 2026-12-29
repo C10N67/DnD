@@ -264,6 +264,11 @@ main { padding: 18px max(14px, 2.2vw) 60px; min-width: 0; }
 .scene-note { padding: 14px 8px; color: var(--dim); font-size: 13px; text-align: center; }
 .scene-note p { margin: 0; }
 .scene-note .scene { width: 160px; }
+/* En la ficha, una fila: el dibujo al lado del texto */
+.scene-note.mini { display: flex; align-items: center; gap: 12px; padding: 4px 0; text-align: left; }
+.scene-note.mini .scene { flex: none; width: 60px; margin: 0; }
+.scene-live .scene { pointer-events: auto; }
+@media (max-height: 560px) { .scene { width: 96px; margin-bottom: 4px; } }
 
 /* ---------- Panel lateral: dados y registro ---------- */
 .dock {
@@ -1267,7 +1272,7 @@ body.screen { background: var(--pitch); overflow: hidden; }
 .action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .action-grid .btn { padding: 11px 12px; }
 .empty.picker { display: grid; justify-items: center; gap: 4px; }
-.empty.picker .scene { width: 140px; margin-bottom: 2px; }
+.empty.picker .scene { width: 68px; margin-bottom: 2px; }
 .empty.picker .pick-list { width: 100%; max-width: 440px; margin: 12px 0 6px; max-height: none; text-align: left; }
 .turn-flash b { display: flex; align-items: center; gap: 8px; }
 

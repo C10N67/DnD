@@ -363,7 +363,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
       ? group("Tu personaje", list.filter(p => me && p.id === me.id)) + group("Libres", list.filter(p => !p.taken)) + group("Con jugador", list.filter(p => p.taken && !(me && p.id === me.id)))
       : group(c.live ? "En la mesa" : "Listos", list.filter(p => p.taken)) + group("Libres", list.filter(p => !p.taken)))
       + (waiting.length ? `<h4><span>Eligiendo personaje</span><b data-keep>${waiting.length}</b></h4>${waiting.map(w => `<p class="lz-guest">${icon("user", 15)}<span data-keep>${esc(w.name)}</span></p>`).join("")}` : "")
-      || `<div class="lz-none">${sceneHTML("mesa")}<p>${q ? "Nadie se llama así" : S.role === "screen" ? "Aún no hay personajes" : "Esta campaña aún no tiene personajes"}</p></div>`);
+      || `<div class="lz-none">${q ? icon("users", 26) : sceneHTML("mesa")}<p>${q ? "Nadie se llama así" : S.role === "screen" ? "Aún no hay personajes" : "Esta campaña aún no tiene personajes"}</p></div>`);
     put(ui.panelFoot, S.role === "screen" ? "" : `<button class="lz-create" data-act="create">${withIcon("userPlus", "Crear personaje", 18)}</button><button class="lz-tool" data-act="chars" title="Traer o llevar personajes" aria-label="Traer o llevar personajes">${icon("more", 18)}</button>`);
   }
 
