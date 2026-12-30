@@ -10,6 +10,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { clientKey, loopback } from "../servidor/quien.js";
 import { fixedReady, keyRefused, LOCAL_PORT, LOCAL_SERVICE, mergeFixed, parseHost, parseKey, readFixed, refusedTwice, verdictOf, whyNot, writeFixed } from "../servidor/direccion.js";
 
@@ -47,7 +48,7 @@ test("pedir una carpeta como si fuera una imagen no tumba el servidor", async ()
   const h = spawn(process.execPath, [path.join(ROOT, "server.js"), "--port", String(PORT), "--data", path.join(tmp, "img"), "--sin-novedades"], { stdio: "ignore", env: { ...process.env, MESA_RELEVO: "", MESA_APP: "", MESA_ID: "" } });
   try {
     for (let i = 0; i < 100 && !(await fetch(base + "/api/hello").catch(() => null)); i++) await wait(80);
-    for (const ruta of ["/img/", "/img/."]) assert.equal((await fetch(base + ruta)).status, 404, ruta);
+    for (const ruta of ["/img/", "/img/.", "/js/map.js%00", "/" + "a".repeat(300)]) assert.equal((await fetch(base + ruta)).status, 404, ruta);
     assert.equal((await fetch(base + "/api/hello")).status, 200);
   } finally {
     h.kill();
@@ -171,11 +172,61 @@ test("un Host imposible o un JSON roto contestan 400 sin tumbar el servidor", as
     assert.equal(hello.status, 200, salida);
     assert.equal(hello.headers.get("x-content-type-options"), "nosniff");
 
-    for (const ruta of ["/api/join", "/api/op", "/api/launcher/dm"]) {
-      const res = await fetch(base + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
-      assert.equal(res.status, 400, ruta);
-      assert.match((await res.json()).error, /no válida/i, ruta);
+    for (const ruta of ["/api/join", "/api/op", "/api/launcher/dm", "/api/leave"]) {
+      for (const body of ["{", "null", "[]", "1", '"x"']) {
+        const res = await fetch(base + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+        assert.equal(res.status, 400, `${ruta} ${body}`);
+        assert.match((await res.json()).error, /no válida/i, `${ruta} ${body}`);
+      }
     }
+    assert.equal((await fetch(base + "/api/hello")).status, 200, "el servidor sigue en pie tras los cuerpos no válidos");
+    const vacio = await fetch(base + "/api/leave", { method: "POST", headers: { "Content-Type": "application/json" }, body: "" });
+    assert.equal(vacio.status, 200, "un cuerpo vacío se lee como objeto vacío");
+    assert.deepEqual(await vacio.json(), { ok: false });
+    assert.equal((await fetch(base + "/js/no-existe.js")).status, 404);
+
+    const pideCrudo = (ruta, headers = {}) => new Promise((resolve, reject) => {
+      const req = http.request({ host: "127.0.0.1", port: PORT, path: ruta, method: "GET", headers: { Host: "localhost:" + PORT, ...headers } }, r => {
+        const trozos = [];
+        r.on("data", d => trozos.push(d));
+        r.on("end", () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(trozos) }));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    const original = await readFile(path.join(ROOT, "public/js/main.js"));
+    const gz = await pideCrudo("/js/main.js", { "Accept-Encoding": "gzip" });
+    assert.equal(gz.status, 200);
+    assert.equal(gz.headers["content-encoding"], "gzip");
+    assert.equal(gz.headers.vary, "Accept-Encoding");
+    assert.equal(gz.headers["cache-control"], "no-cache");
+    assert.equal(gz.headers["cloudflare-cdn-cache-control"], "no-store");
+    assert.ok(gz.headers.etag);
+    assert.deepEqual(gunzipSync(gz.body), original);
+
+    const br = await pideCrudo("/js/main.js", { "Accept-Encoding": "gzip, br" });
+    assert.equal(br.status, 200);
+    assert.equal(br.headers["content-encoding"], "br");
+    assert.equal(br.headers.vary, "Accept-Encoding");
+    assert.equal(br.headers.etag, gz.headers.etag);
+    assert.deepEqual(brotliDecompressSync(br.body), original);
+
+    const brCero = await pideCrudo("/js/main.js", { "Accept-Encoding": "br;q=0, gzip" });
+    assert.equal(brCero.status, 200);
+    assert.equal(brCero.headers["content-encoding"], "gzip");
+    assert.equal(brCero.headers.etag, gz.headers.etag);
+    assert.deepEqual(gunzipSync(brCero.body), original);
+
+    const sinCompresion = await pideCrudo("/js/main.js", { "Accept-Encoding": "br;q=0" });
+    assert.equal(sinCompresion.status, 200);
+    assert.equal(sinCompresion.headers["content-encoding"], undefined);
+    assert.deepEqual(sinCompresion.body, original);
+
+    const igual = await pideCrudo("/js/main.js", { "Accept-Encoding": "br", "If-None-Match": br.headers.etag });
+    assert.equal(igual.status, 304);
+    assert.equal(igual.headers.etag, br.headers.etag);
+    assert.equal(igual.headers.vary, "Accept-Encoding");
+    assert.equal(igual.body.length, 0);
 
     const status = await new Promise((resolve, reject) => {
       const sock = net.connect(PORT, "127.0.0.1", () => sock.write("GET /api/hello HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n"));

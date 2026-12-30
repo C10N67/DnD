@@ -60,7 +60,7 @@ function fringeDoc(monsterX = 16) {
 test("al entrar viaja todo y al juntarlo sale el documento de siempre", () => {
   const eng = engineWith(campaign());
   const payload = eng.syncFor(dm, {});
-  assert.ok(payload.slow.library, "la biblioteca viaja al entrar");
+  assert.ok(payload.slow["book:lib1"], "la biblioteca viaja al entrar");
   assert.ok(payload.slow.inactiveMaps, "los mapas inactivos viajan al entrar");
   const { doc } = mergeSync(null, payload);
   assert.equal(doc.library[0].sections[0].text.length, 5000);
@@ -86,17 +86,25 @@ test("mover una ficha no reenvia lo lento", async () => {
   assert.ok(JSON.stringify(next).length < JSON.stringify(first).length / 2);
 });
 
-test("si cambia una seccion lenta solo viaja esa", async () => {
+test("si cambia un libro solo viaja ese, y al quitarlo desaparece", async () => {
   const eng = engineWith(campaign());
+  eng.doc.library.push({ ...eng.doc.library[0], id: "lib2", title: "Otro" });
   const first = eng.syncFor(dm, {});
   const { cache } = mergeSync(null, first);
   await eng.run(dm, [{ type: "library.set", item: { id: "lib1", title: "Cuaderno nuevo", kind: "notebook",
     sections: [{ id: "s1", title: "Notas", text: "nuevo" }] } }]);
   eng.advance();
   const next = eng.syncFor(dm, first.slowVersions);
-  assert.deepEqual(Object.keys(next.slow), ["library"]);
-  const { doc } = mergeSync(cache, next);
-  assert.equal(doc.library[0].title, "Cuaderno nuevo");
+  assert.deepEqual(Object.keys(next.slow), ["book:lib1"]);
+  const merged = mergeSync(cache, next);
+  assert.deepEqual(merged.doc.library.map(b => b.title), ["Cuaderno nuevo", "Otro"]);
+  await eng.run(dm, [{ type: "library.remove", id: "lib1" }]);
+  eng.advance();
+  const last = eng.syncFor(dm, next.allSlowVersions);
+  assert.deepEqual(Object.keys(last.slow), []);
+  const { doc, cache: left } = mergeSync(merged.cache, last);
+  assert.deepEqual(doc.library.map(b => b.id), ["lib2"]);
+  assert.ok(!("book:lib1" in left));
 });
 
 test("reconectar anunciando versiones solo recibe lo perdido", async () => {
@@ -108,7 +116,7 @@ test("reconectar anunciando versiones solo recibe lo perdido", async () => {
   eng.advance();
   const back = eng.syncFor(player, first.slowVersions);
   assert.ok(back.slow.spellLib, "el conjuro cambiado viaja");
-  assert.ok(!back.slow.library && !back.slow.inactiveMaps, "lo que no cambio no viaja");
+  assert.ok(!back.slow["book:lib1"] && !back.slow.inactiveMaps, "lo que no cambio no viaja");
   const { doc } = mergeSync(cache, back);
   assert.equal(doc.spellLib[0].name, "Conjuro cambiado");
   assert.equal(doc.chars[0].mx, 4);
@@ -125,7 +133,7 @@ test("la party no recibe lo del DM ni por la via lenta", () => {
   assert.ok(!wire.includes("Inactivo"), "sin mapas inactivos");
   assert.ok(!wire.includes("Goblin"), "sin criatura oculta");
   const { doc } = mergeSync(null, payload);
-  assert.equal(doc.library, undefined);
+  assert.deepEqual(doc.library, []);
   assert.deepEqual(doc.bestiary, []);
   assert.equal(doc.session.notes, "");
 });
@@ -177,7 +185,7 @@ test("importar una partida no deja secciones viejas guardadas", async () => {
   assert.equal(out.error, null);
   eng.advance();
   const after = eng.syncFor(dm, first.slowVersions);
-  assert.ok(after.slow.library, "la biblioteca importada viaja");
+  assert.ok(after.slow["book:lib1"], "la biblioteca importada viaja");
   assert.ok(after.slow.bestiary, "el bestiario importado viaja");
   assert.ok(after.slow.inactiveMaps, "los mapas importados viajan");
   const { doc } = mergeSync(cache, after);
@@ -371,7 +379,9 @@ test("la ventana entre run y advance no pierde ninguna seccion", async () => {
   const cases = [
     ["library", { type: "library.set", item: { id: "lib1", title: "Titulo en ventana", kind: "notebook",
       sections: [{ id: "s1", title: "Notas", text: "nuevo" }] } },
-      doc => doc.library && doc.library[0].title === "Titulo en ventana"],
+      doc => doc.library.length === 1 && doc.library[0].title === "Titulo en ventana"],
+    ["openBooks", { type: "library.open", id: "lib1", open: true },
+      doc => doc.openBooks.includes("lib1") && doc.library.some(b => b.id === "lib1")],
     ["bestiary", { type: "bestiary.set", list: [{ id: "beast9", name: "Bestia en ventana", traits: "t" }] },
       doc => doc.bestiary.length === 1 && doc.bestiary[0].name === "Bestia en ventana"],
     ["spellLib", { type: "spellLib.set", spell: { id: "sp1", name: "Conjuro en ventana", text: "otro" } },
@@ -711,4 +721,174 @@ test("deshacer tras dos operaciones sin advance no olvida lo explorado donde est
   await eng.run(dm, [{ type: "token.move", id: "pc1", x: 2, y: 2 }]);
   eng.advance();
   assert.ok(eng.doc.maps[0].explored.includes("20,10"), "y al marcharse la party la sigue recordando");
+});
+
+test("deshacer tras liberar un personaje le devuelve la ficha y el jugador puede seguir tocándola", async () => {
+  let presence = 0;
+  const eng = createEngine({ rid, onPresence: () => presence++ });
+  eng.doc = campaign();
+  const seat = eng.join({ name: "Ana", role: "player", charId: "pc1" }, { checkPin: false });
+  assert.ok(seat.client, "la jugadora entra con su personaje");
+  eng.setOnline(seat.client, true);
+
+  await eng.run(dm, [{ type: "char.release", id: "pc1" }]);
+  assert.equal(seat.client.charId, null, "el DM lo ha liberado");
+  const blocked = await eng.run(seat.client, [{ type: "char.patch", id: "pc1", fields: { xp: 5 } }]);
+  assert.ok(blocked.error, "sin personaje no puede tocar la ficha");
+
+  const beforeUndo = presence;
+  const undone = await eng.run(dm, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(seat.client.charId, "pc1", "deshacer le devuelve el personaje");
+  assert.ok(presence > beforeUndo, "se avisa de la presencia");
+  const patched = await eng.run(seat.client, [{ type: "char.patch", id: "pc1", fields: { xp: 7 } }]);
+  assert.equal(patched.error, null);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").xp, 7);
+});
+
+test("deshacer un personaje recién creado deja al jugador sin ficha", async () => {
+  const eng = createEngine({ rid });
+  eng.doc = campaign();
+  const seat = eng.join({ name: "Nuevo", role: "player" }, { checkPin: false });
+  assert.ok(seat.client);
+  eng.setOnline(seat.client, true);
+  const added = await eng.run(seat.client, [{ type: "char.add", char: { id: "pc-nuevo", kind: "pc", name: "Nuevo" } }]);
+  assert.equal(added.error, null);
+  assert.equal(seat.client.charId, "pc-nuevo");
+  await eng.run(dm, [{ type: "undo" }]);
+  assert.equal(seat.client.charId, null, "deshacer le quita la ficha que se hizo");
+  assert.ok(!eng.doc.chars.some(c => c.id === "pc-nuevo"));
+});
+
+test("una operación rechazada, una expulsión o un cambio vacío no gastan el deshacer", async () => {
+  const eng = createEngine({ rid });
+  eng.doc = campaign();
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const seat = eng.join({ name: "Ana", role: "player", charId: "pc1" }, { checkPin: false });
+  const moved = await eng.run(dmSeat.client, [{ type: "token.move", id: "pc1", x: 3, y: 3 }]);
+  assert.equal(moved.error, null);
+  const rejected = await eng.run(dmSeat.client, [{ type: "token.move", id: "no-existe", x: 3, y: 3 }]);
+  assert.ok(rejected.error, "la operación mala se rechaza");
+  const kicked = await eng.run(dmSeat.client, [{ type: "client.kick", id: seat.client.id }]);
+  assert.equal(kicked.error, null);
+  assert.ok(!eng.clients.has(seat.token));
+  const noop = await eng.run(dmSeat.client, [{ type: "char.patch", id: "pc1", fields: {} }]);
+  assert.equal(noop.error, null);
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").mx, 1, "deshace el movimiento, no el ruido");
+  const empty = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.match(empty.error || "", /No queda nada/);
+});
+
+test("deshacer devuelve el personaje a su jugador aunque otro lo reclamara después", async () => {
+  const eng = createEngine({ rid });
+  eng.doc = campaign();
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const ana = eng.join({ name: "Ana", role: "player", charId: "pc1" }, { checkPin: false });
+  eng.setOnline(ana.client, true);
+  const moved = await eng.run(dmSeat.client, [{ type: "token.move", id: "pc1", x: 3, y: 3 }]);
+  assert.equal(moved.error, null);
+
+  eng.setOnline(ana.client, false);
+  ana.client.seen = 0;
+  const bob = eng.join({ name: "Bob", role: "player", charId: "pc1" }, { checkPin: false });
+  assert.equal(bob.client.charId, "pc1");
+  assert.equal(ana.client.charId, null, "Bob le quitó la ficha a Ana");
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Bob");
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(ana.client.charId, "pc1", "deshacer le devuelve la ficha a Ana");
+  assert.equal(bob.client.charId, null, "Bob no se queda con una ficha que no es suya");
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Ana");
+});
+
+test("deshacer no borra quién llevaba un personaje tras echar a su jugador", async () => {
+  const eng = createEngine({ rid });
+  const doc = campaign();
+  doc.chars.find(c => c.id === "pc1").name = "Borin";
+  eng.doc = doc;
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const beto = eng.join({ name: "Beto", role: "player", charId: "pc1" }, { checkPin: false });
+  eng.setOnline(beto.client, true);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Beto");
+
+  const kicked = await eng.run(dmSeat.client, [{ type: "client.kick", id: beto.client.id }]);
+  assert.equal(kicked.error, null);
+  assert.ok(!eng.clients.has(beto.token));
+  const hit = await eng.run(dmSeat.client, [{ type: "hp.apply", id: "mon1", damage: 2 }]);
+  assert.equal(hit.error, null);
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Beto",
+    "deshacer el daño no olvida que Beto llevaba a Borin");
+});
+
+test("deshacer no borra el nombre de quien llevaba un personaje sin sesión activa", async () => {
+  const eng = createEngine({ rid });
+  const doc = campaign();
+  const borin = doc.chars.find(c => c.id === "pc1");
+  borin.name = "Borin";
+  borin.claimedBy = "Beto";
+  eng.doc = doc;
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  assert.ok(![...eng.clients.values()].some(c => c.name === "Beto" && c.charId === "pc1"));
+
+  const hit = await eng.run(dmSeat.client, [{ type: "hp.apply", id: "mon1", damage: 2 }]);
+  assert.equal(hit.error, null);
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").claimedBy, "Beto",
+    "deshacer un cambio ajeno no libera a un jugador ausente");
+});
+
+test("deshacer una ficha recién añadida deja sin ficha al jugador que se unió a ella", async () => {
+  const eng = createEngine({ rid });
+  eng.doc = campaign();
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const added = await eng.run(dmSeat.client, [{ type: "char.add", chars: [{ id: "X", kind: "pc", name: "X" }] }]);
+  assert.equal(added.error, null);
+  const player = eng.join({ name: "Nuevo", role: "player", charId: "X" }, { checkPin: false });
+  assert.equal(player.client.charId, "X");
+  eng.setOnline(player.client, true);
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null);
+  assert.ok(!eng.doc.chars.some(c => c.id === "X"));
+  assert.equal(player.client.charId, null, "no queda un personaje colgado que ya no existe");
+});
+
+test("un lote que falla a medias deja deshacer lo que sí aplicó", async () => {
+  const eng = createEngine({ rid });
+  eng.doc = campaign();
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const res = await eng.run(dmSeat.client, [
+    { type: "token.move", id: "pc1", x: 3, y: 3 },
+    { type: "token.move", id: "no-existe", x: 1, y: 1 }
+  ]);
+  assert.ok(res.error, "la segunda operación falla");
+  assert.equal(res.applied, 1);
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").mx, 3);
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null, "lo que sí entró se puede deshacer");
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").mx, 1);
+});
+
+test("una foto enorme no vacía el historial de deshacer", async () => {
+  const eng = createEngine({ rid });
+  const doc = campaign();
+  doc.session.notes = "x".repeat(9 * 1024 * 1024);
+  eng.doc = doc;
+  const dmSeat = eng.join({ name: "DM", role: "dm" }, { checkPin: false });
+  const moved = await eng.run(dmSeat.client, [{ type: "token.move", id: "pc1", x: 3, y: 3 }]);
+  assert.equal(moved.error, null);
+
+  const undone = await eng.run(dmSeat.client, [{ type: "undo" }]);
+  assert.equal(undone.error, null, "la única foto se conserva aunque pase del límite");
+  assert.equal(eng.doc.chars.find(c => c.id === "pc1").mx, 1);
+  assert.equal(eng.doc.session.notes.length, 9 * 1024 * 1024);
 });

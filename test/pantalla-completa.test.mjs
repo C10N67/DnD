@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fullscreenSupported, fullscreenElement, toggleFullscreen, fullscreenButton }
   from "../public/js/fullscreen.js";
 import { readFileSync } from "node:fs";
-import { on, overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter, paintHTML, appendHTML, forgetPaintedHTML } from "../public/js/util.js";
+import { on, overlayHost, reparentOverlays, rescueOverlays, trapFocus, OVERLAY_SELECTOR, keepsSpaceEnter, paintHTML, appendHTML, forgetPaintedHTML, modal, confirmBox } from "../public/js/util.js";
 
 function fakeDoc(extra = {}) {
   const listeners = new Map();
@@ -246,6 +246,73 @@ test("Espacio e Intro pasan turno salvo ventana, pantalla completa o foco visibl
     "sin combate la tecla no se traga y mantenerla no pasa turnos en cadena");
   const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.doesNotMatch(sw, /"mesa-2\.26\.[0-2]"/, "la caché sube tras el 2.26.2 de la sincronización");
+});
+
+test("cerrar una ventana con el ratón devuelve el foco sin bloquear Espacio; con Tab sí lo conserva", () => {
+  const dmSrc = readFileSync(new URL("../public/js/dm.js", import.meta.url), "utf8");
+  const start = dmSrc.indexOf("function bindKeys() {");
+  const end = dmSrc.indexOf("\n}\n", start);
+  assert.ok(start >= 0 && end > start, "dm.js define bindKeys");
+  const source = dmSrc.slice(start, end + 2);
+  const makeButton = (doc, name) => ({
+    name, focusVisible: true,
+    focus() { doc.activeElement = this; doc.fire("focusin", { target: this }); },
+    closest(sel) { return sel.includes("button") ? this : null; },
+    matches(sel) { return sel === ":focus-visible" && this.focusVisible; }
+  });
+  const setup = () => {
+    const listeners = new Map();
+    const doc = {
+      activeElement: null, modals: [],
+      addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) || []), fn]); },
+      fire(type, ev) { for (const fn of [...(listeners.get(type) || [])]) fn(ev); },
+      querySelectorAll(sel) { return sel.includes(".modal-back") ? doc.modals : []; }
+    };
+    let steps = 0;
+    const bindKeys = new Function(
+      "document", "keepsSpaceEnter", "doc", "session", "step", "mapView",
+      "toggleCombat", "toggleDrawer", "newCharacter", "op", "toast",
+      source + "\nreturn bindKeys;"
+    )(doc, keepsSpaceEnter, () => ({}), () => ({ combat: { on: true } }),
+      () => { steps++; }, null, () => {}, () => {}, () => {}, () => {}, () => {});
+    bindKeys();
+    const key = (target, k) => {
+      const ev = { key: k, target, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false,
+        prevented: false, preventDefault() { this.prevented = true; } };
+      doc.fire("keydown", ev);
+      return ev;
+    };
+    return { doc, key, steps: () => steps };
+  };
+
+  /* Ratón: abre Descansar, cierra con la X y el foco vuelve al botón */
+  const mouse = setup();
+  const opener = makeButton(mouse.doc, "Descansar");
+  const close = makeButton(mouse.doc, "Cerrar");
+  mouse.doc.activeElement = opener;
+  mouse.doc.fire("pointerdown", { target: opener });
+  opener.focus();
+  mouse.doc.modals = [{ classList: { contains: () => false } }];
+  close.focus();
+  mouse.doc.fire("pointerdown", { target: close });
+  close.focus();
+  mouse.doc.modals = [];
+  opener.focus();
+  const space = mouse.key(opener, " ");
+  assert.equal(mouse.steps(), 1, "el foco devuelto tras cerrar con el ratón no se come el Espacio");
+  assert.equal(space.prevented, true);
+
+  /* Teclado: tras Tab, el botón enfocado sí conserva Espacio e Intro */
+  const keyboard = setup();
+  const before = makeButton(keyboard.doc, "Antes");
+  const focused = makeButton(keyboard.doc, "Después");
+  keyboard.doc.fire("pointerdown", { target: before });
+  before.focus();
+  keyboard.key(before, "Tab");
+  focused.focus();
+  const tabSpace = keyboard.key(focused, " ");
+  assert.equal(keyboard.steps(), 0, "un botón alcanzado con Tab conserva el Espacio");
+  assert.equal(tabSpace.prevented, false);
 });
 
 test("los avisos se mudan al tablero y vuelven a su sitio; la estantería no entra", () => {
@@ -508,4 +575,256 @@ test("un clic dentro de una ventana no llega a la vista de debajo, y sí a la pr
   assert.deepEqual(heard, ["forja"]);
   own.click();
   assert.deepEqual(heard, ["forja", "vista"]);
+});
+
+function modalScene() {
+  const listeners = new Map();
+  const makeNode = (tag, cls = "", doc = null) => {
+    const classes = new Set(String(cls).split(/\s+/).filter(Boolean));
+    const node = {
+      tagName: String(tag).toUpperCase(), parentNode: null, children: [], hidden: false, offsetParent: {},
+      attrs: {}, isConnected: true, listeners: new Map(),
+      classList: {
+        add: (...xs) => xs.forEach(x => classes.add(x)),
+        remove: (...xs) => xs.forEach(x => classes.delete(x)),
+        contains: x => classes.has(x)
+      },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+      addEventListener(type, fn) {
+        const list = this.listeners.get(type) || [];
+        list.push(fn); this.listeners.set(type, list);
+      },
+      removeEventListener(type, fn) {
+        this.listeners.set(type, (this.listeners.get(type) || []).filter(f => f !== fn));
+      },
+      dispatch(type, ev = {}) {
+        for (const fn of [...(this.listeners.get(type) || [])]) fn({ type, target: this, ...ev });
+      },
+      click() { this.dispatch("click", { target: this }); },
+      focus() { if (doc) doc.activeElement = this; },
+      appendChild(child) {
+        if (child.parentNode) child.parentNode.children = child.parentNode.children.filter(c => c !== child);
+        child.parentNode = this; this.children.push(child); return child;
+      },
+      contains(n) { return n === this || this.children.some(c => c.contains(n)); },
+      remove() {
+        if (this.parentNode) {
+          this.parentNode.children = this.parentNode.children.filter(c => c !== this);
+          this.parentNode = null;
+        }
+        const off = x => { x.isConnected = false; x.children.forEach(off); };
+        const active = doc && doc.activeElement;
+        const wasInside = active && this.contains(active);
+        off(this);
+        if (wasInside) doc.activeElement = doc.body;
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return node;
+  };
+  const doc = {
+    activeElement: null,
+    body: null,
+    fullscreenElement: null,
+    addEventListener(name, fn) {
+      const list = listeners.get(name) || [];
+      list.push(fn); listeners.set(name, list);
+    },
+    removeEventListener(name, fn) {
+      listeners.set(name, (listeners.get(name) || []).filter(f => f !== fn));
+    },
+    fireKey(key) {
+      for (const fn of [...(listeners.get("keydown") || [])])
+        fn({ key, preventDefault() {}, stopPropagation() {} });
+    },
+    createElement(tag) {
+      if (tag !== "template") return makeNode(tag, "", doc);
+      return {
+        _node: null,
+        set innerHTML(html) {
+          const text = String(html);
+          if (!text.includes("modal-back")) { this._node = makeNode("button", "btn", doc); return; }
+          const back = makeNode("div", "modal-back", doc);
+          const box = makeNode("div", "modal", doc), header = makeNode("header", "", doc);
+          const closeBtn = makeNode("button", "icon-btn", doc);
+          closeBtn.setAttribute("data-close", "");
+          const bodyHost = makeNode("div", "modal-body", doc), footer = makeNode("footer", "", doc);
+          header.appendChild(closeBtn); box.appendChild(header); box.appendChild(bodyHost); box.appendChild(footer);
+          back.appendChild(box);
+          back.querySelector = sel => sel === ".modal-body" ? bodyHost
+            : sel === "footer" ? footer
+            : sel === "[data-close]" ? closeBtn
+            : sel === "footer button, [data-close]" ? (footer.children[0] || closeBtn) : null;
+          back.querySelectorAll = () => [closeBtn, ...footer.children];
+          this._node = back;
+        },
+        get content() {
+          const node = this._node;
+          return { get firstElementChild() { return node; } };
+        }
+      };
+    }
+  };
+  doc.body = makeNode("body", "", doc);
+  const opener = makeNode("button", "", doc);
+  doc.body.appendChild(opener);
+  doc.activeElement = opener;
+  return { doc, opener, makeNode };
+}
+
+const withReducedMotion = async (on, fn) => {
+  const prev = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: on });
+  try { return await fn(); } finally {
+    if (prev === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prev;
+  }
+};
+
+test("con ventanas apiladas, Escape solo cierra la de encima y el foco vuelve a quien la abrió", async () => {
+  await withReducedMotion(true, async () => {
+    const { doc, opener } = modalScene();
+    const modals = () => doc.body.children.filter(c => c.classList?.contains("modal-back"));
+    const parent = modal({ title: "Padre", body: "<p>uno</p>", doc });
+    assert.equal(modals().length, 1);
+    const parentBack = modals()[0], parentClose = parentBack.querySelector("[data-close]");
+    assert.equal(doc.activeElement, parentClose);
+
+    const first = confirmBox("¿Seguimos?", { doc });
+    assert.equal(modals().length, 2);
+    doc.fireKey("Escape");
+    assert.equal(await first, false, "Escape cierra la confirmación de encima");
+    assert.equal(modals().length, 1, "la ventana de debajo sigue abierta");
+    assert.equal(doc.activeElement, parentClose, "el foco vuelve a la ventana que la abrió");
+
+    const second = confirmBox("¿Seguimos?", { doc });
+    modals()[1].querySelector("[data-close]").click();
+    assert.equal(await second, false, "la X también resuelve en vez de colgarse");
+    assert.equal(modals().length, 1);
+    assert.equal(doc.activeElement, parentClose);
+
+    const third = confirmBox("¿Seguimos?", { doc });
+    const confirmBack = modals()[1];
+    confirmBack.dispatch("mousedown", { target: confirmBack });
+    assert.equal(await third, false, "el fondo también resuelve");
+    assert.equal(modals().length, 1);
+
+    doc.fireKey("Escape");
+    assert.equal(modals().length, 0, "otro Escape cierra la ventana de debajo");
+    assert.equal(doc.activeElement, opener, "al cerrar la última, el foco vuelve al botón que la abrió");
+    parent.close();
+  });
+});
+
+test("el foco vuelve al abridor tras el fundido y no se fuerza si ya se ha ido", async () => {
+  await withReducedMotion(false, async () => {
+    const { doc, opener } = modalScene();
+    const win = modal({ title: "Con fundido", body: "<p>hola</p>", doc });
+    const back = doc.body.children.at(-1);
+    win.close();
+    assert.ok(back.classList.contains("closing"));
+    assert.ok(doc.body.children.includes(back), "sigue en el DOM mientras se funde");
+    await new Promise(r => setTimeout(r, 180));
+    assert.ok(!doc.body.children.includes(back));
+    assert.equal(doc.activeElement, opener);
+
+    const gone = modal({ title: "Abridor ido", body: "<p>hola</p>", doc });
+    opener.isConnected = false;
+    gone.close();
+    assert.notEqual(doc.activeElement, opener, "no se enfoca un elemento desconectado");
+  });
+});
+
+test("paintHTML conserva el campo enfocado, su valor y el cursor al repintar", () => {
+  const doc = { activeElement: null };
+  const makeField = ({ amount = false, scope = null, value = "", sel = [0, 0], id = "", name = "" }) => ({
+    tagName: "INPUT", id, value, selectionStart: sel[0], selectionEnd: sel[1],
+    dataset: amount ? { amount: "" } : {},
+    getAttribute: k => k === "name" ? name || null : null,
+    hasAttribute: k => k === "data-amount" && amount,
+    closest: sel => sel === "[data-id]" ? scope : null,
+    setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; },
+    focus() { doc.activeElement = this; },
+    isConnected: true
+  });
+  const hostWith = (initial, next) => {
+    let children = [initial];
+    return {
+      ownerDocument: doc,
+      html: "",
+      get innerHTML() { return this.html; },
+      set innerHTML(v) { this.html = v; children = next; },
+      contains: n => children.includes(n),
+      querySelectorAll: () => children
+    };
+  };
+  const scope = { dataset: { id: "c1" }, getAttribute: () => "c1" };
+  const oldScoped = makeField({ amount: true, scope, value: "12", sel: [1, 2] });
+  const newScoped = makeField({ amount: true, scope, value: "", sel: [0, 0] });
+  doc.activeElement = oldScoped;
+  const scoped = hostWith(oldScoped, [newScoped]);
+  assert.equal(paintHTML(scoped, "<card>", "dm"), true);
+  assert.equal(newScoped.value, "12", "el daño escrito en la tarjeta no se pierde");
+  assert.equal(doc.activeElement, newScoped, "el foco sigue en el campo");
+  assert.deepEqual([newScoped.selectionStart, newScoped.selectionEnd], [1, 2], "el cursor se queda donde estaba");
+
+  const oldSheet = makeField({ amount: true, value: "5", sel: [1, 1] });
+  const newSheet = makeField({ amount: true, value: "", sel: [0, 0] });
+  doc.activeElement = oldSheet;
+  const sheet = hostWith(oldSheet, [newSheet]);
+  assert.equal(paintHTML(sheet, "<sheet>", "player"), true);
+  assert.equal(newSheet.value, "5");
+  assert.equal(doc.activeElement, newSheet);
+  assert.deepEqual([newSheet.selectionStart, newSheet.selectionEnd], [1, 1]);
+
+  const oldLoose = makeField({ value: "uno", sel: [0, 0] });
+  const newLoose = makeField({ value: "otro", sel: [0, 0] });
+  doc.activeElement = oldLoose;
+  const loose = hostWith(oldLoose, [newLoose]);
+  assert.equal(paintHTML(loose, "<card>", "dm"), true);
+  assert.equal(newLoose.value, "otro", "sin clave estable no se rellena un campo por su posición");
+});
+
+test("paintHTML no se rompe con un campo numérico que no deja leer el cursor", () => {
+  const doc = { activeElement: null };
+  const invalidState = () => {
+    const e = new Error("InvalidStateError");
+    e.name = "InvalidStateError";
+    throw e;
+  };
+  const makeNumber = value => ({
+    tagName: "INPUT", type: "number", id: "hp", value,
+    get selectionStart() { return invalidState(); },
+    get selectionEnd() { return invalidState(); },
+    setSelectionRange() { invalidState(); },
+    dataset: {}, getAttribute: () => null, hasAttribute: () => false,
+    closest: () => null,
+    focus() { doc.activeElement = this; },
+    isConnected: true
+  });
+  const oldField = makeNumber("");
+  const newField = makeNumber("7");
+  doc.activeElement = oldField;
+  const host = {
+    ownerDocument: doc, html: "",
+    get innerHTML() { return this.html; },
+    set innerHTML(v) { this.html = v; },
+    contains: n => n === oldField,
+    querySelectorAll: () => [newField]
+  };
+  assert.equal(paintHTML(host, "<sheet>", "number"), true);
+  assert.equal(newField.value, "", "no inventa un cursor que el campo no tiene");
+  assert.equal(doc.activeElement, newField);
+});
+
+test("si onClose lanza un error, la ventana se quita igualmente", async () => {
+  await withReducedMotion(true, async () => {
+    const { doc } = modalScene();
+    const modals = () => doc.body.children.filter(c => c.classList?.contains("modal-back"));
+    const win = modal({ title: "Falla al cerrar", body: "<p>x</p>", doc, onClose: () => { throw new Error("fallo al cerrar"); } });
+    assert.equal(modals().length, 1);
+    assert.throws(() => win.close(), /fallo al cerrar/);
+    assert.equal(modals().length, 0, "el fondo no se queda pegado en el DOM");
+  });
 });

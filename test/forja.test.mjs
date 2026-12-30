@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as F from "../public/js/forja-core.js";
+import { motionSignature } from "../public/js/forja-draw.js";
 
 const plan = (...items) => {
   const d = F.newDesign({ cols: 28, rows: 18 });
@@ -133,6 +134,19 @@ test("el brillo y la opacidad de un objeto se quedan en su rango", () => {
   assert.deepEqual([of({}), of({ tone: 9, alpha: -3 }), of({ tone: "x", alpha: "x" })], [[0, 1], [1, 0.1], [0, 1]]);
 });
 
+test("cambiar las esquinas redondeadas invalida la máscara de movimiento", () => {
+  const d = F.newDesign({ cols: 20, rows: 12 });
+  const floor = F.normalizeItem({ id: "suelo", type: "floor", shape: "rect", x: 2, y: 2, w: 8, h: 6, r: 0 });
+  const tree = F.normalizeItem({ id: "arbol", type: "prop", kind: "tree", x: 4.5, y: 4.5 });
+  d.layers[0].items = [floor];
+  d.layers[1].items = [tree];
+  const con = (layer, item) => ({ ...d, layers: d.layers.map((l, i) => (i === layer ? { ...l, items: [item] } : l)) });
+  const s = motionSignature(d);
+  assert.notEqual(motionSignature(con(0, F.normalizeItem({ ...floor, r: 2 }))), s, "las esquinas redondeadas cambian la máscara");
+  assert.notEqual(motionSignature(con(0, F.normalizeItem({ ...floor, w: 9 }))), s, "el tamaño cambia la máscara");
+  assert.equal(motionSignature(con(1, F.normalizeItem({ ...tree, color: "#aa3311", alpha: .5, tone: .4, hue: 30, sat: .6, bri: 1.2, con: 1.1 }))), s, "el color y los tintes no cambian la máscara");
+});
+
 test("polígonos y cuevas con rugosidad se rasterizan igual recortados que enteros", () => {
   const d = plan(
     { type: "floor", shape: "poly", points: [[2, 2], [20, 3], [18, 13], [5, 16]], rough: 0.8, seed: 3, smooth: true },
@@ -147,4 +161,116 @@ test("polígonos y cuevas con rugosidad se rasterizan igual recortados que enter
   }
   assert.equal(F.floorAt(d, 10, 8), true);
   assert.equal(F.floorAt(d, 26, 2), false);
+});
+
+test("una mancha pequeña en un plano enorme no difumina el plano entero", async () => {
+  const had = globalThis.document, created = [];
+  const makeCanvas = () => {
+    const cv = { _w: 0, _h: 0, _pix: new Uint8ClampedArray(0), _ctx: null };
+    const resize = () => { cv._pix = new Uint8ClampedArray(Math.max(0, cv._w * cv._h * 4)); };
+    Object.defineProperty(cv, "width", { get: () => cv._w, set: v => { cv._w = Math.max(0, Math.trunc(v)); resize(); } });
+    Object.defineProperty(cv, "height", { get: () => cv._h, set: v => { cv._h = Math.max(0, Math.trunc(v)); resize(); } });
+    cv.getContext = () => cv._ctx || (cv._ctx = ctxOf(cv));
+    created.push(cv);
+    return cv;
+  };
+  /* Rasterizador mínimo de verdad: `field()` pinta con fillRect y
+     `toMask()` escribe píxeles; así se comparan valores reales, no ceros. */
+  const ctxOf = cv => {
+    const ctx = {
+      canvas: cv, fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter",
+      globalAlpha: 1, globalCompositeOperation: "source-over", a: 1, d: 1, e: 0, f: 0,
+      save() {}, restore() {},
+      translate(tx, ty) { ctx.e += ctx.a * tx; ctx.f += ctx.d * ty; },
+      scale(sx, sy) { ctx.a *= sx; ctx.d *= sy; },
+      drawImage() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+      fill() {}, stroke() {}, strokeRect() {}, createPattern: () => ({}),
+      fillRect(x, y, w, h) {
+        const x0 = Math.min(ctx.a * x + ctx.e, ctx.a * (x + w) + ctx.e);
+        const x1 = Math.max(ctx.a * x + ctx.e, ctx.a * (x + w) + ctx.e);
+        const y0 = Math.min(ctx.d * y + ctx.f, ctx.d * (y + h) + ctx.f);
+        const y1 = Math.max(ctx.d * y + ctx.f, ctx.d * (y + h) + ctx.f);
+        const px0 = Math.max(0, Math.ceil(x0 - 0.5)), px1 = Math.min(cv._w, Math.ceil(x1 - 0.5));
+        const py0 = Math.max(0, Math.ceil(y0 - 0.5)), py1 = Math.min(cv._h, Math.ceil(y1 - 0.5));
+        for (let yy = py0; yy < py1; yy++) for (let xx = px0; xx < px1; xx++) {
+          const o = (yy * cv._w + xx) * 4;
+          cv._pix[o] = cv._pix[o + 1] = cv._pix[o + 2] = 0; cv._pix[o + 3] = 255;
+        }
+      },
+      createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; },
+      getImageData(x, y, w, h) {
+        const data = new Uint8ClampedArray(w * h * 4);
+        for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+          const sx = x + xx, sy = y + yy;
+          if (sx < 0 || sy < 0 || sx >= cv._w || sy >= cv._h) continue;
+          const from = (sy * cv._w + sx) * 4, to = (yy * w + xx) * 4;
+          for (let k = 0; k < 4; k++) data[to + k] = cv._pix[from + k];
+        }
+        return { width: w, height: h, data };
+      },
+      putImageData(img, dx, dy) {
+        for (let yy = 0; yy < img.height; yy++) for (let xx = 0; xx < img.width; xx++) {
+          const tx = dx + xx, ty = dy + yy;
+          if (tx < 0 || ty < 0 || tx >= cv._w || ty >= cv._h) continue;
+          const from = (yy * img.width + xx) * 4, to = (ty * cv._w + tx) * 4;
+          for (let k = 0; k < 4; k++) cv._pix[to + k] = img.data[from + k];
+        }
+      }
+    };
+    return ctx;
+  };
+  globalThis.document = { createElement: makeCanvas };
+  let blendMax = 0, waterMax = 0, fieldMismatch = -1, maskMismatch = -1, tail = 0, cropPixels = 0, maskPixels = 0;
+  try {
+    const { blend, water, field, toMask } = await import("../public/js/forja-real.js");
+    const d = F.newDesign({ cols: 100, rows: 100 });
+    const main = ctxOf({ width: 7000, height: 7000 });
+    const box = { x: 50, y: 50, w: 4, h: 4 };
+    const paint = x => x.fillRect(50, 50, 4, 4);
+    blend(main, d, 70, "grass", paint, { box, soft: 0.34 });
+    blendMax = Math.max(...created.map(c => c.width * c.height));
+    created.length = 0;
+    water(main, d, 70, { water: "#4a7f95", waterMotion: "sea" }, paint, { box, reach: 1.1 });
+    waterMax = Math.max(...created.map(c => c.width * c.height));
+
+    const ppc = 9, blur = 0.34;
+    const full = field(d, ppc, blur, paint, null);
+    const crop = field(d, ppc, blur, paint, box);
+    fieldMismatch = 0;
+    for (let y = 0; y < full.H; y++) for (let x = 0; x < full.W; x++) {
+      const cy = y - crop.y0, cx = x - crop.x0;
+      const got = cx >= 0 && cx < crop.W && cy >= 0 && cy < crop.H ? crop.v[cy * crop.W + cx] : 0;
+      const want = full.v[y * full.W + x];
+      if (got !== want) fieldMismatch++;
+      if (got > 0 && (cx < 0 || cx >= crop.W || cy < 0 || cy >= crop.H)) tail++;
+    }
+    const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const maskFn = (v, n) => step(0.36, 0.64, v + n * 0.55 * Math.min(1, 4 * v * (1 - v) + 0.05));
+    const fullMask = toMask(full, maskFn), cropMask = toMask(crop, maskFn);
+    maskMismatch = 0;
+    for (let y = 0; y < full.H; y++) for (let x = 0; x < full.W; x++) {
+      const cy = y - crop.y0, cx = x - crop.x0;
+      const inside = cx >= 0 && cx < crop.W && cy >= 0 && cy < crop.H;
+      const want = fullMask._pix[(y * full.W + x) * 4 + 3];
+      const got = inside ? cropMask._pix[(cy * crop.W + cx) * 4 + 3] : 0;
+      if (got !== want) maskMismatch++;
+      if (inside && got) maskPixels++;
+      if (want) cropPixels++;
+    }
+    /* La cola del desenfoque queda fuera de la caja y dentro del recorte */
+    const q = full.q, bx0 = box.x * q, bx1 = (box.x + box.w) * q;
+    for (let y = 0; y < crop.H; y++) for (let x = 0; x < crop.W; x++) {
+      const gx = crop.x0 + x, gy = crop.y0 + y;
+      if (crop.v[y * crop.W + x] > 0 && (gx < bx0 || gx >= bx1 || gy < box.y * q || gy >= (box.y + box.h) * q)) tail++;
+    }
+  } finally {
+    if (had === undefined) delete globalThis.document; else globalThis.document = had;
+  }
+  /* El plano a 100×100 y 70 ppp tendría máscaras de casi un megapíxel */
+  assert.ok(blendMax > 0 && blendMax < 400000, `terreno: ${blendMax} px`);
+  assert.ok(waterMax > 0 && waterMax < 400000, `agua: ${waterMax} px`);
+  assert.equal(fieldMismatch, 0, "el campo recortado coincide con el plano entero");
+  assert.equal(maskMismatch, 0, "la máscara recortada coincide con la del plano entero");
+  assert.ok(tail > 0, "hay cola de difuminado fuera de la caja");
+  assert.ok(maskPixels > 0 && cropPixels > 0, "las máscaras tienen píxeles de verdad");
 });
