@@ -5,7 +5,7 @@
    - La aplicación (HTML, CSS, JS, iconos) se pide primero a la red y, si no
      hay, se saca de la copia guardada. Así una versión nueva del servidor
      llega en cuanto se recarga, y sin red el menú de entrada sigue abriendo.
-   - Planos, retratos y documentos de la biblioteca (/img/) no cambian nunca: se guardan la primera vez y
+   - Planos, retratos y documentos de la biblioteca (/img/, y el PDF de serie) no cambian nunca: se guardan la primera vez y
      no se vuelven a descargar. En un móvil, un plano de 2 MB por recarga se
      nota.
    - La partida en sí (/api/) no se toca jamás: el estado vivo, las tiradas y
@@ -14,7 +14,7 @@
    Todas las rutas son relativas al sitio donde vive Mesa: en GitHub Pages es
    una subcarpeta (/DnD/), no la raíz. */
 
-const VERSION = "mesa-2.45.1";
+const VERSION = "mesa-2.46.1";
 const SHELL_CACHE = VERSION + "-app";
 const IMG_CACHE = "mesa-img";
 const IMG_LIMIT = 80;
@@ -38,7 +38,7 @@ const SHELL = [
   "js/dm.js", "js/retratos.js", "js/player.js", "js/screen.js", "js/qr.js", "js/efectos.js", "js/combatefx.js",
   "js/engine.js", "js/sync.js", "js/local.js", "js/local-host.js", "js/local-worker.js",
   "js/spells.js", "js/spellbook.js", "js/statblock.js", "js/sheet.js", "js/list-editor.js", "js/despliegue.js", "js/orden-tarjetas.js", "js/rollable.js", "js/sound-core.js", "js/ambient.js", "js/sound-library.js", "js/creador.js", "js/creador-datos.js", "js/creador-arte.js", "js/voice.js", "js/portals.js", "js/forja.js", "js/forja-core.js", "js/forja-draw.js", "js/forja-mats.js", "js/forja-scenes.js", "js/forja-props.js", "js/mapmotion.js", "js/forja-real.js", "js/forja-sprites.js", "js/mapfx.js", "js/atmos.js", "js/atmos-core.js", "js/chars-io.js",
-  "js/library.js", "js/library-core.js", "js/tour.js", "js/tour-content.js", "js/tour-example.js", "js/estilos.js", "js/estilos-galeria.js", "js/libros/reglas.js", "js/libros/jugador.js", "js/libros/conjuros.js", "js/libros/conjuros-lista.js", "js/libros/conjuros-mec.js", "js/libros/conjuros-en.js", "js/libros/jugador-en.js", "js/libros/bestiario.js", "js/libros/objetos.js", "js/libros/objetos-datos.js",
+  "js/library.js", "js/library-core.js", "js/tour.js", "js/tour-content.js", "js/tour-example.js", "js/estilos.js", "js/estilos-galeria.js", "js/libros/reglas.js", "js/libros/jugador.js", "js/libros/conjuros.js", "js/libros/conjuros-lista.js", "js/libros/conjuros-mec.js", "js/libros/conjuros-en.js", "js/libros/jugador-en.js", "js/libros/bestiario.js", "js/libros/objetos.js", "js/libros/objetos-datos.js", "js/libros/srd.js",
   /* Lo que usa el agua y la lava en cualquier aparato; el resto de texturas,
      objetos y escenarios de la forja se guarda al usarse: solo los necesita quien dibuja */
   "tex/oleaje.webp", "tex/lava.webp",
@@ -77,7 +77,7 @@ self.addEventListener("fetch", event => {
   const rel = url.href.slice(BASE.href.length);
   if (rel.startsWith("api/")) return;
 
-  if (rel.startsWith("img/")) {
+  if (rel.startsWith("img/") || /^libros\/.+\.pdf$/.test(rel)) {
     event.respondWith(imageFirst(req));
     return;
   }
@@ -96,7 +96,7 @@ async function networkFirst(req) {
        viejo junto a otros nuevos y la aplicación no arrancaba («does not
        provide an export named …»). */
     const res = await fetch(req, { cache: "no-cache" });
-    if (res.ok) cache.put(stripQuery(req), res.clone());
+    if (res.ok && res.status === 200) await cacheIfChanged(cache, stripQuery(req), res);
     /* Contesta el túnel que Mesa no está: mejor la copia, que avisa y se
        conecta sola, que la página de error de Cloudflare */
     if (res.status >= 500) throw new Error("sin Mesa");
@@ -110,6 +110,24 @@ async function networkFirst(req) {
     }
     return new Response("Sin conexión con la partida", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
+}
+
+/* Si el ETag no ha cambiado, la copia guardada ya vale: ni se clona ni se
+   vuelve a escribir. Un fallo de cuota o de almacenamiento no puede romper
+   la respuesta. */
+async function cacheIfChanged(cache, key, res) {
+  if (!res.ok || res.status !== 200) return;
+  let prev = null;
+  try { prev = await cache.match(key); } catch {}
+  if (prev && sameVersion(prev.headers, res.headers)) return;
+  const copy = res.clone();
+  cache.put(key, copy).catch(() => {});
+}
+function sameVersion(a, b) {
+  const etagA = a.get("ETag"), etagB = b.get("ETag");
+  if (etagA || etagB) return !!etagA && etagA === etagB;
+  const lastA = a.get("Last-Modified"), lastB = b.get("Last-Modified");
+  return !!lastA && lastA === lastB && a.get("Content-Length") === b.get("Content-Length");
 }
 
 /* «/?role=dm» y «/» son la misma página: se guarda una sola vez */

@@ -291,6 +291,51 @@ export const isSecret = () => secret;
 /* El registro va como cualquier chat: lo último abajo y lo anterior subiendo.
    Si estás abajo, se queda abajo; si has subido a leer, no te mueve y avisa
    de que hay mensajes nuevos. Lo que mandas tú siempre te lleva abajo. */
+const logStates = new WeakMap();
+
+function entryHTML(e, kindOf, fresh) {
+  const kind = kindOf(e);
+  const cls = esc([kind, e.crit ? "crit" : "", e.fumble ? "fumble" : "", e.secret || e.private ? "secret" : "", fresh ? "fresh" : ""].join(" "));
+  if (kind === "chat") {
+    const mine = store.session && e.actor === store.session.name;
+    const who = (Array.isArray(e.names) ? e.names : e.names ? [e.names] : []).join(", ");
+    return `<div class="entry chat ${e.private ? "secret" : ""} ${fresh ? "fresh" : ""}">
+      <div class="top"><span class="who">${esc(e.actor || "")}</span>
+        ${e.private ? `<span class="detail">${mine ? "solo a " + esc(who) : "en privado"}</span>` : ""}
+        <span class="time">${hhmm(e.ts)}</span></div>
+      <p class="said">${esc(e.text)}</p></div>`;
+  }
+  if (kind === "note") {
+    return `<div class="entry event ${fresh ? "fresh" : ""}">
+      <div class="top"><span class="who">${esc(e.actor || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
+      <p>${esc(e.text)}</p></div>`;
+  }
+  if (kind === "event") {
+    return `<div class="entry ${cls}">
+      <div class="top"><span class="who">${esc(e.actor || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
+      <p>${esc(e.text)}</p></div>`;
+  }
+  if (kind === "attack") {
+    return `<div class="entry ${cls}">
+      <div class="top"><span class="who">${esc(e.actor || "")}</span>
+        <span class="detail">${esc(e.label || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
+      <p>${esc(e.text)}</p>
+      <div class="detail">${esc(e.detail || "")}</div></div>`;
+  }
+  const tag = e.mode === "adv" ? " con ventaja" : e.mode === "dis" ? " con desventaja" : "";
+  return `<div class="entry ${cls}">
+    <div class="top">
+      <span class="who">${esc(e.actor || "")}</span>
+      <span class="detail">${esc(e.label || e.formula)}${tag}${e.secret ? " · en secreto" : ""}${e.private ? " · solo al DM" : ""}</span>
+      <span class="time">${hhmm(e.ts)}</span>
+    </div>
+    <div><span class="result tnum">${esc(e.total)}</span>
+      <span class="detail">${esc(e.detail)}</span>
+      ${e.crit ? '<span class="detail"> · crítico</span>' : ""}${e.fumble ? '<span class="detail"> · pifia</span>' : ""}
+    </div>
+  </div>`;
+}
+
 export function renderLog(host, { toEnd = false } = {}) {
   const doc = store.doc;
   if (!host || !doc) return;
@@ -301,12 +346,11 @@ export function renderLog(host, { toEnd = false } = {}) {
     : kindOf(e) === "roll" || kindOf(e) === "attack";
   const list = (Array.isArray(doc.log) ? doc.log : [])
     .filter(e => e && typeof e === "object" && keep(e)).slice(-70);
+  const keyOf = e => String(e.id || e.ts);
   const last = list[list.length - 1];
-  const newest = last ? String(last.id || last.ts) : "";
+  const newest = last ? keyOf(last) : "";
   const first = host.dataset.newest === undefined;
   const grew = !first && newest !== host.dataset.newest;
-  const atEnd = host.scrollHeight - host.scrollTop - host.clientHeight < 60;
-  const mine = grew && last && store.session && last.actor === store.session.name;
   const pill = host.parentElement && host.parentElement.querySelector("[data-log-new]");
   if (pill && !host.dataset.bound) {
     host.dataset.bound = "1";
@@ -315,55 +359,36 @@ export function renderLog(host, { toEnd = false } = {}) {
     }, { passive: true });
     pill.addEventListener("click", () => { host.scrollTo({ top: host.scrollHeight, behavior: "smooth" }); pill.classList.add("hidden"); });
   }
+  if (!grew && !first && !toEnd) return;   // nada nuevo: sin leer el layout
+  const atEnd = host.scrollHeight - host.scrollTop - host.clientHeight < 60;
+  const mine = grew && last && store.session && last.actor === store.session.name;
   /* Las que acaban de llegar entran con su animación (la tirada cae y se
      asienta); al repintar por otra cosa, las de antes no se vuelven a mover */
   const before = host.dataset.newest;
-  const from = grew ? list.findIndex(e => String(e.id || e.ts) === before) + 1 || list.length - 1 : list.length;
+  const from = grew ? list.findIndex(e => keyOf(e) === before) + 1 || list.length - 1 : list.length;
   host.dataset.newest = newest;
-  if (!grew && !first && !toEnd) return;   // nada nuevo: no se repinta ni se mueve
 
-  host.innerHTML = list.map((e, i) => {
-    const kind = kindOf(e);
-    const cls = esc([kind, e.crit ? "crit" : "", e.fumble ? "fumble" : "", e.secret || e.private ? "secret" : "", i >= from ? "fresh" : ""].join(" "));
-    if (kind === "chat") {
-      const mine = store.session && e.actor === store.session.name;
-      const who = (Array.isArray(e.names) ? e.names : e.names ? [e.names] : []).join(", ");
-      return `<div class="entry chat ${e.private ? "secret" : ""} ${i >= from ? "fresh" : ""}">
-        <div class="top"><span class="who">${esc(e.actor || "")}</span>
-          ${e.private ? `<span class="detail">${mine ? "solo a " + esc(who) : "en privado"}</span>` : ""}
-          <span class="time">${hhmm(e.ts)}</span></div>
-        <p class="said">${esc(e.text)}</p></div>`;
+  const prev = logStates.get(host);
+  const sameFilter = !!prev && prev.filter === filter;
+  const keys = list.map(keyOf);
+  let appended = false;
+  if (grew && !first && sameFilter && prev.keys.length && prev.keys[prev.keys.length - 1] === before
+    && host.children && host.childElementCount === prev.keys.length && typeof host.insertAdjacentHTML === "function") {
+    const at = keys.indexOf(before);
+    const shifted = prev.keys.length - 1 - at;
+    const prefixOK = at >= 0 && shifted >= 0 && prev.keys.slice(shifted).every((k, i) => k === keys[i]);
+    if (prefixOK && at + 1 < list.length) {
+      for (const child of host.children) if (child.classList) child.classList.remove("fresh");
+      host.insertAdjacentHTML("beforeend", list.slice(at + 1).map(e => entryHTML(e, kindOf, true)).join(""));
+      let over = host.childElementCount - list.length;
+      while (over-- > 0 && host.firstElementChild) host.firstElementChild.remove();
+      appended = true;
     }
-    if (kind === "note") {
-      return `<div class="entry event ${i >= from ? "fresh" : ""}">
-        <div class="top"><span class="who">${esc(e.actor || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
-        <p>${esc(e.text)}</p></div>`;
-    }
-    if (kind === "event") {
-      return `<div class="entry ${cls}">
-        <div class="top"><span class="who">${esc(e.actor || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
-        <p>${esc(e.text)}</p></div>`;
-    }
-    if (kind === "attack") {
-      return `<div class="entry ${cls}">
-        <div class="top"><span class="who">${esc(e.actor || "")}</span>
-          <span class="detail">${esc(e.label || "")}</span><span class="time">${hhmm(e.ts)}</span></div>
-        <p>${esc(e.text)}</p>
-        <div class="detail">${esc(e.detail || "")}</div></div>`;
-    }
-    const tag = e.mode === "adv" ? " con ventaja" : e.mode === "dis" ? " con desventaja" : "";
-    return `<div class="entry ${cls}">
-      <div class="top">
-        <span class="who">${esc(e.actor || "")}</span>
-        <span class="detail">${esc(e.label || e.formula)}${tag}${e.secret ? " · en secreto" : ""}${e.private ? " · solo al DM" : ""}</span>
-        <span class="time">${hhmm(e.ts)}</span>
-      </div>
-      <div><span class="result tnum">${esc(e.total)}</span>
-        <span class="detail">${esc(e.detail)}</span>
-        ${e.crit ? '<span class="detail"> · crítico</span>' : ""}${e.fumble ? '<span class="detail"> · pifia</span>' : ""}
-      </div>
-    </div>`;
-  }).join("");
+  }
+  if (!appended && (first || grew || toEnd || !sameFilter)) {
+    host.innerHTML = list.map((e, i) => entryHTML(e, kindOf, i >= from)).join("");
+  }
+  logStates.set(host, { filter, keys });
 
   if (first || toEnd || atEnd || mine) {
     host.scrollTop = host.scrollHeight;

@@ -367,7 +367,7 @@ const kick = () => {
    guarda para la vuelta. Lo demás no: quien ve que no pasa nada pulsa cinco
    veces, y al volver serían cinco golpes o cinco turnos. */
 const LATE_OK = new Set(["char.patch", "session.patch", "map.patch", "token.move", "token.moveMany", "portrait.set", "face.set",
-  "library.set", "library.remove", "spellLib.set", "spellLib.remove", "bestiary.set", "sound.set", "pin.set", "portal.set", "request.set",
+  "library.set", "library.remove", "library.open", "spellLib.set", "spellLib.remove", "bestiary.set", "sound.set", "pin.set", "portal.set", "request.set",
   "char.add", "map.add", "map.cells", "map.edges", "map.layer", "wall.add", "wall.cut", "wall.remove", "wall.door",
   "drawing.add", "drawing.remove", "shape.add", "shape.remove", "chat"]);
 const QUIET = new Set(["aim.set", "ping", "voice.set"]);

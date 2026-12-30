@@ -1590,16 +1590,17 @@ laúd al fondo; el templo es un órgano y la cripta, piedra y viento. Cada
 aparato guarda los que ha sonado y no los vuelve a descargar, y suelta de la
 memoria los que llevan un rato sin sonar.
 
-## La biblioteca del DM
+## La biblioteca
 
-La pestaña **Biblioteca**, junto a La mesa y Mapa y solo en la vista del DM,
-enseña los libros de la partida de cara, en sus baldas. Un toque en una tapa lo
+La pestaña **Biblioteca** enseña los libros de la partida de cara, en sus
+baldas. El DM la tiene junto a La mesa y Mapa y ve todos los libros; los
+jugadores, en la barra de abajo, solo los que el DM les abre. Un toque en una tapa lo
 abre en doble página: a la izquierda el índice y el buscador, a la derecha el texto
 en pergamino, con letra capitular, filigranas y las runas de la tapa
 encendidas. Las flechas del pie (o `←` `→`) pasan de sección con su paso de
 página, `Esc` lo cierra y cada libro recuerda por dónde ibas.
 
-Vienen **cinco libros de serie**, que no se pueden quitar:
+Vienen **seis libros de serie**, que no se pueden quitar:
 
 - **Reglas de D&D**: la historia de las ediciones (de la caja blanca de 1974 a
   la revisión de 2024), lo esencial de la quinta edición, una sección para las
@@ -1624,6 +1625,25 @@ Vienen **cinco libros de serie**, que no se pueden quitar:
   inglés. Se rehace con `node tools/objetos-srd.mjs` desde el paquete
   `@opencharacter/5e-srd-5.2` (los resúmenes están en `tools/objetos-es.json`).
 
+- **SRD 5.2.1 en castellano**: el documento oficial de reglas de 2024, completo
+  (398 páginas): clases, orígenes, dotes, equipo, conjuros, glosario, objetos
+  mágicos, monstruos y animales. Los conjuros, los objetos y los monstruos van
+  por letra, el índice despliega los apartados de la sección abierta y cada uno
+  lleva un botón con su página («p. 125») para verla en el PDF original.
+  Las medidas van en metros, como en el documento, y sale en castellano también
+  con la interfaz en inglés. Se rehace con `python3 tools/srd-pdf.py` desde el
+  propio PDF (`public/libros/`).
+
+### Qué libros ven los jugadores
+
+Bajo cada tapa el DM tiene un botón: **Lo ven los jugadores** o **Solo tú**;
+el mismo está dentro del libro abierto. De entrada solo ven el **SRD 5.2.1**.
+El cambio llega al momento a todos los aparatos, y si cierras un libro que
+alguien está leyendo, se le cierra. Los documentos que añadas empiezan
+cerrados. Los jugadores leen, buscan y tiran las fórmulas, pero no cambian
+nada, y entran a la biblioteca también antes de tener personaje. Del
+**Bestiario** solo les llegan las criaturas de serie, no las tuyas.
+
 En el **creador de personajes**, cada mejora de característica (niveles 4, 8,
 12…) se puede cambiar por una **dote del SRD**: Agarrador desde el nivel 4 y
 los dones épicos desde el 19, con su +1 a la característica que permitan
@@ -1647,16 +1667,17 @@ Con **Añadir**, en la balda de abajo, sumas tus documentos:
   secciones; se guarda sola mientras escribes.
 
 Dentro de cada libro tuyo puedes buscar, descargarlo, renombrarlo, cambiar el
-color de la tapa o **quitarlo de la biblioteca**. La biblioteca **solo la ve el
-DM**: ni los jugadores ni la tele la reciben, y solo el DM puede subir
-documentos.
+color de la tapa o **quitarlo de la biblioteca**. Los libros cerrados no salen
+del aparato del DM, y solo el DM puede subir documentos.
 
 ### Créditos de los libros
 
 Las reglas, las clases y los conjuros están resumidos y redactados para Mesa a
 partir del *System Reference Document* 5.1 y 5.2 de Wizards of the Coast,
 publicados bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode);
-cada libro lo recuerda en su sección de créditos. No se copia el texto de los
+cada libro lo recuerda en su sección de créditos. El SRD 5.2.1 en castellano va
+entero y tal cual, con esa misma licencia (su declaración está en «Información
+legal»). No se copia el texto de los
 manuales oficiales, que no tienen licencia libre: si los tienes en PDF, súbelos
 a tu biblioteca y se quedan en tu partida. Los PDF se leen con
 [pdf.js](https://mozilla.github.io/pdf.js/) de Mozilla (Apache 2.0, en
@@ -2069,19 +2090,20 @@ public/
     dice-panel.js      panel de dados y registro
     char-editor.js     editor de fichas
     catalog.js         criaturas de partida
-    library.js         la biblioteca del DM: estantería, libro abierto y documentos
+    library.js         la biblioteca: estantería, qué ven los jugadores, libro abierto y documentos
     library-core.js    trocear Markdown y PDF en secciones y buscar en los libros
     tour.js            el tutorial guiado: foco, tarjeta, índice y buscador
     tour-content.js    los recorridos de cada pantalla, por secciones (español e inglés)
     tour-example.js    las fichas de ejemplo del tutorial (solo en la pantalla del DM)
     estilos.js         los estilos de personaje: clase, especie, subclase y su CSS
     estilos-galeria.js la galería de estilos del menú ⋯
-    libros/            los cinco libros de serie (reglas, jugador, conjuros, bestiario, objetos y dotes);
+    libros/            los seis libros de serie (reglas, jugador, conjuros, bestiario, objetos y dotes, y el SRD);
                        conjuros-lista.js (los 391), conjuros-mec.js (cómo se
                        resuelve cada uno y su nombre en inglés), conjuros-en.js y
                        jugador-en.js (los textos en inglés, que solo se cargan en inglés)
   art/creador/         las ilustraciones del creador; en fotos/ van las imágenes que
                        pongas tú (el servidor las lista en /api/creator-art)
+  libros/              el SRD 5.2.1 en castellano: el PDF oficial y su texto (tools/srd-pdf.py)
   vendor/pdfjs/        pdf.js de Mozilla, para leer los PDF de la biblioteca
   vendor/three/        three.js (MIT), para los dados en 3D
 data/                  la partida y las imágenes (se crea al arrancar)
@@ -2095,7 +2117,7 @@ data/                  la partida y las imágenes (se crea al arrancar)
   casillas que su party ve; el servidor lo comprueba, no el navegador.
 - Lo que un jugador no debe saber no se le manda: ni la CA de un monstruo, ni
   sus PV exactos, ni tus notas del mapa, ni las plantillas que no compartas, ni
-  los susurros de otro, ni tu biblioteca.
+  los susurros de otro, ni los libros de tu biblioteca que no hayas abierto.
 - Las tiradas de ataque y el reparto de puntos de vida se resuelven en el
   servidor. Nadie puede decidir desde su navegador que ha impactado.
 - La voz va de aparato a aparato. El servidor solo reenvía los mensajes para
