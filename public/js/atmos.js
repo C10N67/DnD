@@ -368,24 +368,31 @@ void main() {
 /* ---------- Máscaras del plano: agua, hondura, salas, lava, corriente ---------- */
 function blur(src, W, H, r) {
   /* Desenfoque de caja en tres pasadas (casi gaussiano) */
-  let a = Float32Array.from(src), b = new Float32Array(W * H);
+  const a = Float32Array.from(src), b = new Float32Array(W * H), colSum = new Float64Array(W);
   r = Math.max(1, Math.round(r));
+  const span = 2 * r + 1, w1 = W - 1, h1 = H - 1;
   for (let pass = 0; pass < 3; pass++) {
     for (let y = 0; y < H; y++) {
-      let s = 0;
       const row = y * W;
-      for (let x = -r; x <= r; x++) s += a[row + Math.min(W - 1, Math.max(0, x))];
+      let s = a[row] * (r + 1);
+      for (let x = 1; x <= r; x++) s += a[row + (x < W ? x : w1)];
       for (let x = 0; x < W; x++) {
-        b[row + x] = s / (2 * r + 1);
-        s += a[row + Math.min(W - 1, x + r + 1)] - a[row + Math.max(0, x - r)];
+        b[row + x] = s / span;
+        s += a[row + (x + r + 1 < W ? x + r + 1 : w1)] - a[row + (x - r > 0 ? x - r : 0)];
       }
     }
-    for (let x = 0; x < W; x++) {
-      let s = 0;
-      for (let y = -r; y <= r; y++) s += b[Math.min(H - 1, Math.max(0, y)) * W + x];
-      for (let y = 0; y < H; y++) {
-        a[y * W + x] = s / (2 * r + 1);
-        s += b[Math.min(H - 1, y + r + 1) * W + x] - b[Math.max(0, y - r) * W + x];
+    for (let x = 0; x < W; x++) colSum[x] = b[x] * (r + 1);
+    for (let y = 1; y <= r; y++) {
+      const rOff = (y < H ? y : h1) * W;
+      for (let x = 0; x < W; x++) colSum[x] += b[rOff + x];
+    }
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      const addRow = (y + r + 1 < H ? y + r + 1 : h1) * W;
+      const subRow = (y - r > 0 ? y - r : 0) * W;
+      for (let x = 0; x < W; x++) {
+        a[row + x] = colSum[x] / span;
+        colSum[x] += b[addRow + x] - b[subRow + x];
       }
     }
   }
@@ -406,54 +413,99 @@ function smoothLine(points, steps = 6) {
 }
 
 export function buildMasks(fx, cols, rows) {
-  const S = Math.max(4, Math.min(12, Math.floor(2048 / Math.max(cols, rows))));
-  const W = cols * S, H = rows * S;
-  const cv = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); x.setTransform(S, 0, 0, S, 0, 0); return [c, x]; };
-  const loops = (x, ls, close = true) => { x.beginPath(); for (const l of ls) { l.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); if (close) x.closePath(); } };
-  const [, wx] = cv(), [, ix] = cv(), [, lx] = cv(), [, fxc] = cv(), [, sx] = cv(), [, px] = cv();
-  sx.fillStyle = "#fff"; px.fillStyle = "#fff";
-  wx.fillStyle = "#fff"; ix.fillStyle = "#fff"; lx.fillStyle = "#fff";
-  fxc.fillStyle = "rgb(128,128,0)"; fxc.fillRect(0, 0, cols, rows);
-  let hasWater = false, hasLava = false, color = null;
+  let hasWater = false, hasRiver = false, hasSea = false, hasSwamp = false, hasIndoor = false, hasLava = false, hasCover = false;
+  let color = null, riverColor = null;
   for (const f of fx) {
     if (f.k === "water") {
-      loops(wx, f.loops); wx.fill("evenodd"); hasWater = true; color = color || f.color;
+      hasWater = true; color = color || f.color;
+      if (f.mode === "sea") hasSea = true;
+      if (f.mode === "swamp") hasSwamp = true;
+    } else if (f.k === "river") { hasWater = true; hasRiver = true; riverColor = riverColor || f.color; }
+    else if (f.k === "mask") hasIndoor = true;
+    else if (f.k === "lava") hasLava = true;
+    else if (f.k === "cover") hasCover = true;
+  }
+  const waterColor = color || riverColor || "#3f7f95";
+  /* Sin agua, lava ni salas pintadas las tres texturas son constantes: 1×1
+     evita reservar seis lienzos y desenfocar cientos de miles de ceros */
+  if (!hasWater && !hasIndoor && !hasLava) {
+    return {
+      W: 1, H: 1,
+      mask: new Uint8Array(4),
+      aux: new Uint8Array([128, 128, 0, 0]),
+      kind: new Uint8Array([0, 0, 0, 255]),
+      hasWater: false, hasLava: false, waterColor
+    };
+  }
+  const S = Math.max(4, Math.min(12, Math.floor(2048 / Math.max(cols, rows))));
+  const W = cols * S, H = rows * S, N = W * H;
+  const cv = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); x.setTransform(S, 0, 0, S, 0, 0); return x; };
+  const loops = (x, ls, close = true) => { x.beginPath(); for (const l of ls) { l.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); if (close) x.closePath(); } };
+  const wx = hasWater ? cv() : null, ix = hasIndoor ? cv() : null, lx = hasLava ? cv() : null;
+  const fxc = hasRiver ? cv() : null, sx = hasSea ? cv() : null, px = hasSwamp ? cv() : null;
+  if (wx) wx.fillStyle = "#fff";
+  if (ix) ix.fillStyle = "#fff";
+  if (lx) lx.fillStyle = "#fff";
+  if (sx) sx.fillStyle = "#fff";
+  if (px) px.fillStyle = "#fff";
+  if (fxc) { fxc.fillStyle = "rgb(128,128,0)"; fxc.fillRect(0, 0, cols, rows); }
+  for (const f of fx) {
+    if (f.k === "water") {
+      loops(wx, f.loops); wx.fill("evenodd");
       if (f.mode === "sea") { loops(sx, f.loops); sx.fill("evenodd"); }
       if (f.mode === "swamp") { loops(px, f.loops); px.fill("evenodd"); }
-    }
-    if (f.k === "mask") { loops(ix, f.loops); ix.fill("evenodd"); }
-    if (f.k === "lava") { loops(lx, f.loops); lx.fill("evenodd"); hasLava = true; }
+    } else if (f.k === "mask") { loops(ix, f.loops); ix.fill("evenodd"); }
+    else if (f.k === "lava") { loops(lx, f.loops); lx.fill("evenodd"); }
   }
-  for (const f of fx) {
-    if (f.k !== "river") continue;
-    hasWater = true; color = color || f.color;
-    const line = smoothLine(f.points);
-    wx.strokeStyle = "#fff"; wx.lineWidth = f.w; wx.lineCap = "round"; wx.lineJoin = "round";
-    loops(wx, [line], false); wx.stroke();
-    fxc.lineCap = "round"; fxc.lineWidth = f.w + 0.6;
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1], b = line[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      fxc.strokeStyle = `rgb(${Math.round(128 + 127 * (b[0] - a[0]) / L)},${Math.round(128 + 127 * (b[1] - a[1]) / L)},0)`;
-      fxc.beginPath(); fxc.moveTo(a[0], a[1]); fxc.lineTo(b[0], b[1]); fxc.stroke();
+  if (hasRiver) {
+    wx.strokeStyle = "#fff"; wx.lineCap = "round"; wx.lineJoin = "round";
+    fxc.lineCap = "round";
+    for (const f of fx) {
+      if (f.k !== "river") continue;
+      const line = smoothLine(f.points);
+      wx.lineWidth = f.w;
+      loops(wx, [line], false); wx.stroke();
+      fxc.lineWidth = f.w + 0.6;
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        fxc.strokeStyle = `rgb(${Math.round(128 + 127 * (b[0] - a[0]) / L)},${Math.round(128 + 127 * (b[1] - a[1]) / L)},0)`;
+        fxc.beginPath(); fxc.moveTo(a[0], a[1]); fxc.lineTo(b[0], b[1]); fxc.stroke();
+      }
     }
   }
-  wx.globalCompositeOperation = "destination-out";
-  for (const f of fx) if (f.k === "cover") { loops(wx, f.loops); wx.fill(); }
-  const grab = x => { const d = x.getImageData(0, 0, W, H).data, out = new Float32Array(W * H); for (let i = 0; i < out.length; i++) out[i] = d[i * 4] / 255; return out; };
-  const water = grab(wx), indoor = grab(ix), lava = grab(lx), sea = grab(sx), swamp = grab(px);
-  const kind = new Uint8Array(W * H * 4);
-  for (let i = 0; i < W * H; i++) { kind[i * 4] = sea[i] * 255; kind[i * 4 + 1] = swamp[i] * 255; kind[i * 4 + 3] = 255; }
-  const flowD = fxc.getImageData(0, 0, W, H).data;
+  if (wx && hasCover) {
+    wx.globalCompositeOperation = "destination-out";
+    for (const f of fx) if (f.k === "cover") { loops(wx, f.loops); wx.fill(); }
+  }
+  const grab = x => { const d = x.getImageData(0, 0, W, H).data, out = new Float32Array(N); for (let i = 0; i < N; i++) out[i] = d[i * 4] / 255; return out; };
+  const water = wx ? grab(wx) : null, indoor = ix ? grab(ix) : null, lava = lx ? grab(lx) : null;
+  const sea = sx ? grab(sx) : null, swamp = px ? grab(px) : null;
+  const kind = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const o = i * 4;
+    if (sea) kind[o] = sea[i] * 255;
+    if (swamp) kind[o + 1] = swamp[i] * 255;
+    kind[o + 3] = 255;
+  }
+  const flowD = fxc ? fxc.getImageData(0, 0, W, H).data : null;
   /* La hondura: lejos de la orilla, más hondo (el borde del plano no es orilla) */
-  const depth = blur(water.map(v => v), W, H, S * 1.3);
-  const glow = blur(lava, W, H, S * 1.6), room = blur(indoor, W, H, S * 0.25);
-  const m = new Uint8Array(W * H * 4), a = new Uint8Array(W * H * 4);
-  for (let i = 0; i < W * H; i++) {
-    m[i * 4] = water[i] * 255; m[i * 4 + 1] = Math.min(255, Math.max(0, (depth[i] - 0.5) * 2 * 255)) * water[i];
-    m[i * 4 + 2] = indoor[i] * 255; m[i * 4 + 3] = lava[i] * 255;
-    a[i * 4] = flowD[i * 4]; a[i * 4 + 1] = flowD[i * 4 + 1]; a[i * 4 + 2] = Math.min(255, glow[i] * 1.6 * 255); a[i * 4 + 3] = room[i] * 255;
+  const depth = water ? blur(water, W, H, S * 1.3) : null;
+  const glow = lava ? blur(lava, W, H, S * 1.6) : null;
+  const room = indoor ? blur(indoor, W, H, S * 0.25) : null;
+  const m = new Uint8Array(N * 4), a = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const o = i * 4;
+    if (water) {
+      const wv = water[i];
+      m[o] = wv * 255;
+      m[o + 1] = Math.min(255, Math.max(0, (depth[i] - 0.5) * 2 * 255)) * wv;
+    }
+    if (indoor) { m[o + 2] = indoor[i] * 255; a[o + 3] = room[i] * 255; }
+    if (lava) { m[o + 3] = lava[i] * 255; a[o + 2] = Math.min(255, glow[i] * 1.6 * 255); }
+    if (flowD) { a[o] = flowD[o]; a[o + 1] = flowD[o + 1]; }
+    else { a[o] = 128; a[o + 1] = 128; }
   }
-  return { W, H, mask: m, aux: a, kind, hasWater, hasLava, waterColor: color || "#3f7f95" };
+  return { W, H, mask: m, aux: a, kind, hasWater, hasLava, waterColor };
 }
 
 /* Fuegos, luces y zonas de niebla, en el formato del sombreador */
@@ -475,7 +527,9 @@ export function sceneLists(fx, extra = []) {
 /* El mosaico de siluetas: hasta dónde llega cada luz antes de topar con un
    muro, en blanco sobre negro. 8 × 6 casillas; la penumbra sale de estirarlo. */
 const VIS = 96;
+const EMPTY_VIS = new Uint8Array([0, 0, 0, 255]);
 function visAtlas(lights) {
+  if (!lights.some(l => l.p)) return null;
   const c = document.createElement("canvas"); c.width = VIS * 8; c.height = VIS * 6;
   const x = c.getContext("2d");
   x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height);
@@ -593,8 +647,10 @@ export class Atmos {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tex[2]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mk.W, mk.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, mk.kind);
     const lists = sceneLists(fx || []);
+    const atlas = visAtlas(lists.lights);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.tex[3]);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, visAtlas(lists.lights));
+    if (atlas) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, atlas);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, EMPTY_VIS);
     const hasFlames = lists.lights.some(l => l.s > 0.01);
     this.scene = { fx, sig, cols, rows, ...lists, hasFlames, hasWater: mk.hasWater, hasLava: mk.hasLava, water: hex3(mk.waterColor) };
     this._sceneRev++;

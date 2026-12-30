@@ -197,7 +197,7 @@ casa, mira [las tres formas de tenerlo](docs/MANUAL.md#instalar-como-aplicación
 
 **Para la mesa**
 - **Arte nuevo**: un interruptor por campaña que cambia las imágenes de 84 criaturas, 9 clases y 8 trasfondos.
-- Biblioteca del DM con las reglas, los objetos mágicos y las dotes del SRD, libros en PDF y notas.
+- Biblioteca con el SRD 5.2.1 oficial completo en castellano, las reglas, los objetos mágicos y las dotes, libros en PDF y notas. El DM elige qué libros ven los jugadores.
 - Voz entre aparatos, tutorial guiado y versión en español e inglés.
 
 Todo explicado en el [manual completo](docs/MANUAL.md).

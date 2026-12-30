@@ -1,7 +1,7 @@
-/* La biblioteca del DM: una página con sus libros en baldas.
+/* La biblioteca: una página con los libros en baldas. El DM los ve todos y
+   decide cuáles ven los jugadores; ellos, solo esos y sin tocar nada.
 
-   Cuatro vienen de serie y no se pueden quitar: las reglas, el manual del
-   jugador, el compendio de conjuros y el bestiario. Los demás los pone el DM:
+   Algunos vienen de serie y no se pueden quitar (BUILTIN). Los demás los pone el DM:
    un PDF (se le saca el texto al subirlo, para poder buscar), un texto o
    Markdown, una imagen o un cuaderno que escribe él mismo.
 
@@ -27,7 +27,9 @@ export const BUILTIN = [
   { id: "b-bestiario", title: "Bestiario", subtitle: "Criaturas por tipo, con su ficha completa", color: "#2c4722", rune: 3,
     load: () => import("./libros/bestiario.js").then(m => m.bestiaryBook(store.doc ? store.doc.bestiary : [])) },
   { id: "b-objetos", title: "Objetos y dotes", spine: "Objetos", subtitle: "Objetos mágicos y dotes del SRD", color: "#5b4a1e", rune: 4,
-    load: () => import("./libros/objetos.js").then(m => m.itemsBook()) }
+    load: () => import("./libros/objetos.js").then(m => m.itemsBook()) },
+  { id: "b-srd", title: "SRD 5.2.1", spine: "SRD", subtitle: "Las reglas oficiales de 2024, completas y en castellano", color: "#1f5450", rune: 5,
+    load: () => import("./libros/srd.js").then(m => m.srdBook()) }
 ];
 const COVERS = ["#6b3a2a", "#6d2318", "#1d3d5c", "#3d2766", "#2c4722", "#5b4a1e", "#3a3f44", "#702f4f"];
 
@@ -43,34 +45,65 @@ const MARK_KEY = "mesa.book.mark.";
 const memo = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 const userBooks = () => (store.doc && store.doc.library) || [];
 const isBuiltin = id => BUILTIN.some(b => b.id === id);
+const isDM = () => !!store.session && store.session.role === "dm";
+const isOpen = id => ((store.doc && store.doc.openBooks) || []).includes(id);
+const canRead = id => isDM() || isOpen(id);
+const share = id => op("library.open", { id, open: !isOpen(id) });
+const shareHint = id => isOpen(id) ? "Los jugadores ven este libro. Pulsa para ocultárselo" : "Este libro solo lo ves tú. Pulsa para que lo vean los jugadores";
 
-/* La página de la biblioteca: los libros de cara sobre sus baldas */
+/* La página de la biblioteca: los libros de cara sobre sus baldas. La del
+   jugador se monta cada vez que abre la pestaña: solo se repinta la última. */
+let paintShelves = null;
+let searching = null;          // el buscador de toda la biblioteca, si está abierto
+function stateChanged() {
+  if (paintShelves.root.isConnected) paintShelves();
+  if (searching) searching();
+  if (!current) return;
+  if (canRead(current.id)) return current.refresh();
+  current.close();
+  toast("El DM ha guardado ese libro");
+}
 export function mountLibrary(host) {
   host.innerHTML = `<div class="bookroom">
     <header class="bookroom-head"><h2>Biblioteca</h2>
       <button type="button" class="btn sm" data-shelf="search" title="Buscar en toda la biblioteca">${withIcon("search", "Buscar en toda la biblioteca")}</button></header>
     <section class="bookcase"><h3>Libros de Mesa</h3><div class="shelf-books" role="list" data-shelf-of="mesa"></div></section>
-    <section class="bookcase"><h3>Tus documentos</h3><div class="shelf-books" role="list" data-shelf-of="dm"></div></section>
+    <section class="bookcase"><h3>${isDM() ? "Tus documentos" : "Documentos del DM"}</h3><div class="shelf-books" role="list" data-shelf-of="dm"></div></section>
+    <p class="tome-empty bookroom-empty hidden">El DM no ha abierto ningún libro a los jugadores.</p>
   </div>`;
-  host.addEventListener("click", e => {
-    const b = e.target.closest("[data-shelf], [data-book]");
+  const root = host.firstElementChild;
+  root.addEventListener("click", e => {
+    const b = e.target.closest("[data-shelf], [data-book], [data-share]");
     if (!b) return;
+    if (b.dataset.share) return share(b.dataset.share);
     if (b.dataset.book) return openBook(b.dataset.book, b);
     return b.dataset.shelf === "add" ? addDocument() : searchAll();
   });
   let last = "";
   const cover = (b, builtin) => `<div class="book-spot" role="listitem"><button type="button" class="book-cover" data-book="${esc(b.id)}" style="--c:${esc(b.color)}" title="${esc(b.title)}">
-      <span class="book-seal">${rune(builtin ? b.rune : b.title.length, 26)}</span><b ${builtin ? "" : "data-keep"}>${esc(b.title)}</b><small>${esc(b.subtitle || subtitleOf(b))}</small></button></div>`;
+      <span class="book-seal">${rune(builtin ? b.rune : b.title.length, 26)}</span><b ${builtin ? "" : "data-keep"}>${esc(b.title)}</b><small>${esc(b.subtitle || subtitleOf(b))}</small></button>
+      ${isDM() ? `<button type="button" class="book-share" data-share="${esc(b.id)}" aria-pressed="${isOpen(b.id)}" title="${shareHint(b.id)}">${icon(isOpen(b.id) ? "eye" : "eyeOff", 14)}<span>${isOpen(b.id) ? "Lo ven los jugadores" : "Solo tú"}</span></button>` : ""}</div>`;
   const paint = () => {
-    const key = JSON.stringify(userBooks().map(b => [b.id, b.title, b.color, b.kind, b.pages]));
+    const key = JSON.stringify([userBooks().map(b => [b.id, b.title, b.color, b.kind, b.pages]), store.doc && store.doc.openBooks]);
     if (key === last) return;
     last = key;
-    host.querySelector('[data-shelf-of="mesa"]').innerHTML = BUILTIN.map(b => cover(b, true)).join("");
-    host.querySelector('[data-shelf-of="dm"]').innerHTML = userBooks().map(b => cover(b, false)).join("") +
-      `<div class="book-spot" role="listitem"><button type="button" class="book-cover add" data-shelf="add" title="Añadir un documento o un cuaderno">${icon("plus", 26)}<b>Añadir</b><small>Un PDF, un texto, una imagen o un cuaderno</small></button></div>`;
+    const focused = host.contains(document.activeElement) ? document.activeElement.dataset.share : "";
+    const mesa = BUILTIN.filter(b => canRead(b.id)), own = userBooks();
+    const shelf = (which, html) => {
+      const box = host.querySelector(`[data-shelf-of="${which}"]`);
+      box.innerHTML = html;
+      box.parentElement.classList.toggle("hidden", !html);
+    };
+    host.querySelector(".bookroom-empty").classList.toggle("hidden", isDM() || !!(mesa.length + own.length));
+    host.querySelector('[data-shelf="search"]').classList.toggle("hidden", !(mesa.length + own.length));
+    shelf("mesa", mesa.map(b => cover(b, true)).join(""));
+    shelf("dm", own.map(b => cover(b, false)).join("") + (!isDM() ? "" :
+      `<div class="book-spot" role="listitem"><button type="button" class="book-cover add" data-shelf="add" title="Añadir un documento o un cuaderno">${icon("plus", 26)}<b>Añadir</b><small>Un PDF, un texto, una imagen o un cuaderno</small></button></div>`));
+    if (focused) { const b = host.querySelector(`[data-share="${CSS.escape(focused)}"]`); if (b) b.focus(); }
   };
+  if (!paintShelves) onState(stateChanged);
+  paintShelves = Object.assign(paint, { root });
   paint();
-  onState(paint);
 }
 
 /* ---------- Cargar un libro ----------
@@ -114,7 +147,7 @@ let current = null;
 export async function openBook(id, from = null, goTo = null) {
   if (current) current.close(true);
   const meta = BUILTIN.find(b => b.id === id) || userBooks().find(b => b.id === id);
-  if (!meta) return;
+  if (!meta || !canRead(id)) return;
   const builtin = isBuiltin(id);
   const back = el(`<div class="tome-back" role="dialog" aria-modal="true" aria-label="${esc(meta.title)}">
     <div class="tome" style="--c:${esc(meta.color)}">
@@ -168,27 +201,46 @@ export async function openBook(id, from = null, goTo = null) {
     back.classList.add("closing");
     setTimeout(() => back.remove(), 650);
   };
-  const api = { close };
+  /* Al cambiar la partida: el botón de compartir y, a quien lee un cuaderno del
+     DM, lo que se acaba de escribir en él */
+  let open = isOpen(id);
+  const refresh = async () => {
+    if (!book) return;
+    if (open !== isOpen(id)) { open = !open; paintActions(); }
+    if (isDM() || !book.item || JSON.stringify(book.item) === JSON.stringify(userBooks().find(b => b.id === id))) return;
+    const fresh = await loadBook(id).catch(() => null);
+    if (!fresh || current !== api) return;
+    book = fresh;
+    const at = content.scrollTop;
+    show(Math.min(si, Math.max(0, book.sections.length - 1)), { turn: false });
+    content.scrollTop = at;
+  };
+  const api = { id, close, refresh };
   current = api;
 
+  const keep = () => book.lang ? `data-keep lang="${book.lang}"` : "";
+  const subToc = s => `<ol class="toc-sub">${s.entries.map((e, k) => e.title ? `<li><button type="button" class="lv${e.level}" data-hit="${si}:${k}">${esc(e.title)}</button></li>` : "").join("")}</ol>`;
   const paintToc = () => {
     if (query.trim().length > 1) return paintResults();
-    toc.innerHTML = book.sections.length ? `<ol>${book.sections.map((s, i) => `<li><button type="button" data-sec="${i}" aria-current="${i === si}">
-        <span class="toc-n">${i + 1}</span><span class="toc-t">${esc(s.title)}</span>${s.range ? `<small>${esc(s.range)}</small>` : `<small>${s.entries.length > 1 ? s.entries.length : ""}</small>`}</button></li>`).join("")}</ol>`
+    toc.innerHTML = book.sections.length ? `<ol ${keep()}>${book.sections.map((s, i) => `<li><button type="button" data-sec="${i}" aria-current="${i === si}">
+        <span class="toc-n">${i + 1}</span><span class="toc-t">${esc(s.title)}</span>${s.range ? `<small>${esc(s.range)}</small>` : `<small>${s.entries.length > 1 ? s.entries.length : ""}</small>`}</button>${book.lang && i === si ? subToc(s) : ""}</li>`).join("")}</ol>`
       : `<p class="tome-empty">Este libro aún no tiene nada.</p>`;
   };
   const paintResults = () => {
     const words = fold(query).split(/\s+/).filter(w => w.length > 1);
     const res = search(book, query, { section: scope === "section" ? si : null });
     toc.innerHTML = `<p class="tome-count"><b>${res.length}</b> <span>${res.length === 1 ? "resultado" : "resultados"}</span></p>` +
-      (res.length ? `<ol class="tome-results">${res.map(r => `<li><button type="button" data-hit="${r.si}:${r.ei}">
+      (res.length ? `<ol class="tome-results" ${keep()}>${res.map(r => `<li><button type="button" data-hit="${r.si}:${r.ei}">
         <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? ` › ${markWords(esc(r.title), words)}` : ""}</span>
         <span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol>`
         : `<p class="tome-empty">No aparece. Prueba con otra palabra${scope === "section" ? " o busca en todo el libro" : ""}.</p>`);
   };
   const paintActions = () => {
     const item = book.item, acts = [];
-    if (item) {
+    if (isDM()) acts.push(["share", isOpen(id) ? "eye" : "eyeOff", isOpen(id) ? "Lo ven los jugadores" : "Solo lo ves tú"]);
+    if (book.pdf) acts.push(["original", "image", "Ver original"], ["download", "download", "Descargar"]);
+    if (item && !isDM()) { if (item.kind === "pdf") acts.push(["original", "image", "Ver original"]); }
+    else if (item) {
       if (item.kind === "notebook") acts.push(["addSection", "plus", "Nueva sección"], ["edit", "pencil", mode === "edit" ? "Leer" : "Escribir"]);
       if (item.kind === "pdf") acts.push(["original", "image", "Ver original"]);
       if (item.kind === "image") acts.push(["handout", "tv", "Enseñar a la mesa"]);
@@ -200,7 +252,7 @@ export async function openBook(id, from = null, goTo = null) {
   /* Pintar una sección: con paso de página, salvo la primera vez */
   const show = (i, { entry = null, turn = true } = {}) => {
     if (!book.sections.length) { content.innerHTML = `<div class="tome-blank">${sceneHTML("pluma")}<p>${book.item && book.item.kind === "notebook" ? "Un cuaderno en blanco. Añade una sección para empezar a escribir." : "Nada que leer todavía."}</p></div>`; return; }
-    const dir = i >= si ? 1 : -1;
+    const dir = i >= si ? 1 : -1, moved = i !== si;
     si = Math.max(0, Math.min(book.sections.length - 1, i));
     memo(MARK_KEY + book.id, String(si));
     const s = book.sections[si];
@@ -208,10 +260,11 @@ export async function openBook(id, from = null, goTo = null) {
       const words = query.trim().length > 1 ? fold(query).split(/\s+/).filter(w => w.length > 1) : [];
       const editing = mode === "edit" && book.item && book.item.kind === "notebook";
       content.innerHTML = editing ? notebookEditor(s) : `<h2 class="tome-h">${esc(s.title)}</h2>${s.intro ? `<div class="tome-intro">${s.intro}</div>` : ""}` +
-        s.entries.map((e, k) => `<article class="tome-entry ${k === 0 && !e.title ? "lead" : ""}" id="te-${esc(e.id)}">${e.title ? `<h3>${words.length ? markWords(esc(e.title), words) : esc(e.title)}</h3>` : ""}
+        s.entries.map((e, k) => `<article class="tome-entry ${k === 0 && !e.title ? "lead" : ""} ${e.level > 1 ? "lv" + e.level : ""}" id="te-${esc(e.id)}">${e.title ? `<h3>${words.length ? markWords(esc(e.title), words) : esc(e.title)}</h3>` : ""}${book.pdf ? `<button type="button" class="tome-page tnum" data-page="${e.page}" title="Ver la página original">p. ${e.page}</button>` : ""}
           ${e.meta ? `<p class="tome-meta">${e.meta}</p>` : ""}<div class="tome-body">${words.length ? markWords(e.html, words) : e.html}</div></article>`).join("");
       back.querySelector(".tome-folio").innerHTML = `${rune(si, 12)}<span>${si + 1} / ${book.sections.length}</span>${rune(si + 3, 12)}`;
       paintToc();
+      if (moved) { const at = toc.querySelector("[aria-current=true]"); if (at) at.scrollIntoView({ block: "nearest" }); }
       if (entry !== null) {
         const node = content.querySelector(`#te-${CSS.escape(s.entries[entry].id)}`);
         if (node) { node.scrollIntoView({ block: "start" }); node.classList.add("flash"); }
@@ -262,6 +315,7 @@ export async function openBook(id, from = null, goTo = null) {
       back.querySelectorAll("[data-scope]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
       return paintToc();
     }
+    if (b.dataset.page) return showOriginal(book.title, book.pdf, +b.dataset.page);
     if (b.dataset.act) return act(b.dataset.act);
   });
   let searchTimer = null;
@@ -276,6 +330,7 @@ export async function openBook(id, from = null, goTo = null) {
 
   async function act(what) {
     const item = book.item;
+    if (what === "share") return share(id);
     if (what === "addSection") {
       if (book.sections.length >= 80) return toast("Caben ochenta secciones por cuaderno", "bad");
       const sid = uid();
@@ -287,9 +342,9 @@ export async function openBook(id, from = null, goTo = null) {
       book.sections.splice(si, 1); saveNotebook(); return show(Math.max(0, si - 1), { turn: false });
     }
     if (what === "edit") { mode = mode === "edit" ? "read" : "edit"; paintActions(); return show(si, { turn: false }); }
-    if (what === "download") { const a = document.createElement("a"); a.href = imgURL(item.fileId); a.download = item.fileName || item.title; a.click(); return; }
+    if (what === "download") { const a = document.createElement("a"); a.href = book.pdf || imgURL(item.fileId); a.download = book.pdf ? book.pdf.split("/").pop() : item.fileName || item.title; a.click(); return; }
     if (what === "handout") { patchSession({ handoutId: item.fileId, handoutText: item.title }); return toast("La mesa ya la está viendo"); }
-    if (what === "original") return showOriginal(item, book.sections[si].entries[0].page || 1);
+    if (what === "original") return showOriginal(book.title, book.pdf || imgURL(item.fileId), book.sections[si].entries[0].page || 1);
     if (what === "rename") {
       const body = el(`<label class="field"><span>Título</span><input maxlength="80" value="${esc(item.title)}"></label>`);
       return modal({ title: "Renombrar", body, actions: [{ label: "Cancelar" }, { label: "Guardar", tone: "primary", run: host => {
@@ -329,6 +384,7 @@ export async function openBook(id, from = null, goTo = null) {
     return api;
   }
   if (current !== api) return api;
+  if (book.lang) { content.dataset.keep = ""; content.lang = book.lang; }
   paintActions();
   const mark = Number(memo(MARK_KEY + id));
   let start = goTo ? goTo.si : Number.isFinite(mark) ? mark : 0;
@@ -347,12 +403,12 @@ export function pdfjs() {
   }).catch(e => { pdfjsP = null; throw e; });
   return pdfjsP;
 }
-async function showOriginal(item, page) {
+async function showOriginal(title, url, page) {
   const body = el(`<div class="pdf-view"><div class="pdf-bar"><button type="button" class="icon-btn" data-p="-1" aria-label="Página anterior">${icon("prev")}</button>
     <span class="pdf-n tnum"></span><button type="button" class="icon-btn" data-p="1" aria-label="Página siguiente">${icon("next")}</button></div>
     <div class="pdf-canvas"><canvas></canvas></div></div>`);
   let doc = null, n = page, busy = null, task = null;
-  const m = modal({ title: item.title, body, wide: true, actions: [{ label: "Cerrar" }], onClose: () => { if (task) task.destroy(); } });
+  const m = modal({ title, body, wide: true, actions: [{ label: "Cerrar" }], onClose: () => { if (task) task.destroy(); } });
   const render = async () => {
     if (!doc) return;
     n = Math.max(1, Math.min(doc.numPages, n));
@@ -371,7 +427,7 @@ async function showOriginal(item, page) {
   body.addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) { n += Number(b.dataset.p); render(); } });
   try {
     const lib = await pdfjs();
-    task = lib.getDocument({ url: imgURL(item.fileId), useSystemFonts: true });
+    task = lib.getDocument({ url, disableRange: true, useSystemFonts: true });   // entero: así el service worker lo guarda
     doc = await task.promise;
     render();
   } catch (err) { body.querySelector(".pdf-canvas").innerHTML = `<p class="tome-empty">${esc("No se ha podido abrir el PDF: " + (err.message || err))}</p>`; void m; }
@@ -490,32 +546,38 @@ export async function extractPdf(buffer, onPage = () => {}) {
 /* ---------- Buscar en toda la biblioteca ---------- */
 function searchAll() {
   const HINT = `<div class="scene-note">${sceneHTML("grimorio")}<p>Busca en todos los libros a la vez.</p></div>`, NONE = '<p class="tome-empty">No aparece en ningún libro.</p>';
+  let timer = null;
   const body = el(`<div class="lib-search">
     <label class="tome-search">${icon("search", 16)}<input type="search" placeholder="Un conjuro, un monstruo, una regla…" aria-label="Buscar en toda la biblioteca" autocomplete="off"></label>
     <div class="lib-results"></div></div>`);
-  const m = modal({ title: "Buscar en la biblioteca", body, wide: true, actions: [{ label: "Cerrar" }] });
+  const m = modal({ title: "Buscar en la biblioteca", body, wide: true, actions: [{ label: "Cerrar" }], onClose: () => { searching = null; clearTimeout(timer); } });
   const input = body.querySelector("input"), out = body.querySelector(".lib-results");
+  const readable = () => [...BUILTIN.map(b => b.id), ...userBooks().map(b => b.id)].filter(canRead);
   paintHTML(out, HINT);
-  let timer = null, seq = 0;
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      const q = input.value, mine = ++seq;
-      if (q.trim().length < 2) return paintHTML(out, HINT);
-      if (paintedHTML(out) !== NONE) paintHTML(out, `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`);   // seguir sin resultados no parpadea
-      const ids = [...BUILTIN.map(b => b.id), ...userBooks().map(b => b.id)];
-      const groups = [];
-      for (const id of ids) {
-        try { const book = await loadBook(id); const hits = search(book, q, { limit: 6 }); if (hits.length) groups.push([book, hits]); } catch {}
-      }
-      if (mine !== seq) return;
-      paintHTML(out, groups.length ? groups.map(([book, hits]) => `<section class="lib-group" style="--c:${esc(book.color)}">
-          <h3>${rune(book.rune || 0, 14)}<span>${esc(book.title)}</span></h3>
-          <ol class="tome-results">${hits.map(r => `<li><button type="button" data-open="${esc(book.id)}" data-at="${r.si}:${r.ei}">
-            <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? " › " + esc(r.title) : ""}</span><span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol></section>`).join("")
-        : NONE);
-    }, 250);
-  });
+  let seq = 0, ids = readable();
+  const run = async () => {
+    const q = input.value, mine = ++seq;
+    if (q.trim().length < 2) return paintHTML(out, HINT);
+    if (paintedHTML(out) !== NONE) paintHTML(out, `<p class="tome-loading">${rune(1, 18)}<span>Buscando…</span></p>`);   // seguir sin resultados no parpadea
+    const groups = [];
+    for (const id of ids) {
+      try { const book = await loadBook(id); const hits = search(book, q, { limit: 6 }); if (hits.length) groups.push([book, hits]); } catch {}
+    }
+    if (mine !== seq) return;
+    paintHTML(out, groups.length ? groups.map(([book, hits]) => `<section class="lib-group" style="--c:${esc(book.color)}" ${book.lang ? `data-keep lang="${book.lang}"` : ""}>
+        <h3>${rune(book.rune || 0, 14)}<span>${esc(book.title)}</span></h3>
+        <ol class="tome-results">${hits.map(r => `<li><button type="button" data-open="${esc(book.id)}" data-at="${r.si}:${r.ei}">
+          <span class="hit-where">${esc(book.sections[r.si].title)}${r.title ? " › " + esc(r.title) : ""}</span><span class="hit-text">${r.snippet}</span></button></li>`).join("")}</ol></section>`).join("")
+      : NONE);
+  };
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+  /* Si el DM abre o cierra un libro, los resultados dejan de valer */
+  searching = () => {
+    const now = readable();
+    if (now.join() === ids.join()) return;
+    ids = now;
+    run();
+  };
   out.addEventListener("click", e => {
     const b = e.target.closest("[data-open]");
     if (!b) return;

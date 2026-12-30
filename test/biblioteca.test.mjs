@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { normalizeLibraryItem, migrate, emptyDoc, MAX_LIBRARY } from "../public/js/schema.js";
 import { createEngine } from "../public/js/engine.js";
 import { markdownSections, pdfSections, search, textHTML } from "../public/js/library-core.js";
-import { rollable } from "../public/js/rollable.js";
+import { rollable, rollableHTML } from "../public/js/rollable.js";
 import { REGLAS } from "../public/js/libros/reglas.js";
 import { JUGADOR } from "../public/js/libros/jugador.js";
 import { CONJUROS, spellsBook } from "../public/js/libros/conjuros.js";
@@ -41,7 +41,7 @@ test("las partidas antiguas ganan una biblioteca vacía y las nuevas la recortan
   assert.equal(migrate(many).library.length, MAX_LIBRARY);
 });
 
-test("solo el DM toca la biblioteca y ni jugadores ni pantalla la reciben", async () => {
+test("solo el DM toca la biblioteca y lo que no abre no sale de su aparato", async () => {
   const eng = createEngine({ rid });
   const item = normalizeLibraryItem({ kind: "notebook", title: "Secretos", sections: [{ title: "El traidor", text: "Es el alcalde" }] });
   assert.equal((await eng.run(pl, [{ type: "library.set", item }])).error, "Solo el DM");
@@ -61,12 +61,48 @@ test("solo el DM toca la biblioteca y ni jugadores ni pantalla la reciben", asyn
   assert.equal(eng.doc.library.length, 0);
 });
 
+test("los jugadores reciben los libros que el DM abre, y dejan de tenerlos al cerrarlos", async () => {
+  const eng = createEngine({ rid });
+  const book = (id, text) => normalizeLibraryItem({ id, kind: "notebook", title: "Cuaderno " + id, sections: [{ title: "S", text }] });
+  await eng.run(dm, [{ type: "library.set", item: book("mundo", "El reino de Lirien") }, { type: "library.set", item: book("trama", "Es el alcalde") }]);
+  assert.equal((await eng.run(pl, [{ type: "library.open", id: "trama", open: true }])).error, "Solo el DM");
+  const seen = () => { eng.advance(); return eng.snapshot(pl); };
+  assert.deepEqual(seen().library, []);
+
+  await eng.run(dm, [{ type: "library.open", id: "mundo", open: true }]);
+  assert.deepEqual(seen().library.map(b => b.id), ["mundo"]);
+  assert.ok(!JSON.stringify(seen()).includes("alcalde"));
+
+  await eng.run(dm, [{ type: "library.open", id: "mundo", open: false }]);
+  assert.deepEqual(seen().library, []);
+
+  await eng.run(dm, [{ type: "library.open", id: "mundo", open: true }, { type: "library.remove", id: "mundo" }]);
+  assert.ok(!eng.doc.openBooks.includes("mundo"), "al quitar el libro se olvida que estaba abierto");
+});
+
+test("de entrada solo está abierto el SRD, y cerrarlos todos se respeta al recargar", () => {
+  const old = emptyDoc(); delete old.openBooks;
+  assert.deepEqual(migrate(old).openBooks, ["b-srd"]);
+  assert.deepEqual(migrate({ ...emptyDoc(), openBooks: [] }).openBooks, []);
+  assert.deepEqual(migrate({ ...emptyDoc(), openBooks: ["b-reglas", "b-reglas", "<b>", null] }).openBooks, ["b-reglas"]);
+});
+
 test("deshacer la partida no borra lo escrito en la biblioteca", async () => {
   const eng = createEngine({ rid });
   await eng.run(dm, [{ type: "session.patch", fields: { title: "Antes" } }]);
   await eng.run(dm, [{ type: "library.set", item: normalizeLibraryItem({ id: "nb", kind: "notebook", title: "Notas" }) }]);
+  await eng.run(dm, [{ type: "library.open", id: "nb", open: true }]);
   await eng.run(dm, [{ type: "undo" }]);
   assert.equal(eng.doc.library.length, 1);
+  assert.deepEqual(eng.doc.openBooks, ["b-srd", "nb"], "ni vuelve a cerrar un libro");
+
+  /* Quitar un libro abierto no hace que lo siguiente parezca un cambio */
+  await eng.run(dm, [{ type: "session.patch", fields: { title: "Uno" } }]);
+  await eng.run(dm, [{ type: "session.patch", fields: { title: "Dos" } }]);
+  await eng.run(dm, [{ type: "library.remove", id: "nb" }]);
+  await eng.run(dm, [{ type: "session.patch", fields: { title: "Dos" } }]);
+  await eng.run(dm, [{ type: "undo" }]);
+  assert.equal(eng.doc.session.title, "Uno");
   assert.notEqual(eng.doc.session.title, "Antes");
 });
 
@@ -95,6 +131,18 @@ test("un PDF usa su índice como secciones y, sin índice, bloques de diez pági
   assert.deepEqual(withOutline.map(s => [s.title, s.entries.length]), [["Comienzo", 2], ["Capítulo 1", 7], ["Capítulo 2", 14]]);
   assert.deepEqual(pdfSections({ pages }).map(s => s.title), ["Páginas 1–10", "Páginas 11–20", "Páginas 21–23"]);
   assert.match(pdfSections({ pages: [""] })[0].entries[0].html, /no tiene texto/);
+});
+
+test("en un HTML ya hecho las fórmulas se pueden tirar sin tocar las etiquetas", () => {
+  const html = rollableHTML('<td title="2d6">8d6 de daño</td><b>+5</b>');
+  assert.match(html, /^<td title="2d6"><button [^>]*data-roll-formula="8d6"[^>]*>8d6<\/button> de daño<\/td>/);
+});
+
+test("el ataque de una criatura se tira, lo diga la ficha de Mesa o el SRD; una habilidad no", () => {
+  const formulas = s => [...rollableHTML(s).matchAll(/data-roll-formula="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(formulas("<i>Tirada de ataque cuerpo a cuerpo:</i> +9, alcance 1,5 m. <i>Acierto:</i> 12 (2d6 + 5)"), ["1d20+9", "2d6+5"]);
+  assert.deepEqual(formulas("CD 15, +7 a acertar con ataques de conjuro; +4 (con ventaja); +5 al ataque"), ["1d20+7", "1d20+4", "1d20+5"]);
+  assert.deepEqual(formulas("Percepción +9, Sigilo +4 (22)"), []);
 });
 
 test("buscar no distingue tildes ni mayúsculas y prima el título", () => {

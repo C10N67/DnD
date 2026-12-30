@@ -113,8 +113,8 @@ export function floatText(node, text, tone = "hurt") {
   setTimeout(() => f.remove(), 1300);
 }
 
-export function el(html) {
-  const t = document.createElement("template");
+export function el(html, doc = typeof document !== "undefined" ? document : null) {
+  const t = doc.createElement("template");
   t.innerHTML = html.trim();
   return t.content.firstElementChild;
 }
@@ -126,12 +126,60 @@ export function el(html) {
    pinte por su cuenta (un mapa, unos dados) lo olvida con forgetPaintedHTML,
    y lo que se añade al final pasa por appendHTML para que lo apuntado siga
    siendo lo que hay en pantalla. */
+const fieldKey = (host) => {
+  const doc = (host && host.ownerDocument) || (typeof document !== "undefined" ? document : null);
+  const active = doc && doc.activeElement;
+  if (!active || typeof active.tagName !== "string") return null;
+  const tag = active.tagName.toUpperCase();
+  if (tag !== "INPUT" && tag !== "TEXTAREA") return null;
+  if (!host.contains || !host.contains(active)) return null;
+  const scope = active.closest && active.closest("[data-id]");
+  const attr = name => active.getAttribute ? active.getAttribute(name) : null;
+  const has = name => active.hasAttribute ? active.hasAttribute(name) : !!(active.dataset && name === "data-amount" && "amount" in active.dataset);
+  let start = null, end = null;
+  try { start = active.selectionStart; end = active.selectionEnd; } catch {}
+  return {
+    tag, id: active.id || "", name: attr("name") || "",
+    amount: has("data-amount"),
+    scopeId: scope ? (scope.dataset && scope.dataset.id ? scope.dataset.id : (scope.getAttribute ? scope.getAttribute("data-id") || "" : "")) : "",
+    value: active.value,
+    sel: typeof start === "number" && typeof end === "number" ? [start, end] : null
+  };
+};
+const sameField = (host, keep) => {
+  if (!host.querySelectorAll) return null;
+  for (const f of host.querySelectorAll("input, textarea")) {
+    if (String(f.tagName || "").toUpperCase() !== keep.tag) continue;
+    if (keep.id) { if (f.id === keep.id) return f; continue; }
+    if (keep.name) { if (f.getAttribute && f.getAttribute("name") === keep.name) return f; continue; }
+    if (!keep.amount) continue;
+    const isAmount = f.hasAttribute ? f.hasAttribute("data-amount") : !!(f.dataset && "amount" in f.dataset);
+    if (!isAmount) continue;
+    const scope = f.closest && f.closest("[data-id]");
+    const sid = scope ? (scope.dataset && scope.dataset.id ? scope.dataset.id : (scope.getAttribute ? scope.getAttribute("data-id") || "" : "")) : "";
+    if (sid === keep.scopeId) return f;
+  }
+  return null;
+};
+function restoreField(host, keep) {
+  const f = sameField(host, keep);
+  if (!f) return;
+  try { f.value = keep.value; } catch {}
+  try { f.focus({ preventScroll: true }); } catch { try { f.focus(); } catch {} }
+  if (keep.sel && typeof f.setSelectionRange === "function") {
+    try { f.setSelectionRange(keep.sel[0], keep.sel[1]); } catch {}
+  }
+}
 export function paintHTML(host, html, key = "", before = null) {
   if (host._paintedKey === key && host._paintedHTML === html) return false;
+  /* Lo que se está escribiendo (vida en una tarjeta, una nota) no se pierde
+     aunque un cambio de estado repinte la vista entera. */
+  const keep = fieldKey(host);
   if (before) before();
   host.innerHTML = html;
   host._paintedKey = key;
   host._paintedHTML = html;
+  if (keep) restoreField(host, keep);
   return true;
 }
 export function appendHTML(host, html) {
@@ -319,7 +367,13 @@ export function toast(message, tone = "", action = null) {
 }
 
 /* ---------- Ventanas ---------- */
-export function modal({ title, body, actions = [], wide = false, cls = "", onOpen, onClose }) {
+const modalStacks = new WeakMap();
+const modalStack = doc => {
+  let stack = modalStacks.get(doc);
+  if (!stack) { stack = []; modalStacks.set(doc, stack); }
+  return stack;
+};
+export function modal({ title, body, actions = [], wide = false, cls = "", onOpen, onClose, doc = typeof document !== "undefined" ? document : null }) {
   const back = el(`
     <div class="modal-back">
       <div class="modal ${wide ? "wide" : ""} ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -327,36 +381,72 @@ export function modal({ title, body, actions = [], wide = false, cls = "", onOpe
         <div class="modal-body"></div>
         <footer></footer>
       </div>
-    </div>`);
+    </div>`, doc);
   const bodyHost = back.querySelector(".modal-body");
   if (typeof body === "string") bodyHost.innerHTML = body; else bodyHost.appendChild(body);
 
   const foot = back.querySelector("footer");
+  const stack = modalStack(doc);
+  const entry = { back };
+  const opener = doc ? doc.activeElement : null;
   /* Se va con un fundido corto; mientras tanto ya no recibe clics. */
-  let closed = false;
+  let closed = false, finished = false;
   let releaseTrap = () => {};
+  const focusNode = node => {
+    if (!node || typeof node.focus !== "function") return;
+    try { node.focus({ preventScroll: true }); } catch { try { node.focus(); } catch {} }
+  };
+  const restoreFocus = () => {
+    const active = doc ? doc.activeElement : null;
+    if (active && active !== doc.body && !(back.contains && back.contains(active))) return;
+    const insideClosing = !!(opener && opener.closest && opener.closest(".closing"));
+    if (opener && opener !== doc.body && opener.isConnected !== false && !insideClosing) return focusNode(opener);
+    const top = stack[stack.length - 1];
+    if (!top || !top.back) return;
+    const target = (top.back.querySelector && (top.back.querySelector("input, textarea, select, button") || top.back.querySelector("[data-close]"))) || null;
+    focusNode(target);
+  };
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (typeof back.remove === "function") back.remove();
+    else if (back.parentNode && typeof back.parentNode.removeChild === "function") back.parentNode.removeChild(back);
+    restoreFocus();
+  };
   const close = () => {
     if (closed) return;
     closed = true;
+    const i = stack.indexOf(entry);
+    if (i >= 0) stack.splice(i, 1);
     releaseTrap();
-    document.removeEventListener("keydown", onKey);
-    if (onClose) onClose();
-    if (reducedMotion()) return back.remove();
-    back.classList.add("closing");
-    setTimeout(() => back.remove(), 140);
+    if (doc) doc.removeEventListener("keydown", onKey);
+    try {
+      if (onClose) onClose();
+    } finally {
+      if (reducedMotion()) finish();
+      else {
+        back.classList.add("closing");
+        setTimeout(finish, 140);
+      }
+    }
   };
   actions.forEach(a => {
-    const b = el(`<button class="btn ${a.tone || ""}">${esc(a.label)}</button>`);
+    const b = el(`<button class="btn ${a.tone || ""}">${esc(a.label)}</button>`, doc);
     b.addEventListener("click", () => { if (a.run && a.run(bodyHost) === false) return; close(); });
     foot.appendChild(b);
   });
   back.querySelector("[data-close]").addEventListener("click", close);
   back.addEventListener("mousedown", e => { if (e.target === back) close(); });
-  const onKey = e => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onKey);
+  const onKey = e => {
+    if (e.key !== "Escape") return;
+    if (stack[stack.length - 1] !== entry) return;
+    close();
+  };
+  if (doc) doc.addEventListener("keydown", onKey);
 
-  overlayHost().appendChild(back);
-  releaseTrap = trapFocus(back);
+  stack.push(entry);
+  overlayHost(doc).appendChild(back);
+  releaseTrap = trapFocus(back, doc);
   const first = bodyHost.querySelector("input, textarea, select, button")
     || back.querySelector("footer button, [data-close]");
   if (first) first.focus();
@@ -364,21 +454,20 @@ export function modal({ title, body, actions = [], wide = false, cls = "", onOpe
   return { close, body: bodyHost };
 }
 
-export function confirmBox(message, { danger = true, okLabel = "Sí, adelante" } = {}) {
+export function confirmBox(message, { danger = true, okLabel = "Sí, adelante", doc = typeof document !== "undefined" ? document : null } = {}) {
   return new Promise(resolve => {
     let done = false;
+    const finish = value => { if (done) return; done = true; resolve(value); };
     modal({
       title: "Confirmar",
       body: `<p class="prose">${esc(message)}</p>`,
+      doc,
       actions: [
-        { label: "Cancelar", run: () => { done = true; resolve(false); } },
-        { label: okLabel, tone: danger ? "danger" : "primary", run: () => { done = true; resolve(true); } }
-      ]
+        { label: "Cancelar", run: () => finish(false) },
+        { label: okLabel, tone: danger ? "danger" : "primary", run: () => finish(true) }
+      ],
+      onClose: () => finish(false)
     });
-    const check = setInterval(() => {
-      if (done) return clearInterval(check);
-      if (!document.querySelector(".modal-back")) { clearInterval(check); resolve(false); }
-    }, 200);
   });
 }
 

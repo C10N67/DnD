@@ -21,10 +21,11 @@
 
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
-import { readFile, writeFile, mkdir, rename, access } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename, access, stat } from "node:fs/promises";
 import { existsSync, createReadStream, statSync, readFileSync, readdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { gzipSync } from "node:zlib";
+import { gzip, brotliCompress, constants as zlibConstants } from "node:zlib";
+import { promisify } from "node:util";
 import { networkInterfaces } from "node:os";
 import { spawn } from "node:child_process";
 import { promises as dns } from "node:dns";
@@ -123,8 +124,6 @@ async function writeSafe(file, text) {
   await rename(tmp, file);
 }
 const exists = f => access(f).then(() => true, () => false);
-/* Leer una carpeta como archivo falla a mitad de respuesta y tumba el proceso */
-const isFile = f => existsSync(f) && statSync(f).isFile();
 const storage = {
   readIndex: () => readJSON(INDEX_FILE),
   writeIndex: index => writeSafe(INDEX_FILE, JSON.stringify(index, null, 1)),
@@ -220,16 +219,29 @@ const watchers = new Set();     // { res, key, token, last }
 let lobbyTimer = null;
 function lobbySoon() {
   if (lobbyTimer) return;
-  lobbyTimer = setTimeout(() => { lobbyTimer = null; for (const w of watchers) lobbyTo(w); tellGames(); }, 120);
+  lobbyTimer = setTimeout(() => {
+    lobbyTimer = null;
+    /* El mismo contenido base sirve para todos los testigos de la tanda */
+    const shared = { dm: null, pub: null };
+    for (const w of watchers) lobbyTo(w, shared);
+    tellGames();
+  }, 120);
 }
-function lobbyPayload(key) {
+function lobbyBase(key, dm) {
   const out = { ...table.lobby(key), version: APP_VERSION, addresses: lanAddresses(), publicUrl, tunnel: { ...tunnel, fixed: !!fixed } };
-  if (out.dm) { out.fixed = fixed ? { host: fixed.host, auto: fixed.auto } : null; out.update = updater.view(); out.pin = table.pin; }
+  if (dm) { out.fixed = fixed ? { host: fixed.host, auto: fixed.auto } : null; out.update = updater.view(); out.pin = table.pin; }
   return out;
 }
-function lobbyTo(w) {
+function lobbyPayload(key, shared) {
+  const dm = table.isDM(key);
+  if (!shared) return lobbyBase(key, dm);
+  const slot = dm ? "dm" : "pub";
+  if (!shared[slot]) shared[slot] = lobbyBase(key, dm);
+  return shared[slot];
+}
+function lobbyTo(w, shared) {
   const mine = table.find(w.token);
-  const text = JSON.stringify({ ...lobbyPayload(w.key), me: mine ? { campaign: mine.game.meta.id, charId: mine.client.charId } : null });
+  const text = JSON.stringify({ ...lobbyPayload(w.key, shared), me: mine ? { campaign: mine.game.meta.id, charId: mine.client.charId } : null });
   if (text === w.last || w.res.writableEnded) return;
   w.last = text;
   try { w.res.write(`event: lobby\ndata: ${text}\n\n`); } catch { /* se limpia al cerrarse */ }
@@ -312,6 +324,18 @@ function readBody(req, limit = MAX_BODY) {
     req.on("error", fail);
   });
 }
+/* Las rutas que reciben un objeto esperan un objeto: un `null`, una lista o
+   un número no pueden tumbar el manejador con un TypeError. */
+async function readJSONBody(req, limit = MAX_BODY) {
+  const raw = await readBody(req, limit);
+  let body;
+  try { body = JSON.parse(raw.toString() || "{}"); }
+  catch { throw Object.assign(new Error("Petición no válida"), { status: 400 }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw Object.assign(new Error("Petición no válida"), { status: 400 });
+  }
+  return body;
+}
 
 /* La aplicación se pide entera cada vez que alguien entra o recarga. Con
    ETag, el navegador pregunta «¿ha cambiado?» y el servidor contesta 304 sin
@@ -321,11 +345,65 @@ function readBody(req, limit = MAX_BODY) {
 /* Con dominio propio, Cloudflare guardaría estos archivos y podría dar los
    viejos después de actualizar Mesa: se le pide que no lo haga. */
 const FRESH = { "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "no-store" };
-const gzCache = new Map();   // ruta -> { mtime, size, etag, gz }
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".webmanifest", ".txt", ".md"]);
+const gzipAsync = promisify(gzip);
+const brotliAsync = promisify(brotliCompress);
+const COMPRESS_CACHE_MAX = 24 * 1024 * 1024;
+const compressCache = new Map();      // (archivo, etag, codificación) -> { file, enc, buf }
+const compressJobs = new Map();       // la misma clave -> promesa en curso
+let compressCacheBytes = 0;
 
-function serveStatic(req, res, file) {
-  const st = statSync(file);
+function cacheCompressed(file, enc, key, buf) {
+  for (const [k, v] of compressCache) {
+    if (k !== key && v.file === file && v.enc === enc) {
+      compressCache.delete(k);
+      compressCacheBytes -= v.buf.length;
+    }
+  }
+  if (compressCache.has(key)) {
+    compressCacheBytes -= compressCache.get(key).buf.length;
+    compressCache.delete(key);
+  }
+  if (buf.length > COMPRESS_CACHE_MAX) return;
+  compressCache.set(key, { file, enc, buf });
+  compressCacheBytes += buf.length;
+  while (compressCacheBytes > COMPRESS_CACHE_MAX && compressCache.size) {
+    const [oldKey, old] = compressCache.entries().next().value;
+    compressCache.delete(oldKey);
+    compressCacheBytes -= old.buf.length;
+  }
+}
+function compressedStatic(file, etag, enc) {
+  const key = `${file}\0${etag}\0${enc}`;
+  const hit = compressCache.get(key);
+  if (hit) {
+    compressCache.delete(key);
+    compressCache.set(key, hit);      // lo recién usado se queda
+    return Promise.resolve(hit.buf);
+  }
+  let job = compressJobs.get(key);
+  if (!job) {
+    job = readFile(file)
+      .then(buf => enc === "br"
+        ? brotliAsync(buf, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } })
+        : gzipAsync(buf, { level: 6 }))
+      .then(buf => { cacheCompressed(file, enc, key, buf); return buf; })
+      .finally(() => { compressJobs.delete(key); });
+    compressJobs.set(key, job);
+  }
+  return job;
+}
+
+const staticMiss = e => ["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ERR_INVALID_ARG_VALUE"].includes(e.code);
+
+async function serveStatic(req, res, file) {
+  let st;
+  try { st = await stat(file); }
+  catch (e) {
+    if (staticMiss(e)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
+    throw e;
+  }
+  if (!st.isFile()) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
   const ext = path.extname(file);
   const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
   const headers = {
@@ -337,19 +415,39 @@ function serveStatic(req, res, file) {
   if (path.basename(file) === "sw.js") headers["Service-Worker-Allowed"] = "/";
   if (req.headers["if-none-match"] === etag) { res.writeHead(304, headers); return res.end(); }
 
-  const gzipOK = COMPRESSIBLE.has(ext) && /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
-  if (gzipOK) {
-    let hit = gzCache.get(file);
-    if (!hit || hit.etag !== etag) {
-      hit = { etag, gz: gzipSync(readFileSync(file), { level: 9 }) };
-      gzCache.set(file, hit);
+  const ae = String(req.headers["accept-encoding"] || "");
+  const enc = COMPRESSIBLE.has(ext) ? (encodingAllowed(ae, "br") ? "br" : encodingAllowed(ae, "gzip") ? "gzip" : "") : "";
+  if (enc) {
+    let body;
+    try { body = await compressedStatic(file, etag, enc); }
+    catch (e) {
+      if (staticMiss(e)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("No está aquí"); }
+      throw e;
     }
-    res.writeHead(200, { ...headers, "Content-Encoding": "gzip", "Content-Length": hit.gz.length });
-    return res.end(req.method === "HEAD" ? undefined : hit.gz);
+    res.writeHead(200, { ...headers, "Content-Encoding": enc, "Content-Length": body.length });
+    return res.end(req.method === "HEAD" ? undefined : body);
   }
   res.writeHead(200, { ...headers, "Content-Length": st.size });
   if (req.method === "HEAD") return res.end();
   sendFile(res, file);
+}
+/* Negociación mínima de Accept-Encoding: respeta q=0 aunque venga con pesos */
+function encodingAllowed(header, name) {
+  let allowed = false;
+  for (const part of header.split(",")) {
+    const [token, ...params] = part.trim().toLowerCase().split(";");
+    if (token !== name) continue;
+    let q = 1;
+    for (const param of params) {
+      const [k, v = ""] = param.split("=");
+      if (k.trim() === "q") {
+        const n = Number(v.trim());
+        if (Number.isFinite(n)) q = n;
+      }
+    }
+    allowed = q > 0;
+  }
+  return allowed;
 }
 /* Un archivo que no se puede leer (borrado, o cogido por el antivirus) corta
    esa descarga, no Mesa entera */
@@ -433,7 +531,7 @@ const handler = async (req, res) => {
 
     /* El DM se identifica una vez y el launcher guarda su llave */
     if (p === "/api/launcher/dm" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       if (body.key) { if (body.leave) table.logoutDM(body.key); return json(res, 200, { ok: table.isDM(body.key) }); }
       const who = clientKey(req);
       if (pinBlocked(who)) return json(res, 429, { error: PIN_WAIT });
@@ -446,7 +544,7 @@ const handler = async (req, res) => {
     /* La ventana que abre el icono (servidor/ventana.js). El pase cambia en cada
        arranque y solo vale en este ordenador. */
     if (p === "/api/launcher/ventana" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       if (!WINDOW_PASS || body.pass !== WINDOW_PASS || !fromHere(req)) return json(res, 403, { error: "Solo desde la ventana de Mesa" });
       if (body.action === "codigo") return json(res, 200, { pin: table.pin });
       if (body.action === "cerrar") windowQuit = true;
@@ -463,7 +561,7 @@ const handler = async (req, res) => {
     }
 
     if (p === "/api/launcher/op" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 64 * 1024)).toString() || "{}");
+      const body = await readJSONBody(req, 64 * 1024);
       const out = await table.command(body.key, body);
       if (out.error) return json(res, out.status || 400, { error: out.error });
       if (out.titled) push(table.games.get(out.id));
@@ -484,6 +582,7 @@ const handler = async (req, res) => {
       let raw;
       try { raw = JSON.parse((await readBody(req, MAX_PACK)).toString("utf8")); }
       catch (e) { return json(res, e.status || 400, { error: e.status ? e.message : "Ese archivo no es una campaña de Mesa" }); }
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json(res, 400, { error: "Ese archivo no es una campaña de Mesa" });
       const got = await unpackGame(raw, { saveImage: async (id, mime, b64) => {
         const ext = UPLOAD_TYPES[mime];
         if (!ext) return "";
@@ -500,7 +599,7 @@ const handler = async (req, res) => {
     }
 
     if (p === "/api/launcher/update" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
       if (body.action === "check") await updater.check(true);
       else if (body.action === "install") updater.install({ force: !!body.force }).catch(() => {});
@@ -512,7 +611,7 @@ const handler = async (req, res) => {
     /* Quitar Mesa de este ordenador. Sin «go» solo cuenta qué pasaría; las
        partidas se borran únicamente si se dice con todas las letras */
     if (p === "/api/launcher/uninstall" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
       if (!fromHere(req) || !IN_APP) return json(res, 403, { error: "Mesa se desinstala desde el ordenador donde está instalada" });
       if (process.platform !== "win32") return json(res, 400, { error: "Aquí Mesa es solo una carpeta: ciérrala y bórrala." });
@@ -530,7 +629,7 @@ const handler = async (req, res) => {
 
     /* Abrir o cerrar la dirección de internet sin reiniciar Mesa */
     if (p === "/api/launcher/tunnel" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       if (!table.isDM(body.key)) return json(res, 403, { error: "Solo el DM" });
       if (secure) return json(res, 400, { error: "Mesa ya está en HTTPS con tu certificado: no hace falta el túnel" });
       const move = open => isRelay ? relay.ask({ what: "tunel", open }) : wantTunnel(open);      // el túnel es del guardián
@@ -557,7 +656,7 @@ const handler = async (req, res) => {
     }
 
     if (p === "/api/leave" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       return json(res, 200, { ok: table.leave(body.token) });
     }
 
@@ -571,7 +670,7 @@ const handler = async (req, res) => {
     }
 
     if (p === "/api/join" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8192)).toString() || "{}");
+      const body = await readJSONBody(req, 8192);
       /* Con la mesa abierta a internet, el código del DM no se puede probar
          a fuerza de intentos: cinco fallos y hay que esperar diez minutos. */
       const who = clientKey(req);
@@ -587,7 +686,7 @@ const handler = async (req, res) => {
     }
 
     if (p === "/api/sync-known" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 1024 * 1024)).toString() || "{}");
+      const body = await readJSONBody(req, 1024 * 1024);
       const client = clientOf(body.token || "");
       if (!client) return json(res, 401, { error: "sesión caducada" });
       const known = {};
@@ -670,7 +769,7 @@ const handler = async (req, res) => {
     }
 
     if (p === "/api/op" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 8 * 1024 * 1024)).toString() || "{}");
+      const body = await readJSONBody(req, 8 * 1024 * 1024);
       const ops = Array.isArray(body.ops) ? body.ops : [body.op];
       const out = await table.run(body.token || "", ops, typeof body.batch === "string" ? body.batch.slice(0, 40) : "");
       if (out.applied) push(out.game);
@@ -682,7 +781,7 @@ const handler = async (req, res) => {
        red) a través de aquí. El audio no pasa por el servidor. Solo se
        reenvía entre dos sesiones que tienen la voz abierta. */
     if (p === "/api/rtc" && req.method === "POST") {
-      const body = JSON.parse((await readBody(req, 64 * 1024)).toString() || "{}");
+      const body = await readJSONBody(req, 64 * 1024);
       const who = table.find(body.token || "");
       if (!who) return json(res, 401, { error: "sesión caducada" });
       const client = who.client;
@@ -735,10 +834,11 @@ const handler = async (req, res) => {
     if (p.startsWith("/fotos/")) {
       const name = path.basename(decodeURIComponent(p.slice(7)));
       const file = path.join(FOTOS, name);
-      if (!FACE_EXT.test(name) || !isFile(file)) { res.writeHead(404); return res.end(); }
+      const st = FACE_EXT.test(name) ? await stat(file).catch(e => { if (staticMiss(e)) return null; throw e; }) : null;
+      if (!st || !st.isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name).toLowerCase()] || "application/octet-stream",
-        "Content-Length": statSync(file).size,
+        "Content-Length": st.size,
         ...FRESH
       });
       return sendFile(res, file);
@@ -747,10 +847,11 @@ const handler = async (req, res) => {
     if (p.startsWith("/img/")) {
       const name = path.basename(p.slice(5));
       const file = path.join(IMAGES, name);
-      if (!isFile(file)) { res.writeHead(404); return res.end(); }
+      const st = await stat(file).catch(e => { if (staticMiss(e)) return null; throw e; });
+      if (!st || !st.isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         "Content-Type": MIME[path.extname(name)] || "application/octet-stream",
-        "Content-Length": statSync(file).size,
+        "Content-Length": st.size,
         "Cache-Control": "public, max-age=31536000, immutable"
       });
       return sendFile(res, file);
@@ -759,15 +860,18 @@ const handler = async (req, res) => {
     /* Estático */
     const rel = p === "/" ? "index.html" : decodeURIComponent(p).replace(/^\/+/, "");
     const file = path.join(PUBLIC, rel);
-    if (!file.startsWith(PUBLIC + path.sep) || !existsSync(file) || statSync(file).isDirectory()) {
+    if (!file.startsWith(PUBLIC + path.sep)) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       return res.end("No está aquí");
     }
-    return serveStatic(req, res, file);
+    return await serveStatic(req, res, file);
   } catch (err) {
     if (!res.headersSent) {
-      const bad = err instanceof SyntaxError || err instanceof URIError || err.code === "ERR_INVALID_URL";
-      json(res, bad ? 400 : err.status || 500, { error: bad ? "Petición no válida" : err.message });
+      const bad = err instanceof URIError || err.code === "ERR_INVALID_URL";
+      const status = bad ? 400 : err.status || 500;
+      if (status >= 500) console.error(err);
+      const error = bad ? "Petición no válida" : status >= 500 ? "Error interno del servidor" : err.message;
+      json(res, status, { error });
     } else res.end();
   }
 };
@@ -798,9 +902,16 @@ function lanIPs() {
   const real = out.filter(x => x.rank < 9);
   return (real.length ? real : out).map(x => x.ip);
 }
+let lanCache = null, lanCacheAt = 0;
 function lanAddresses() {
-  return lanIPs().map(ip => `${secure ? "https" : "http"}://${ip}:${PORT}`);
+  const now = Date.now();
+  if (!lanCache || now - lanCacheAt > 5000) {
+    lanCache = lanIPs().map(ip => `${secure ? "https" : "http"}://${ip}:${PORT}`);
+    lanCacheAt = now;
+  }
+  return lanCache;
 }
+const forgetLan = () => { lanCache = null; lanCacheAt = 0; };
 const lanIP = () => lanIPs()[0] || "";
 
 /* ---------- Jugar por internet ----------
@@ -830,6 +941,7 @@ const tellTunnel = () => relay.tell({ type: "tunel", publicUrl, tunnel, fija: tr
 const setTunnel = (next, address = publicUrl) => {
   tunnel = next;
   publicUrl = address;
+  forgetLan();
   lobbySoon();
   tellTunnel();
 };
@@ -1037,7 +1149,7 @@ const updater = createUpdater({
   saveAll: () => table.saveAll(),
   handOver: undo => handOver(undo)
 });
-const relay = createRelay({ script: path.join(HERE, "server.js"), args: argv, onMessage: m => { if (m && m.type === "tunel") { publicUrl = m.publicUrl; tunnel = m.tunnel; guardKnows = !!m.fija; lobbySoon(); } },
+const relay = createRelay({ script: path.join(HERE, "server.js"), args: argv, onMessage: m => { if (m && m.type === "tunel") { publicUrl = m.publicUrl; tunnel = m.tunnel; guardKnows = !!m.fija; forgetLan(); lobbySoon(); } },
   onAsk: m => { if (m.what === "tunel") wantTunnel(!!m.open); } });
 
 /* Se guarda todo, se cierra la puerta y arranca la versión nueva en el mismo

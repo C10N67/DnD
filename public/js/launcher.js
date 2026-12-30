@@ -62,6 +62,23 @@ export const cmpVersion = (a, b) => {
   return 0;
 };
 
+/* Un asiento guardado solo se tira si el servidor lo rechaza de verdad. Si el
+   ping no contesta (corte pasajero), se conserva y se avisa: perder el
+   personaje elegido obligaría a volver a entrar sin motivo. */
+export async function seatStillValid(s, campaign, pingFn = ping, forget = forgetSeat) {
+  const a = await pingFn(s.token);
+  if (a == null) throw new Error("Sin conexión con la partida");
+  if (!a.ok || a.campaign !== campaign) { forget(s); return false; }
+  return true;
+}
+export async function dmSeat(id, { name = "DM", pingFn = ping, joinFn = join, saved = savedSeat, save = saveSeat, forget = forgetSeat } = {}) {
+  const old = saved(id, "dm");
+  if (old && await seatStillValid(old, id, pingFn, forget)) return { ...old, campaign: id };
+  const s = { ...await joinFn({ name, role: "dm", campaign: id }), name };
+  save(s);
+  return s;
+}
+
 /* app: el contenedor. enter(session): entrar en la partida; devuelve una
    promesa que acaba con la vista puesta. */
 export function openLauncher(host, { wanted = null, enter, installBox }) {
@@ -507,8 +524,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     const c = camp(), name = await needName();
     let s = savedSeat(c.id, "player");
     if (s) {
-      const a = await ping(s.token);
-      if (!a || !a.ok || a.campaign !== c.id) { forgetSeat(s); s = null; }
+      if (!await seatStillValid(s, c.id)) s = null;
       else if (s.name !== name) { await launcher.release(s.token).catch(() => {}); forgetSeat(s); s = null; }
     }
     if (!s) s = { ...await join({ name, role: "player", campaign: c.id, charId, lobby: true }), name };
@@ -518,14 +534,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     listen();
     return s;
   }
-  async function dmSeat(id) {
-    const old = savedSeat(id, "dm");
-    if (old) { const a = await ping(old.token); if (a && a.ok && a.campaign === id) return { ...old, campaign: id }; forgetSeat(old); }
-    const name = myName() || "DM";
-    const s = { ...await join({ name, role: "dm", campaign: id }), name };
-    saveSeat(s);
-    return s;
-  }
+  const dmSeatFor = id => dmSeat(id, { name: myName() || "DM" });
 
   /* El salto a la partida: la mesa se abre, la escena se lanza hacia delante */
   async function go(session) {
@@ -548,13 +557,13 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   }
   const doPlay = () => guard(async () => { const s = await sit(); await go({ ...s, role: "player" }); });
   const doScreen = () => guard(async () => { const c = camp(); await go({ ...await join({ name: "Pantalla", role: "screen", campaign: c.id }), name: "Pantalla" }); });
-  const doDM = () => guard(async () => go(await dmSeat(S.camp)));
+  const doDM = () => guard(async () => go(await dmSeatFor(S.camp)));
   const doStart = () => guard(async () => {
     const c = camp(), now = liveCamp();
     const inside = now && now.players.some(p => p.taken);
     if (inside && !await confirmBox(`Se cerrará «${now.title}», que está en directo, y sus jugadores volverán al launcher. ¿Iniciamos «${c.title}»?`, { danger: false, okLabel: "Iniciar" })) return;
     await launcher.command({ type: "start", id: c.id });
-    await go(await dmSeat(c.id));
+    await go(await dmSeatFor(c.id));
   });
   let autoDM = false;
   const doLogin = pin => guard(async () => { await launcher.login(pin); listen(); });
@@ -581,7 +590,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   /* El creador y el importador trabajan sobre la partida abierta; aquí se les
      da una a medida: la sesión de esta campaña y lo justo del estado */
   async function borrow() {
-    const c = camp(), s = S.role === "dm" ? await dmSeat(c.id) : await sit();
+    const c = camp(), s = S.role === "dm" ? await dmSeatFor(c.id) : await sit();
     store.session = s;
     store.doc = { session: { title: c.title, creatorArt: c.art || {} }, chars: c.players.map(p => ({ ...p })), maps: [], log: [] };
     return s;
@@ -807,6 +816,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   });
   const onSize = () => { paintRail(); ink(ui.tabs, `[data-tab="${S.tab}"]`, "aria-selected"); ink(ui.roles, `[data-role="${S.role}"]`, "aria-checked"); };
   addEventListener("resize", onSize);
+  const onShow = e => { if (e.persisted && !S.leaving) listen(); };
   const fullscreen = e => { if (S.role === "screen" && !e.target.closest("button, input, a")) { if (desk) return void desk.hacer("pantalla"); const d = document.documentElement; document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {}); } };
   app.addEventListener("dblclick", fullscreen);
 
@@ -879,8 +889,10 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
     if (scenes) scenes.destroy();
     if (audio) { audio.pause(); audio = null; }
     document.removeEventListener("visibilitychange", onHide);
+    wide.removeEventListener("change", aim);
     removeEventListener("resize", onSize);
     removeEventListener("pagehide", stopListening);
+    removeEventListener("pageshow", onShow);
     app.removeEventListener("dblclick", fullscreen);
   }
 
@@ -890,7 +902,7 @@ export function openLauncher(host, { wanted = null, enter, installBox }) {
   $("#lzTour", app).replaceWith(tourButton("gate"));
   try { const why = sessionStorage.getItem("mesa.notice"); if (why) { sessionStorage.removeItem("mesa.notice"); notice(why, "calm"); } } catch {}
   addEventListener("pagehide", stopListening);
-  addEventListener("pageshow", e => { if (e.persisted && !S.leaving) listen(); });
+  addEventListener("pageshow", onShow);
   paint();
   requestAnimationFrame(() => requestAnimationFrame(() => app.classList.add("lz-in")));
   listen();

@@ -3154,14 +3154,17 @@ function askForRoll(open = modal) {
 
 /* ---------- Atajos ---------- */
 function bindKeys() {
-  let clicked = null;
+  const BUTTONS = "button, a[href], summary, label, [role='button'], [role='tab']";
+  let clicked = null, pointer = false;
   document.addEventListener("pointerdown", e => {
-    clicked = e.target.closest
-      ? e.target.closest("button, a[href], summary, label, [role='button'], [role='tab']")
-      : null;
+    pointer = true;
+    clicked = e.target.closest ? e.target.closest(BUTTONS) : null;
+  }, true);
+  document.addEventListener("focusin", e => {
+    if (pointer && e.target.closest) clicked = e.target.closest(BUTTONS);
   }, true);
   document.addEventListener("keydown", e => {
-    if (e.key === "Tab") clicked = null;
+    if (e.key === "Tab") { clicked = null; pointer = false; }
     if (e.target.matches("input, textarea, select")) return;
     const meta = e.ctrlKey || e.metaKey;
     /* Con una ventana delante, estos no: se apilaría otra igual o se desharía algo que no se ve */

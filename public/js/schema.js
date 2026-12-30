@@ -891,6 +891,7 @@ export function emptyDoc() {
     session: { ...SESSION_DEFAULTS, combat: { ...SESSION_DEFAULTS.combat, order: [] }, activeMapId: map.id },
     log: [],
     library: [],
+    openBooks: [...OPEN_BOOKS],
     spellLib: []          // conjuros de la biblioteca retocados o creados por el DM
   };
 }
@@ -899,7 +900,8 @@ export function emptyDoc() {
    Lo que el DM sube o escribe: un PDF (con su texto aparte, para buscar), un
    texto o Markdown, una imagen o un cuaderno que escribe él mismo. Los
    archivos viven en la carpeta de imágenes; aquí solo va la ficha del libro
-   y, en los cuadernos, sus secciones. Solo lo ve el DM. */
+   y, en los cuadernos, sus secciones. A los jugadores solo les llega lo que
+   el DM les abre (openBooks, con los ids de esos libros y de los de serie). */
 export const LIBRARY_KINDS = ["pdf", "text", "image", "notebook"];
 export const MAX_LIBRARY = 60;
 const fileRef = v => /^[\w.-]{1,80}$/.test(String(v || "")) ? String(v) : "";
@@ -924,6 +926,11 @@ export function normalizeLibraryItem(raw = {}) {
       : []
   };
 }
+
+/* De entrada, el SRD oficial y nada más */
+export const OPEN_BOOKS = ["b-srd"];
+export const bookId = v => /^[\w-]{1,40}$/.test(String(v || "")) ? String(v) : "";
+const normalizeOpenBooks = raw => Array.isArray(raw) ? [...new Set(raw.map(bookId).filter(Boolean))].slice(0, 100) : [...OPEN_BOOKS];
 
 /* La primera aparición conserva el id: las referencias ya apuntan a ella. */
 function dedupeIds(list) {
@@ -1058,6 +1065,7 @@ export function migrate(raw) {
     session,
     log: normalizeLog(src.log),
     library: Array.isArray(src.library) ? dedupeIds(src.library.slice(0, MAX_LIBRARY).map(normalizeLibraryItem)) : [],
+    openBooks: normalizeOpenBooks(src.openBooks),
     spellLib: Array.isArray(src.spellLib) ? dedupeIds(src.spellLib.slice(0, 400).map(normalizeSpell)) : []
   };
 }

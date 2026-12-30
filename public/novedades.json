@@ -2,8 +2,8 @@
   "nota": "Las notas del parche que enseña el launcher. La primera es la versión actual y coincide con package.json y con sw.js. tipo: nuevo, mejora o arreglo. datos.estado: igual (nada que hacer), convierte (se adapta sola) o manual (hay algo que revisar).",
   "versiones": [
     {
-      "version": "2.47.0",
-      "fecha": "2026-12-29",
+      "version": "2.48.0",
+      "fecha": "2026-12-30",
       "titulo": { "es": "Nada vacío", "en": "Nothing left empty" },
       "resumen": { "es": "Los huecos sin imagen enseñan ahora una escena en 3D.", "en": "Places with no image now show a 3D scene." },
       "cambios": [
@@ -12,8 +12,8 @@
       "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
     },
     {
-      "version": "2.46.0",
-      "fecha": "2026-12-29",
+      "version": "2.47.0",
+      "fecha": "2026-12-30",
       "titulo": { "es": "Lo que ve la party", "en": "What the party sees" },
       "resumen": { "es": "Una pestaña para que el DM vea y ajuste la pantalla de la party, y la portada del creador más clara.", "en": "A tab for the DM to see and adjust the party's screen, and a clearer home page for the character builder." },
       "cambios": [
@@ -23,6 +23,18 @@
         { "tipo": "mejora", "es": "«Al azar» está junto al título de la portada y la rellena sin crear el personaje: lo revisas, lo cambias o vuelves a tirar, y se crea al pulsar «Crear personaje».", "en": "“Random” sits next to the home page title and fills it in without creating the character: check it, change it or roll again, and it is created when you press “Create character”." }
       ],
       "datos": { "estado": "igual", "es": "No cambia nada en tus archivos.", "en": "Nothing changes in your files." }
+    },
+    {
+      "version": "2.46.0",
+      "fecha": "2026-12-29",
+      "titulo": { "es": "La biblioteca, también para los jugadores", "en": "The library, for players too" },
+      "resumen": { "es": "Llega el SRD 5.2.1 oficial en castellano, completo, y los jugadores tienen su propia Biblioteca con los libros que el DM les abra.", "en": "The official SRD 5.2.1 arrives in full, in Spanish, and players get their own Library with the books the DM opens to them." },
+      "cambios": [
+        { "tipo": "nuevo", "es": "SRD 5.2.1 en castellano: las 398 páginas del documento oficial como un libro más, con índice, buscador, fórmulas que se tiran con un toque y un botón en cada apartado para ver la página original.", "en": "SRD 5.2.1 in Spanish: all 398 pages of the official document as another book, with an index, search, formulas you can roll with a tap and a button on every entry to see the original page." },
+        { "tipo": "nuevo", "es": "Los jugadores tienen la pestaña Biblioteca, también antes de elegir personaje.", "en": "Players have a Library tab, even before choosing a character." },
+        { "tipo": "nuevo", "es": "Cada libro tiene un botón para que el DM decida si lo ven los jugadores. De entrada solo ven el SRD; el cambio les llega al momento.", "en": "Every book has a button for the DM to decide whether players can see it. To start with they only see the SRD; changes reach them at once." }
+      ],
+      "datos": { "estado": "igual", "es": "Nada que hacer: tus documentos siguen siendo solo tuyos hasta que los abras.", "en": "Nothing to do: your documents stay yours alone until you open them." }
     },
     {
       "version": "2.45.0",
