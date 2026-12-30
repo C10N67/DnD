@@ -792,3 +792,49 @@ test("fitZoom olvida la cámara vieja y aterriza en el personaje", () => {
   v.draw();
   assert.ok(Math.abs(v._geom.cx - 25.5) < 1, `centro ${v._geom.cx}, sin barrido desde el sitio viejo`);
 });
+
+test("un aviso que solo cambia la charla no repinta el tablero", () => {
+  const v = vista({ map: mapa(), chars: foco, session: { focusId: "p1" }, you: "p1" });
+  let draws = 0;
+  v.draw = () => { draws++; v._geom = v.geometry(); };
+  v.set({ map: mapa(), chars: foco, session: { focusId: "p1" }, log: [{ id: "l1", text: "hola" }], you: "p1" });
+  assert.equal(draws, 1, "el primer aviso pinta");
+  v.set({ map: mapa(), chars: foco.map(c => ({ ...c })), session: { focusId: "p1" }, log: [{ id: "l2", text: "otra" }], you: "p1" });
+  assert.equal(draws, 1, "solo cambió la charla");
+  v.set({ map: mapa(), chars: [{ ...foco[0], mx: 21 }], session: { focusId: "p1" }, you: "p1" });
+  assert.equal(draws, 2, "mover una ficha sí repinta");
+});
+
+test("un mapa nuevo con el mismo explorado no repinta el tablero", () => {
+  const v = vista({ map: mapa({ explored: ["1,1", "2,1"] }), chars: foco, session: { focusId: "p1" } });
+  let draws = 0;
+  v.draw = () => { draws++; v._geom = v.geometry(); };
+  v.set({ map: mapa({ explored: ["1,1", "2,1"] }), chars: foco, session: { focusId: "p1" } });
+  assert.equal(draws, 1, "el primer aviso pinta");
+  v.set({ map: mapa({ explored: ["1,1", "2,1"] }), chars: foco, session: { focusId: "p1" } });
+  assert.equal(draws, 1, "el mismo contenido no repinta");
+  v.set({ map: mapa({ explored: ["1,1", "2,1", "3,1"] }), chars: foco, session: { focusId: "p1" } });
+  assert.equal(draws, 2, "explorar una casilla nueva sí repinta");
+});
+
+test("cambiar la preferencia de menos movimiento repinta el mapa", () => {
+  const hadMM = globalThis.matchMedia;
+  let change = null, matches = false;
+  globalThis.matchMedia = () => ({
+    get matches() { return matches; },
+    addEventListener(name, fn) { if (name === "change") change = fn; },
+    removeEventListener() {}
+  });
+  try {
+    const d = conGestos();
+    let draws = 0;
+    d.v.draw = () => { draws++; d.v._geom = d.v.geometry(); };
+    matches = true;
+    change({ matches: true });
+    assert.equal(draws, 1, "el cambio de preferencia repinta al momento");
+    assert.equal(d.v.still(), true);
+    d.v.destroy();
+  } finally {
+    if (hadMM === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = hadMM;
+  }
+});

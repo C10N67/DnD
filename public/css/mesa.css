@@ -2553,7 +2553,19 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
   padding: 0 10px; background: linear-gradient(180deg, transparent calc(100% - 18px), #7a532f calc(100% - 18px), #3d2814 calc(100% - 5px), #120a04 100%) 0 0 / 100% var(--row);
   border-radius: 0 0 9px 9px;
 }
-.book-spot { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 18px; }
+.book-spot { position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 18px; }
+/* El de compartir va sobre la tapa, en una pestaña de tela */
+.book-share {
+  position: absolute; left: 50%; bottom: 25px; width: 134px; min-height: 30px; margin-left: -64px; padding: 5px 4px; display: flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 11px; line-height: 1.15; text-align: left; color: #d9c69c; background: rgba(10, 6, 2, .78); border: 1px solid transparent; border-radius: 4px;
+}
+.book-share .ico { flex: none; }
+.book-share:hover, .book-share:focus-visible { border-color: var(--gild); color: #fff3d6; }
+.book-share[aria-pressed=true] { color: #1b1108; background: var(--gild); }
+.shelf-books:has(.book-share) { --row: 276px; }
+.book-cover:has(+ .book-share) { height: 236px; padding-bottom: 48px; }
+.book-cover:has(+ .book-share) .book-seal { width: 42px; height: 42px; }
+.bookroom-empty { text-align: center; padding: 40px 12px; color: var(--dim); }
 .book-cover {
   position: relative; width: 148px; height: 212px; padding: 18px 13px 12px 19px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   text-align: center; color: #f0d7a4; border-radius: 3px 7px 7px 3px;
@@ -2756,7 +2768,7 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .tome-entry.flash { animation: entry-flash 1.6s ease-out; }
 @keyframes entry-flash { 0%, 30% { background: rgba(230, 170, 40, .28); box-shadow: 0 0 0 8px rgba(230, 170, 40, .28); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
 /* Letra capitular, iluminada en el color del libro */
-.tome-intro > p:first-child::first-letter, .tome-entry.lead .tome-body > p:first-child::first-letter {
+.tome-intro > p:first-child::first-letter, .tome-entry.lead .tome-body > p:first-child:not(.srd-cap)::first-letter {
   float: left; font-size: 3.1em; line-height: .9; font-weight: 700; margin: 4px 8px 0 0; padding: 4px 7px 2px;
   color: #f4e2b6; background: var(--c, #6b3a2a); border: 1px solid var(--gild-dim); border-radius: 3px;
   box-shadow: inset 0 0 0 2px rgba(216, 180, 106, .35), 2px 2px 0 rgba(80, 50, 15, .25);
@@ -2834,11 +2846,30 @@ button.st-pill:hover { background: var(--accent-wash); border-color: var(--accen
 .pdf-canvas { display: grid; place-items: center; min-height: 300px; background: var(--well); border-radius: 6px; padding: 10px; overflow: auto; }
 .pdf-canvas canvas { max-width: 100%; height: auto; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); background: #fff; }
 
+/* ---------- El SRD: apartados dentro de apartados, página original y fichas ---------- */
+.tome-entry { position: relative; overflow-wrap: break-word; }
+.tome-entry.lv2 h3 { font-size: 16px; }
+.tome-entry.lv3 h3 { font-size: 14.5px; }
+.tome-page { position: absolute; top: 8px; right: 0; min-height: 26px; padding: 2px 8px; font-size: 11.5px; color: var(--ink-soft); border: 1px solid rgba(110, 75, 30, .3); border-radius: 4px; }
+.tome-page:hover, .tome-page:focus-visible { color: var(--ink); background: rgba(255, 248, 230, .7); }
+.tome-page ~ .tome-body:nth-child(2) { padding-top: 26px; }
+.tome-entry h3:has(+ .tome-page) { padding-right: 62px; }
+.tome-toc .toc-sub { margin: 2px 0 6px 22px; border-left: 1px solid rgba(110, 75, 30, .3); }
+.tome-toc .toc-sub button { display: block; font-size: 12.5px; padding: 4px 8px; }
+.tome-toc .toc-sub .lv2 { padding-left: 18px; }
+.tome-toc .toc-sub .lv3 { padding-left: 28px; color: var(--ink-soft); }
+.tome-table .n { text-align: center; }
+.srd-cap { margin: 10px 0 0 !important; font-weight: 700; }
+.srd-side { margin: 10px 0; padding: 10px 14px 4px; background: rgba(255, 248, 230, .5); border: 1px solid rgba(110, 75, 30, .35); border-radius: 4px; }
+.srd-side h4:first-child { margin-top: 0; }
+.tome-body .statblock { max-width: 620px; margin: 6px 0 12px; }
+.mon-abil-key span + span::before { content: " / "; }
+
 /* ---------- Móvil: el libro ocupa la pantalla y el índice va arriba ---------- */
 @media (max-width: 760px) {
   .tome-back { padding: 0; }
   .tome { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; padding: 6px; }
-  .tome-spread { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .tome-spread { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .page-left { padding: 12px 14px 10px; gap: 8px; box-shadow: inset 0 -20px 26px -18px rgba(70, 40, 10, .5); border-right: 0; border-bottom: 1px solid rgba(90, 60, 25, .35); }
   .page-left > .tome-toc { max-height: 26vh; background-size: 40% auto; }
   .page-right { padding: 14px 14px 8px 16px; box-shadow: none; }
